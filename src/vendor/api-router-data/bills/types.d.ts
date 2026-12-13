@@ -5,8 +5,8 @@
  * here are face-value products (airtime, meter/subscription payments) routed
  * by ordered failover across the wholesalers that stock them.
  */
-import type { Network } from "../types.js";
-export type BillsProviderId = "vtpass" | "clubkonnect";
+import type { AuthScheme, Network } from "../types.js";
+export type BillsProviderId = "alrahuz" | "vtpass" | "clubkonnect";
 export type BillDomain = "airtime" | "electricity" | "cable" | "exampin";
 export type BillStatus = "success" | "pending" | "failed" | "unknown";
 export interface BillAdapterResult {
@@ -126,10 +126,11 @@ export interface BillOrderResult {
 }
 export interface BillsRouterConfig {
     providers: {
+        alrahuz?: BillsAlrahuzConfig;
         vtpass?: BillsVtpassConfig;
         clubkonnect?: BillsClubKonnectConfig;
     };
-    /** Failover order. Default: ["vtpass", "clubkonnect"]. */
+    /** Failover order. Default: ["alrahuz", "vtpass", "clubkonnect"]. */
     order?: BillsProviderId[];
     /** Override fetch for tests. */
     fetchFn?: typeof fetch;
@@ -140,6 +141,32 @@ export interface BillsProviderConfigBase {
     timeoutMs?: number;
     /** Override fetch for tests. */
     fetchFn?: typeof fetch;
+}
+export interface BillsAlrahuzConfig extends BillsProviderConfigBase {
+    apiToken?: string;
+    authScheme?: AuthScheme;
+    portedNumber?: boolean;
+    /** Override Alrahuz network IDs (default: MTN 1, Glo 2, 9mobile 3, Airtel 4). */
+    networkIds?: Partial<Record<Network, number>>;
+    /** Override Alrahuz electricity DisCo IDs (default: IKEDC 1 .. YEDC 11). */
+    discoIds?: Record<string, number>;
+    /** Override Alrahuz cable IDs (default: GOTV 1, DSTV 2, STARTIMES 3). */
+    cableIds?: Record<string, number>;
+    /** Optional explicit "BILLER:PACKAGE" → Alrahuz cableplan_id overrides. */
+    packageIds?: Record<string, string>;
+    paths?: {
+        user?: string;
+        airtime?: string;
+        airtimeStatus?: string;
+        electricity?: string;
+        electricityStatus?: string;
+        validateMeter?: string;
+        cable?: string;
+        cableStatus?: string;
+        validateIuc?: string;
+        epin?: string;
+        epinStatus?: string;
+    };
 }
 export interface BillsVtpassConfig extends BillsProviderConfigBase {
     apiKey?: string;

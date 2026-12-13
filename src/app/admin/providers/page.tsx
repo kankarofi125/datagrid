@@ -47,6 +47,7 @@ type DataWholesaler = {
 type BillsWholesaler = {
   providerId: string;
   label: string;
+  priority: number;
   enabled: boolean;
   ok: boolean;
   domains: string[];
@@ -365,7 +366,7 @@ export default function AdminProvidersPage() {
                 </span>
               </p>
               <p className="mt-0.5 text-[11px] text-ink/50">
-                VTpass / ClubKonnect
+                Alrahuz → VTpass → CK
               </p>
             </Card>
             <Card className="p-3.5">
@@ -460,10 +461,15 @@ export default function AdminProvidersPage() {
       {engine && (
         <Reveal delay={130}>
           <section className="space-y-3">
-            <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
-              BILLS & AIRTIME WHOLESALERS (ORDERED FAILOVER)
-            </h2>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="flex items-center justify-between">
+              <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+                BILLS & AIRTIME WHOLESALERS (ORDERED FAILOVER)
+              </h2>
+              <span className="text-[11px] text-ink/45">
+                {engine.bills.map((b) => b.label.split(" ")[0]).join(" → ")}
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {engine.bills.map((b) => (
                 <Card
                   key={b.providerId}
@@ -471,7 +477,12 @@ export default function AdminProvidersPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-ink">{b.label}</p>
+                      <p className="font-semibold text-ink">
+                        {b.label}{" "}
+                        <span className="font-mono-num text-[10px] font-medium text-ink/45">
+                          #{b.priority} {b.priority === 1 ? "PRIMARY" : "FALLBACK"}
+                        </span>
+                      </p>
                       <p className="mt-0.5 text-[11px] text-ink/50">
                         {b.domains.join(" · ")}
                       </p>

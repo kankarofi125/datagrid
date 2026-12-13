@@ -56,6 +56,6 @@ export type { BillsRouter } from "./bills/router.js";
 export { BILLS_FAILOVER_ORDER } from "./bills/registry.js";
 export { MemoryBillsIdempotencyStore } from "./bills/idempotency.js";
 export type { BillsIdempotencyStore } from "./bills/idempotency.js";
-export type { BillsProviderId, BillDomain, BillStatus, BillAdapterResult, AirtimeArgs, MeterType, MeterArgs, ElectricityArgs, IucArgs, CableArgs, ExamPinArgs, BillsProviderAdapter, BillsProviderHealth, BillAttempt, BillOrderResult, BillsRouterConfig, BillsProviderConfigBase, BillsVtpassConfig, BillsClubKonnectConfig, } from "./bills/types.js";
+export type { BillsProviderId, BillDomain, BillStatus, BillAdapterResult, AirtimeArgs, MeterType, MeterArgs, ElectricityArgs, IucArgs, CableArgs, ExamPinArgs, BillsProviderAdapter, BillsProviderHealth, BillAttempt, BillOrderResult, BillsRouterConfig, BillsProviderConfigBase, BillsAlrahuzConfig, BillsVtpassConfig, BillsClubKonnectConfig, } from "./bills/types.js";
 export { BillsRouterError } from "./bills/types.js";
 //# sourceMappingURL=index.d.ts.map

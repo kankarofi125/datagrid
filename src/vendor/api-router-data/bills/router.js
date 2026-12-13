@@ -203,7 +203,19 @@ export class BillsRouterEngine {
         return adapter.getStatus(providerRef);
     }
     async checkHealth() {
-        const allIds = ["vtpass", "clubkonnect"];
+        const configuredOrder = this.config.order ?? [
+            "alrahuz",
+            "vtpass",
+            "clubkonnect",
+        ];
+        const allIds = [
+            ...new Set([
+                ...configuredOrder,
+                "alrahuz",
+                "vtpass",
+                "clubkonnect",
+            ]),
+        ];
         return Promise.all(allIds.map(async (providerId) => {
             const adapter = this.adapters.get(providerId);
             if (!adapter) {
@@ -211,9 +223,9 @@ export class BillsRouterEngine {
                     providerId,
                     enabled: false,
                     ok: false,
-                    domains: providerId === "vtpass"
-                        ? ["airtime", "electricity", "cable", "exampin"]
-                        : ["airtime", "electricity", "cable"],
+                    domains: providerId === "clubkonnect"
+                        ? ["airtime", "electricity", "cable"]
+                        : ["airtime", "electricity", "cable", "exampin"],
                     latencyMs: null,
                     balanceNgn: null,
                     error: null,

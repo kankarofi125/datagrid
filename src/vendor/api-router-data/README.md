@@ -6,7 +6,7 @@ Compiled output of the multi-provider VTU routing engine from
 
 Covers DATA (price-aware: Alrahuz, Gladtidings, Easy Access, Gsubz,
 Peyflex) plus airtime/electricity/cable/exam-pins (ordered failover:
-VTpass, ClubKonnect).
+Alrahuz → VTpass → ClubKonnect).
 
 The engine is a separate project with its own git history. Do not edit these
 files here — change the engine repo, rebuild, and re-vendor.

@@ -7,6 +7,7 @@ import {
 import type {
   BillOrderResult,
   BillsProviderHealth,
+  BillsProviderId,
   BillsRouter,
   BillsRouterConfig,
   CatalogStore,
@@ -53,10 +54,30 @@ const DATA_PROVIDER_LABELS: Record<ProviderId, string> = {
   datagifting: "DataGifting",
 };
 
-const BILLS_PROVIDER_LABELS: Record<"vtpass" | "clubkonnect", string> = {
+const BILLS_PROVIDER_LABELS: Record<BillsProviderId, string> = {
+  alrahuz: "Alrahuz Data",
   vtpass: "VTpass",
   clubkonnect: "ClubKonnect",
 };
+
+const DEFAULT_BILLS_ORDER: BillsProviderId[] = [
+  "alrahuz",
+  "vtpass",
+  "clubkonnect",
+];
+
+function parseBillsOrder(): BillsProviderId[] {
+  const raw = (process.env.BILLS_PROVIDER_ORDER || "").trim();
+  if (!raw) return [...DEFAULT_BILLS_ORDER];
+  const valid = new Set<BillsProviderId>(DEFAULT_BILLS_ORDER);
+  const parsed = raw
+    .split(",")
+    .map((s) => s.trim().toLowerCase() as BillsProviderId)
+    .filter((s) => valid.has(s));
+  if (parsed.length === 0) return [...DEFAULT_BILLS_ORDER];
+  // Append any omitted rails so failover still has the full chain.
+  return [...new Set<BillsProviderId>([...parsed, ...DEFAULT_BILLS_ORDER])];
+}
 
 function sanitizeDiagnosticError(raw: string | null | undefined): string | null {
   if (!raw) return null;
@@ -290,10 +311,25 @@ function buildDataConfig(): RouterConfig | null {
   return { providers };
 }
 
+function alrahuzBillsEnabled(): boolean {
+  const raw = (process.env.ALRAHUZ_BILLS_ENABLED || "").trim().toLowerCase();
+  if (raw === "1" || raw === "true") return true;
+  if (raw === "0" || raw === "false") return false;
+  return providerOn("ALRAHUZ_ENABLED", "ALRAHUZ_TOKEN");
+}
+
 function buildBillsConfig(): BillsRouterConfig | null {
   if (!masterEnabled()) return null;
   const config: BillsRouterConfig = {
+    order: parseBillsOrder(),
     providers: {
+      alrahuz: {
+        enabled: alrahuzBillsEnabled(),
+        baseUrl:
+          process.env.ALRAHUZ_BASE_URL?.trim() || "https://alrahuzdata.com.ng",
+        apiToken: process.env.ALRAHUZ_TOKEN?.trim() || undefined,
+        timeoutMs: providerTimeoutMs(),
+      },
       vtpass: {
         enabled: providerOn(
           "VTPASS_BILLS_ENABLED",
@@ -449,7 +485,7 @@ export async function requeryVtuOrder(opts: {
   const bills = getBillsEngine();
   if (!bills) return { status: "unknown", message: "Bills engine not configured" };
   return bills.getStatus(
-    opts.engineProvider as "vtpass" | "clubkonnect",
+    opts.engineProvider as BillsProviderId,
     opts.providerRef
   );
 }
@@ -470,8 +506,9 @@ export type DataWholesalerDiagnostic = {
 };
 
 export type BillsWholesalerDiagnostic = {
-  providerId: "vtpass" | "clubkonnect";
+  providerId: BillsProviderId;
   label: string;
+  priority: number;
   enabled: boolean;
   ok: boolean;
   domains: string[];
@@ -570,53 +607,58 @@ export async function getRouterDiagnostics(opts?: {
   }
 
   const billsCfg = buildBillsConfig();
-  const billsRows: BillsWholesalerDiagnostic[] = (
-    ["vtpass", "clubkonnect"] as const
-  ).map((providerId) => {
-    const enabled = Boolean(billsCfg?.providers[providerId]?.enabled);
-    const probe = billProbes?.find((r) => r.providerId === providerId);
-    const defaultDomains =
-      providerId === "vtpass"
-        ? ["airtime", "electricity", "cable", "exampin"]
-        : ["airtime", "electricity", "cable"];
-    if (!enabled) {
+  const billsOrder = billsCfg?.order ?? parseBillsOrder();
+  const billsRows: BillsWholesalerDiagnostic[] = billsOrder.map(
+    (providerId, idx) => {
+      const enabled = Boolean(billsCfg?.providers[providerId]?.enabled);
+      const probe = billProbes?.find((r) => r.providerId === providerId);
+      const defaultDomains =
+        providerId === "clubkonnect"
+          ? ["airtime", "electricity", "cable"]
+          : ["airtime", "electricity", "cable", "exampin"];
+      const priority = idx + 1;
+      if (!enabled) {
+        return {
+          providerId,
+          label: BILLS_PROVIDER_LABELS[providerId],
+          priority,
+          enabled: false,
+          ok: false,
+          domains: defaultDomains,
+          latencyMs: null,
+          balanceNgn: null,
+          error: null,
+          status: "DISABLED",
+        };
+      }
+      if (!probe) {
+        return {
+          providerId,
+          label: BILLS_PROVIDER_LABELS[providerId],
+          priority,
+          enabled: true,
+          ok: false,
+          domains: defaultDomains,
+          latencyMs: null,
+          balanceNgn: null,
+          error: null,
+          status: "IDLE",
+        };
+      }
       return {
         providerId,
         label: BILLS_PROVIDER_LABELS[providerId],
-        enabled: false,
-        ok: false,
-        domains: defaultDomains,
-        latencyMs: null,
-        balanceNgn: null,
-        error: null,
-        status: "DISABLED",
-      };
-    }
-    if (!probe) {
-      return {
-        providerId,
-        label: BILLS_PROVIDER_LABELS[providerId],
+        priority,
         enabled: true,
-        ok: false,
-        domains: defaultDomains,
-        latencyMs: null,
-        balanceNgn: null,
-        error: null,
-        status: "IDLE",
+        ok: probe.ok,
+        domains: probe.domains,
+        latencyMs: probe.latencyMs,
+        balanceNgn: probe.balanceNgn,
+        error: sanitizeDiagnosticError(probe.error),
+        status: probe.ok ? "HEALTHY" : "DEGRADED",
       };
     }
-    return {
-      providerId,
-      label: BILLS_PROVIDER_LABELS[providerId],
-      enabled: true,
-      ok: probe.ok,
-      domains: probe.domains,
-      latencyMs: probe.latencyMs,
-      balanceNgn: probe.balanceNgn,
-      error: sanitizeDiagnosticError(probe.error),
-      status: probe.ok ? "HEALTHY" : "DEGRADED",
-    };
-  });
+  );
 
   const dataEnabled = dataRows.filter((d) => d.enabled).length;
   const dataHealthy = dataRows.filter(
