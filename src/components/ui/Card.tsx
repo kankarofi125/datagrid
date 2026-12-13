@@ -35,15 +35,15 @@ export function CardHeading({
     <div className={cn("flex items-start justify-between gap-3", className)}>
       <div className="min-w-0">
         {kicker && (
-          <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.14em] text-green">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
             {kicker}
           </p>
         )}
-        <h2 className={cn("font-semibold text-ink", kicker ? "mt-1 text-base" : "text-base")}>
+        <h2 className={cn("font-semibold tracking-[-0.015em] text-ink", kicker ? "mt-1 text-base" : "text-base")}>
           {title}
         </h2>
         {description && (
-          <p className="mt-1 text-xs leading-relaxed text-ink/50">{description}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink/58">{description}</p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}

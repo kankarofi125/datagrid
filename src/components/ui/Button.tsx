@@ -12,12 +12,15 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "amber";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-green text-white hover:bg-[#007a49] shadow-[0_1px_0_rgba(0,0,0,.12)] hover:shadow-[0_8px_20px_-8px_rgba(0,135,81,.55)]",
+    "bg-green text-white hover:bg-[#127347] shadow-[0_1px_0_rgba(255,255,255,.18)_inset,0_10px_24px_-12px_rgba(22,134,83,.72)] hover:shadow-[0_1px_0_rgba(255,255,255,.22)_inset,0_14px_28px_-10px_rgba(22,134,83,.75)]",
   secondary:
-    "bg-green-deep text-paper hover:bg-[#063524] border border-white/10",
-  ghost: "bg-transparent text-ink border border-line hover:bg-ink/5 hover:border-ink/25",
-  danger: "bg-danger text-white hover:bg-[#d43d42]",
-  amber: "bg-amber text-ink hover:bg-[#f0ab00] hover:shadow-[0_8px_20px_-8px_rgba(255,183,3,.5)]",
+    "bg-green-deep text-paper hover:bg-[#113c2c] border border-white/12 shadow-[0_10px_22px_-14px_rgba(10,46,34,.85)]",
+  ghost:
+    "bg-white/80 text-ink border border-line hover:bg-white hover:border-ink/25 shadow-[0_1px_2px_rgba(14,33,26,.04)]",
+  danger:
+    "bg-danger text-white hover:bg-[#d43d42] shadow-[0_10px_22px_-12px_rgba(229,72,77,.7)]",
+  amber:
+    "bg-amber text-[#241602] hover:bg-[#eab034] shadow-[0_1px_0_rgba(255,255,255,.35)_inset,0_10px_24px_-12px_rgba(242,166,61,.85)] hover:shadow-[0_14px_28px_-10px_rgba(242,166,61,.9)]",
 };
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {

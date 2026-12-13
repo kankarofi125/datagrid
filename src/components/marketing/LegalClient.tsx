@@ -66,29 +66,29 @@ export function LegalClient({
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-        <p className="text-xs font-semibold uppercase tracking-wider text-green">
+        <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.16em] text-green">
           {documentLabel}
         </p>
-        <h1 className="mt-3 text-3xl font-semibold leading-tight text-ink sm:text-4xl">
+        <h1 className="font-display mt-2.5 text-4xl leading-[0.95] text-ink sm:text-5xl">
           {title}
         </h1>
         <p className="mt-4 text-base leading-relaxed text-ink/75">{summary}</p>
-        <p className="mt-4 text-sm text-ink/55">
-          Effective date: {effectiveDate}. Language: English. Jurisdiction:
-          Nigeria. This is a public HTML document.
+        <p className="mt-3 font-mono-num text-xs text-ink/55">
+          Effective date: {effectiveDate} · Language: English · Jurisdiction:
+          Nigeria
         </p>
 
         <nav
-          className="mt-8 rounded-lg border border-line bg-white p-4"
+          className="surface mt-8 p-5"
           aria-label="Table of contents"
         >
-          <p className="text-xs font-semibold uppercase tracking-wide text-ink/45">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/55">
             Contents
           </p>
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink/80">
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink/82">
             {sections.map((section) => (
               <li key={section.id}>
-                <a href={`#${section.id}`} className="hover:text-green">
+                <a href={`#${section.id}`} className="hover:text-green hover:underline">
                   {section.title}
                 </a>
               </li>
@@ -103,7 +103,7 @@ export function LegalClient({
               id={section.id}
               className={
                 section.highlight
-                  ? "scroll-mt-20 rounded-lg border border-green/25 bg-green/[0.04] p-5 sm:p-6"
+                  ? "scroll-mt-20 rounded-2xl border border-green/25 bg-green/[0.05] p-5 sm:p-6"
                   : "scroll-mt-20 border-b border-line pb-10 last:border-b-0"
               }
             >
@@ -129,7 +129,7 @@ export function LegalClient({
           ))}
         </article>
 
-        <aside className="mt-12 rounded-lg border border-line bg-white p-5 text-sm leading-relaxed text-ink/70">
+        <aside className="surface mt-12 p-5 text-sm leading-relaxed text-ink/75 sm:p-6">
           <p>
             Questions about this document or your personal data:{" "}
             <a

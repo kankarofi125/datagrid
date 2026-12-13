@@ -355,9 +355,38 @@ export default function CableService() {
             title="CABLE TV."
             description="IUC validation returns the customer name before you pay."
           />
-          <Reveal delay={140}>
-            <Card className="max-w-2xl p-6">{form}</Card>
-          </Reveal>
+          <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-5">
+            <Reveal delay={100} className="lg:col-span-3">
+              <Card className="p-6">{form}</Card>
+            </Reveal>
+            <Reveal delay={160} className="lg:col-span-2">
+              <aside className="wallet-card rounded-[24px] border border-white/10 p-6 text-paper">
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                  Subscription preview
+                </p>
+                <p className="mt-3 text-xl font-bold text-paper">
+                  {biller?.name || "Select provider"}
+                </p>
+                <p className="mt-1 text-sm text-paper/72">
+                  {pkg?.name || "Choose a bouquet"}
+                </p>
+                <p className="font-mono-num mt-4 text-3xl font-bold tabular-nums text-amber">
+                  {formatNaira(amount)}
+                </p>
+                {customerName && (
+                  <div className="mt-5 border-t border-white/12 pt-4">
+                    <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/60">
+                      Verified subscriber
+                    </p>
+                    <p className="mt-1 font-semibold text-paper">{customerName}</p>
+                    <p className="font-mono-num mt-0.5 text-xs text-paper/68">
+                      IUC · {smartCard}
+                    </p>
+                  </div>
+                )}
+              </aside>
+            </Reveal>
+          </div>
         </div>
       </DesktopOnly>
       {sheet}

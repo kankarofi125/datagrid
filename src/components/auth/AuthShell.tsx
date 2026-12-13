@@ -98,33 +98,50 @@ export function AuthShell({
       </div>
 
       {/* —— Desktop —— */}
-      <div className="mx-auto hidden min-h-[calc(100dvh-3rem)] max-w-6xl lg:grid lg:grid-cols-2 lg:overflow-hidden lg:rounded-none">
-        <aside className="bg-grid bg-grid-live relative flex flex-col justify-between overflow-hidden p-10 text-paper xl:p-14">
+      <div className="hidden min-h-[calc(100dvh-2.75rem)] w-full lg:grid lg:grid-cols-12">
+        <aside className="wallet-card relative flex flex-col justify-between overflow-hidden p-12 text-paper lg:col-span-5 xl:p-16">
           <div
-            className="pointer-events-none absolute -right-16 top-24 h-64 w-64 rounded-full bg-amber/10 blur-3xl"
+            className="pointer-events-none absolute -right-28 -top-28 h-80 w-80 rounded-full border border-white/[0.07]"
             aria-hidden
           />
           <div
-            className="pointer-events-none absolute -left-10 bottom-20 h-48 w-48 rounded-full bg-white/5 blur-2xl"
+            className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full border border-amber/20"
+            aria-hidden
+          />
+          <div
+            className="pointer-events-none absolute -left-16 bottom-16 h-60 w-60 rounded-full bg-green/20 blur-3xl"
             aria-hidden
           />
 
-          <Link href="/" className="relative inline-block" aria-label="DataGrid home">
+          <Link
+            href="/"
+            className="relative inline-flex items-center gap-3"
+            aria-label="DataGrid home"
+          >
             <BrandLogo
               priority
               tone="inverse"
-              className="w-16 drop-shadow-[0_8px_24px_rgba(0,0,0,0.18)]"
+              className="w-12 drop-shadow-[0_8px_24px_rgba(0,0,0,0.22)]"
             />
+            <div>
+              <span className="font-display block text-xl leading-none tracking-tight text-paper">
+                DataGrid
+              </span>
+              <span className="mt-1 block font-mono-num text-[9px] uppercase tracking-[0.18em] text-amber">
+                Nigeria VTU Grid
+              </span>
+            </div>
           </Link>
 
-          <div className="relative max-w-md">
-            <p className="font-mono-num text-[11px] tracking-[0.2em] text-amber">
+          <div className="relative my-auto max-w-md py-10">
+            <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-amber">
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-amber" />
               {brandKicker}
-            </p>
-            <h1 className="font-display mt-4 text-[3.5rem] leading-[0.92] xl:text-6xl">
+            </span>
+            <h1 className="font-display mt-5 text-[3.5rem] leading-[0.91] xl:text-[4.15rem]">
               {brandTitle}
             </h1>
-            <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-paper/70">
+            <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-paper/75">
               {brandBody}
             </p>
             {brandPoints && brandPoints.length > 0 ? (
@@ -132,7 +149,7 @@ export function AuthShell({
                 {brandPoints.map((point) => (
                   <li
                     key={point}
-                    className="flex items-start gap-2.5 text-[13px] leading-snug text-paper/80"
+                    className="flex items-start gap-2.5 text-[13px] leading-snug text-paper/85"
                   >
                     <span
                       className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber/20 text-amber"
@@ -155,23 +172,39 @@ export function AuthShell({
             ) : null}
           </div>
 
-          <p className="relative font-mono-num text-[10px] tracking-[0.14em] text-paper/40">
-            DATAGRID · NIGERIA
-          </p>
+          <div className="relative flex items-center justify-between border-t border-white/10 pt-4 font-mono-num text-[10px] tracking-[0.14em] text-paper/55">
+            <span>DATAGRID · NIGERIA</span>
+            <span className="flex items-center gap-1.5 text-paper/75">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#58d68d]" />
+              TLS ENCRYPTED
+            </span>
+          </div>
         </aside>
 
-        <div className="relative flex flex-col justify-center bg-[linear-gradient(180deg,#f8f6f0_0%,#f0ebe1_100%)] px-10 py-12 xl:px-16">
-          <div className="mx-auto w-full max-w-[400px]">
-            <h2 className="font-display text-[2.15rem] leading-none tracking-tight text-ink xl:text-4xl">
+        <div className="relative flex flex-col justify-between bg-[radial-gradient(circle_at_88%_12%,rgba(242,166,61,.1),transparent_34%),linear-gradient(180deg,#f9f7f2_0%,#f1ede3_100%)] px-10 py-8 lg:col-span-7 xl:px-16">
+          <div className="flex items-center justify-end">
+            <Link
+              href="/"
+              className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white/85 px-3.5 font-mono-num text-[11px] font-semibold text-ink/65 shadow-sm transition hover:border-green/35 hover:text-green"
+            >
+              ← Back to DataGrid
+            </Link>
+          </div>
+
+          <div className="mx-auto my-auto w-full max-w-[430px] py-6">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
+              {brandKicker}
+            </p>
+            <h2 className="font-display mt-1.5 text-[2.25rem] leading-none tracking-tight text-ink xl:text-[2.6rem]">
               {title}
             </h2>
-            <p className="mt-3 text-[15px] leading-relaxed text-ink/58">
+            <p className="mt-2.5 text-[15px] leading-relaxed text-ink/62">
               {description}
             </p>
             {rail ? <div className="mt-6">{rail}</div> : null}
             <div
               className={cn(
-                "mt-6 rounded-[22px] border border-line bg-white p-6 shadow-[0_24px_60px_-36px_rgba(14,33,26,0.4)]",
+                "mt-5 rounded-[24px] border border-line bg-white p-6 shadow-[0_26px_64px_-36px_rgba(14,33,26,0.36)] sm:p-7",
                 "ring-1 ring-black/[0.02]"
               )}
             >
@@ -179,6 +212,8 @@ export function AuthShell({
             </div>
             {footerNote ? <div className="mt-5">{footerNote}</div> : null}
           </div>
+
+          <div className="h-4" aria-hidden />
         </div>
       </div>
     </>

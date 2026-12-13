@@ -87,96 +87,99 @@ export function DashboardDesktop({
       </header>
 
       <div className="grid grid-cols-12 gap-5">
-        <section className="wallet-card col-span-5 min-h-[278px] overflow-hidden rounded-[22px] text-paper">
-          <div className="bg-grid bg-grid-live flex h-full flex-col p-6">
+        <section className="wallet-card col-span-5 min-h-[286px] overflow-hidden rounded-[24px] border border-white/10 text-paper">
+          <div className="flex h-full flex-col p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="font-mono-num text-[10px] font-semibold tracking-[0.16em] text-amber">
-                  MAIN WALLET
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                  Main wallet
                 </p>
                 <BalanceWithEye
                   amount={balance}
-                  className="mt-3 text-paper"
-                  eyeClassName="text-paper/75 hover:bg-white/10 hover:text-paper"
+                  className="mt-2.5 text-paper"
+                  eyeClassName="text-paper/80 hover:bg-white/12 hover:text-paper"
                 />
               </div>
-              <span className="rounded-full border border-white/10 bg-white/[0.07] px-3 py-1 font-mono-num text-[9px] tracking-wider text-paper/60">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.08] px-3 py-1 font-mono-num text-[10px] font-semibold tracking-wider text-paper/85">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#58d68d]" />
                 AVAILABLE
               </span>
             </div>
 
-            <div className="mt-auto grid grid-cols-3 border-y border-white/10 py-4">
+            <div className="mt-auto grid grid-cols-3 border-y border-white/12 py-4">
               <div>
-                <p className="font-mono-num text-[8px] uppercase tracking-wider text-paper/40">
+                <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/60">
                   Recent spend
                 </p>
-                <p className="font-mono-num mt-1.5 text-sm font-semibold tabular-nums">
+                <p className="font-mono-num mt-1.5 text-sm font-semibold tabular-nums text-paper">
                   {formatNaira(recentSpend, { compact: true })}
                 </p>
               </div>
-              <div className="border-x border-white/10 px-4">
-                <p className="font-mono-num text-[8px] uppercase tracking-wider text-paper/40">
+              <div className="border-x border-white/12 px-4">
+                <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/60">
                   Orders
                 </p>
-                <p className="font-mono-num mt-1.5 text-sm font-semibold tabular-nums">
+                <p className="font-mono-num mt-1.5 text-sm font-semibold tabular-nums text-paper">
                   {lastTx.length}
                 </p>
               </div>
               <div className="pl-4">
-                <p className="font-mono-num text-[8px] uppercase tracking-wider text-paper/40">
+                <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/60">
                   Networks
                 </p>
-                <p className="font-mono-num mt-1.5 text-sm font-semibold tabular-nums">
-                  {operational}/{networkRows.length}
+                <p className="font-mono-num mt-1.5 text-sm font-semibold tabular-nums text-paper">
+                  {operational}/{networkRows.length} live
                 </p>
               </div>
             </div>
             <div className="mt-4 flex items-center gap-3">
               <Link
                 href="/wallet?action=fund"
-                className="pressable flex h-10 flex-1 items-center justify-center rounded-xl bg-amber text-sm font-bold text-[#2c1b02]"
+                className="pressable flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber text-sm font-bold text-[#241602] shadow-[0_12px_24px_-14px_rgba(242,166,61,.95)]"
               >
+                <span aria-hidden>+</span>
                 Fund wallet
               </Link>
               <Link
                 href="/wallet?action=send"
-                className="pressable flex h-10 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.08] text-sm font-semibold text-paper transition hover:bg-white/[0.14]"
+                className="pressable flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/16 bg-white/[0.09] text-sm font-semibold text-paper transition hover:bg-white/[0.15]"
               >
                 Send money
+                <span aria-hidden>↗</span>
               </Link>
             </div>
           </div>
         </section>
 
-        <section className="col-span-7 rounded-[22px] border border-line bg-white p-5 shadow-[0_18px_44px_-36px_rgba(14,33,26,.6)]">
+        <section className="surface col-span-7 rounded-[24px] p-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/40">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
                 Start a transaction
               </p>
-              <p className="mt-1 text-sm text-ink/48">Choose a service to continue.</p>
+              <p className="mt-0.5 text-sm text-ink/60">Choose a service to continue.</p>
             </div>
-            <Link href="/services" className="text-xs font-semibold text-green">
+            <Link href="/services" className="text-xs font-semibold text-green hover:underline">
               All services →
             </Link>
           </div>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-3">
             {DASHBOARD_SERVICES.map((service, index) => (
               <Link
                 key={service.href}
                 href={service.href}
                 className={cn(
-                  "group relative flex min-h-[96px] items-center gap-3 rounded-2xl border p-3.5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg",
+                  "group relative flex min-h-[100px] items-center gap-3 rounded-2xl border p-4 transition duration-200 hover:-translate-y-0.5",
                   index === 0
-                    ? "col-span-2 justify-between border-green-deep bg-green-deep px-4 text-paper"
-                    : "border-line bg-[#faf9f5] text-ink hover:border-green/35 hover:bg-white"
+                    ? "wallet-card col-span-2 justify-between border-green-deep px-5 text-paper"
+                    : "border-line bg-[#faf9f5] text-ink hover:border-green/35 hover:bg-white hover:shadow-[0_16px_32px_-24px_rgba(14,33,26,.45)]"
                 )}
               >
                 <span className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
                       "flex shrink-0 items-center justify-center rounded-xl",
-                      index === 0 ? "h-11 w-11" : "h-9 w-9",
+                      index === 0 ? "h-11 w-11" : "h-10 w-10",
                       service.iconClass
                     )}
                   >
@@ -191,15 +194,15 @@ export function DashboardDesktop({
                         {index === 0 ? `${service.label} bundles` : service.label}
                       </span>
                       {index === 0 && (
-                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[8px] font-bold uppercase tracking-wide text-[#2c1b02]">
+                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#241602]">
                           Most used
                         </span>
                       )}
                     </span>
                     <span
                       className={cn(
-                        "mt-0.5 block truncate text-[11px]",
-                        index === 0 ? "text-paper/65" : "text-ink/52"
+                        "mt-0.5 block truncate text-xs",
+                        index === 0 ? "text-paper/75" : "text-ink/58"
                       )}
                     >
                       {index === 0
@@ -210,7 +213,7 @@ export function DashboardDesktop({
                 </span>
                 {index === 0 && (
                   <span
-                    className="font-mono-num shrink-0 text-sm text-amber transition group-hover:translate-x-0.5"
+                    className="font-mono-num shrink-0 text-base text-amber transition group-hover:translate-x-0.5"
                     aria-hidden
                   >
                     →
@@ -221,43 +224,48 @@ export function DashboardDesktop({
           </div>
         </section>
 
-        <section className="col-span-8 rounded-[22px] border border-line bg-white p-5 shadow-[0_18px_44px_-38px_rgba(14,33,26,.7)]">
+        <section className="surface col-span-8 rounded-[24px] p-6">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/40">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
                 Buy again
               </p>
-              <p className="mt-1 text-sm text-ink/48">Repeat a successful purchase in one click.</p>
+              <p className="mt-0.5 text-sm text-ink/60">Repeat a successful purchase in one click.</p>
             </div>
-            <Link href="/history" className="text-xs font-semibold text-green">
+            <Link href="/history" className="text-xs font-semibold text-green hover:underline">
               Full history →
             </Link>
           </div>
           {lastTx.length === 0 ? (
-            <div className="flex min-h-[128px] flex-col items-center justify-center rounded-2xl border border-dashed border-ink/15 bg-paper/55 text-center">
-              <p className="text-sm font-medium text-ink/60">No delivered orders yet.</p>
-              <Link href="/services?service=data" className="mt-2 text-xs font-bold text-green">
+            <div className="flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-dashed border-ink/18 bg-paper/65 text-center">
+              <p className="text-sm font-medium text-ink/68">No delivered orders yet.</p>
+              <Link
+                href="/services?service=data"
+                className="mt-2.5 inline-flex min-h-9 items-center rounded-xl bg-green/10 px-4 text-xs font-bold text-green hover:bg-green/15"
+              >
                 Buy your first data plan →
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
               {lastTx.map((transaction) => (
                 <Link
                   key={transaction.id}
                   href={repeatHref(transaction)}
-                  className="group rounded-2xl border border-line bg-[#faf9f5] p-3.5 transition duration-200 hover:-translate-y-0.5 hover:border-green/25 hover:shadow-lg"
+                  className="group rounded-2xl border border-line bg-[#faf9f5] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-green/35 hover:bg-white hover:shadow-[0_14px_30px_-24px_rgba(14,33,26,.45)]"
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <span className="font-mono-num text-[9px] font-semibold tracking-wider text-green">
+                    <span className="rounded-md bg-green/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider text-green">
                       {transaction.service}
                     </span>
-                    <span className="text-ink/25 transition group-hover:text-green" aria-hidden>↗</span>
+                    <span className="font-mono-num text-[10px] font-semibold text-ink/45 transition group-hover:text-green">
+                      Repeat ↗
+                    </span>
                   </div>
-                  <p className="font-mono-num mt-2 text-base font-semibold tabular-nums">
+                  <p className="font-mono-num mt-2.5 text-lg font-bold tabular-nums text-ink">
                     {formatNaira(transaction.amount, { compact: true })}
                   </p>
-                  <p className="mt-1 truncate text-xs text-ink/42">
+                  <p className="mt-0.5 truncate font-mono-num text-xs text-ink/55">
                     {transaction.phone || "Delivered order"}
                   </p>
                 </Link>
@@ -266,62 +274,110 @@ export function DashboardDesktop({
           )}
         </section>
 
-        <aside className="col-span-4 rounded-[22px] border border-line bg-white p-5 shadow-[0_18px_44px_-38px_rgba(14,33,26,.7)]">
-          <div className="mb-3 flex items-start justify-between gap-3">
+        <aside className="surface col-span-4 rounded-[24px] p-6">
+          <div className="mb-3.5 flex items-start justify-between gap-3">
             <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/40">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
                 Network health
               </p>
-              <p className="mt-1 text-sm font-semibold text-ink">
+              <p className="mt-0.5 text-sm font-bold text-ink">
                 {operational}/{networkRows.length} operational
               </p>
             </div>
-            <span className="flex items-center gap-1.5 rounded-full bg-green/8 px-2.5 py-1 font-mono-num text-[9px] font-bold text-green">
+            <span className="flex items-center gap-1.5 rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-bold text-green">
               <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
               LIVE
             </span>
           </div>
-          <ul>
-            {networkRows.map((network) => (
-              <li
-                key={network.code}
-                className="flex min-h-[44px] items-center justify-between border-t border-line first:border-t-0"
-              >
-                <span className="flex items-center gap-2.5 text-sm font-semibold">
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{
-                      backgroundColor:
-                        network.status === "OPERATIONAL"
-                          ? NETWORK_COLORS[network.code]
-                          : "#e5484d",
-                    }}
-                  />
-                  {network.name}
-                </span>
-                <span className="font-mono-num text-[11px] tabular-nums text-ink/45">
-                  {Number(network.uptimePct).toFixed(1)}%
-                </span>
-              </li>
-            ))}
+          <ul className="space-y-2.5">
+            {networkRows.map((network) => {
+              const ok = network.status === "OPERATIONAL";
+              const pct = Math.min(100, Math.max(0, Number(network.uptimePct) || 99));
+              return (
+                <li
+                  key={network.code}
+                  className="rounded-xl border border-line/85 bg-paper/65 px-3.5 py-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{
+                          backgroundColor: ok ? NETWORK_COLORS[network.code] : "#e5484d",
+                        }}
+                      />
+                      {network.name}
+                    </span>
+                    <span className="font-mono-num text-xs font-semibold tabular-nums text-ink/70">
+                      {pct.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink/[0.08]">
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${pct}%`,
+                        backgroundColor: ok ? "#168653" : "#e5484d",
+                      }}
+                    />
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </aside>
       </div>
 
       <nav className="mt-5 grid grid-cols-4 gap-3" aria-label="Account shortcuts">
         {[
-          { href: "/wallet", label: "Wallet & ledger", icon: "wallet" as const },
-          { href: "/schedules", label: "Schedules", icon: "calendar" as const },
-          { href: "/referrals", label: "Referrals", icon: "referrals" as const },
-          { href: "/agent", label: "Agent & API", icon: "data" as const },
+          {
+            href: "/wallet",
+            label: "Wallet & ledger",
+            sub: "Fund & transfer",
+            icon: "wallet" as const,
+            badge: "bg-green/10 text-green",
+          },
+          {
+            href: "/schedules",
+            label: "Schedules",
+            sub: "Auto top-ups",
+            icon: "calendar" as const,
+            badge: "bg-[#fcebd1] text-[#9a6316]",
+          },
+          {
+            href: "/referrals",
+            label: "Referrals",
+            sub: "Invite & earn",
+            icon: "referrals" as const,
+            badge: "bg-[#efe9fa] text-[#6e4fb0]",
+          },
+          {
+            href: "/agent",
+            label: "Agent & API",
+            sub: "Wholesale keys",
+            icon: "data" as const,
+            badge: "bg-[#e4eef7] text-[#2f6fae]",
+          },
         ].map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className="flex min-h-[66px] items-center gap-3 rounded-2xl border border-line bg-white px-4 text-sm font-semibold text-ink/70 shadow-[0_14px_36px_-34px_rgba(14,33,26,.8)] transition hover:-translate-y-0.5 hover:text-ink hover:shadow-lg"
+            className="surface surface-interactive group flex min-h-[72px] items-center gap-3 px-4 py-3"
           >
-            <DashboardIcon name={item.icon} className="h-[18px] w-[18px] text-green" />
-            {item.label}
+            <span
+              className={cn(
+                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                item.badge
+              )}
+            >
+              <DashboardIcon name={item.icon} className="h-[18px] w-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-bold text-ink group-hover:text-green">
+                {item.label}
+              </span>
+              <span className="block truncate text-xs text-ink/55">{item.sub}</span>
+            </span>
           </Link>
         ))}
       </nav>

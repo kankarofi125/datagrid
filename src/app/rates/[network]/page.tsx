@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { TopUtilityStrip } from "@/components/layout/TopUtilityStrip";
 import { NetworkRateClient } from "@/components/marketing/NetworkRateClient";
 import { createPublicMetadata } from "@/lib/site";
 
@@ -48,7 +47,6 @@ export default async function NetworkRatePage({
 
   return (
     <div className="min-h-screen bg-paper">
-      <TopUtilityStrip />
       <NetworkRateClient network={n} />
     </div>
   );

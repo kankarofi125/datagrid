@@ -68,8 +68,8 @@ function AdminLoginForm() {
     <div className="min-h-screen bg-canvas text-ink">
       <AdminAccessHeader />
 
-      <main className="mx-auto grid min-h-[calc(100vh-65px)] max-w-[1600px] lg:grid-cols-[minmax(420px,0.92fr)_minmax(520px,1.08fr)]">
-        <section className="bg-grid bg-grid-live relative hidden overflow-hidden text-paper lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+      <main className="grid min-h-[calc(100dvh-65px)] w-full lg:grid-cols-12">
+        <section className="wallet-card relative hidden overflow-hidden text-paper lg:col-span-5 lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
           <div
             className="pointer-events-none absolute -right-28 -top-28 h-80 w-80 rounded-full border border-white/[0.06]"
             aria-hidden
@@ -119,21 +119,21 @@ function AdminLoginForm() {
 
           <div className="relative flex items-end justify-between gap-6 border-t border-white/10 pt-5">
             <div>
-              <p className="font-mono-num text-[8px] uppercase tracking-[0.18em] text-paper/35">
+              <p className="font-mono-num text-[10px] uppercase tracking-[0.16em] text-paper/55">
                 Security posture
               </p>
-              <p className="mt-1.5 flex items-center gap-2 text-xs font-semibold text-paper/75">
+              <p className="mt-1.5 flex items-center gap-2 text-xs font-semibold text-paper/85">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#58d68d]" />
                 Role protected · Session encrypted
               </p>
             </div>
-            <p className="font-mono-num text-[8px] uppercase tracking-[0.16em] text-paper/28">
+            <p className="font-mono-num text-[10px] uppercase tracking-[0.14em] text-paper/45">
               Staff console
             </p>
           </div>
         </section>
 
-        <section className="flex items-center justify-center px-4 py-8 sm:px-8 lg:bg-paper lg:px-12 lg:py-12 xl:px-20">
+        <section className="flex items-center justify-center px-4 py-8 sm:px-8 lg:col-span-7 lg:bg-[radial-gradient(circle_at_88%_12%,rgba(242,166,61,.08),transparent_34%),linear-gradient(180deg,#f9f7f2_0%,#f1ede3_100%)] lg:px-12 lg:py-12 xl:px-20">
           <div className="w-full max-w-[440px]">
             <div className="mb-7">
               <div className="mb-5 flex items-center justify-between lg:hidden">
@@ -328,24 +328,27 @@ export default function AdminLoginPage() {
 function AdminAccessHeader() {
   return (
     <header className="relative z-10 border-b border-line bg-paper/94 backdrop-blur-xl">
-      <div className="mx-auto flex min-h-16 max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <div className="flex min-h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
         <Link href="/" className="flex items-center gap-3" aria-label="DataGrid home">
+          <BrandLogo priority className="w-9" />
           <span>
-            <BrandLogo priority className="w-10" />
-            <span className="block font-mono-num text-[7px] uppercase tracking-[0.18em] text-ink/35">
+            <span className="font-display block text-lg leading-none tracking-tight text-ink">
+              DataGrid
+            </span>
+            <span className="mt-0.5 block font-mono-num text-[9px] uppercase tracking-[0.16em] text-ink/50">
               Staff access
             </span>
           </span>
         </Link>
 
         <div className="flex items-center gap-3">
-          <span className="hidden items-center gap-2 font-mono-num text-[8px] font-semibold uppercase tracking-[0.16em] text-ink/30 sm:flex">
+          <span className="hidden items-center gap-2 font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-green" />
             Secure gateway
           </span>
           <Link
             href="/login"
-            className="flex h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/58 shadow-sm transition hover:border-green/25 hover:text-green"
+            className="flex min-h-10 items-center rounded-xl border border-line bg-white px-3.5 text-xs font-semibold text-ink/70 shadow-sm transition hover:border-green/35 hover:text-green"
           >
             Customer sign in
           </Link>
@@ -388,7 +391,7 @@ function CredentialField({
     <div>
       <label
         htmlFor={id}
-        className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.14em] text-ink/52"
+        className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/65"
       >
         {label}
       </label>
@@ -439,12 +442,12 @@ function SecurityFeature({
   description: string;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.055] p-3.5">
-      <p className="font-mono-num text-[8px] font-semibold tracking-[0.14em] text-amber">
+    <div className="rounded-2xl border border-white/12 bg-white/[0.06] p-4">
+      <p className="font-mono-num text-[10px] font-semibold tracking-[0.14em] text-amber">
         {index}
       </p>
-      <p className="mt-3 text-xs font-semibold text-paper/90">{title}</p>
-      <p className="mt-1 text-[10px] leading-relaxed text-paper/38">{description}</p>
+      <p className="mt-2.5 text-xs font-bold text-paper">{title}</p>
+      <p className="mt-1 text-[11px] leading-relaxed text-paper/62">{description}</p>
     </div>
   );
 }

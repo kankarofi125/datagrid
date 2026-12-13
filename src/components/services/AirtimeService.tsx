@@ -327,22 +327,34 @@ export default function AirtimeService({
             <Reveal delay={120}>
               <Card className="p-6">{form}</Card>
             </Reveal>
-            <Reveal delay={200}>
-              <div className="surface-deep p-6">
-                <p className="font-mono-num text-[10px] tracking-widest text-amber">PREVIEW</p>
-                <p className="font-mono-num mt-4 text-4xl font-semibold tabular-nums">
+            <Reveal delay={140}>
+              <aside className="wallet-card rounded-[24px] border border-white/10 p-6 text-paper">
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                  Live order preview
+                </p>
+                <p className="font-mono-num mt-4 text-4xl font-bold tabular-nums text-amber">
                   {formatNaira(n || 0)}
                 </p>
-                <p className="mt-2 text-paper/60">
+                <p className="mt-2 text-sm text-paper/80">
                   {local ? formatPhoneDisplay(local) : "Enter phone number"}
                   {network ? ` · ${NETWORK_LABELS[network]}` : ""}
                 </p>
-                <p className="font-mono-num mt-8 text-[11px] leading-relaxed text-paper/40">
+                {balance != null && (
+                  <div className="mt-5 flex items-center justify-between border-y border-white/12 py-3 text-xs">
+                    <span className="text-paper/62">Balance after</span>
+                    <span className="font-mono-num font-semibold tabular-nums text-[#86edb0]">
+                      {balance < n
+                        ? "Insufficient funds"
+                        : formatNaira(Math.max(0, balance - n))}
+                    </span>
+                  </div>
+                )}
+                <p className="font-mono-num mt-5 text-[11px] leading-relaxed text-paper/65">
                   Instant delivery via provider failover.
                   <br />
-                  Enter your PIN on the next step — payment starts automatically.
+                  Enter your 4-digit PIN on the next step — payment starts automatically.
                 </p>
-              </div>
+              </aside>
             </Reveal>
           </div>
         </div>

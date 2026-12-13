@@ -21,6 +21,13 @@ type PlanRow = {
 const NETWORKS = ["ALL", "MTN", "GLO", "AIRTEL", "NINEMOBILE"] as const;
 const CATEGORIES = ["ALL", "SME", "CG", "SME2", "GIFTING"] as const;
 
+const NETWORK_DOTS: Record<string, string> = {
+  MTN: "#ffcc00",
+  GLO: "#3dae2b",
+  AIRTEL: "#e4002b",
+  NINEMOBILE: "#00a94f",
+};
+
 const TYPE_STYLES: Record<string, string> = {
   SME: "bg-green/10 text-green",
   CG: "bg-amber/15 text-amber",
@@ -65,9 +72,15 @@ export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
 
   return (
     <div className="surface overflow-hidden">
-      <div className="flex items-center justify-between border-b border-white/10 bg-green-deep px-5 py-4">
-        <h3 className="font-display text-xl text-paper">RATE BOARD</h3>
-        <span className="font-mono-num text-[10px] tracking-widest text-amber">
+      <div className="wallet-card flex items-center justify-between border-b border-white/10 px-5 py-4">
+        <div>
+          <h3 className="font-display text-xl text-paper">RATE BOARD</h3>
+          <p className="mt-0.5 font-mono-num text-[10px] text-paper/65">
+            Compare retail bundles across Nigerian carriers
+          </p>
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber/30 bg-amber/15 px-2.5 py-1 font-mono-num text-[10px] font-semibold tracking-wider text-amber">
+          <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-amber" />
           LIVE PRICING
         </span>
       </div>
@@ -81,12 +94,19 @@ export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
               aria-pressed={network === n}
               onClick={() => setNetwork(n)}
               className={cn(
-                "pressable font-mono-num min-h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold tracking-wide transition",
+                "pressable inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 font-mono-num text-xs font-semibold tracking-wide transition",
                 network === n
                   ? "border-green bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.8)]"
-                  : "border-line bg-paper/70 text-ink/68 hover:border-green/40"
+                  : "border-line bg-paper/70 text-ink/72 hover:border-green/40"
               )}
             >
+              {NETWORK_DOTS[n] && (
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: NETWORK_DOTS[n] }}
+                  aria-hidden
+                />
+              )}
               {n === "NINEMOBILE" ? "9MOBILE" : n}
             </button>
           ))}

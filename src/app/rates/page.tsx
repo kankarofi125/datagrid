@@ -1,5 +1,4 @@
 import { RateBoard } from "@/components/landing/RateBoard";
-import { TopUtilityStrip } from "@/components/layout/TopUtilityStrip";
 import { RatesClient } from "@/components/marketing/RatesClient";
 import { createPublicMetadata } from "@/lib/site";
 
@@ -21,7 +20,6 @@ export const metadata = createPublicMetadata({
 export default function RatesPage() {
   return (
     <div className="min-h-screen bg-paper">
-      <TopUtilityStrip />
       <RatesClient>
         <RateBoard />
       </RatesClient>

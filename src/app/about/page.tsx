@@ -1,4 +1,3 @@
-import { TopUtilityStrip } from "@/components/layout/TopUtilityStrip";
 import { AboutClient } from "@/components/marketing/AboutClient";
 import { createPublicMetadata } from "@/lib/site";
 
@@ -13,7 +12,6 @@ export const metadata = createPublicMetadata({
 export default function AboutPage() {
   return (
     <div className="min-h-screen bg-paper">
-      <TopUtilityStrip />
       <AboutClient />
     </div>
   );

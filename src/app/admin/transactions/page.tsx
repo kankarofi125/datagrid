@@ -134,8 +134,8 @@ export default function AdminTransactionsPage() {
             variant={status === s ? "primary" : "ghost"}
             size="sm"
             className={cn(
-              "h-7 rounded-full px-2.5 font-mono-num text-[10px]",
-              status === s && "bg-green/10 text-green shadow-none hover:bg-green/15"
+              "h-8 rounded-full px-3 font-mono-num text-[11px]",
+              status === s && "bg-green/12 text-green shadow-none hover:bg-green/18"
             )}
           >
             {s} {c}
@@ -146,7 +146,7 @@ export default function AdminTransactionsPage() {
       {filters}
 
       <MobileOnly>
-        <ul className="overflow-hidden rounded-xl border border-line bg-paper">
+        <ul className="surface overflow-hidden">
           {rows.map((t, i) => (
             <li
               key={t.id}
@@ -154,28 +154,28 @@ export default function AdminTransactionsPage() {
             >
               <Link
                 href={`/history/${t.orderRef}`}
-                className="flex items-center justify-between gap-2 px-3 py-2.5 transition hover:bg-white"
+                className="flex min-h-[60px] items-center justify-between gap-2 px-3.5 py-3 transition hover:bg-paper/65"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <p className="truncate text-[12px] font-semibold">
+                    <p className="truncate text-[13px] font-semibold text-ink">
                       {formatServiceLabel(t.service)}
                     </p>
                     <StatusBadge status={t.status} size="xs" />
                   </div>
-                  <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/45">
+                  <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/55">
                     {t.orderRef}
                     {t.phone ? ` · ${t.phone}` : ""}
                   </p>
                 </div>
-                <p className="font-mono-num shrink-0 text-[12px] font-semibold text-green tabular-nums">
+                <p className="font-mono-num shrink-0 text-[13px] font-semibold text-green tabular-nums">
                   {formatNaira(t.amount, { compact: true })}
                 </p>
               </Link>
             </li>
           ))}
           {rows.length === 0 && (
-            <li className="px-3 py-8 text-center text-xs text-ink/50">No matches</li>
+            <li className="px-4 py-8 text-center text-xs text-ink/55">No matches</li>
           )}
         </ul>
       </MobileOnly>

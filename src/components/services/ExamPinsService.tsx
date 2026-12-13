@@ -232,11 +232,33 @@ export default function ExamPinsService() {
           <PageHeader
             kicker="EDU · RESULT CHECKERS"
             title="EXAM PINS."
-            description="WAEC, NECO, NABTEB — delivered instantly with copyable pin."
+            description="WAEC, NECO, NABTEB — delivered instantly with a copyable pin."
           />
-          <Reveal delay={140}>
-            <Card className="max-w-xl p-6">{form}</Card>
-          </Reveal>
+          <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-5">
+            <Reveal delay={100} className="lg:col-span-3">
+              <Card className="p-6">{form}</Card>
+            </Reveal>
+            <Reveal delay={160} className="lg:col-span-2">
+              <aside className="wallet-card rounded-[24px] border border-white/10 p-6 text-paper">
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                  Instant pin preview
+                </p>
+                <p className="mt-3 text-xl font-bold text-paper">
+                  {biller?.code || "Select exam body"}
+                </p>
+                <p className="mt-1 text-sm text-paper/72">
+                  {biller?.packages[0]?.name || "Result checker PIN"}
+                </p>
+                <p className="font-mono-num mt-4 text-3xl font-bold tabular-nums text-amber">
+                  {formatNaira(amount)}
+                </p>
+                <p className="mt-5 border-t border-white/12 pt-4 font-mono-num text-[11px] leading-relaxed text-paper/68">
+                  Your PIN prints large on your receipt and remains permanently
+                  available in History.
+                </p>
+              </aside>
+            </Reveal>
+          </div>
         </div>
       </DesktopOnly>
       {sheet}

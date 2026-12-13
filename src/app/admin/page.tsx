@@ -97,16 +97,18 @@ export default function AdminCommandPage() {
 
       <MobileOnly>
         <div className="space-y-3">
-          <div className="overflow-hidden rounded-2xl bg-green-deep text-paper">
-            <div className="bg-grid grid grid-cols-2 gap-px p-0.5">
+          <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 text-paper">
+            <div className="grid grid-cols-2 gap-px bg-white/10">
               {[
                 ["GMV 30D", data.gmv],
                 ["ORDERS", data.orders],
                 ["SUCCESS", `${data.successRate.toFixed(1)}%`],
                 ["USERS", data.users],
               ].map(([k, v]) => (
-                <div key={k} className="min-w-0 bg-green-deep/90 px-3 py-3">
-                  <p className="font-mono-num text-[8px] tracking-wide text-amber/90">{k}</p>
+                <div key={k} className="min-w-0 bg-green-deep/85 px-3.5 py-3.5">
+                  <p className="font-mono-num text-[10px] font-semibold tracking-wider text-amber">
+                    {k}
+                  </p>
                   {k === "GMV 30D" ? (
                     <BalanceAmount
                       amount={v}
@@ -115,7 +117,7 @@ export default function AdminCommandPage() {
                       className="mt-1 text-paper"
                     />
                   ) : (
-                    <p className="mt-1 truncate font-mono-num text-lg font-semibold tabular-nums">
+                    <p className="mt-1 truncate font-mono-num text-lg font-bold tabular-nums">
                       {v}
                     </p>
                   )}
@@ -124,36 +126,38 @@ export default function AdminCommandPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             {QUICK.map((q) => (
               <Link
                 key={q.href}
                 href={q.href}
                 className={cn(
-                  "rounded-xl border px-3 py-3",
-                  q.tone === "deep" && "border-white/10 bg-green-deep text-paper",
-                  q.tone === "amber" && "border-amber/30 bg-amber text-ink",
-                  q.tone === "paper" && "border-line bg-paper text-ink"
+                  "pressable rounded-2xl border px-3.5 py-3.5 shadow-sm",
+                  q.tone === "deep" && "wallet-card border-white/10 text-paper",
+                  q.tone === "amber" && "border-amber/30 bg-amber text-[#241602]",
+                  q.tone === "paper" && "border-line bg-white text-ink"
                 )}
               >
                 <p
                   className={cn(
-                    "font-mono-num text-[8px] tracking-wide",
-                    q.tone === "deep" ? "text-amber" : "text-ink/40",
-                    q.tone === "amber" && "text-ink/55"
+                    "font-mono-num text-[10px] font-semibold tracking-wider",
+                    q.tone === "deep" ? "text-amber" : "text-ink/50",
+                    q.tone === "amber" && "text-[#241602]/65"
                   )}
                 >
                   {q.mono}
                 </p>
-                <p className="mt-1 text-[12px] font-semibold">{q.label}</p>
+                <p className="mt-1 text-sm font-bold">{q.label}</p>
               </Link>
             ))}
           </div>
 
-          <div className="overflow-hidden rounded-xl border border-line bg-paper">
-            <div className="flex items-center justify-between border-b border-line bg-green-deep/5 px-2.5 py-1.5">
-              <p className="font-mono-num text-[9px] text-ink/45">RECENT</p>
-              <Link href="/admin/transactions" className="font-mono-num text-[9px] text-green">
+          <div className="surface overflow-hidden">
+            <div className="flex items-center justify-between border-b border-line bg-paper/75 px-3.5 py-2.5">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+                Recent orders
+              </p>
+              <Link href="/admin/transactions" className="font-mono-num text-[10px] font-semibold text-green">
                 ALL →
               </Link>
             </div>
@@ -165,20 +169,20 @@ export default function AdminCommandPage() {
                 >
                   <Link
                     href={`/history/${t.orderRef}`}
-                    className="flex items-center justify-between gap-2 px-3 py-2.5 transition hover:bg-white"
+                    className="flex min-h-[58px] items-center justify-between gap-2 px-3.5 py-2.5 transition hover:bg-paper/60"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="truncate text-[12px] font-semibold">
+                        <p className="truncate text-[13px] font-semibold text-ink">
                           {formatServiceLabel(t.service)}
                         </p>
                         <StatusBadge status={t.status} size="xs" />
                       </div>
-                      <p className="font-mono-num mt-0.5 truncate text-[9px] text-ink/45">
+                      <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/52">
                         {t.orderRef}
                       </p>
                     </div>
-                    <p className="font-mono-num shrink-0 text-[12px] font-semibold text-green tabular-nums">
+                    <p className="font-mono-num shrink-0 text-[13px] font-semibold text-green tabular-nums">
                       {formatNaira(t.amount, { compact: true })}
                     </p>
                   </Link>
@@ -191,24 +195,22 @@ export default function AdminCommandPage() {
 
       <DesktopOnly>
         <div className="space-y-6">
-          <div className="grid gap-3 lg:grid-cols-12">
-            <div className="overflow-hidden rounded-2xl bg-green-deep text-paper lg:col-span-5">
-              <div className="bg-grid p-6">
-                <p className="font-mono-num text-[10px] tracking-widest text-amber">
-                  30-DAY GMV
-                </p>
-                <BalanceAmount amount={data.gmv} className="mt-3 text-paper" />
-                <p className="mt-2 text-sm text-paper/55">
-                  Revenue est. {formatNaira(data.revenue, { compact: true })} ·{" "}
-                  {data.successRate.toFixed(1)}% success
-                </p>
-                <Link
-                  href="/admin/analytics"
-                  className="mt-5 inline-flex font-mono-num text-[11px] tracking-wide text-amber hover:underline"
-                >
-                  OPEN ANALYTICS →
-                </Link>
-              </div>
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-6 text-paper lg:col-span-5">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                30-day GMV
+              </p>
+              <BalanceAmount amount={data.gmv} className="mt-3 text-paper" />
+              <p className="mt-2.5 text-sm text-paper/72">
+                Revenue est. {formatNaira(data.revenue, { compact: true })} ·{" "}
+                {data.successRate.toFixed(1)}% success
+              </p>
+              <Link
+                href="/admin/analytics"
+                className="mt-5 inline-flex font-mono-num text-[11px] font-semibold tracking-wide text-amber hover:underline"
+              >
+                OPEN ANALYTICS →
+              </Link>
             </div>
             <div className="grid grid-cols-2 gap-3 lg:col-span-7 sm:grid-cols-3">
               {[
@@ -222,17 +224,17 @@ export default function AdminCommandPage() {
                 <div
                   key={k}
                   className={cn(
-                    "min-w-0 overflow-hidden rounded-2xl border p-4",
-                    tone === "paper" && "border-line bg-paper",
-                    tone === "amber" && "border-amber/30 bg-amber/20",
-                    tone === "danger" && "border-danger/20 bg-danger/5",
-                    tone === "deep" && "border-white/10 bg-green-deep text-paper"
+                    "min-w-0 overflow-hidden rounded-2xl border p-4 shadow-[0_12px_30px_-24px_rgba(14,33,26,.35)]",
+                    tone === "paper" && "border-line bg-white",
+                    tone === "amber" && "border-amber/35 bg-amber/18",
+                    tone === "danger" && "border-danger/25 bg-danger/[0.06]",
+                    tone === "deep" && "wallet-card border-white/10 text-paper"
                   )}
                 >
                   <p
                     className={cn(
-                      "font-mono-num text-[10px] tracking-widest",
-                      tone === "deep" ? "text-amber" : "text-ink/45"
+                      "font-mono-num text-[10px] font-semibold tracking-widest",
+                      tone === "deep" ? "text-amber" : "text-ink/55"
                     )}
                   >
                     {k}
@@ -247,7 +249,7 @@ export default function AdminCommandPage() {
                   ) : (
                     <p
                       className={cn(
-                        "mt-1 truncate font-mono-num text-xl font-semibold tabular-nums",
+                        "mt-1.5 truncate font-mono-num text-xl font-bold tabular-nums",
                         tone === "danger" && "text-danger"
                       )}
                     >
@@ -260,7 +262,7 @@ export default function AdminCommandPage() {
           </div>
 
           <div>
-            <h2 className="font-mono-num mb-2 text-[11px] tracking-widest text-ink/45">
+            <h2 className="font-mono-num mb-3 text-[11px] font-semibold tracking-widest text-ink/55">
               MODULES
             </h2>
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -269,25 +271,30 @@ export default function AdminCommandPage() {
                   key={q.href}
                   href={q.href}
                   className={cn(
-                    "group rounded-2xl border p-5 transition hover:-translate-y-0.5",
-                    q.tone === "deep" && "border-white/10 bg-green-deep text-paper",
-                    q.tone === "amber" && "border-amber/40 bg-amber text-ink",
-                    q.tone === "paper" && "border-line bg-paper hover:border-green/30"
+                    "group rounded-2xl border p-5 shadow-[0_14px_32px_-26px_rgba(14,33,26,.38)] transition duration-200 hover:-translate-y-0.5",
+                    q.tone === "deep" && "wallet-card border-white/10 text-paper",
+                    q.tone === "amber" && "border-amber/40 bg-amber text-[#241602]",
+                    q.tone === "paper" && "border-line bg-white hover:border-green/35"
                   )}
                 >
                   <p
                     className={cn(
-                      "font-mono-num text-[10px] tracking-widest",
-                      q.tone === "deep" ? "text-amber" : "text-ink/40"
+                      "font-mono-num text-[10px] font-semibold tracking-widest",
+                      q.tone === "deep" ? "text-amber" : "text-ink/50",
+                      q.tone === "amber" && "text-[#241602]/65"
                     )}
                   >
                     {q.mono}
                   </p>
-                  <p className="mt-2 text-lg font-semibold">{q.label}</p>
+                  <p className="mt-2 text-lg font-bold">{q.label}</p>
                   <p
                     className={cn(
-                      "mt-3 font-mono-num text-[10px] tracking-wide opacity-60 transition group-hover:opacity-100",
-                      q.tone === "deep" ? "text-paper" : "text-green"
+                      "mt-3 font-mono-num text-[10px] font-semibold tracking-wide transition group-hover:translate-x-0.5",
+                      q.tone === "deep"
+                        ? "text-amber"
+                        : q.tone === "amber"
+                          ? "text-[#241602]"
+                          : "text-green"
                     )}
                   >
                     OPEN →
@@ -298,30 +305,32 @@ export default function AdminCommandPage() {
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-2xl border border-line bg-paper p-4">
-              <h2 className="font-mono-num mb-3 text-[11px] tracking-widest text-ink/45">
+            <section className="surface p-5">
+              <h2 className="font-mono-num mb-3 text-[11px] font-semibold tracking-widest text-ink/55">
                 BY SERVICE
               </h2>
               <ul className="divide-y divide-line">
                 {Object.entries(data.byService).map(([k, v]) => (
                   <li key={k} className="flex min-w-0 justify-between gap-3 py-2.5 text-sm">
-                    <span className="min-w-0 truncate font-medium">{k}</span>
-                    <span className="shrink-0 font-mono-num text-xs text-ink/60">
+                    <span className="min-w-0 truncate font-semibold text-ink">
+                      {formatServiceLabel(k)}
+                    </span>
+                    <span className="shrink-0 font-mono-num text-xs font-medium text-ink/65">
                       {v.count} · {formatNaira(v.gmv, { compact: true })}
                     </span>
                   </li>
                 ))}
                 {Object.keys(data.byService).length === 0 && (
-                  <li className="py-4 text-sm text-ink/50">No delivered orders yet</li>
+                  <li className="py-4 text-sm text-ink/55">No delivered orders yet</li>
                 )}
               </ul>
             </section>
-            <section className="rounded-2xl border border-line bg-paper p-4">
+            <section className="surface p-5">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+                <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55">
                   RECENT ORDERS
                 </h2>
-                <Link href="/admin/transactions" className="font-mono-num text-[10px] text-green">
+                <Link href="/admin/transactions" className="font-mono-num text-[10px] font-semibold text-green hover:underline">
                   ALL →
                 </Link>
               </div>
@@ -329,8 +338,8 @@ export default function AdminCommandPage() {
                 <table className="w-full text-left text-sm">
                   <tbody>
                     {data.recent.slice(0, 8).map((t) => (
-                      <tr key={t.orderRef} className="border-b border-line last:border-0 hover:bg-white/70">
-                        <td className="py-2.5 font-medium">
+                      <tr key={t.orderRef} className="border-b border-line last:border-0 hover:bg-paper/65">
+                        <td className="py-2.5 font-semibold text-ink">
                           <Link
                             href={`/history/${t.orderRef}`}
                             className="hover:text-green hover:underline"

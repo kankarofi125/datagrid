@@ -78,7 +78,7 @@ export function ShellSidebar({
               className={collapsed ? "w-9" : "w-11"}
             />
             {!collapsed && (
-              <span className="mt-1 block whitespace-nowrap text-center font-mono-num text-[7px] tracking-[0.18em] text-paper/35">
+              <span className="mt-1.5 block whitespace-nowrap text-center font-mono-num text-[9px] font-semibold tracking-[0.16em] text-paper/55">
                 {subtitle}
               </span>
             )}
@@ -96,7 +96,7 @@ export function ShellSidebar({
       </div>
 
       {!collapsed && identity && (
-        <p className="mx-5 mb-2 truncate border-t border-white/8 pt-3 text-[11px] text-paper/45">
+        <p className="mx-5 mb-2 truncate border-t border-white/10 pt-3 font-mono-num text-[11px] text-paper/65">
           {identity}
         </p>
       )}
@@ -112,13 +112,13 @@ export function ShellSidebar({
           >
             <p
               className={cn(
-                "mb-1.5 px-3 font-mono-num text-[8px] font-semibold uppercase tracking-[0.18em] text-paper/28",
+                "mb-1.5 px-3 font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-paper/48",
                 collapsed && "sr-only"
               )}
             >
               {group.label}
             </p>
-            <ul className="space-y-0.5">
+            <ul className="space-y-1">
               {group.items.map((item) => {
                 const active = isShellNavActive(path, item);
                 return (
@@ -129,21 +129,21 @@ export function ShellSidebar({
                       aria-label={collapsed ? item.label : undefined}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "relative flex min-h-9 items-center gap-3 rounded-xl px-3 text-[13px] transition",
+                        "relative flex min-h-10 items-center gap-3 rounded-xl px-3 text-[13px] transition",
                         collapsed && "justify-center px-2",
                         active
-                          ? "bg-white/[0.09] font-semibold text-paper"
-                          : "text-paper/58 hover:bg-white/[0.045] hover:text-paper"
+                          ? "bg-white/[0.11] font-semibold text-paper shadow-[0_1px_0_rgba(255,255,255,0.08)_inset]"
+                          : "text-paper/68 hover:bg-white/[0.06] hover:text-paper"
                       )}
                     >
                       {active && (
-                        <span className="absolute left-0 h-4 w-0.5 rounded-r-full bg-amber" />
+                        <span className="absolute left-0 h-5 w-1 rounded-r-full bg-amber" />
                       )}
                       <span
                         className={cn(
-                          "w-5 font-mono-num text-[8px]",
-                          collapsed && "w-auto text-[9px]",
-                          active ? "text-amber" : "text-paper/22"
+                          "w-5 font-mono-num text-[10px] font-semibold",
+                          collapsed && "w-auto text-[10px]",
+                          active ? "text-amber" : "text-paper/38"
                         )}
                       >
                         {item.mono}
@@ -192,9 +192,9 @@ export function ShellSidebar({
               target={link.external ? "_blank" : undefined}
               rel={link.external ? "noreferrer" : undefined}
               className={cn(
-                "flex min-h-9 items-center rounded-xl bg-white/[0.05] px-2.5 font-mono-num text-[8px] tracking-wide transition hover:bg-white/[0.09] hover:text-paper",
+                "flex min-h-9 items-center rounded-xl bg-white/[0.06] px-2.5 font-mono-num text-[10px] font-semibold tracking-wide transition hover:bg-white/[0.11] hover:text-paper",
                 collapsed ? "justify-center" : "justify-between",
-                link.accent ? "text-amber/80" : "text-paper/45"
+                link.accent ? "text-amber" : "text-paper/65"
               )}
             >
               <span>{collapsed ? link.compactLabel : link.label}</span>

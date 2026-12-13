@@ -203,7 +203,7 @@ export default function RootLayout({
     <html
       lang="en-NG"
       data-scroll-behavior="smooth"
-      className={`${anton.variable} ${instrument.variable} ${plex.variable} h-full antialiased`}
+      className={`${anton.variable} ${instrument.variable} ${plex.variable} antialiased`}
     >
       <head>
         <noscript>
@@ -216,7 +216,7 @@ export default function RootLayout({
           `}</style>
         </noscript>
       </head>
-      <body className="min-h-full flex flex-col bg-paper text-ink">
+      <body className="flex min-h-dvh flex-col bg-paper text-ink">
         <BlockingLoaderProvider>
           <HapticFeedback />
           <a href="#main" className="skip-link">

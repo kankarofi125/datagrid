@@ -32,23 +32,23 @@ export function DesktopTopBar({
       title={navItem?.label || "DataGrid"}
       trailing={
         <>
-          <div className="hidden items-center gap-2 font-mono-num text-[9px] tracking-wide text-ink/42 xl:flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-green" />
+          <div className="hidden items-center gap-2 rounded-xl border border-line bg-white/80 px-2.5 py-1.5 font-mono-num text-[11px] font-medium tracking-wide text-ink/60 xl:flex">
+            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
             <span className="tabular-nums text-green" title="Nigeria time">
               {clock.time || "—"}
             </span>
           </div>
-          <span className="hidden font-mono-num text-[9px] text-ink/35 2xl:inline">
+          <span className="hidden font-mono-num text-[11px] text-ink/50 2xl:inline">
             {phone}
           </span>
           <NotificationBell />
           <div className="flex h-9 items-center gap-1 rounded-xl border border-line bg-white pl-3 pr-1 text-ink shadow-sm">
             <BalanceAmount amount={balance} hidden={hidden} variant="compact" />
-            <BalanceEyeButton className="h-8 w-8 border-0 bg-transparent text-ink/55 hover:bg-ink/[0.04] hover:text-ink" />
+            <BalanceEyeButton className="h-8 w-8 border-0 bg-transparent text-ink/60 hover:bg-ink/[0.05] hover:text-ink" />
           </div>
           <Link
             href="/wallet?action=fund"
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-green px-3.5 text-sm font-semibold text-white shadow-[0_8px_18px_-12px_rgba(22,134,83,.8)] pressable"
+            className="pressable flex h-9 items-center gap-1.5 rounded-xl bg-green px-3.5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,.85)]"
           >
             <span aria-hidden>+</span>
             Fund
