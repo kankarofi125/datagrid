@@ -15,19 +15,14 @@ export default async function HistoryPage() {
     createdAt: string;
   }[] = [];
 
-  if (session.userId) {
+  if (session.isLoggedIn && session.userId) {
     try {
       const userId = session.userId;
       rows = await cached(
         CacheKeys.history(userId),
         async () => {
           const data = await prisma.transaction.findMany({
-            where: {
-              OR: [
-                { userId },
-                { guestPhone: session.phone?.replace("+234", "0") },
-              ],
-            },
+            where: { userId },
             orderBy: { createdAt: "desc" },
             take: 50,
           });
@@ -43,7 +38,6 @@ export default async function HistoryPage() {
         },
         {
           ttl: CacheTTL.user,
-          staleTtl: 300,
           tags: [CacheTags.wallet(userId)],
         }
       );

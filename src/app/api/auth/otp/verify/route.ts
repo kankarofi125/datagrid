@@ -1,14 +1,27 @@
-import { NextResponse } from "next/server";
 import { customAlphabet } from "nanoid";
 import { verifyOtp } from "@/lib/auth/otp";
-import { getSession } from "@/lib/auth/session";
+import { getSession, markSessionLogin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CacheKeys, invalidate } from "@/lib/cache";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const refCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 8);
 
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`otp-verify:${ip}`, {
+      limit: 20,
+      windowSec: 300,
+    });
+    if (!rl.allowed) {
+      return privateJson(
+        { error: "Too many attempts. Wait a moment and try again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const phone = String(body.phone || "");
     const code = String(body.code || "");
@@ -27,7 +40,7 @@ export async function POST(req: Request) {
       if (!pending2fa) {
         delete session.pendingLogin2fa;
         await session.save();
-        return NextResponse.json(
+        return privateJson(
           {
             error: "Your 2FA step expired. Sign in again.",
             code: "2FA_EXPIRED",
@@ -39,19 +52,31 @@ export async function POST(req: Request) {
 
       const result = await verifyOtp(pending2fa.email, code, {
         email: pending2fa.email,
+        purpose: "login_2fa",
       });
       if (!result.ok) {
-        return NextResponse.json({ error: result.error }, { status: 400 });
+        return privateJson({ error: result.error }, { status: 400 });
       }
 
       const user = await prisma.user.findUnique({
         where: { id: pending2fa.userId },
-        select: { isActive: true, pinHash: true },
+        select: {
+          id: true,
+          phone: true,
+          phoneLocal: true,
+          name: true,
+          role: true,
+          isActive: true,
+          pinHash: true,
+          googleSub: true,
+          googleAvatar: true,
+          email: true,
+        },
       });
       if (!user || !user.isActive) {
         delete session.pendingLogin2fa;
         await session.save();
-        return NextResponse.json(
+        return privateJson(
           {
             error: "This account is suspended. Contact support.",
             code: "ACCOUNT_SUSPENDED",
@@ -60,31 +85,42 @@ export async function POST(req: Request) {
         );
       }
 
+      // Apply deferred Google profile binding only after 2FA passes (never overwrite existing sub).
+      const linkGoogle =
+        pending2fa.googleSub && (!user.googleSub || user.googleSub === pending2fa.googleSub);
+
       await prisma.user.update({
-        where: { id: pending2fa.userId },
-        data: { lastLoginAt: new Date() },
+        where: { id: user.id },
+        data: {
+          lastLoginAt: new Date(),
+          ...(linkGoogle
+            ? {
+                googleSub: pending2fa.googleSub,
+                googleAvatar: pending2fa.googleAvatar || user.googleAvatar,
+                name: user.name || pending2fa.googleName || null,
+              }
+            : {}),
+        },
       });
 
-      delete session.pendingLogin2fa;
-      delete session.pendingGoogle;
-      delete session.adminUsername;
-      session.userId = pending2fa.userId;
-      session.phone = pending2fa.phone;
-      session.role = pending2fa.role;
-      session.isLoggedIn = true;
-      session.lastActivityAt = Date.now();
-      session.needsPinSetup = !user.pinHash;
+      const needsPinSetup = !user.pinHash;
+      markSessionLogin(session, {
+        userId: user.id,
+        phone: user.phone,
+        role: user.role,
+        needsPinSetup,
+      });
       await session.save();
 
-      return NextResponse.json({
+      return privateJson({
         ok: true,
-        needsPinSetup: !user.pinHash,
+        needsPinSetup,
         login2fa: true,
         user: {
-          id: pending2fa.userId,
-          phone: pending2fa.phone,
-          name: pending2fa.name,
-          role: pending2fa.role,
+          id: user.id,
+          phone: user.phoneLocal,
+          name: user.name,
+          role: user.role,
         },
       });
     }
@@ -92,14 +128,86 @@ export async function POST(req: Request) {
     if (body.googleLink === true && !pendingGoogle) {
       delete session.pendingGoogle;
       await session.save();
-      return NextResponse.json(
+      return privateJson(
         {
-          error: "Your Google sign-in expired. Please continue with Google again.",
+          error:
+            "Your Google sign-in expired. Please continue with Google again.",
           code: "GOOGLE_LINK_EXPIRED",
         },
         { status: 401 }
       );
     }
+
+    // --- Phone OTP fallback for an active 2FA session ---
+    // Always verify strictly against the parked user's own phone (never trust client phone/email).
+    if (pending2fa && !pendingGoogle) {
+      const parkedUser = await prisma.user.findUnique({
+        where: { id: pending2fa.userId },
+      });
+      if (!parkedUser || !parkedUser.isActive) {
+        delete session.pendingLogin2fa;
+        await session.save();
+        return privateJson(
+          {
+            error: "This account is suspended. Contact support.",
+            code: "ACCOUNT_SUSPENDED",
+          },
+          { status: 403 }
+        );
+      }
+
+      const result = await verifyOtp(parkedUser.phone, code, {
+        purpose: "login_2fa",
+      });
+      if (!result.ok || result.phone !== parkedUser.phone) {
+        return privateJson(
+          { error: result.ok ? "Code does not match account." : result.error },
+          { status: 400 }
+        );
+      }
+
+      const linkGoogle =
+        pending2fa.googleSub &&
+        (!parkedUser.googleSub || parkedUser.googleSub === pending2fa.googleSub);
+
+      await prisma.user.update({
+        where: { id: parkedUser.id },
+        data: {
+          lastLoginAt: new Date(),
+          ...(linkGoogle
+            ? {
+                googleSub: pending2fa.googleSub,
+                googleAvatar: pending2fa.googleAvatar || parkedUser.googleAvatar,
+                name: parkedUser.name || pending2fa.googleName || null,
+              }
+            : {}),
+        },
+      });
+
+      const needsPinSetup = !parkedUser.pinHash;
+      markSessionLogin(session, {
+        userId: parkedUser.id,
+        phone: parkedUser.phone,
+        role: parkedUser.role,
+        needsPinSetup,
+      });
+      await session.save();
+
+      return privateJson({
+        ok: true,
+        needsPinSetup,
+        isNew: needsPinSetup,
+        user: {
+          id: parkedUser.id,
+          phone: parkedUser.phoneLocal,
+          name: parkedUser.name,
+          role: parkedUser.role,
+          hasPin: Boolean(parkedUser.pinHash),
+        },
+      });
+    }
+
+    // --- Standard login OTP or new Google phone-link ---
     const referral = body.referral
       ? String(body.referral)
       : pendingGoogle?.referral;
@@ -107,9 +215,10 @@ export async function POST(req: Request) {
     const emailBody = body.email ? String(body.email) : undefined;
     const result = await verifyOtp(phone || emailBody || "", code, {
       email: emailBody,
+      purpose: "login",
     });
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      return privateJson({ error: result.error }, { status: 400 });
     }
 
     let user = result.phone
@@ -121,9 +230,8 @@ export async function POST(req: Request) {
       });
     }
 
-    // Suspended accounts cannot complete OTP login.
     if (user && !user.isActive) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: "This account is suspended. Contact support.",
           code: "ACCOUNT_SUSPENDED",
@@ -132,60 +240,20 @@ export async function POST(req: Request) {
       );
     }
 
-    /**
-     * Email 2FA enforcement:
-     * If the account has email 2FA on, phone OTP may only complete login when
-     * the user already passed first factor (pendingLogin2fa after PIN/Google).
-     * Exception: Google phone-link (pendingGoogle) is a first-time link flow.
-     * Exception: new users / users without PIN still need OTP onboarding.
-     */
-    if (
-      user &&
-      user.totpEnabled &&
-      user.email &&
-      user.pinHash &&
-      !pendingGoogle
-    ) {
-      const firstFactorOk =
-        pending2fa &&
-        pending2fa.userId === user.id &&
-        pending2fa.expiresAt > Date.now();
-
-      if (!firstFactorOk) {
-        return NextResponse.json(
-          {
-            error:
-              "Email 2FA is on for this account. Enter your PIN first, then use the email code (or phone OTP after PIN).",
-            code: "2FA_FIRST_FACTOR_REQUIRED",
-          },
-          { status: 403 }
-        );
-      }
+    // Strictly enforce 2FA for existing accounts — never bypassed by pendingGoogle.
+    if (user && user.totpEnabled && user.email && user.pinHash) {
+      return privateJson(
+        {
+          error:
+            "Email 2FA is on for this account. Enter your PIN first, then complete verification.",
+          code: "2FA_FIRST_FACTOR_REQUIRED",
+        },
+        { status: 403 }
+      );
     }
 
-    // Phone OTP used as second factor after PIN/Google — match parked account.
-    if (pending2fa && !pendingGoogle) {
-      if (pending2fa.userId && user && user.id !== pending2fa.userId) {
-        return NextResponse.json(
-          {
-            error: "That code is for a different line. Start sign-in again.",
-            code: "2FA_PHONE_MISMATCH",
-          },
-          { status: 403 }
-        );
-      }
-      // Prefer parked user if OTP phone matches pending
-      if (!user && pending2fa.phone) {
-        user = await prisma.user.findUnique({
-          where: { phone: pending2fa.phone },
-        });
-      }
-    }
-
-    let googleOwner: { id: string } | null = null;
-    let emailOwner: { id: string } | null = null;
     if (pendingGoogle) {
-      [googleOwner, emailOwner] = await Promise.all([
+      const [googleOwner, emailOwner] = await Promise.all([
         prisma.user.findUnique({
           where: { googleSub: pendingGoogle.sub },
           select: { id: true },
@@ -199,7 +267,7 @@ export async function POST(req: Request) {
       ]);
 
       if (googleOwner && googleOwner.id !== user?.id) {
-        return NextResponse.json(
+        return privateJson(
           {
             error:
               "This Google account is already linked to another DataGrid account. Use Continue with Google to sign in.",
@@ -209,7 +277,7 @@ export async function POST(req: Request) {
         );
       }
       if (emailOwner && emailOwner.id !== user?.id) {
-        return NextResponse.json(
+        return privateJson(
           {
             error:
               "This Google email is already on another DataGrid account. Use Continue with Google to sign in to that account.",
@@ -218,17 +286,22 @@ export async function POST(req: Request) {
           { status: 409 }
         );
       }
+      if (user?.googleSub && user.googleSub !== pendingGoogle.sub) {
+        return privateJson(
+          {
+            error:
+              "This account is already linked to a different Google account.",
+            code: "GOOGLE_MISMATCH",
+          },
+          { status: 409 }
+        );
+      }
     }
 
-    /**
-     * Account creation is no longer done via anonymous OTP.
-     * - New users: /signup (name + email + phone, dual OTP)
-     * - Google new: pendingGoogle may create/link only with Google identity parked
-     */
     let createdNew = false;
     if (!user) {
-      if (!pendingGoogle) {
-        return NextResponse.json(
+      if (!pendingGoogle || !result.phone) {
+        return privateJson(
           {
             error:
               "No account for this number. Create an account with your name, email, and phone.",
@@ -239,13 +312,12 @@ export async function POST(req: Request) {
         );
       }
 
-      // First-time Google + phone proof: create account with Google identity.
       let referredById: string | undefined;
       if (referral) {
         const ref = await prisma.user.findUnique({
           where: { referralCode: referral.toUpperCase() },
         });
-        if (ref) referredById = ref.id;
+        if (ref?.isActive) referredById = ref.id;
       }
       user = await prisma.user.create({
         data: {
@@ -270,6 +342,17 @@ export async function POST(req: Request) {
       if (referredById) {
         await invalidate(CacheKeys.referrals(referredById));
       }
+    } else if (pendingGoogle) {
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: {
+          googleSub: pendingGoogle.sub,
+          googleAvatar: pendingGoogle.picture || user.googleAvatar,
+          name: user.name || pendingGoogle.name || null,
+          email: user.email || pendingGoogle.email,
+          lastLoginAt: new Date(),
+        },
+      });
     } else {
       await prisma.user.update({
         where: { id: user.id },
@@ -277,34 +360,16 @@ export async function POST(req: Request) {
       });
     }
 
-    if (pendingGoogle && user) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          googleSub: pendingGoogle.sub,
-          googleAvatar: pendingGoogle.picture,
-          name: user.name || pendingGoogle.name || null,
-          email: user.email || pendingGoogle.email,
-          lastLoginAt: new Date(),
-        },
-      });
-    }
-
     const needsPinSetup = !user.pinHash;
-
-    session.userId = user.id;
-    session.phone = user.phone;
-    session.role = user.role;
-    delete session.adminUsername;
-    delete session.pendingGoogle;
-    delete session.pendingLogin2fa;
-    delete session.pendingSignup;
-    session.isLoggedIn = true;
-    session.lastActivityAt = Date.now();
-    session.needsPinSetup = needsPinSetup;
+    markSessionLogin(session, {
+      userId: user.id,
+      phone: user.phone,
+      role: user.role,
+      needsPinSetup,
+    });
     await session.save();
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       needsPinSetup,
       isNew: createdNew || needsPinSetup,
@@ -318,13 +383,10 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("[otp/verify]", err);
-    const dbConfigured = Boolean(process.env.DATABASE_URL);
-    return NextResponse.json(
+    return privateJson(
       {
-        error: dbConfigured
-          ? "Login service temporarily unavailable. Try again."
-          : "Server database is not configured. Set DATABASE_URL on Vercel.",
-        code: dbConfigured ? "OTP_FAILED" : "DB_NOT_CONFIGURED",
+        error: "Login service temporarily unavailable. Try again.",
+        code: "OTP_FAILED",
       },
       { status: 500 }
     );

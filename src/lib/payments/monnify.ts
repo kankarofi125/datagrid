@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from "crypto";
+import { createHmac, timingSafeEqual } from "crypto";
 import { isPaymentSimulateMode, simulateMonnifyAccount } from "./simulator";
 
 type TokenCache = { token: string; expiresAt: number };
@@ -49,6 +49,7 @@ async function monnifyFetch(
     method: opts.method || "GET",
     headers,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
+    signal: AbortSignal.timeout(15_000),
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, data };
@@ -66,6 +67,7 @@ export async function getMonnifyAccessToken(): Promise<string> {
   const res = await fetch(`${monnifyBaseUrl()}/api/v1/auth/login`, {
     method: "POST",
     headers: { Authorization: `Basic ${basic}` },
+    signal: AbortSignal.timeout(15_000),
   });
   const data = await res.json().catch(() => ({}));
   const token = data?.responseBody?.accessToken as string | undefined;
@@ -91,7 +93,7 @@ function digestEqual(expectedHex: string, provided: string) {
   }
 }
 
-/** Sandbox contract. Monnify does not send monnify-signature on sandbox webhooks. */
+/** Sandbox contract. Monnify may omit monnify-signature on sandbox webhooks. */
 export function monnifyIsSandbox() {
   const env = (process.env.MONNIFY_ENV || "").trim().toLowerCase();
   if (env === "live" || env === "production") return false;
@@ -101,9 +103,9 @@ export function monnifyIsSandbox() {
 
 /**
  * Verify Monnify webhook authenticity.
- * Production sends `monnify-signature` = HMAC-SHA512(secret, rawBody)
- * (docs also describe SHA-512(secret + rawBody)).
- * Sandbox omits the header — caller must confirm the payment with Monnify's API.
+ * Production requires `monnify-signature` = HMAC-SHA512(secret, rawBody).
+ * Unsigned sandbox notifications are only permitted outside production and
+ * must be confirmed authoritatively via queryMonnifyPayment().
  */
 export function verifyMonnifyWebhook(opts: {
   rawBody: string;
@@ -114,7 +116,7 @@ export function verifyMonnifyWebhook(opts: {
 
   if (
     process.env.NODE_ENV !== "production" &&
-    process.env.PAYMENT_MODE === "simulate" &&
+    isPaymentSimulateMode() &&
     provided === "simulate"
   ) {
     return "signed";
@@ -124,17 +126,20 @@ export function verifyMonnifyWebhook(opts: {
     const hmacBody = createHmac("sha512", secret)
       .update(opts.rawBody)
       .digest("hex");
-    const concatBody = createHash("sha512")
-      .update(secret + opts.rawBody)
-      .digest("hex");
-    if (digestEqual(hmacBody, provided) || digestEqual(concatBody, provided)) {
+    if (digestEqual(hmacBody, provided)) {
       return "signed";
     }
     return "reject";
   }
 
-  // Sandbox notifications have no signature. Do not treat that as a live payment.
-  if (!provided && monnifyIsSandbox()) return "sandbox-unsigned";
+  // Unsigned sandbox webhooks are strictly disallowed in production.
+  if (
+    process.env.NODE_ENV !== "production" &&
+    !provided &&
+    monnifyIsSandbox()
+  ) {
+    return "sandbox-unsigned";
+  }
 
   if (process.env.NODE_ENV === "production" && !secret) {
     console.error("[monnify] secret missing; rejecting webhook");
@@ -186,7 +191,19 @@ export async function initializeMonnifyCheckout(opts: {
   };
 }
 
-export async function queryMonnifyPayment(paymentReference: string) {
+export type MonnifyPaymentQuery = {
+  paid: boolean;
+  amount: number;
+  currencyCode: string;
+  paymentStatus: string;
+  paymentReference: string;
+  transactionReference: string;
+  accountNumber: string;
+};
+
+export async function queryMonnifyPayment(
+  paymentReference: string
+): Promise<MonnifyPaymentQuery> {
   const token = await getMonnifyAccessToken();
   const q = encodeURIComponent(paymentReference);
   const { ok, data } = await monnifyFetch(
@@ -194,15 +211,48 @@ export async function queryMonnifyPayment(paymentReference: string) {
     { bearer: token }
   );
   if (!ok || !data?.requestSuccessful) {
-    return { paid: false, amount: 0, paymentStatus: "UNKNOWN" as const };
+    return {
+      paid: false,
+      amount: 0,
+      currencyCode: "",
+      paymentStatus: "UNKNOWN",
+      paymentReference,
+      transactionReference: "",
+      accountNumber: "",
+    };
   }
-  const body = data.responseBody || {};
+  const body = (data.responseBody || {}) as Record<string, unknown>;
   const status = String(body.paymentStatus || "").toUpperCase();
+  const currencyCode = String(body.currencyCode || "").toUpperCase();
+  const amountPaid = Number(body.amountPaid ?? 0);
+  const safeAmount =
+    Number.isFinite(amountPaid) && amountPaid > 0 ? amountPaid : 0;
+
+  const destination = (body.destinationAccountInformation || {}) as Record<
+    string,
+    unknown
+  >;
+  const accountDetails = (body.accountDetails || {}) as Record<string, unknown>;
+  const accountNumber = String(
+    body.destinationAccountNumber ||
+      destination.accountNumber ||
+      accountDetails.accountNumber ||
+      ""
+  ).trim();
+
+  const paid =
+    (status === "PAID" || status === "OVERPAID") &&
+    currencyCode === "NGN" &&
+    safeAmount > 0;
+
   return {
-    paid: status === "PAID" || status === "OVERPAID" || status === "PARTIALLY_PAID",
-    amount: Number(body.amountPaid || body.amount || 0),
+    paid,
+    amount: safeAmount,
+    currencyCode,
     paymentStatus: status,
+    paymentReference: String(body.paymentReference || paymentReference),
     transactionReference: String(body.transactionReference || ""),
+    accountNumber,
   };
 }
 
@@ -256,7 +306,6 @@ export async function ensureVirtualAccount(opts: {
   let body = create.data?.responseBody;
   if (!create.ok || !create.data?.requestSuccessful) {
     const msg = String(create.data?.responseMessage || "");
-    // Already reserved — fetch existing
     if (/already|exist/i.test(msg)) {
       const get = await monnifyFetch(
         `/api/v1/bank-transfer/reserved-accounts/${encodeURIComponent(accountReference)}`,

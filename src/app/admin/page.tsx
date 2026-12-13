@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { formatNaira } from "@/lib/money";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useRealtimeRefresh } from "@/hooks/useRealtime";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { ButtonLink } from "@/components/ui/Button";
@@ -43,19 +43,35 @@ const QUICK = [
 
 export default function AdminCommandPage() {
   const [data, setData] = useState<Analytics | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
-  function load() {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/analytics?days=30")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then(setData)
-      .catch(() => {});
-  }
-
-  useEffect(() => {
-    load();
+      .catch(() => setLoadError(true));
   }, []);
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
+
   useRealtimeRefresh("admin:ops", load, ["tx:delivered", "invalidate"]);
+
+  if (loadError && !data) {
+    return (
+      <LoadFailure
+        title="Control room could not load"
+        message="Check your session or connection and try again."
+        onRetry={load}
+      />
+    );
+  }
 
   if (!data) {
     return <SkeletonPage variant="admin" />;

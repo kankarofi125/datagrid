@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import { isPaymentSimulateMode } from "./simulator";
 import { makeIdempotencyKey } from "@/lib/order-ref";
 
@@ -8,20 +9,25 @@ export async function initializeFlutterwave(opts: {
   phone: string;
   callbackUrl: string;
 }) {
-  if (isPaymentSimulateMode() || !process.env.FLUTTERWAVE_SECRET_KEY) {
-    const reference = `FLW_SIM_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  if (isPaymentSimulateMode()) {
+    const reference = `FLW_SIM_${Date.now()}_${randomBytes(6).toString("hex")}`;
     return {
       provider: "FLUTTERWAVE" as const,
       reference,
       authorization_url: `${opts.callbackUrl}?simulate=flutterwave&ref=${reference}&amount=${opts.amountNaira}&userId=${opts.userId}`,
-      simulated: true,
+      simulated: true as const,
     };
+  }
+
+  const secret = process.env.FLUTTERWAVE_SECRET_KEY?.trim();
+  if (!secret) {
+    throw new Error("FLUTTERWAVE_SECRET_KEY is not configured");
   }
 
   const res = await fetch("https://api.flutterwave.com/v3/payments", {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${process.env.FLUTTERWAVE_SECRET_KEY}`,
+      Authorization: `Bearer ${secret}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
@@ -32,6 +38,7 @@ export async function initializeFlutterwave(opts: {
       customer: { email: opts.email, phonenumber: opts.phone },
       meta: { userId: opts.userId },
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   const data = await res.json();
   if (data.status !== "success") {
@@ -41,6 +48,6 @@ export async function initializeFlutterwave(opts: {
     provider: "FLUTTERWAVE" as const,
     reference: data.data.tx_ref as string,
     authorization_url: data.data.link as string,
-    simulated: false,
+    simulated: false as const,
   };
 }

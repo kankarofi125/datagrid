@@ -2,9 +2,7 @@ import "server-only";
 
 import type { IronSession } from "iron-session";
 import { OTP_TTL_SECONDS, requestOtp } from "@/lib/auth/otp";
-import {
-  PENDING_2FA_SESSION_MS,
-} from "@/lib/auth/resolve-account-phone";
+import { PENDING_2FA_SESSION_MS } from "@/lib/auth/resolve-account-phone";
 import type { SessionData } from "@/lib/auth/session";
 
 export type Login2faUser = {
@@ -24,44 +22,51 @@ export function maskEmail(email: string): string {
   return `${localPart[0]}***@${domain}`;
 }
 
-/**
- * Park pendingLogin2fa so the user can finish with email code OR phone OTP.
- * Always stores userId + phone + email from the User account (DB truth).
- * Session TTL is 20 minutes — independent of the 2-minute OTP code lifetime.
- */
 export async function parkPending2fa(
   session: IronSession<SessionData>,
   user: Login2faUser,
   email: string,
-  opts?: { googleSub?: string | null; ttlMs?: number }
+  opts?: {
+    googleSub?: string | null;
+    googleAvatar?: string | null;
+    googleName?: string | null;
+    ttlMs?: number;
+  }
 ) {
   session.isLoggedIn = false;
+  delete session.sid;
+  delete session.loginAt;
   delete session.userId;
   delete session.phone;
   delete session.role;
   delete session.adminUsername;
   delete session.pendingGoogle;
+  delete session.pendingSecurity;
   session.pendingLogin2fa = {
     userId: user.id,
     phone: user.phone,
     email,
     googleSub: opts?.googleSub || user.googleSub || undefined,
+    googleAvatar: opts?.googleAvatar || undefined,
+    googleName: opts?.googleName || undefined,
     name: user.name,
     role: user.role,
+    resends: 0,
     expiresAt: Date.now() + (opts?.ttlMs ?? PENDING_2FA_SESSION_MS),
   };
   await session.save();
 }
 
-/**
- * Start email 2FA after PIN or Google verified the first factor.
- * Always parks pendingLogin2fa (with phone) so "Use OTP instead" can resolve
- * the line from the User row even if Brevo fails or the email code expires.
- */
 export async function startEmail2faChallenge(
   session: IronSession<SessionData>,
   user: Login2faUser,
-  opts?: { emailOverride?: string; firstName?: string; googleSub?: string | null }
+  opts?: {
+    emailOverride?: string;
+    firstName?: string;
+    googleSub?: string | null;
+    googleAvatar?: string | null;
+    googleName?: string | null;
+  }
 ): Promise<
   | {
       ok: true;
@@ -73,7 +78,6 @@ export async function startEmail2faChallenge(
   | {
       ok: false;
       error: string;
-      /** Session parked — client can offer phone OTP via WhatsApp/SMS. */
       phoneFallback?: true;
       emailHint?: string;
       email?: string;
@@ -97,9 +101,10 @@ export async function startEmail2faChallenge(
     };
   }
 
-  // Park identity for 20 minutes (phone OTP fallback must outlive 2‑min codes).
   await parkPending2fa(session, user, email, {
     googleSub: opts?.googleSub || user.googleSub,
+    googleAvatar: opts?.googleAvatar,
+    googleName: opts?.googleName,
     ttlMs: PENDING_2FA_SESSION_MS,
   });
 
@@ -107,11 +112,9 @@ export async function startEmail2faChallenge(
 
   const otp = await requestOtp({
     email,
+    purpose: "login_2fa",
     channels: "email",
-    firstName:
-      opts?.firstName ||
-      user.name?.split(" ")[0] ||
-      "Customer",
+    firstName: opts?.firstName || user.name?.split(" ")[0] || "Customer",
     skipCooldown: true,
   });
 
@@ -132,16 +135,11 @@ export async function startEmail2faChallenge(
       ? otp.expiresInSec
       : OTP_TTL_SECONDS;
 
-  // IMPORTANT: do NOT shrink pendingLogin2fa.expiresAt to the OTP code TTL.
-  // Code expiry is tracked on OtpChallenge; identity stays for phone fallback.
   console.info("[login-2fa] challenge started", {
     userId: user.id,
     emailHint,
     delivered: otp.channels,
     expiresInSec,
-    sessionMs: PENDING_2FA_SESSION_MS,
-    realEmail:
-      otp.channels.includes("email") && !otp.channels.includes("email-dev"),
   });
 
   return {
@@ -162,11 +160,7 @@ export function email2faLoginPath(result: {
     google: "2fa",
     emailHint: result.emailHint,
   });
-  if (result.source === "pin") {
-    qs.set("login", "2fa");
-  }
-  if (result.emailFailed) {
-    qs.set("emailFailed", "1");
-  }
+  if (result.source === "pin") qs.set("login", "2fa");
+  if (result.emailFailed) qs.set("emailFailed", "1");
   return `/login?${qs.toString()}`;
 }

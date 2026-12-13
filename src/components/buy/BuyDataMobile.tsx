@@ -61,15 +61,7 @@ export function BuyDataFormBody({
   s: BuyDataState;
   compact?: boolean;
 }) {
-  // Drop selections that fall outside the current filter (e.g. plan from
-  // another network after retyping the number). Render-time adjust keeps
-  // the hook state — and therefore submit — always consistent.
-  const visible = s.filtered.some((p) => p.id === s.selected?.id)
-    ? s.selected
-    : null;
-  if (s.selected && !visible) {
-    s.setSelected(null);
-  }
+  const visible = s.selected;
 
   return (
     <form

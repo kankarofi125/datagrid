@@ -1,16 +1,23 @@
+import { Prisma, type TxService } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { detectNetwork, toLocalPhone } from "@/lib/phone";
-import { debitWallet, refundToWallet, WalletError } from "@/lib/wallet/service";
+import { MAX_AIRTIME_NGN, parseStrictAmount } from "@/lib/money";
+import {
+  creditWalletInTx,
+  debitWallet,
+  runWalletTransaction,
+  WalletError,
+} from "@/lib/wallet/service";
 import { vtuRouter } from "@/lib/vtu/router";
-import { verifyPin } from "@/lib/auth/pin";
+import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { invalidate, CacheKeys, CacheTags } from "@/lib/cache";
 import { publishRealtime, userChannel, adminChannel } from "@/lib/realtime";
 import {
   awardPurchaseCommission,
+  maybeSignupBonus,
   trackVolumeAndMaybePromote,
 } from "@/lib/commissions";
-import type { TxService } from "@prisma/client";
 
 export type PurchaseInput = {
   userId: string;
@@ -33,10 +40,22 @@ function step(status: string, note?: string): TrailStep {
   return { at: new Date().toISOString(), status, note };
 }
 
+function sanitizeCustomerError(err?: string): string {
+  if (!err) return "Delivery failed — wallet refunded";
+  if (/cost\s*₦|exceeds charged|APIKey|UserID|token=/i.test(err)) {
+    return "Delivery could not be completed — wallet refunded";
+  }
+  return err.slice(0, 220);
+}
+
 export async function purchaseWithWallet(input: PurchaseInput) {
   const local = toLocalPhone(input.phone);
   if (!local) {
-    return { ok: false as const, error: "Invalid Nigerian phone number", status: 400 };
+    return {
+      ok: false as const,
+      error: "Invalid Nigerian phone number",
+      status: 400,
+    };
   }
 
   const user = await prisma.user.findUnique({ where: { id: input.userId } });
@@ -47,65 +66,49 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     return { ok: false as const, error: "Account suspended", status: 403 };
   }
 
-  if (!user.pinHash) {
+  const pinCheck = await verifyTransactionPinWithLockout(
+    input.userId,
+    input.pin,
+    user.pinHash
+  );
+  if (!pinCheck.ok) {
     return {
       ok: false as const,
-      error: "Set a 4-digit transaction PIN in Settings first",
-      status: 400,
-      code: "PIN_REQUIRED",
+      error: pinCheck.error,
+      status: pinCheck.status,
+      code: pinCheck.code,
     };
   }
 
-  const {
-    clearLoginFailures,
-    getLoginLockStatus,
-    recordLoginFailure,
-  } = await import("@/lib/auth/login-lockout");
-  const pinLockKey = `tx:${input.userId}`;
-  const lock = await getLoginLockStatus("tx-pin", pinLockKey);
-  if (lock.locked) {
-    return {
-      ok: false as const,
-      error: `Too many incorrect PINs. Try again in ${lock.retryAfterSec}s.`,
-      status: 429,
-      code: "PIN_LOCKED",
-    };
-  }
-
-  const pinOk = await verifyPin(input.pin, user.pinHash);
-  if (!pinOk) {
-    const fail = await recordLoginFailure("tx-pin", pinLockKey);
-    return {
-      ok: false as const,
-      error: fail.locked
-        ? `Too many incorrect PINs. Try again in ${fail.retryAfterSec}s.`
-        : "Incorrect transaction PIN",
-      status: fail.locked ? 429 : 401,
-      code: fail.locked ? "PIN_LOCKED" : "PIN_INVALID",
-    };
-  }
-  await clearLoginFailures("tx-pin", pinLockKey);
-
-  const rawIdem = input.idempotencyKey || makeIdempotencyKey("buy");
-  // Scope idempotency to this user so keys cannot leak other users' orders.
+  const rawIdem = (input.idempotencyKey || "").trim().slice(0, 80) || makeIdempotencyKey("buy");
   const idempotencyKey = rawIdem.startsWith(`${input.userId}:`)
     ? rawIdem
     : `${input.userId}:${rawIdem}`;
+
   const existing = await prisma.transaction.findFirst({
     where: { idempotencyKey, userId: input.userId },
   });
   if (existing) {
+    if (existing.status === "DELIVERED" || existing.status === "PROCESSING") {
+      return {
+        ok: true as const,
+        transaction: serializeTx(existing),
+        replayed: true,
+        pending: existing.status === "PROCESSING",
+      };
+    }
     return {
-      ok: true as const,
+      ok: false as const,
+      error: existing.failureReason || "Previous attempt failed. Start a new order.",
+      status: 409,
+      code: "IDEMPOTENCY_FAILED",
       transaction: serializeTx(existing),
-      replayed: true,
     };
   }
 
-  const networkCode =
-    input.networkCode || detectNetwork(local) || undefined;
+  let networkCode = input.networkCode?.trim().toUpperCase() || detectNetwork(local) || undefined;
 
-  let amount = Number(input.amount || 0);
+  let amount = 0;
   let planId: string | null = null;
   let planName: string | undefined;
   let providerPlanCode = "DEMO";
@@ -124,11 +127,35 @@ export async function purchaseWithWallet(input: PurchaseInput) {
         })
       : null;
     if (!plan) {
-      return { ok: false as const, error: "Select a valid data plan", status: 400 };
+      return {
+        ok: false as const,
+        error: "Select a valid data plan",
+        status: 400,
+      };
     }
-    // Agents get reseller price
-    const isAgent = user.role === "AGENT" || user.role === "ADMIN" || user.role === "SUPER_ADMIN";
-    amount = isAgent ? Number(plan.resellerPrice) : Number(plan.retailPrice);
+    // Always enforce plan's authoritative network (prevents cross-network pricing arbitrage).
+    const planNetwork = plan.network.code.toUpperCase();
+    if (input.networkCode && input.networkCode.trim().toUpperCase() !== planNetwork) {
+      return {
+        ok: false as const,
+        error: `Selected plan belongs to ${planNetwork}, not ${input.networkCode}`,
+        status: 400,
+      };
+    }
+    networkCode = planNetwork;
+
+    const isAgent =
+      user.role === "AGENT" ||
+      user.role === "ADMIN" ||
+      user.role === "SUPER_ADMIN";
+    const price = parseStrictAmount(
+      isAgent ? Number(plan.resellerPrice) : Number(plan.retailPrice),
+      { min: 1 }
+    );
+    if (price === null) {
+      return { ok: false as const, error: "Invalid plan price", status: 500 };
+    }
+    amount = price;
     planId = plan.id;
     planName = plan.name;
     providerPlanCode = plan.providerCode || plan.id;
@@ -136,35 +163,65 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     planValidityDays = plan.validityDays;
     planType = String(plan.type);
   } else {
-    if (!amount || amount < 50 || amount > 100_000) {
+    const parsedAirtime = parseStrictAmount(input.amount, {
+      min: 50,
+      max: MAX_AIRTIME_NGN,
+    });
+    if (parsedAirtime === null) {
       return {
         ok: false as const,
-        error: "Airtime must be between ₦50 and ₦100,000",
+        error: `Airtime must be between ₦50 and ₦${MAX_AIRTIME_NGN.toLocaleString("en-NG")}`,
         status: 400,
       };
     }
+    amount = parsedAirtime;
   }
 
   const orderRef = makeOrderRef();
   const steps: TrailStep[] = [step("PENDING", "Order created")];
 
-  // Create PENDING tx first (no debit yet — we need tx id for ledger link)
-  const tx = await prisma.transaction.create({
-    data: {
-      userId: input.userId,
-      service: input.service as TxService,
-      status: "PENDING",
-      amount,
-      phone: local,
-      networkCode: networkCode ? String(networkCode) : null,
-      planId,
-      idempotencyKey,
-      orderRef,
-      isGuest: false,
-      statusTrail: trail(steps),
-      meta: planName ? JSON.stringify({ planName }) : null,
-    },
-  });
+  let tx;
+  try {
+    tx = await prisma.transaction.create({
+      data: {
+        userId: input.userId,
+        service: input.service as TxService,
+        status: "PENDING",
+        amount,
+        phone: local,
+        networkCode: networkCode ? String(networkCode) : null,
+        planId,
+        idempotencyKey,
+        orderRef,
+        isGuest: false,
+        statusTrail: trail(steps),
+        meta: planName ? JSON.stringify({ planName }) : null,
+      },
+    });
+  } catch (e) {
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2002"
+    ) {
+      const concurrent = await prisma.transaction.findFirst({
+        where: { idempotencyKey, userId: input.userId },
+      });
+      if (concurrent && (concurrent.status === "DELIVERED" || concurrent.status === "PROCESSING")) {
+        return {
+          ok: true as const,
+          transaction: serializeTx(concurrent),
+          replayed: true,
+          pending: concurrent.status === "PROCESSING",
+        };
+      }
+      return {
+        ok: false as const,
+        error: "Duplicate order request. Please retry.",
+        status: 409,
+      };
+    }
+    throw e;
+  }
 
   // Debit wallet
   let balanceAfter: number;
@@ -211,53 +268,104 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     },
   });
 
-  // VTU provider
-  const vtuResult =
-    input.service === "DATA"
-      ? await vtuRouter.buyData({
-          network: String(networkCode || "MTN"),
-          phone: local,
-          planCode: providerPlanCode,
-          amount,
-          idempotencyKey,
-          sizeMb: planSizeMb,
-          validityDays: planValidityDays,
-          planType,
-          planName,
-        })
-      : await vtuRouter.buyAirtime({
-          network: String(networkCode || "MTN"),
-          phone: local,
-          amount,
-          idempotencyKey,
-        });
+  // VTU provider fulfillment
+  let vtuResult;
+  try {
+    vtuResult =
+      input.service === "DATA"
+        ? await vtuRouter.buyData({
+            network: String(networkCode || "MTN"),
+            phone: local,
+            planCode: providerPlanCode,
+            amount,
+            idempotencyKey,
+            sizeMb: planSizeMb,
+            validityDays: planValidityDays,
+            planType,
+            planName,
+          })
+        : await vtuRouter.buyAirtime({
+            network: String(networkCode || "MTN"),
+            phone: local,
+            amount,
+            idempotencyKey,
+          });
+  } catch (e) {
+    vtuResult = {
+      success: false,
+      ambiguous: true,
+      retryable: false,
+      error: e instanceof Error ? e.message : "Provider call interrupted",
+      providerCode: "ROUTER_DATA",
+    };
+  }
 
   const provider = await prisma.provider.findUnique({
     where: { code: vtuResult.providerCode },
   });
+  const providerMeta = vtuResult.raw ? JSON.stringify(vtuResult.raw) : null;
 
-  if (!vtuResult.success) {
-    // Auto-refund
-    const refundBal = await refundToWallet({
-      userId: input.userId,
-      amount,
-      transactionId: tx.id,
-      memo: `Refund ${orderRef}`,
-    });
-    steps.push(step("FAILED", vtuResult.error || "Provider failed"));
-    steps.push(step("REFUNDED", `Auto-refund · balance ₦${refundBal}`));
-    const failed = await prisma.transaction.update({
+  // Ambiguous / pending provider outcome: DO NOT auto-refund — keep in PROCESSING for reconciliation.
+  if (!vtuResult.success && (vtuResult.ambiguous || vtuResult.retryable === false)) {
+    steps.push(step("PROCESSING", "Awaiting provider confirmation"));
+    const pendingTx = await prisma.transaction.update({
       where: { id: tx.id },
       data: {
-        status: "REFUNDED",
-        failureReason: vtuResult.error,
+        status: "PROCESSING",
         providerId: provider?.id,
+        providerRef: vtuResult.providerRef || null,
+        providerMeta,
+        failureReason: vtuResult.error || null,
         statusTrail: trail(steps),
       },
     });
     return {
+      ok: true as const,
+      pending: true,
+      transaction: serializeTx(pendingTx),
+      balance: balanceAfter,
+      ussdHint: await ussdForNetwork(networkCode),
+    };
+  }
+
+  // Definitive failure — atomically transition PROCESSING → REFUNDED and credit wallet.
+  if (!vtuResult.success) {
+    steps.push(step("FAILED", sanitizeCustomerError(vtuResult.error)));
+    const { refundBal, failed } = await runWalletTransaction(
+      async (db) => {
+        const claimed = await db.transaction.updateMany({
+          where: { id: tx.id, status: "PROCESSING" },
+          data: {
+            status: "REFUNDED",
+            failureReason: sanitizeCustomerError(vtuResult.error),
+            providerId: provider?.id,
+            providerRef: vtuResult.providerRef || null,
+            providerMeta,
+          },
+        });
+        if (claimed.count !== 1) {
+          const current = await db.transaction.findUnique({ where: { id: tx.id } });
+          return { refundBal: balanceAfter, failed: current || tx };
+        }
+        const nextBal = await creditWalletInTx(db, {
+          userId: input.userId,
+          amount,
+          transactionId: tx.id,
+          memo: `Refund ${orderRef}`,
+        });
+        steps.push(step("REFUNDED", `Auto-refund · balance ₦${nextBal}`));
+        const updated = await db.transaction.update({
+          where: { id: tx.id },
+          data: { statusTrail: trail(steps) },
+        });
+        return { refundBal: nextBal, failed: updated };
+      },
+      [input.userId]
+    );
+
+    return {
       ok: false as const,
-      error: vtuResult.error || "Delivery failed — wallet refunded",
+      error: sanitizeCustomerError(vtuResult.error),
       status: 502,
       code: "PROVIDER_FAILED",
       transaction: serializeTx(failed),
@@ -272,10 +380,10 @@ export async function purchaseWithWallet(input: PurchaseInput) {
       status: "DELIVERED",
       providerId: provider?.id,
       providerRef: vtuResult.providerRef,
+      providerMeta,
       token: vtuResult.token,
       deliveredAt: new Date(),
       statusTrail: trail(steps),
-      // Actual engine cost when known, else the historical rough estimate.
       cost: vtuResult.costNgn ?? amount * 0.92,
     },
   });
@@ -286,8 +394,8 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     amount,
     transactionId: delivered.id,
   });
+  await maybeSignupBonus({ userId: input.userId, transactionId: delivered.id });
 
-  // In-app notification
   await prisma.notification.create({
     data: {
       userId: input.userId,
@@ -298,7 +406,6 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     },
   });
 
-  // Branded email receipt — must await so serverless/dev doesn't drop the send
   try {
     const { emailPurchaseDelivered } = await import("@/lib/email/notify");
     await emailPurchaseDelivered({
@@ -315,7 +422,6 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     console.error("[purchase] email notify", e);
   }
 
-  // Cache bust + realtime fan-out
   try {
     await invalidate([
       CacheKeys.wallet(input.userId),

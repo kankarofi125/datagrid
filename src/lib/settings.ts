@@ -6,9 +6,27 @@ const defaults = {
   "referral.purchase_pct_bps": 50, // 0.5%
   "referral.window_months": 12,
   "agent.volume_threshold_ngn": 500_000,
+} as const;
+
+export const SETTING_BOUNDS: Record<
+  keyof typeof defaults,
+  { min: number; max: number }
+> = {
+  "referral.signup_bonus_ngn": { min: 0, max: 10_000 },
+  "referral.purchase_pct_bps": { min: 0, max: 1_000 }, // max 10%
+  "referral.window_months": { min: 1, max: 60 },
+  "agent.volume_threshold_ngn": { min: 1_000, max: 100_000_000 },
 };
 
-export async function getSettingNumber(key: keyof typeof defaults): Promise<number> {
+export type NumericSettingKey = keyof typeof defaults;
+
+function clampSetting(key: NumericSettingKey, n: number): number {
+  const b = SETTING_BOUNDS[key];
+  if (!Number.isFinite(n)) return defaults[key];
+  return Math.min(b.max, Math.max(b.min, n));
+}
+
+export async function getSettingNumber(key: NumericSettingKey): Promise<number> {
   return cached(
     CacheKeys.settingNumber(key),
     async () => {
@@ -16,9 +34,11 @@ export async function getSettingNumber(key: keyof typeof defaults): Promise<numb
       if (!row) return defaults[key];
       try {
         const value = JSON.parse(row.value);
-        return typeof value === "number" ? value : Number(value) || defaults[key];
+        const parsed = typeof value === "number" ? value : Number(value);
+        return Number.isFinite(parsed) ? clampSetting(key, parsed) : defaults[key];
       } catch {
-        return Number(row.value) || defaults[key];
+        const parsed = Number(row.value);
+        return Number.isFinite(parsed) ? clampSetting(key, parsed) : defaults[key];
       }
     },
     { ttl: CacheTTL.settings, tags: [CacheTags.settings] }
@@ -39,4 +59,15 @@ export async function getSettingJson<T>(key: string, fallback: T): Promise<T> {
     },
     { ttl: CacheTTL.settings, tags: [CacheTags.settings] }
   );
+}
+
+export async function isGatewayEnabled(
+  gateway: "paystack" | "flutterwave" | "monnify",
+  fallback = true
+): Promise<boolean> {
+  const cfg = await getSettingJson<{ enabled?: boolean }>(
+    `gateway.${gateway}`,
+    { enabled: fallback }
+  );
+  return cfg?.enabled !== false;
 }

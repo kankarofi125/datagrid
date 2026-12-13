@@ -4,7 +4,7 @@ import { formatNigeriaDateTime } from "@/lib/time";
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { formatNaira } from "@/lib/money";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
@@ -27,6 +27,7 @@ type Tx = {
 
 export default function AdminTransactionsPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [rows, setRows] = useState<Tx[]>([]);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [q, setQ] = useState("");
@@ -36,17 +37,21 @@ export default function AdminTransactionsPage() {
 
   const load = useCallback((isInitial = false) => {
     if (isInitial) setLoading(true);
+    setLoadError(false);
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (status) params.set("status", status);
     if (service) params.set("service", service);
     fetch(`/api/admin/transactions?${params}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => {
         setRows(d.transactions || []);
         setStatusCounts(d.statusCounts || {});
       })
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, [q, status, service]);
 
@@ -99,6 +104,16 @@ export default function AdminTransactionsPage() {
 
   if (loading) {
     return <SkeletonPage variant="list" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Transactions could not load"
+        message="Unable to load transaction ledger. Please retry."
+        onRetry={() => load(true)}
+      />
+    );
   }
 
   return (

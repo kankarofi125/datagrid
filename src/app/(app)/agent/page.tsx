@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { DigitField } from "@/components/ui/DigitField";
 import { Input } from "@/components/ui/Input";
 import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
 import { MotionMobileHeader } from "@/components/motion/PageChrome";
@@ -24,6 +25,7 @@ export default function AgentPage() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [keys, setKeys] = useState<KeyRow[]>([]);
   const [name, setName] = useState("Production");
+  const [pin, setPin] = useState("");
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -61,10 +63,14 @@ export default function AgentPage() {
     start(async () => {
       setError(null);
       setRawKey(null);
+      if (pin.length < 4) {
+        setError("Enter your 4-digit transaction PIN");
+        return;
+      }
       const res = await fetch("/api/agent/keys", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, pin }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -72,6 +78,7 @@ export default function AgentPage() {
         return;
       }
       setRawKey(data.rawKey);
+      setPin("");
       load();
     });
   }
@@ -131,18 +138,22 @@ export default function AgentPage() {
           }}
         >
           <CardHeading kicker="Agent tools" title="Create API key" />
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-3 space-y-3">
             <Input
               label="Label"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="sm:flex-1"
             />
-            <div className="flex items-end">
-              <Button type="submit" disabled={pending}>
-                Generate key
-              </Button>
-            </div>
+            <DigitField
+              label="Transaction PIN (required to issue a key)"
+              length={4}
+              value={pin}
+              onChange={setPin}
+              masked
+            />
+            <Button type="submit" disabled={pending || pin.length < 4}>
+              Generate key
+            </Button>
           </div>
           {rawKey && (
             <div className="mt-4 rounded-lg border border-amber bg-amber/10 p-3">

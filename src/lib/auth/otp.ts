@@ -24,22 +24,19 @@ export {
   OTP_TTL_SECONDS,
 } from "@/lib/auth/otp-constants";
 
+export type OtpPurpose =
+  | "login"
+  | "login_2fa"
+  | "signup_phone"
+  | "signup_email"
+  | "pin_change"
+  | "email_change"
+  | "email_clear";
+
 const MAX_ATTEMPTS = 5;
 const RESEND_COOLDOWN_MS = 45_000;
-/** 6-digit OTP (1_000_000 space) with CSPRNG. Keep UI DigitField length in sync. */
 const TOKEN_LENGTH = OTP_LENGTH;
 
-/**
- * Provider split (fixed):
- *   • Email (OTP, fund, purchase, 2FA) → Brevo only
- *   • SMS / WhatsApp OTP               → Sendchamp only
- *
- * OTP_CHANNELS (comma-separated):
- *   whatsapp (default) — Sendchamp WhatsApp
- *   sms                — Sendchamp SMS
- *   email              — Brevo branded email
- *   whatsapp,email | sms,email | both (= whatsapp+email)
- */
 export type PhoneOtpTransport = "whatsapp" | "sms";
 
 function parseChannels(raw?: string): {
@@ -50,15 +47,9 @@ function parseChannels(raw?: string): {
     .trim()
     .toLowerCase();
 
-  if (value === "both") {
-    return { phone: "whatsapp", email: true };
-  }
-  if (value === "email") {
-    return { phone: null, email: true };
-  }
-  if (value === "sms") {
-    return { phone: "sms", email: false };
-  }
+  if (value === "both") return { phone: "whatsapp", email: true };
+  if (value === "email") return { phone: null, email: true };
+  if (value === "sms") return { phone: "sms", email: false };
   if (value === "whatsapp" || value === "wa") {
     return { phone: "whatsapp", email: false };
   }
@@ -75,24 +66,15 @@ function parseChannels(raw?: string): {
   return { phone, email };
 }
 
-/**
- * Explicit simulate only (OTP_MODE=simulate|sim).
- *
- * CRITICAL: Do NOT couple this to Sendchamp. Email 2FA uses Brevo independently.
- * The old `!isSendchampLive()` check made prod mark delivered:['email'] without
- * ever calling Brevo whenever SENDCHAMP_API_KEY was missing on Vercel.
- */
 function isExplicitSimulateMode(): boolean {
   const mode = (process.env.OTP_MODE || "").trim().toLowerCase();
   return mode === "simulate" || mode === "sim";
 }
 
-/** Phone (WhatsApp/SMS) can go out via Sendchamp. */
 function canSendPhone(): boolean {
   return isSendchampLive() && !isExplicitSimulateMode();
 }
 
-/** Email can go out via Brevo regardless of Sendchamp. */
 function canSendEmail(): boolean {
   return isBrevoConfigured() && !isExplicitSimulateMode();
 }
@@ -102,7 +84,6 @@ export function generateOtpCode(useFixedDevCode: boolean): string {
     const dev = (process.env.OTP_DEV_CODE || "123456").replace(/\D/g, "");
     return dev.padStart(TOKEN_LENGTH, "0").slice(0, TOKEN_LENGTH);
   }
-  // CSPRNG 6-digit code (000000–999999)
   return String(randomInt(0, 1_000_000)).padStart(TOKEN_LENGTH, "0");
 }
 
@@ -113,18 +94,27 @@ function normalizeEmail(raw: string | undefined | null): string | null {
   return email;
 }
 
+function maskEmailForLog(email: string | null): string {
+  if (!email) return "—";
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
 export type RequestOtpInput = {
   phone?: string;
   email?: string;
-  /** Override env OTP_CHANNELS for this request (e.g. "whatsapp", "sms,email") */
+  /** Bound flow purpose — prevents cross-flow OTP replay. */
+  purpose?: OtpPurpose;
+  /** Override env OTP_CHANNELS for this request (e.g. "whatsapp", "sms", "email") */
   channels?: string;
   firstName?: string;
-  /** Skip resend cooldown (login 2FA / Google step) */
+  /** Skip resend cooldown (initial login 2FA only; never client-controlled) */
   skipCooldown?: boolean;
 };
 
 /**
- * Request an OTP.
+ * Request a purpose-bound OTP.
  * Phone channels → Sendchamp. Email channel → Brevo. Never mixed.
  */
 export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
@@ -133,6 +123,7 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
       ? { phone: rawPhoneOrInput }
       : rawPhoneOrInput;
 
+  const purpose: OtpPurpose = input.purpose || "login";
   const e164 = input.phone ? toE164(input.phone) : null;
   const local = input.phone ? toLocalPhone(input.phone) : null;
   const email = normalizeEmail(input.email);
@@ -178,13 +169,15 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
   }
 
   const destinationKey = e164 || resolvedEmail || "";
+  const destinationFilters = [
+    ...(sendPhone && e164 ? [{ phone: e164 }] : []),
+    ...(sendEmail && resolvedEmail ? [{ email: resolvedEmail }] : []),
+  ];
+
   const recent = await prisma.otpChallenge.findFirst({
     where: {
-      consumedAt: null,
-      OR: [
-        ...(e164 ? [{ phone: e164 }] : []),
-        ...(resolvedEmail ? [{ email: resolvedEmail }] : []),
-      ],
+      purpose,
+      OR: destinationFilters,
     },
     orderBy: { createdAt: "desc" },
   });
@@ -204,26 +197,21 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
   const explicitSim = isExplicitSimulateMode();
   const isProd = process.env.NODE_ENV === "production";
 
-  // Production: real providers only. No simulate, no fixed codes, no email-dev.
   if (isProd && explicitSim) {
     console.error(
       "[otp] OTP_MODE=simulate is not allowed in production. Set OTP_MODE=sendchamp."
     );
     return {
       ok: false as const,
-      error: "Authentication is misconfigured. Contact support.",
+      error: "Authentication is temporarily unavailable. Contact support.",
     };
   }
 
-  // Local-only console fallback when Brevo is missing/failing (never in production).
   const allowDevFallback =
     !isProd && process.env.OTP_EMAIL_DEV_FALLBACK === "1";
 
-  // Fixed 1234 only for local OTP_MODE=simulate. Live paths always use random codes.
   const code = generateOtpCode(explicitSim);
   const expiresAt = new Date(Date.now() + OTP_TTL_MS);
-  // bcrypt plus 1–3 provider HTTP calls own the latency of this route —
-  // hash and deliver concurrently instead of stacking the waits.
   const codeHashPromise = bcrypt.hash(code, 8);
 
   let providerRef: string | null = null;
@@ -231,21 +219,17 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
   let anyOk = false;
 
   console.info("[otp] delivery plan", {
+    purpose,
     explicitSim,
     sendPhone,
     sendEmail,
     phoneLive,
     emailLive,
-    brevoConfigured: isBrevoConfigured(),
-    sendchampLive: isSendchampLive(),
-    otpMode: process.env.OTP_MODE || "(unset)",
-    channelsRequested: input.channels || process.env.OTP_CHANNELS || "whatsapp",
   });
 
-  // ---- Local simulate only (blocked in production above) ----
   if (explicitSim) {
     console.info(
-      `[DataGrid OTP simulate] phone=${e164 || "—"} email=${resolvedEmail || "—"} via=${phoneTransport || "—"} → ${code}`
+      `[DataGrid OTP simulate] purpose=${purpose} phone=${e164 ? `••••${e164.slice(-4)}` : "—"} email=${maskEmailForLog(resolvedEmail)} via=${phoneTransport || "—"} → ${code}`
     );
     if (sendPhone) deliveredVia.push(phoneTransport!);
     if (sendEmail) deliveredVia.push("email");
@@ -277,15 +261,13 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
       error: string | null;
     };
 
-    // ---- Phone OTP: Sendchamp only (WhatsApp / SMS) ----
     const phoneDelivery = (async (): Promise<PhoneDelivery> => {
       if (!sendPhone || !e164 || !phoneTransport) {
         return { ref: null, channels: [], error: null };
       }
       if (!phoneLive) {
         console.error(
-          "[otp] Phone OTP requested but Sendchamp is not live " +
-            "(set SENDCHAMP_API_KEY and OTP_MODE=sendchamp). Brevo email may still send."
+          "[otp] Phone OTP requested but Sendchamp is not configured"
         );
         return { ref: null, channels: [], error: null };
       }
@@ -308,11 +290,6 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
         return { ref: null, channels: [], error: sent.error };
       }
 
-      // Sendchamp often returns success for WhatsApp even when the number has
-      // no WhatsApp account, so an error-only fallback never sent an SMS.
-      // /whatsapp/validate is slow (1.2–3.7s measured) and currently answers
-      // 500, so the check runs beside the WhatsApp send behind a hard cap —
-      // it may pick the channel, it may never hold the response hostage.
       const REACHABILITY_TIMEOUT_MS = 800;
       let reachTimer: ReturnType<typeof setTimeout> | undefined;
       const reachTimeout = new Promise<boolean | null>((resolve) => {
@@ -370,7 +347,6 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
       return { ref: null, channels: [], error: phoneSend.error };
     })();
 
-    // ---- Email OTP: Brevo only (never Sendchamp) ----
     const emailDelivery = (async (): Promise<{
       channel: string | null;
       error: string | null;
@@ -392,35 +368,34 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
           phoneHint,
         });
         if (emailSend.ok) {
-          console.info("[otp] Brevo email delivered", { to: resolvedEmail });
+          console.info("[otp] Brevo email delivered", {
+            to: maskEmailForLog(resolvedEmail),
+          });
           return { channel: "email", error: null };
         }
         console.error("[otp] Brevo branded email failed", emailSend.error);
         if (allowDevFallback) {
           console.info(
-            `[DataGrid OTP email fallback] ${resolvedEmail} → ${code}\n` +
-              `  (Brevo error: ${emailSend.error})`
+            `[DataGrid OTP email fallback] ${maskEmailForLog(resolvedEmail)} → ${code}`
           );
           return { channel: "email-dev", error: null };
         }
-        return { channel: null, error: emailSend.error };
+        return {
+          channel: null,
+          error: "Could not send verification email. Please try again shortly.",
+        };
       }
 
       if (allowDevFallback) {
         console.info(
-          `[DataGrid OTP email fallback] ${resolvedEmail} → ${code} (Brevo not configured)`
+          `[DataGrid OTP email fallback] ${maskEmailForLog(resolvedEmail)} → ${code}`
         );
         return { channel: "email-dev", error: null };
       }
-      if (!emailLive) {
-        console.error(
-          "[otp] Email requested but Brevo is not configured (BREVO_API_KEY / SMTP)"
-        );
-      }
+      console.error("[otp] Email requested but Brevo is not configured");
       return {
         channel: null,
-        error:
-          "Email delivery is not configured. Set BREVO_API_KEY or Brevo SMTP credentials on this environment (Vercel).",
+        error: "Email verification is temporarily unavailable. Try phone OTP instead.",
       };
     })();
 
@@ -443,13 +418,14 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
       const onlyEmail = sendEmail && !sendPhone;
       return {
         ok: false as const,
-        error: emailResult.error && sendEmail && resolvedEmail
-          ? emailResult.error
-          : onlyEmail
-            ? "Could not send verification email. Check Brevo keys on this environment (Vercel)."
-            : phoneTransport === "whatsapp"
-              ? "Could not send WhatsApp code. Confirm Sendchamp WhatsApp is active, or try again."
-              : "Could not send verification code. Try again shortly.",
+        error:
+          emailResult.error && sendEmail && resolvedEmail
+            ? emailResult.error
+            : onlyEmail
+              ? "Could not send verification email. Try again shortly."
+              : phoneTransport === "whatsapp"
+                ? "Could not send WhatsApp code. Try again shortly."
+                : "Could not send verification code. Try again shortly.",
       };
     }
   }
@@ -457,18 +433,29 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
   const channelLabel = deliveredVia.join("+") || "whatsapp";
   const codeHash = await codeHashPromise;
 
-  await prisma.otpChallenge.create({
-    data: {
-      phone: e164 || "",
-      email: resolvedEmail,
-      channel: channelLabel,
-      providerRef,
-      codeHash,
-      expiresAt,
-    },
-  });
+  // Revoke any earlier unconsumed challenges for the same destination & purpose.
+  await prisma.$transaction([
+    prisma.otpChallenge.updateMany({
+      where: {
+        consumedAt: null,
+        purpose,
+        OR: destinationFilters,
+      },
+      data: { consumedAt: new Date() },
+    }),
+    prisma.otpChallenge.create({
+      data: {
+        phone: sendPhone && e164 ? e164 : "",
+        email: sendEmail ? resolvedEmail : null,
+        purpose,
+        channel: channelLabel,
+        providerRef,
+        codeHash,
+        expiresAt,
+      },
+    }),
+  ]);
 
-  // Never return the OTP code to clients — real delivery only (Brevo / Sendchamp).
   return {
     ok: true as const,
     phone: e164 || destinationKey,
@@ -481,32 +468,33 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
 }
 
 /**
- * Verify OTP — uses Sendchamp confirm when a provider reference exists,
- * otherwise falls back to local bcrypt match (simulate / branded email).
+ * Verify a purpose-bound OTP atomically (no brute-force race, no concurrent replay,
+ * no cross-channel OR matching, no cross-purpose replay).
  */
 export async function verifyOtp(
   rawPhoneOrEmail: string,
   code: string,
-  opts?: { email?: string }
+  opts?: { email?: string; purpose?: OtpPurpose }
 ) {
-  const e164 = toE164(rawPhoneOrEmail);
-  const local = toLocalPhone(rawPhoneOrEmail);
-  const email =
-    normalizeEmail(opts?.email) ||
-    (!e164 ? normalizeEmail(rawPhoneOrEmail) : null);
+  const purpose: OtpPurpose = opts?.purpose || "login";
+  const explicitEmail = normalizeEmail(opts?.email);
+  const e164 = explicitEmail ? null : toE164(rawPhoneOrEmail);
+  const local = e164 ? toLocalPhone(e164) : null;
+  const email = explicitEmail || (!e164 ? normalizeEmail(rawPhoneOrEmail) : null);
 
   if (!e164 && !email) {
     return { ok: false as const, error: "Invalid phone number or email" };
   }
 
+  // Strictly match ONE exact destination field (never OR across phone & email).
+  const destinationWhere = email ? { email } : { phone: e164! };
+
   const challenge = await prisma.otpChallenge.findFirst({
     where: {
+      ...destinationWhere,
+      purpose,
       consumedAt: null,
       expiresAt: { gt: new Date() },
-      OR: [
-        ...(e164 ? [{ phone: e164 }] : []),
-        ...(email ? [{ email }] : []),
-      ],
     },
     orderBy: { createdAt: "desc" },
   });
@@ -514,7 +502,19 @@ export async function verifyOtp(
   if (!challenge) {
     return { ok: false as const, error: "Code expired. Request a new one." };
   }
-  if (challenge.attempts >= MAX_ATTEMPTS) {
+
+  // Atomically claim one attempt before validating the code (stops concurrent brute-force).
+  const claimedAttempt = await prisma.otpChallenge.updateMany({
+    where: {
+      id: challenge.id,
+      consumedAt: null,
+      expiresAt: { gt: new Date() },
+      attempts: { lt: MAX_ATTEMPTS },
+    },
+    data: { attempts: { increment: 1 } },
+  });
+
+  if (claimedAttempt.count !== 1) {
     return {
       ok: false as const,
       error: "Too many attempts. Request a new code.",
@@ -534,10 +534,6 @@ export async function verifyOtp(
     } else {
       match = await bcrypt.compare(trimmed, challenge.codeHash);
       if (!match) {
-        await prisma.otpChallenge.update({
-          where: { id: challenge.id },
-          data: { attempts: { increment: 1 } },
-        });
         return {
           ok: false as const,
           error:
@@ -550,26 +546,26 @@ export async function verifyOtp(
   } else {
     match = await bcrypt.compare(trimmed, challenge.codeHash);
     if (!match) {
-      await prisma.otpChallenge.update({
-        where: { id: challenge.id },
-        data: { attempts: { increment: 1 } },
-      });
       return { ok: false as const, error: "Incorrect code" };
     }
   }
 
-  await prisma.otpChallenge.update({
-    where: { id: challenge.id },
+  // Atomically consume the challenge so concurrent replays cannot both succeed.
+  const consumed = await prisma.otpChallenge.updateMany({
+    where: { id: challenge.id, consumedAt: null },
     data: { consumedAt: new Date() },
   });
+  if (consumed.count !== 1) {
+    return { ok: false as const, error: "Code already used. Request a new one." };
+  }
 
-  const phone = challenge.phone || e164;
-  const phoneLocal = phone ? toLocalPhone(phone) : local;
+  const phone = challenge.phone || e164 || "";
+  const phoneLocal = phone ? toLocalPhone(phone) || "" : local || "";
 
   return {
     ok: true as const,
-    phone: phone || "",
-    phoneLocal: phoneLocal || "",
+    phone,
+    phoneLocal,
     email: challenge.email || email || null,
   };
 }

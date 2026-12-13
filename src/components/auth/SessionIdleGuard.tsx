@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef } from "react";
+import { clearClientCaches } from "@/lib/client-cache";
 
 /** Must match server SESSION_IDLE_MS (10 minutes). */
 const IDLE_MS = 10 * 60 * 1000;
 const CHECK_EVERY_MS = 15_000;
 
 /**
- * Client-side idle logout: if no pointer/keyboard/touch activity for 10 minutes,
- * destroy the session and send the user to login.
+ * Client-side idle logout: if no pointer/keyboard/touch activity for 10 minutes
+ * (including across backgrounded tabs), destroy the session and send the user to login.
  * Complements server-side lastActivityAt checks on navigations/API calls.
  */
 export function SessionIdleGuard({
@@ -17,7 +18,7 @@ export function SessionIdleGuard({
   /** Where to send the user after idle logout */
   loginPath?: string;
 }) {
-  const lastActive = useRef(Date.now());
+  const lastActive = useRef<number>(0);
   const loggingOut = useRef(false);
 
   const markActive = useCallback(() => {
@@ -27,12 +28,21 @@ export function SessionIdleGuard({
   const logoutIdle = useCallback(async () => {
     if (loggingOut.current) return;
     loggingOut.current = true;
-    // Route Handler may mutate cookies; then land on login.
-    const next = encodeURIComponent(loginPath);
-    window.location.assign(`/api/auth/session/expire?next=${next}`);
+    try {
+      await fetch("/api/auth/session/expire", {
+        method: "POST",
+        credentials: "same-origin",
+      });
+    } catch {
+      /* proceed to login redirect regardless */
+    }
+    await clearClientCaches();
+    window.location.assign(loginPath);
   }, [loginPath]);
 
   useEffect(() => {
+    lastActive.current = Date.now();
+
     const windowEvents = [
       "pointerdown",
       "keydown",
@@ -41,28 +51,42 @@ export function SessionIdleGuard({
       "mousemove",
     ] as const;
 
-    const onEvent = () => {
+    const onActivity = () => {
       if (document.visibilityState === "hidden") return;
+      if (lastActive.current > 0 && Date.now() - lastActive.current >= IDLE_MS) {
+        void logoutIdle();
+        return;
+      }
+      markActive();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible") return;
+      // Check elapsed idle time BEFORE touching lastActive so long background tabs expire immediately.
+      if (lastActive.current > 0 && Date.now() - lastActive.current >= IDLE_MS) {
+        void logoutIdle();
+        return;
+      }
       markActive();
     };
 
     for (const ev of windowEvents) {
-      window.addEventListener(ev, onEvent, { passive: true });
+      window.addEventListener(ev, onActivity, { passive: true });
     }
-    document.addEventListener("visibilitychange", onEvent);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const id = window.setInterval(() => {
       if (document.visibilityState === "hidden") return;
-      if (Date.now() - lastActive.current >= IDLE_MS) {
+      if (lastActive.current > 0 && Date.now() - lastActive.current >= IDLE_MS) {
         void logoutIdle();
       }
     }, CHECK_EVERY_MS);
 
     return () => {
       for (const ev of windowEvents) {
-        window.removeEventListener(ev, onEvent);
+        window.removeEventListener(ev, onActivity);
       }
-      document.removeEventListener("visibilitychange", onEvent);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.clearInterval(id);
     };
   }, [logoutIdle, markActive]);

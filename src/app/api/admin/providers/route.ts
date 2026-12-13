@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
 import { adminGate } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
-import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
+import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { getClientIp } from "@/lib/rate-limit";
 
 export async function GET() {
   const { error } = await adminGate();
@@ -54,11 +54,11 @@ export async function PATCH(req: Request) {
   if (error) return error;
 
   const body = await req.json().catch(() => ({}));
-  const id = String(body.id || "");
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  const id = String(body.id || "").trim();
+  if (!id) return privateJson({ error: "id required" }, { status: 400 });
 
   const before = await prisma.provider.findUnique({ where: { id } });
-  if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!before) return privateJson({ error: "Not found" }, { status: 404 });
 
   const data: {
     isActive?: boolean;
@@ -66,23 +66,50 @@ export async function PATCH(req: Request) {
     role?: "PRIMARY" | "FALLBACK";
   } = {};
   if (body.isActive != null) data.isActive = Boolean(body.isActive);
-  if (body.priority != null) data.priority = Number(body.priority);
-  if (body.role === "PRIMARY" || body.role === "FALLBACK") data.role = body.role;
+  if (body.priority != null) {
+    const p = Number(body.priority);
+    if (!Number.isInteger(p) || p < 0 || p > 1000) {
+      return privateJson(
+        { error: "priority must be an integer between 0 and 1000" },
+        { status: 400 }
+      );
+    }
+    data.priority = p;
+  }
+  if (body.role !== undefined) {
+    if (body.role !== "PRIMARY" && body.role !== "FALLBACK") {
+      return privateJson({ error: "Invalid role" }, { status: 400 });
+    }
+    data.role = body.role;
+  }
 
   const after = await prisma.provider.update({ where: { id }, data });
+
+  // Only audit non-secret provider metadata (never Provider.config or baseUrl).
   await writeAudit({
     actorId: session!.userId,
     action: "PROVIDER_UPDATE",
     entityType: "Provider",
     entityId: id,
-    before,
-    after,
+    ip: getClientIp(req),
+    before: {
+      code: before.code,
+      isActive: before.isActive,
+      priority: before.priority,
+      role: before.role,
+    },
+    after: {
+      code: after.code,
+      isActive: after.isActive,
+      priority: after.priority,
+      role: after.role,
+    },
   });
+  await invalidate(CacheTags.admin, true).catch(() => {});
 
-  return NextResponse.json({ ok: true });
+  return privateJson({ ok: true });
 }
 
-/** Simulate provider health check / failure log */
 export async function POST(req: Request) {
   const { session, error } = await adminGate();
   if (error) return error;
@@ -93,11 +120,13 @@ export async function POST(req: Request) {
   if (action === "health") {
     const { runProviderHealthChecks } = await import("@/lib/provider-health");
     const result = await runProviderHealthChecks();
-    return NextResponse.json({ ok: true, ...result });
+    return privateJson({ ok: true, ...result });
   }
 
   if (action === "simulate_failure") {
-    const provider = await prisma.provider.findUnique({ where: { code: "ROUTER_DATA" } });
+    const provider = await prisma.provider.findUnique({
+      where: { code: "ROUTER_DATA" },
+    });
     if (provider) {
       await prisma.providerLog.create({
         data: {
@@ -113,10 +142,12 @@ export async function POST(req: Request) {
         action: "PROVIDER_FAIL_SIM",
         entityType: "Provider",
         entityId: provider.id,
+        ip: getClientIp(req),
       });
+      await invalidate(CacheTags.admin, true).catch(() => {});
     }
-    return NextResponse.json({ ok: true, simulated: true });
+    return privateJson({ ok: true, simulated: true });
   }
 
-  return NextResponse.json({ error: "Unknown action" }, { status: 400 });
+  return privateJson({ error: "Unknown action" }, { status: 400 });
 }

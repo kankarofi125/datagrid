@@ -8,20 +8,6 @@ import {
   type OtpEmailContent,
 } from "@/lib/email/templates/otp";
 
-/**
- * Brevo transactional email — sole email provider for DataGrid.
- *
- * Used for: login/2FA OTP, wallet funded, purchase receipts, and any
- * future product email. Phone OTP (SMS/WhatsApp) stays on Sendchamp.
- *
- * IMPORTANT: If Brevo → Security → Authorised IPs is enabled, the HTTP API
- * rejects every call from Vercel/unknown IPs. Either:
- *  - Disable authorised-IP restriction, or
- *  - Prefer SMTP (BREVO_TRANSPORT=smtp) which is not IP-locked the same way.
- *
- * API: POST https://api.brevo.com/v3/smtp/email
- */
-
 const BREVO_API = "https://api.brevo.com/v3/smtp/email";
 
 function apiKey(): string | null {
@@ -50,7 +36,6 @@ export function isBrevoConfigured(): boolean {
   return Boolean(apiKey() || (user && pass));
 }
 
-/** smtp | api | auto (default: try API then SMTP) */
 function transportMode(): "smtp" | "api" | "auto" {
   const raw = (process.env.BREVO_TRANSPORT || "auto").trim().toLowerCase();
   if (raw === "smtp" || raw === "api") return raw;
@@ -69,6 +54,17 @@ function fromAddress(): { email: string; name: string } {
   return { email, name };
 }
 
+function sanitizeHeaderName(raw?: string): string {
+  if (!raw) return "";
+  return raw.replace(/[\u0000-\u001f\u007f"<>\\,;\r\n]/g, "").trim().slice(0, 70);
+}
+
+function maskEmailForLog(email: string): string {
+  const [local, domain] = email.split("@");
+  if (!domain) return "***";
+  return `${local.slice(0, 1)}***@${domain}`;
+}
+
 let transporter: nodemailer.Transporter | null = null;
 
 function getTransporter(): nodemailer.Transporter | null {
@@ -80,8 +76,6 @@ function getTransporter(): nodemailer.Transporter | null {
     port,
     secure: port === 465,
     auth: { user, pass },
-    // Nodemailer waits two minutes by default — a stuck relay must not hold
-    // an OTP button open that long.
     connectionTimeout: 8_000,
     greetingTimeout: 8_000,
     socketTimeout: 15_000,
@@ -89,32 +83,14 @@ function getTransporter(): nodemailer.Transporter | null {
   return transporter;
 }
 
-function humanizeBrevoError(message: string): string {
-  const lower = message.toLowerCase();
+/** Log actionable detail server-side, return generic safe message to callers. */
+function handleBrevoFailure(context: string, rawMessage: string): string {
+  console.error(`[email/brevo] ${context}:`, rawMessage);
+  const lower = rawMessage.toLowerCase();
   if (lower.includes("abort") || lower.includes("timeout") || lower.includes("timed out")) {
-    return "Brevo took too long to respond. Try again shortly.";
+    return "Email service took too long to respond. Try again shortly.";
   }
-  if (
-    lower.includes("unrecognised ip") ||
-    lower.includes("unrecognized ip") ||
-    lower.includes("authorised_ips") ||
-    lower.includes("authorized_ips")
-  ) {
-    return (
-      "Brevo blocked this server IP. Open https://app.brevo.com/security/authorised_ips " +
-      "and either add this IP or turn off IP restriction (required for Vercel)."
-    );
-  }
-  if (lower.includes("sender") && (lower.includes("valid") || lower.includes("not"))) {
-    return (
-      "Brevo rejected the from-address. Verify auth@datagrid-ng.com under " +
-      "Senders, domains & dedicated IPs."
-    );
-  }
-  if (lower.includes("authentication failed") || lower.includes("invalid login")) {
-    return "Brevo SMTP login failed. Regenerate the SMTP key in Brevo and update BREVO_SMTP_PASSWORD.";
-  }
-  return message;
+  return "Could not send email right now. Please try again shortly.";
 }
 
 async function sendViaApi(input: {
@@ -124,17 +100,14 @@ async function sendViaApi(input: {
   text?: string;
 }): Promise<{ ok: true; messageId?: string } | { ok: false; error: string }> {
   const key = apiKey();
-  if (!key) return { ok: false, error: "BREVO_API_KEY is not configured" };
+  if (!key) return { ok: false, error: "Email delivery is not configured." };
 
   const from = fromAddress();
+  const safeName =
+    sanitizeHeaderName(input.to.name) || input.to.email.split("@")[0];
   const payload = {
-    sender: { name: from.name, email: from.email },
-    to: [
-      {
-        email: input.to.email,
-        name: input.to.name || input.to.email.split("@")[0],
-      },
-    ],
+    sender: { name: sanitizeHeaderName(from.name) || "DataGrid", email: from.email },
+    to: [{ email: input.to.email, name: safeName }],
     subject: input.subject,
     htmlContent: input.html,
     ...(input.text ? { textContent: input.text } : {}),
@@ -162,19 +135,18 @@ async function sendViaApi(input: {
     if (!response.ok) {
       const raw =
         body.message || body.code || `Brevo API failed (${response.status})`;
-      return { ok: false, error: humanizeBrevoError(String(raw)) };
+      return { ok: false, error: handleBrevoFailure("API error", String(raw)) };
     }
 
     console.info("[email/brevo] API accepted", {
       messageId: body.messageId,
-      to: input.to.email,
-      from: from.email,
+      to: maskEmailForLog(input.to.email),
     });
     return { ok: true, messageId: body.messageId };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Brevo API network error";
-    return { ok: false, error: humanizeBrevoError(message) };
+    return { ok: false, error: handleBrevoFailure("API network", message) };
   }
 }
 
@@ -186,18 +158,20 @@ async function sendViaSmtp(input: {
 }): Promise<{ ok: true; messageId?: string } | { ok: false; error: string }> {
   const transport = getTransporter();
   if (!transport) {
-    return { ok: false, error: "Brevo SMTP is not configured" };
+    return { ok: false, error: "Email delivery is not configured." };
   }
 
   const from = fromAddress();
-  const to = input.to.name
-    ? `"${input.to.name}" <${input.to.email}>`
-    : input.to.email;
+  const safeRecipientName = sanitizeHeaderName(input.to.name);
+  const safeFromName = sanitizeHeaderName(from.name) || "DataGrid";
 
   try {
+    // Use structured Address objects so user-controlled names can never inject SMTP headers.
     const info = await transport.sendMail({
-      from: `"${from.name}" <${from.email}>`,
-      to,
+      from: { name: safeFromName, address: from.email },
+      to: safeRecipientName
+        ? { name: safeRecipientName, address: input.to.email }
+        : input.to.email,
       subject: input.subject,
       html: input.html,
       text: input.text,
@@ -206,7 +180,7 @@ async function sendViaSmtp(input: {
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Brevo SMTP send failed";
-    return { ok: false, error: humanizeBrevoError(message) };
+    return { ok: false, error: handleBrevoFailure("SMTP error", message) };
   }
 }
 
@@ -229,30 +203,16 @@ export async function sendBrevoEmail(input: {
     text: input.text,
   };
 
-  if (mode === "smtp") {
-    return sendViaSmtp(payload);
-  }
+  if (mode === "smtp") return sendViaSmtp(payload);
+  if (mode === "api") return sendViaApi(payload);
 
-  if (mode === "api") {
-    return sendViaApi(payload);
-  }
-
-  // auto: API first, then SMTP
   if (apiKey()) {
     const viaApi = await sendViaApi(payload);
     if (viaApi.ok) return viaApi;
-    console.error("[email/brevo] API send failed", viaApi.error);
     if (getTransporter()) {
       const viaSmtp = await sendViaSmtp(payload);
       if (viaSmtp.ok) return viaSmtp;
-      console.error("[email/brevo] SMTP fallback failed", viaSmtp.error);
-      // Prefer the more actionable error (often IP restriction on API)
-      return {
-        ok: false,
-        error: viaApi.error.includes("authorised_ips") || viaApi.error.includes("IP")
-          ? viaApi.error
-          : viaSmtp.error,
-      };
+      return viaSmtp;
     }
     return viaApi;
   }

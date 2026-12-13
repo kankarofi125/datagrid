@@ -1,18 +1,36 @@
+import { TxService, TxStatus } from "@prisma/client";
 import { adminGate } from "@/lib/admin";
 import { prisma } from "@/lib/db";
-import type { TxStatus, TxService } from "@prisma/client";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+
+const VALID_STATUSES = new Set<string>(Object.values(TxStatus));
+const VALID_SERVICES = new Set<string>(Object.values(TxService));
 
 export async function GET(req: Request) {
   const { error } = await adminGate();
   if (error) return error;
 
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q")?.trim() || "";
-  const status = searchParams.get("status") || "";
-  const service = searchParams.get("service") || "";
-  const take = Math.min(100, Number(searchParams.get("take") || 40));
+  const q = (searchParams.get("q")?.trim() || "").slice(0, 64);
+  const rawStatus = (searchParams.get("status") || "").trim().toUpperCase();
+  const rawService = (searchParams.get("service") || "").trim().toUpperCase();
+  const status = rawStatus && VALID_STATUSES.has(rawStatus) ? (rawStatus as TxStatus) : "";
+  const service =
+    rawService && VALID_SERVICES.has(rawService) ? (rawService as TxService) : "";
+
+  if (rawStatus && !status) {
+    return privateJson({ error: "Invalid status filter" }, { status: 400 });
+  }
+  if (rawService && !service) {
+    return privateJson({ error: "Invalid service filter" }, { status: 400 });
+  }
+
+  const rawTake = Number(searchParams.get("take") || 40);
+  const take = Number.isFinite(rawTake)
+    ? Math.min(100, Math.max(1, Math.trunc(rawTake)))
+    : 40;
+
   const cacheQuery = new URLSearchParams({
     q: q.toLowerCase(),
     status,
@@ -24,8 +42,8 @@ export async function GET(req: Request) {
     CacheKeys.adminTransactions(cacheQuery),
     async () => {
       const where: Record<string, unknown> = {};
-      if (status) where.status = status as TxStatus;
-      if (service) where.service = service as TxService;
+      if (status) where.status = status;
+      if (service) where.service = service;
       if (q) {
         where.OR = [
           { orderRef: { contains: q, mode: "insensitive" } },

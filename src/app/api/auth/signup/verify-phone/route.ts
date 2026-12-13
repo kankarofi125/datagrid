@@ -25,7 +25,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = await verifyOtp(pending.phone, code);
+    const result = await verifyOtp(pending.phone, code, {
+      purpose: "signup_phone",
+    });
     if (!result.ok) {
       return NextResponse.json({ error: result.error }, { status: 400 });
     }
@@ -49,6 +51,7 @@ export async function POST(req: Request) {
 
     const emailOtp = await requestOtp({
       email: pending.email,
+      purpose: "signup_email",
       channels: "email",
       firstName: pending.name.split(" ")[0],
       skipCooldown: true,

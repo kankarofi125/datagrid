@@ -1,17 +1,17 @@
+import { createHash } from "node:crypto";
 /**
  * ClubKonnect (Nellobytes) bills adapter — airtime, electricity, cable.
  *
- * GET endpoints with UserID/APIKey query auth (ported from the previously
- * live webapp adapter):
+ * GET endpoints with UserID/APIKey query auth:
  * - /APIAirtimeV1.asp {MobileNetwork, Amount, MobileNumber, RequestID}
  * - /APIElectricityV1.asp {ElectricCompany, MeterNo, Amount, RequestID}
  * - /APICableTVV1.asp {CableTV, SmartCardNo, Package, RequestID}
- * - Success: status ORDER_RECEIVED/successful or statuscode "200".
- *
- * No exam pins, no meter/IUC validation, no documented requery.
  */
 function joinUrl(base, path) {
     return `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
+}
+function ckRequestId(idempotencyKey) {
+    return createHash("sha256").update(String(idempotencyKey)).digest("hex").slice(0, 32);
 }
 export function createClubKonnectAdapter(config, fetchFn) {
     const baseUrl = config.baseUrl;
@@ -31,11 +31,11 @@ export function createClubKonnectAdapter(config, fetchFn) {
         "9mobile": "9MOBILE",
         ...config.networkValues,
     };
-    function isTimeout(err) {
+    function isAmbiguousError(err) {
         return (err instanceof Error &&
             (err.name === "AbortError" ||
                 err.name === "TimeoutError" ||
-                /abort|timeout/i.test(err.message)));
+                /abort|timeout|econnreset|socket|fetch failed|und_err/i.test(err.message)));
     }
     async function ckGet(path, params) {
         const ctrl = new AbortController();
@@ -50,6 +50,15 @@ export function createClubKonnectAdapter(config, fetchFn) {
                 signal: ctrl.signal,
             });
             const data = (await res.json().catch(() => ({})));
+            if (res.status >= 500 || res.status === 429) {
+                return {
+                    ok: false,
+                    status: "pending",
+                    message: `ClubKonnect HTTP ${res.status}`,
+                    raw: data,
+                    ambiguous: true,
+                };
+            }
             const status = String(data.status ?? "");
             const ok = status === "ORDER_RECEIVED" ||
                 status === "successful" ||
@@ -76,11 +85,12 @@ export function createClubKonnectAdapter(config, fetchFn) {
             };
         }
         catch (err) {
+            const amb = isAmbiguousError(err);
             return {
                 ok: false,
-                status: "failed",
+                status: amb ? "pending" : "failed",
                 message: err instanceof Error ? err.message : "ClubKonnect network error",
-                ambiguous: isTimeout(err) ? true : undefined,
+                ambiguous: amb ? true : undefined,
             };
         }
         finally {
@@ -100,11 +110,11 @@ export function createClubKonnectAdapter(config, fetchFn) {
                 MobileNetwork: networkValues[a.network] ?? a.network.toUpperCase(),
                 Amount: String(a.amount),
                 MobileNumber: a.phone,
-                RequestID: a.idempotencyKey.slice(0, 40),
+                RequestID: ckRequestId(a.idempotencyKey),
             });
             return r.ok ? { ...r, priceNgn: a.amount } : r;
         },
-        async validateMeter(_v) {
+        async validateMeter() {
             return notSupported("meter validation");
         },
         async buyElectricity(a) {
@@ -112,11 +122,11 @@ export function createClubKonnectAdapter(config, fetchFn) {
                 ElectricCompany: discoValues[a.disco.toUpperCase()] ?? a.disco.toUpperCase(),
                 MeterNo: a.meter,
                 Amount: String(a.amount),
-                RequestID: a.idempotencyKey.slice(0, 40),
+                RequestID: ckRequestId(a.idempotencyKey),
             });
             return r.ok ? { ...r, priceNgn: a.amount } : r;
         },
-        async validateIUC(_v) {
+        async validateIUC() {
             return notSupported("IUC validation");
         },
         async buyCable(a) {
@@ -124,14 +134,14 @@ export function createClubKonnectAdapter(config, fetchFn) {
                 CableTV: cableValues[a.biller.toUpperCase()] ?? a.biller.toUpperCase(),
                 SmartCardNo: a.smartCard,
                 Package: a.packageCode,
-                RequestID: a.idempotencyKey.slice(0, 40),
+                RequestID: ckRequestId(a.idempotencyKey),
             });
             return r.ok ? { ...r, priceNgn: a.amount } : r;
         },
-        async buyExamPin(_a) {
+        async buyExamPin() {
             return notSupported("exam pins");
         },
-        async getStatus(_providerRef) {
+        async getStatus() {
             return { status: "unknown", message: "ClubKonnect has no requery endpoint" };
         },
     };

@@ -22,6 +22,7 @@ import {
   useRealtimeStatus,
 } from "@/components/realtime/RealtimeProvider";
 import { Button } from "@/components/ui/Button";
+import { clearClientCaches } from "@/lib/client-cache";
 
 export function AdminShell({
   children,
@@ -63,6 +64,7 @@ function AdminShellContent({
 
   async function logout() {
     await fetch("/api/auth/admin/logout", { method: "POST" });
+    await clearClientCaches();
     router.push("/auth/admin");
     router.refresh();
   }

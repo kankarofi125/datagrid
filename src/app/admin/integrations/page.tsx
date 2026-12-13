@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/Card";
@@ -18,18 +18,41 @@ type Row = {
 
 export default function AdminIntegrationsPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [rows, setRows] = useState<Row[]>([]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/integrations")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setRows(d.integrations || []))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
+
   if (loading) {
     return <SkeletonPage variant="admin" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Integrations could not load"
+        message="Unable to load integration status. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   }
 
   return (

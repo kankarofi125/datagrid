@@ -4,13 +4,29 @@ import { useEffect, useState } from "react";
 
 const KEY = "dg_low_data";
 
+function readLowData(): boolean {
+  try {
+    return window.localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeLowData(on: boolean) {
+  try {
+    window.localStorage.setItem(KEY, on ? "1" : "0");
+  } catch {
+    /* ignore storage restrictions in private/embedded browsing */
+  }
+}
+
 /** Low-data mode: skip heavy media, autoplay, and large backgrounds */
 export function useLowData() {
   const [lowData, setLowData] = useState(false);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      setLowData(localStorage.getItem(KEY) === "1");
+      setLowData(readLowData());
     });
     return () => cancelAnimationFrame(frame);
   }, []);
@@ -18,7 +34,7 @@ export function useLowData() {
   function toggle(on?: boolean) {
     const next = on ?? !lowData;
     setLowData(next);
-    localStorage.setItem(KEY, next ? "1" : "0");
+    writeLowData(next);
     document.documentElement.classList.toggle("low-data", next);
   }
 

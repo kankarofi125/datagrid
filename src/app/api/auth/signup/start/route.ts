@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { requestOtp } from "@/lib/auth/otp";
 import {
   getLivePendingSignup,
@@ -23,10 +24,21 @@ import {
  */
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`signup-start:${ip}`, {
+      limit: 10,
+      windowSec: 600,
+    });
+    if (!rl.allowed) {
+      return privateJson(
+        { error: "Too many signup attempts. Wait a moment and try again." },
+        { status: 429 }
+      );
+    }
     const body = await req.json().catch(() => ({}));
     const parsed = parseSignupFields(body);
     if (!parsed.ok) {
-      return NextResponse.json(
+      return privateJson(
         { error: parsed.error, code: parsed.code },
         { status: 400 }
       );
@@ -37,7 +49,7 @@ export async function POST(req: Request) {
       parsed.fields.email
     );
     if (!free.ok) {
-      return NextResponse.json(
+      return privateJson(
         { error: free.error, code: free.code },
         { status: 409 }
       );
@@ -58,7 +70,7 @@ export async function POST(req: Request) {
       try {
         const audiences = getGoogleAudiences();
         if (audiences.length === 0) {
-          return NextResponse.json(
+          return privateJson(
             {
               error: "Google Sign-In is not configured on the server.",
               code: "GOOGLE_CONFIG",
@@ -73,7 +85,7 @@ export async function POST(req: Request) {
         });
         // Email on form must match Google email (prevents hijack).
         if (identity.email !== parsed.fields.email) {
-          return NextResponse.json(
+          return privateJson(
             {
               error:
                 "Use the same email as your Google account for this signup.",
@@ -95,7 +107,7 @@ export async function POST(req: Request) {
           "[auth/signup/start] googleIdToken invalid",
           err instanceof Error ? err.message : err
         );
-        return NextResponse.json(
+        return privateJson(
           {
             error: "Google session expired. Tap Continue with Google again.",
             code: "GOOGLE_INVALID",
@@ -120,12 +132,13 @@ export async function POST(req: Request) {
 
     const otp = await requestOtp({
       phone: parsed.fields.phone,
+      purpose: "signup_phone",
       channels: "whatsapp",
       firstName: parsed.fields.name.split(" ")[0],
     });
 
     if (!otp.ok) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: otp.error || "Could not send phone verification code",
           cooldownSec: "cooldownSec" in otp ? otp.cooldownSec : undefined,
@@ -141,7 +154,7 @@ export async function POST(req: Request) {
         ? "WhatsApp"
         : null;
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       step: "phone-otp",
       phoneLocal: parsed.fields.phoneLocal,
@@ -153,7 +166,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("[auth/signup/start]", err);
-    return NextResponse.json(
+    return privateJson(
       { error: "Could not start signup. Try again." },
       { status: 500 }
     );
@@ -166,9 +179,9 @@ export async function GET() {
     const session = await getSession();
     const pending = getLivePendingSignup(session);
     if (!pending) {
-      return NextResponse.json({ ok: false, pending: null });
+      return privateJson({ ok: false, pending: null });
     }
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       pending: {
         name: pending.name,
@@ -180,6 +193,6 @@ export async function GET() {
       },
     });
   } catch {
-    return NextResponse.json({ ok: false, pending: null });
+    return privateJson({ ok: false, pending: null });
   }
 }

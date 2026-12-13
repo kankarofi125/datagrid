@@ -1,6 +1,6 @@
-import { NextResponse } from "next/server";
+import { randomBytes } from "crypto";
 import { headers } from "next/headers";
-import { getSession } from "@/lib/auth/session";
+import { getSession, requireUser } from "@/lib/auth/session";
 import {
   issueMobileToken,
   resolveBearerAuth,
@@ -8,7 +8,10 @@ import {
 } from "@/lib/auth/mobile-token";
 import { prisma } from "@/lib/db";
 import { isValidPin, verifyPin } from "@/lib/auth/pin";
-import { resolveUserByIdentifier } from "@/lib/auth/resolve-identifier";
+import {
+  maskEmail,
+  resolveUserByIdentifier,
+} from "@/lib/auth/resolve-identifier";
 import {
   clearPinFailures,
   getPinLockStatus,
@@ -16,42 +19,100 @@ import {
 } from "@/lib/auth/pin-lockout";
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { requestOtp, verifyOtp } from "@/lib/auth/otp";
-import {
-  getGoogleAudiences,
-  verifyGoogleIdToken,
-} from "@/lib/auth/google";
-import { maskEmail } from "@/lib/auth/resolve-identifier";
-// startEmail2faChallenge kept for PIN path below
+import { getGoogleAudiences, verifyGoogleIdToken } from "@/lib/auth/google";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { getRedis } from "@/lib/redis";
 
 export const runtime = "nodejs";
 
-/**
- * Mobile (Flutter) auth bridge.
- *
- * POST body actions:
- * - { action: "pin", phone?|email?, pin }  → token (or needs2fa)
- * - { action: "otp", phone?|email?, code } → token if account exists
- * - { action: "google", idToken }          → token | needs2fa | needsSignup
- * - { action: "from_session" }             → mint token from web cookie (rare)
- * - { action: "refresh" }                  → Authorization Bearer required
- *
- * DELETE: revoke current bearer token (logout device).
- */
+type Mobile2faChallenge = {
+  userId: string;
+  phone: string;
+  email: string;
+  googleSub?: string;
+  googleAvatar?: string;
+  googleName?: string;
+  exp: number;
+};
+
+const MOBILE_2FA_TTL_SEC = 10 * 60;
+const localMobile2fa = new Map<string, Mobile2faChallenge>();
+
+async function parkMobile2faChallenge(
+  data: Omit<Mobile2faChallenge, "exp">
+): Promise<string> {
+  const token = `mfa_${randomBytes(24).toString("base64url")}`;
+  const payload: Mobile2faChallenge = {
+    ...data,
+    exp: Date.now() + MOBILE_2FA_TTL_SEC * 1000,
+  };
+  const redis = getRedis();
+  if (redis) {
+    try {
+      await redis.set(`mobile-2fa:${token}`, payload, { ex: MOBILE_2FA_TTL_SEC });
+      return token;
+    } catch {
+      // fall through
+    }
+  }
+  localMobile2fa.set(token, payload);
+  return token;
+}
+
+async function readMobile2faChallenge(
+  token: string
+): Promise<Mobile2faChallenge | null> {
+  if (!token || !token.startsWith("mfa_")) return null;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const hit = await redis.get<Mobile2faChallenge>(`mobile-2fa:${token}`);
+      if (hit && hit.exp > Date.now()) return hit;
+      return null;
+    } catch {
+      // fall through
+    }
+  }
+  const hit = localMobile2fa.get(token);
+  if (!hit || hit.exp <= Date.now()) {
+    localMobile2fa.delete(token);
+    return null;
+  }
+  return hit;
+}
+
+async function deleteMobile2faChallenge(token: string) {
+  localMobile2fa.delete(token);
+  const redis = getRedis();
+  if (redis) {
+    await redis.del(`mobile-2fa:${token}`).catch(() => {});
+  }
+}
+
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`mobile-auth:${ip}`, {
+      limit: 25,
+      windowSec: 300,
+    });
+    if (!rl.allowed) {
+      return privateJson(
+        { error: "Too many auth requests. Try again shortly." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || "pin");
     const h = await headers();
     const ua = h.get("user-agent");
-    const ip =
-      h.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      h.get("x-real-ip") ||
-      null;
 
     if (action === "google") {
       const idToken = String(body.idToken || "").trim();
       if (!idToken) {
-        return NextResponse.json(
+        return privateJson(
           { error: "Google ID token required", code: "ID_TOKEN_REQUIRED" },
           { status: 400 }
         );
@@ -59,7 +120,7 @@ export async function POST(req: Request) {
 
       const audiences = getGoogleAudiences();
       if (audiences.length === 0) {
-        return NextResponse.json(
+        return privateJson(
           {
             error: "Google Sign-In is not configured on the server.",
             code: "GOOGLE_CONFIG",
@@ -80,7 +141,7 @@ export async function POST(req: Request) {
           "[auth/mobile/token] google verify failed",
           err instanceof Error ? err.message : err
         );
-        return NextResponse.json(
+        return privateJson(
           {
             error: "Could not verify Google account. Try again.",
             code: "GOOGLE_INVALID",
@@ -101,9 +162,7 @@ export async function POST(req: Request) {
         }));
 
       if (!byEmail) {
-        // New Google identity — Flutter continues to signup with phone proof.
-        // Client must re-send idToken on signup/start so we re-verify (no spoof).
-        return NextResponse.json({
+        return privateJson({
           ok: true,
           needsSignup: true,
           google: {
@@ -115,14 +174,14 @@ export async function POST(req: Request) {
       }
 
       if (!byEmail.isActive) {
-        return NextResponse.json(
+        return privateJson(
           { error: "This account is suspended.", code: "SUSPENDED" },
           { status: 403 }
         );
       }
 
       if (byEmail.googleSub && byEmail.googleSub !== identity.sub) {
-        return NextResponse.json(
+        return privateJson(
           {
             error:
               "That email is linked to a different Google account. Sign in with phone or email.",
@@ -133,20 +192,21 @@ export async function POST(req: Request) {
       }
 
       const email = (byEmail.email || identity.email).trim().toLowerCase();
-      await prisma.user.update({
-        where: { id: byEmail.id },
-        data: {
-          googleSub: identity.sub,
-          googleAvatar: identity.picture || byEmail.googleAvatar,
-          name: byEmail.name || identity.name || null,
-          email,
-        },
-      });
 
+      // Defer linking googleSub until 2FA completes.
       if (byEmail.totpEnabled && email) {
-        // Prefer email OTP for 2FA without relying on browser cookies.
+        const challengeToken = await parkMobile2faChallenge({
+          userId: byEmail.id,
+          phone: byEmail.phone,
+          email,
+          googleSub: identity.sub,
+          googleAvatar: identity.picture,
+          googleName: identity.name,
+        });
+
         const otp = await requestOtp({
           email,
+          purpose: "login_2fa",
           channels: "email",
           skipCooldown: true,
           firstName:
@@ -154,27 +214,30 @@ export async function POST(req: Request) {
             identity.name?.split(" ")[0] ||
             "Customer",
         });
-        return NextResponse.json({
+        return privateJson({
           ok: true,
           needs2fa: true,
+          challengeToken,
           needsPinSetup: !byEmail.pinHash,
           emailHint: maskEmail(email),
-          email,
-          phone: byEmail.phoneLocal,
           expiresInSec:
             otp.ok && "expiresInSec" in otp ? otp.expiresInSec : 120,
           emailFailed: !otp.ok,
           message: otp.ok
             ? "Enter the email code to finish signing in."
-            : otp.ok === false && "error" in otp
-              ? String(otp.error)
-              : "Email code failed — use phone OTP instead.",
+            : "Email code failed — use phone OTP instead.",
         });
       }
 
       await prisma.user.update({
         where: { id: byEmail.id },
-        data: { lastLoginAt: new Date() },
+        data: {
+          googleSub: identity.sub,
+          googleAvatar: identity.picture || byEmail.googleAvatar,
+          name: byEmail.name || identity.name || null,
+          email,
+          lastLoginAt: new Date(),
+        },
       });
 
       const token = await issueMobileToken({
@@ -183,7 +246,7 @@ export async function POST(req: Request) {
         ip,
       });
 
-      return NextResponse.json({
+      return privateJson({
         ok: true,
         needs2fa: false,
         needsPinSetup: !byEmail.pinHash,
@@ -199,22 +262,23 @@ export async function POST(req: Request) {
     }
 
     if (action === "from_session") {
-      const session = await getSession();
-      if (!session.isLoggedIn || !session.userId) {
-        return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+      // Enforce idle timeout, session revocation, isActive, and PIN setup.
+      const session = await requireUser();
+      if (!session?.userId) {
+        return privateJson({ error: "Not signed in" }, { status: 401 });
       }
       const token = await issueMobileToken({
         userId: session.userId,
         userAgent: ua,
         ip,
       });
-      return NextResponse.json({ ok: true, ...token });
+      return privateJson({ ok: true, ...token });
     }
 
     if (action === "refresh") {
       const current = await resolveBearerAuth({ allowWithoutPin: true });
       if (!current?.userId) {
-        return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+        return privateJson({ error: "Invalid token" }, { status: 401 });
       }
       if (current.mobileToken) {
         await revokeMobileToken(current.mobileToken);
@@ -224,18 +288,93 @@ export async function POST(req: Request) {
         userAgent: ua,
         ip,
       });
-      return NextResponse.json({ ok: true, ...token });
+      return privateJson({ ok: true, ...token });
     }
 
     if (action === "otp") {
       const phone = body.phone ? String(body.phone) : "";
       const email = body.email ? String(body.email) : "";
       const code = String(body.code || "");
+      const challengeToken = String(body.challengeToken || "").trim();
+
+      // --- 2FA completion branch (bound to verified first factor) ---
+      if (challengeToken) {
+        const challenge = await readMobile2faChallenge(challengeToken);
+        if (!challenge) {
+          return privateJson(
+            { error: "2FA session expired. Sign in again.", code: "2FA_EXPIRED" },
+            { status: 401 }
+          );
+        }
+
+        const usePhone = body.channel === "phone" || Boolean(phone && !email);
+        const result = usePhone
+          ? await verifyOtp(challenge.phone, code, { purpose: "login_2fa" })
+          : await verifyOtp(challenge.email, code, {
+              email: challenge.email,
+              purpose: "login_2fa",
+            });
+
+        if (!result.ok) {
+          return privateJson({ error: result.error }, { status: 400 });
+        }
+
+        await deleteMobile2faChallenge(challengeToken);
+
+        const user = await prisma.user.findUnique({
+          where: { id: challenge.userId },
+        });
+        if (!user || !user.isActive) {
+          return privateJson(
+            { error: "This account is suspended.", code: "SUSPENDED" },
+            { status: 403 }
+          );
+        }
+
+        const linkGoogle =
+          challenge.googleSub &&
+          (!user.googleSub || user.googleSub === challenge.googleSub);
+
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            lastLoginAt: new Date(),
+            ...(linkGoogle
+              ? {
+                  googleSub: challenge.googleSub,
+                  googleAvatar: challenge.googleAvatar || user.googleAvatar,
+                  name: user.name || challenge.googleName || null,
+                }
+              : {}),
+          },
+        });
+
+        const token = await issueMobileToken({
+          userId: user.id,
+          userAgent: ua,
+          ip,
+        });
+        return privateJson({
+          ok: true,
+          needsPinSetup: !user.pinHash,
+          user: {
+            id: user.id,
+            phone: user.phoneLocal,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+          },
+          ...token,
+        });
+      }
+
+      // --- Standard OTP login (blocked when 2FA is enabled) ---
       const result = await verifyOtp(phone || email, code, {
         email: email || undefined,
+        purpose: "login",
       });
       if (!result.ok) {
-        return NextResponse.json({ error: result.error }, { status: 400 });
+        return privateJson({ error: result.error }, { status: 400 });
       }
 
       let user = result.phone
@@ -247,12 +386,24 @@ export async function POST(req: Request) {
         });
       }
       if (!user || !user.isActive) {
-        return NextResponse.json(
+        return privateJson(
           {
-            error: "No account found. Create an account on the website or app signup.",
+            error:
+              "No account found. Create an account on the website or app signup.",
             code: "ACCOUNT_REQUIRED",
           },
           { status: 404 }
+        );
+      }
+
+      if (user.totpEnabled && user.email && user.pinHash) {
+        return privateJson(
+          {
+            error:
+              "Email 2FA is enabled on this account. Sign in with PIN or Google first.",
+            code: "2FA_FIRST_FACTOR_REQUIRED",
+          },
+          { status: 403 }
         );
       }
 
@@ -266,7 +417,7 @@ export async function POST(req: Request) {
         userAgent: ua,
         ip,
       });
-      return NextResponse.json({
+      return privateJson({
         ok: true,
         needsPinSetup: !user.pinHash,
         user: {
@@ -283,7 +434,7 @@ export async function POST(req: Request) {
     // Default: PIN login
     const pin = String(body.pin || "");
     if (!isValidPin(pin)) {
-      return NextResponse.json({ error: "PIN must be 4 digits" }, { status: 400 });
+      return privateJson({ error: "PIN must be 4 digits" }, { status: 400 });
     }
 
     const resolved = await resolveUserByIdentifier({
@@ -291,7 +442,7 @@ export async function POST(req: Request) {
       email: body.email ? String(body.email) : undefined,
     });
     if (!resolved.ok) {
-      return NextResponse.json(
+      return privateJson(
         { error: resolved.error, code: resolved.code },
         { status: resolved.code === "NOT_FOUND" ? 404 : 400 }
       );
@@ -299,13 +450,13 @@ export async function POST(req: Request) {
 
     const user = resolved.user;
     if (!user.isActive) {
-      return NextResponse.json(
+      return privateJson(
         { error: "This account is suspended." },
         { status: 403 }
       );
     }
     if (!user.pinHash) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Set up your PIN first.", code: "PIN_REQUIRED" },
         { status: 400 }
       );
@@ -313,7 +464,7 @@ export async function POST(req: Request) {
 
     const lock = await getPinLockStatus(user.phone);
     if (lock.locked) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: `Too many incorrect PINs. Try again in ${lock.retryAfterSec}s.`,
           code: "PIN_LOCKED",
@@ -326,7 +477,7 @@ export async function POST(req: Request) {
     const ok = await verifyPin(pin, user.pinHash);
     if (!ok) {
       const fail = await recordPinFailure(user.phone);
-      return NextResponse.json(
+      return privateJson(
         {
           error: "Incorrect PIN",
           attemptsLeft: fail.attemptsLeft,
@@ -339,7 +490,11 @@ export async function POST(req: Request) {
     await clearPinFailures(user.phone);
 
     if (user.totpEnabled && user.email) {
-      // Park 2FA on cookie session for web-compatible verify; mobile uses OTP verify next.
+      const challengeToken = await parkMobile2faChallenge({
+        userId: user.id,
+        phone: user.phone,
+        email: user.email,
+      });
       const session = await getSession();
       const challenge = await startEmail2faChallenge(session, {
         id: user.id,
@@ -349,16 +504,16 @@ export async function POST(req: Request) {
         role: user.role,
         totpEnabled: user.totpEnabled,
       });
-      return NextResponse.json({
+      return privateJson({
         ok: true,
         needs2fa: true,
+        challengeToken,
         emailHint: challenge.emailHint,
         expiresInSec: challenge.expiresInSec ?? 120,
         emailFailed: !challenge.ok,
         message: challenge.ok
           ? "Enter the email code"
           : "Email failed — use phone OTP",
-        phone: user.phoneLocal,
       });
     }
 
@@ -373,7 +528,7 @@ export async function POST(req: Request) {
       ip,
     });
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       needs2fa: false,
       needsPinSetup: false,
@@ -388,7 +543,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("[auth/mobile/token]", err);
-    return NextResponse.json(
+    return privateJson(
       { error: "Mobile auth failed. Try again." },
       { status: 500 }
     );
@@ -401,21 +556,21 @@ export async function DELETE(req: Request) {
   if (m?.[1]) {
     await revokeMobileToken(m[1].trim());
   }
-  return NextResponse.json({ ok: true });
+  return privateJson({ ok: true });
 }
 
 export async function GET() {
   const user = await resolveBearerAuth({ allowWithoutPin: true });
   if (!user) {
-    return NextResponse.json({ isLoggedIn: false });
+    return privateJson({ isLoggedIn: false });
   }
   const dbUser = await prisma.user.findUnique({
     where: { id: user.userId },
     include: { wallets: true },
   });
-  if (!dbUser) return NextResponse.json({ isLoggedIn: false });
+  if (!dbUser || !dbUser.isActive) return privateJson({ isLoggedIn: false });
   const main = dbUser.wallets.find((w) => w.kind === "MAIN");
-  return NextResponse.json({
+  return privateJson({
     isLoggedIn: true,
     needsPinSetup: Boolean(user.needsPinSetup),
     user: {

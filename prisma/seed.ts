@@ -5,6 +5,15 @@ import { DEFAULT_PREFIXES } from "../src/lib/phone";
 const prisma = new PrismaClient();
 
 async function main() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PROD_SEED !== "1"
+  ) {
+    console.error(
+      "Refusing to run destructive seed in production (set ALLOW_PROD_SEED=1 to override)."
+    );
+    process.exit(1);
+  }
   console.log("Seeding DataGrid…");
 
   // Networks
@@ -240,8 +249,8 @@ async function main() {
   });
 
   console.log("Seed complete.");
-  console.log("  Admin OTP phone: 08000000001 (OTP sim: 1234)");
-  console.log("  User  OTP phone: 08030000000 (OTP sim: 1234, PIN: 1234)");
+  console.log("  Admin staff login (/auth/admin): username=admin password=admin1234");
+  console.log("  User  OTP phone: 08030000000 (OTP sim: 123456, PIN: 1234)");
 }
 
 main()

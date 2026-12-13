@@ -1,14 +1,22 @@
+import { Prisma, type TxService } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { toLocalPhone } from "@/lib/phone";
-import { debitWallet, refundToWallet, WalletError } from "@/lib/wallet/service";
+import { parseStrictAmount } from "@/lib/money";
+import {
+  creditWalletInTx,
+  debitWallet,
+  runWalletTransaction,
+  WalletError,
+} from "@/lib/wallet/service";
 import { vtuRouter } from "@/lib/vtu/router";
-import { verifyPin } from "@/lib/auth/pin";
+import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import {
   awardPurchaseCommission,
+  isAgentRole,
+  maybeSignupBonus,
   trackVolumeAndMaybePromote,
 } from "@/lib/commissions";
-import type { TxService } from "@prisma/client";
 
 type TrailStep = { at: string; status: string; note?: string };
 
@@ -19,50 +27,32 @@ function step(status: string, note?: string): TrailStep {
   return { at: new Date().toISOString(), status, note };
 }
 
-async function assertUserPin(userId: string, pin: string) {  const user = await prisma.user.findUnique({ where: { id: userId } });
+function sanitizeCustomerError(err?: string): string {
+  if (!err) return "Delivery failed — wallet refunded";
+  if (/cost\s*₦|exceeds charged|APIKey|UserID|token=/i.test(err)) {
+    return "Delivery could not be completed — wallet refunded";
+  }
+  return err.slice(0, 220);
+}
+
+async function assertUserPin(userId: string, pin: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return { ok: false as const, error: "User not found", status: 404 };
   if (!user.isActive) {
     return { ok: false as const, error: "Account suspended", status: 403 };
   }
-  if (!user.pinHash) {
+  const check = await verifyTransactionPinWithLockout(userId, pin, user.pinHash);
+  if (!check.ok) {
     return {
       ok: false as const,
-      error: "Set a 4-digit transaction PIN in Settings first",
-      status: 400,
-      code: "PIN_REQUIRED",
+      error: check.error,
+      status: check.status,
+      code: check.code,
     };
   }
-  const {
-    clearLoginFailures,
-    getLoginLockStatus,
-    recordLoginFailure,
-  } = await import("@/lib/auth/login-lockout");
-  const pinLockKey = `tx:${userId}`;
-  const lock = await getLoginLockStatus("tx-pin", pinLockKey);
-  if (lock.locked) {
-    return {
-      ok: false as const,
-      error: `Too many incorrect PINs. Try again in ${lock.retryAfterSec}s.`,
-      status: 429,
-      code: "PIN_LOCKED",
-    };
-  }
-  if (!(await verifyPin(pin, user.pinHash))) {
-    const fail = await recordLoginFailure("tx-pin", pinLockKey);
-    return {
-      ok: false as const,
-      error: fail.locked
-        ? `Too many incorrect PINs. Try again in ${fail.retryAfterSec}s.`
-        : "Incorrect transaction PIN",
-      status: fail.locked ? 429 : 401,
-      code: fail.locked ? "PIN_LOCKED" : "PIN_INVALID",
-    };
-  }
-  await clearLoginFailures("tx-pin", pinLockKey);
   return { ok: true as const, user };
 }
 
-/** Recipient phone for provider receipts (VTpass mandates `phone` on buys). */
 async function contactPhone(userId: string): Promise<string | undefined> {
   const me = await prisma.user.findUnique({
     where: { id: userId },
@@ -139,46 +129,104 @@ async function runWalletPurchase(opts: {
     billerId?: string | null;
     meta?: Record<string, unknown>;
   };
-  execute: (
-    idempotencyKey: string
-  ) => Promise<{ success: boolean; providerCode: string; providerRef?: string; token?: string; pin?: string; error?: string; customerName?: string; costNgn?: number }>;
+  execute: (idempotencyKey: string) => Promise<{
+    success: boolean;
+    ambiguous?: boolean;
+    retryable?: boolean;
+    providerCode: string;
+    providerRef?: string;
+    token?: string;
+    pin?: string;
+    error?: string;
+    customerName?: string;
+    costNgn?: number;
+    raw?: unknown;
+  }>;
 }) {
   const pinCheck = await assertUserPin(opts.userId, opts.pin);
   if (!pinCheck.ok) return pinCheck;
 
-  const idempotencyKey = opts.idempotencyKey || makeIdempotencyKey("bill");
-  const existing = await prisma.transaction.findUnique({ where: { idempotencyKey } });
+  // Scope idempotency key strictly to opts.userId to prevent cross-user IDOR / key squatting.
+  const rawIdem =
+    (opts.idempotencyKey || "").trim().slice(0, 80) || makeIdempotencyKey("bill");
+  const idempotencyKey = rawIdem.startsWith(`${opts.userId}:`)
+    ? rawIdem
+    : `${opts.userId}:${rawIdem}`;
+
+  const existing = await prisma.transaction.findFirst({
+    where: { idempotencyKey, userId: opts.userId },
+  });
   if (existing) {
-    return { ok: true as const, transaction: serializeTx(existing), replayed: true };
+    if (existing.status === "DELIVERED" || existing.status === "PROCESSING") {
+      return {
+        ok: true as const,
+        transaction: serializeTx(existing),
+        replayed: true,
+        pending: existing.status === "PROCESSING",
+      };
+    }
+    return {
+      ok: false as const,
+      error: existing.failureReason || "Previous attempt failed. Start a new order.",
+      status: 409,
+      code: "IDEMPOTENCY_FAILED",
+      transaction: serializeTx(existing),
+    };
   }
 
-  const amount = opts.amount;
-  if (!amount || amount < 50) {
+  const amount = parseStrictAmount(opts.amount, { min: 50, max: 500_000 });
+  if (amount === null) {
     return { ok: false as const, error: "Invalid amount", status: 400 };
   }
 
   const orderRef = makeOrderRef();
   const steps: TrailStep[] = [step("PENDING", "Order created")];
 
-  const tx = await prisma.transaction.create({
-    data: {
-      userId: opts.userId,
-      service: opts.service,
-      status: "PENDING",
-      amount,
-      phone: opts.fields.phone || null,
-      meterNumber: opts.fields.meterNumber || null,
-      smartCardNumber: opts.fields.smartCardNumber || null,
-      customerName: opts.fields.customerName || null,
-      packageCode: opts.fields.packageCode || null,
-      billerId: opts.fields.billerId || null,
-      idempotencyKey,
-      orderRef,
-      isGuest: false,
-      statusTrail: trail(steps),
-      meta: opts.fields.meta ? JSON.stringify(opts.fields.meta) : null,
-    },
-  });
+  let tx;
+  try {
+    tx = await prisma.transaction.create({
+      data: {
+        userId: opts.userId,
+        service: opts.service,
+        status: "PENDING",
+        amount,
+        phone: opts.fields.phone || null,
+        meterNumber: opts.fields.meterNumber || null,
+        smartCardNumber: opts.fields.smartCardNumber || null,
+        customerName: opts.fields.customerName || null,
+        packageCode: opts.fields.packageCode || null,
+        billerId: opts.fields.billerId || null,
+        idempotencyKey,
+        orderRef,
+        isGuest: false,
+        statusTrail: trail(steps),
+        meta: opts.fields.meta ? JSON.stringify(opts.fields.meta) : null,
+      },
+    });
+  } catch (e) {
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2002"
+    ) {
+      const concurrent = await prisma.transaction.findFirst({
+        where: { idempotencyKey, userId: opts.userId },
+      });
+      if (concurrent && (concurrent.status === "DELIVERED" || concurrent.status === "PROCESSING")) {
+        return {
+          ok: true as const,
+          transaction: serializeTx(concurrent),
+          replayed: true,
+          pending: concurrent.status === "PROCESSING",
+        };
+      }
+      return {
+        ok: false as const,
+        error: "Duplicate bill request. Please retry.",
+        status: 409,
+      };
+    }
+    throw e;
+  }
 
   let balanceAfter: number;
   try {
@@ -201,7 +249,12 @@ async function runWalletPurchase(opts: {
       },
     });
     if (e instanceof WalletError && e.code === "INSUFFICIENT") {
-      return { ok: false as const, error: e.message, status: 402, code: "INSUFFICIENT" };
+      return {
+        ok: false as const,
+        error: e.message,
+        status: 402,
+        code: "INSUFFICIENT",
+      };
     }
     return {
       ok: false as const,
@@ -216,30 +269,83 @@ async function runWalletPurchase(opts: {
     data: { status: "PROCESSING", statusTrail: trail(steps) },
   });
 
-  const result = await opts.execute(idempotencyKey);
-  const provider = await prisma.provider.findUnique({ where: { code: result.providerCode } });
+  let result;
+  try {
+    result = await opts.execute(idempotencyKey);
+  } catch (e) {
+    result = {
+      success: false,
+      ambiguous: true,
+      retryable: false,
+      error: e instanceof Error ? e.message : "Provider call interrupted",
+      providerCode: "ROUTER_DATA",
+    };
+  }
 
-  if (!result.success) {
-    const refundBal = await refundToWallet({
-      userId: opts.userId,
-      amount,
-      transactionId: tx.id,
-      memo: `Refund ${orderRef}`,
-    });
-    steps.push(step("FAILED", result.error || "Provider failed"));
-    steps.push(step("REFUNDED", `Auto-refund · ₦${refundBal}`));
-    const failed = await prisma.transaction.update({
+  const provider = await prisma.provider.findUnique({
+    where: { code: result.providerCode },
+  });
+  const providerMeta = result.raw ? JSON.stringify(result.raw) : null;
+
+  // Ambiguous / pending provider outcome: keep in PROCESSING for reconciliation (no auto-refund).
+  if (!result.success && (result.ambiguous || result.retryable === false)) {
+    steps.push(step("PROCESSING", "Awaiting provider confirmation"));
+    const pendingTx = await prisma.transaction.update({
       where: { id: tx.id },
       data: {
-        status: "REFUNDED",
-        failureReason: result.error,
+        status: "PROCESSING",
         providerId: provider?.id,
+        providerRef: result.providerRef || null,
+        providerMeta,
+        failureReason: result.error || null,
         statusTrail: trail(steps),
       },
     });
     return {
+      ok: true as const,
+      pending: true,
+      transaction: serializeTx(pendingTx),
+      balance: balanceAfter,
+    };
+  }
+
+  // Definitive failure — atomically transition PROCESSING → REFUNDED and credit wallet.
+  if (!result.success) {
+    steps.push(step("FAILED", sanitizeCustomerError(result.error)));
+    const { refundBal, failed } = await runWalletTransaction(
+      async (db) => {
+        const claimed = await db.transaction.updateMany({
+          where: { id: tx.id, status: "PROCESSING" },
+          data: {
+            status: "REFUNDED",
+            failureReason: sanitizeCustomerError(result.error),
+            providerId: provider?.id,
+            providerRef: result.providerRef || null,
+            providerMeta,
+          },
+        });
+        if (claimed.count !== 1) {
+          const current = await db.transaction.findUnique({ where: { id: tx.id } });
+          return { refundBal: balanceAfter, failed: current || tx };
+        }
+        const nextBal = await creditWalletInTx(db, {
+          userId: opts.userId,
+          amount,
+          transactionId: tx.id,
+          memo: `Refund ${orderRef}`,
+        });
+        steps.push(step("REFUNDED", `Auto-refund · ₦${nextBal}`));
+        const updated = await db.transaction.update({
+          where: { id: tx.id },
+          data: { statusTrail: trail(steps) },
+        });
+        return { refundBal: nextBal, failed: updated };
+      },
+      [opts.userId]
+    );
+    return {
       ok: false as const,
-      error: result.error || "Delivery failed — wallet refunded",
+      error: sanitizeCustomerError(result.error),
       status: 502,
       code: "PROVIDER_FAILED",
       transaction: serializeTx(failed),
@@ -255,6 +361,7 @@ async function runWalletPurchase(opts: {
       status: "DELIVERED",
       providerId: provider?.id,
       providerRef: result.providerRef,
+      providerMeta,
       token: deliveredToken,
       customerName: result.customerName || opts.fields.customerName,
       deliveredAt: new Date(),
@@ -269,6 +376,7 @@ async function runWalletPurchase(opts: {
     amount,
     transactionId: delivered.id,
   });
+  await maybeSignupBonus({ userId: opts.userId, transactionId: delivered.id });
 
   await prisma.notification.create({
     data: {
@@ -348,7 +456,8 @@ export async function purchaseElectricity(input: {
   if (!/^\d{11}$/.test(meter)) {
     return { ok: false as const, error: "Meter must be 11 digits", status: 400 };
   }
-  if (input.amount < 500 || input.amount > 200000) {
+  const amount = parseStrictAmount(input.amount, { min: 500, max: 200_000 });
+  if (amount === null) {
     return {
       ok: false as const,
       error: "Electricity amount must be ₦500 – ₦200,000",
@@ -357,14 +466,18 @@ export async function purchaseElectricity(input: {
   }
 
   const biller = await prisma.biller.findFirst({
-    where: { code: input.billerCode.toUpperCase(), category: "ELECTRICITY", isActive: true },
+    where: {
+      code: input.billerCode.toUpperCase(),
+      category: "ELECTRICITY",
+      isActive: true,
+    },
   });
   if (!biller) return { ok: false as const, error: "Unknown DisCo", status: 400 };
 
   return runWalletPurchase({
     userId: input.userId,
     service: "ELECTRICITY",
-    amount: input.amount,
+    amount,
     pin: input.pin,
     idempotencyKey: input.idempotencyKey,
     fields: {
@@ -377,7 +490,7 @@ export async function purchaseElectricity(input: {
       vtuRouter.buyToken({
         disco: biller.code,
         meter,
-        amount: input.amount,
+        amount,
         idempotencyKey: idem,
         phone: await contactPhone(input.userId),
       }),
@@ -395,19 +508,38 @@ export async function purchaseCable(input: {
 }) {
   const card = input.smartCard.replace(/\D/g, "");
   if (card.length < 10) {
-    return { ok: false as const, error: "Invalid smartcard / IUC number", status: 400 };
+    return {
+      ok: false as const,
+      error: "Invalid smartcard / IUC number",
+      status: 400,
+    };
   }
 
-  const biller = await prisma.biller.findFirst({
-    where: { code: input.billerCode.toUpperCase(), category: "CABLE", isActive: true },
-    include: { packages: { where: { isActive: true } } },
-  });
+  const [biller, user] = await Promise.all([
+    prisma.biller.findFirst({
+      where: {
+        code: input.billerCode.toUpperCase(),
+        category: "CABLE",
+        isActive: true,
+      },
+      include: { packages: { where: { isActive: true } } },
+    }),
+    prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { role: true },
+    }),
+  ]);
   if (!biller) return { ok: false as const, error: "Unknown cable biller", status: 400 };
 
   const pkg = biller.packages.find((p) => p.code === input.packageCode);
   if (!pkg) return { ok: false as const, error: "Unknown package", status: 400 };
 
-  const amount = Number(pkg.amount);
+  const useReseller =
+    user &&
+    isAgentRole(user.role) &&
+    pkg.resellerPrice != null &&
+    Number(pkg.resellerPrice) > 0;
+  const amount = useReseller ? Number(pkg.resellerPrice) : Number(pkg.amount);
 
   return runWalletPurchase({
     userId: input.userId,
@@ -441,16 +573,41 @@ export async function purchaseExamPin(input: {
   quantity?: number;
   idempotencyKey?: string;
 }) {
-  const biller = await prisma.biller.findFirst({
-    where: { code: input.billerCode.toUpperCase(), category: "EXAM", isActive: true },
-    include: { packages: { where: { isActive: true }, take: 1 } },
-  });
+  const rawQty = input.quantity === undefined ? 1 : Number(input.quantity);
+  if (!Number.isInteger(rawQty) || rawQty < 1 || rawQty > 5) {
+    return {
+      ok: false as const,
+      error: "Quantity must be a whole number between 1 and 5",
+      status: 400,
+    };
+  }
+  const qty = rawQty;
+
+  const [biller, user] = await Promise.all([
+    prisma.biller.findFirst({
+      where: {
+        code: input.billerCode.toUpperCase(),
+        category: "EXAM",
+        isActive: true,
+      },
+      include: { packages: { where: { isActive: true }, take: 1 } },
+    }),
+    prisma.user.findUnique({
+      where: { id: input.userId },
+      select: { role: true },
+    }),
+  ]);
   if (!biller || !biller.packages[0]) {
     return { ok: false as const, error: "Unknown exam pin product", status: 400 };
   }
   const pkg = biller.packages[0];
-  const qty = Math.max(1, Math.min(5, input.quantity || 1));
-  const amount = Number(pkg.amount) * qty;
+  const useReseller =
+    user &&
+    isAgentRole(user.role) &&
+    pkg.resellerPrice != null &&
+    Number(pkg.resellerPrice) > 0;
+  const unitPrice = useReseller ? Number(pkg.resellerPrice) : Number(pkg.amount);
+  const amount = unitPrice * qty;
 
   return runWalletPurchase({
     userId: input.userId,

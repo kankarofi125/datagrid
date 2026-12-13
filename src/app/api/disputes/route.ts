@@ -1,31 +1,64 @@
-import { NextResponse } from "next/server";
+import type { TxService } from "@prisma/client";
 import { requireUser } from "@/lib/auth/session";
+import { CacheTags, invalidate } from "@/lib/cache";
 import { prisma } from "@/lib/db";
+import { privateJson } from "@/lib/http-cache";
 
-/** User opens a dispute on their order */
+const DISPUTABLE_SERVICES = new Set<TxService>([
+  "AIRTIME",
+  "DATA",
+  "ELECTRICITY",
+  "CABLE",
+  "EXAM_PIN",
+]);
+
+/** User opens a dispute on their own VTU purchase order */
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
-  const orderRef = String(body.orderRef || "");
-  const reason = String(body.reason || "").slice(0, 500);
-  if (!orderRef || !reason) {
-    return NextResponse.json({ error: "orderRef and reason required" }, { status: 400 });
+  const orderRef = String(body.orderRef || "").trim();
+  const reason = String(body.reason || "").trim().slice(0, 500);
+  if (!orderRef || reason.length < 3) {
+    return privateJson(
+      { error: "orderRef and a brief reason are required" },
+      { status: 400 }
+    );
   }
 
   const tx = await prisma.transaction.findFirst({
     where: { orderRef, userId: session.userId },
   });
-  if (!tx) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+  if (!tx) return privateJson({ error: "Order not found" }, { status: 404 });
+
+  if (!DISPUTABLE_SERVICES.has(tx.service)) {
+    return privateJson(
+      { error: "Only VTU purchase orders can be disputed" },
+      { status: 400 }
+    );
+  }
+
+  if (tx.status !== "DELIVERED" && tx.status !== "PROCESSING") {
+    return privateJson(
+      { error: "This order has already been refunded or failed" },
+      { status: 400 }
+    );
+  }
 
   const existing = await prisma.dispute.findFirst({
-    where: { transactionId: tx.id, status: { in: ["OPEN", "INVESTIGATING"] } },
+    where: {
+      transactionId: tx.id,
+      status: { in: ["OPEN", "INVESTIGATING"] },
+    },
   });
   if (existing) {
-    return NextResponse.json({ error: "Dispute already open", id: existing.id }, { status: 409 });
+    return privateJson(
+      { error: "Dispute already open", id: existing.id },
+      { status: 409 }
+    );
   }
 
   const d = await prisma.dispute.create({
@@ -36,6 +69,7 @@ export async function POST(req: Request) {
       status: "OPEN",
     },
   });
+  await invalidate(CacheTags.admin, true).catch(() => {});
 
-  return NextResponse.json({ ok: true, id: d.id });
+  return privateJson({ ok: true, id: d.id });
 }

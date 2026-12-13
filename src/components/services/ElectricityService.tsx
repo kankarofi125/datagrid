@@ -279,7 +279,6 @@ export default function ElectricityService() {
             }
           />
           <Reveal delay={120}>{form}</Reveal>
-          {sheet}
         </div>
       </MobileOnly>
 
@@ -313,9 +312,9 @@ export default function ElectricityService() {
             </aside>
             </Reveal>
           </div>
-          {sheet}
         </div>
       </DesktopOnly>
+      {sheet}
     </>
   );
 }

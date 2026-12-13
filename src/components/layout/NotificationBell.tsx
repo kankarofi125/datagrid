@@ -2,52 +2,21 @@
 
 import { formatNigeriaDateTime } from "@/lib/time";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, type PanInfo } from "framer-motion";
 import { cn } from "@/lib/cn";
-import { useRealtimeRefresh } from "@/hooks/useRealtime";
+import {
+  useNotifications,
+  type NotificationNote,
+} from "@/components/layout/NotificationsProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
-
-type Note = {
-  id: string;
-  title: string;
-  body: string;
-  status: string;
-  createdAt: string;
-};
 
 export function NotificationBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
-  const [items, setItems] = useState<Note[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const response = await fetch("/api/notifications", { cache: "no-store" });
-      if (!response.ok) throw new Error("Unable to load notifications");
-      const data = await response.json();
-      setUnread(data.unread || 0);
-      setItems(data.notifications || []);
-      setError(false);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => void load());
-    const id = window.setInterval(load, 45000);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearInterval(id);
-    };
-  }, [load]);
+  const { unread, items, loading, error, reload, markAll, dismissNote } =
+    useNotifications();
 
   useEffect(() => {
     if (!open) return;
@@ -68,54 +37,7 @@ export function NotificationBell({ className }: { className?: string }) {
     };
   }, [open]);
 
-  useRealtimeRefresh("me", load, [
-    "tx:delivered",
-    "notifications:read",
-    "invalidate",
-  ]);
-
-  async function markAll() {
-    const previousItems = items;
-    const previousUnread = unread;
-    setItems((current) => current.map((note) => ({ ...note, status: "READ" })));
-    setUnread(0);
-    try {
-      const response = await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ all: true }),
-      });
-      if (!response.ok) throw new Error("Unable to mark notifications as read");
-    } catch {
-      setItems(previousItems);
-      setUnread(previousUnread);
-      setError(true);
-    }
-  }
-
-  async function dismissNote(note: Note) {
-    setItems((current) => current.filter((item) => item.id !== note.id));
-    if (note.status === "UNREAD") setUnread((count) => Math.max(0, count - 1));
-
-    try {
-      const response = await fetch("/api/notifications", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: note.id }),
-      });
-      if (!response.ok) throw new Error("Unable to dismiss notification");
-    } catch {
-      setItems((current) =>
-        [...current, note].sort(
-          (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
-        )
-      );
-      if (note.status === "UNREAD") setUnread((count) => count + 1);
-      setError(true);
-    }
-  }
-
-  function handleSwipe(note: Note, info: PanInfo) {
+  function handleSwipe(note: NotificationNote, info: PanInfo) {
     if (Math.abs(info.offset.x) > 72 || Math.abs(info.velocity.x) > 650) {
       void dismissNote(note);
     }
@@ -127,7 +49,7 @@ export function NotificationBell({ className }: { className?: string }) {
         type="button"
         onClick={() => {
           setOpen((current) => !current);
-          if (!open) void load();
+          if (!open) void reload();
         }}
         className="relative rounded-md border border-line bg-paper p-2 text-ink transition hover:border-green"
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
@@ -203,10 +125,7 @@ export function NotificationBell({ className }: { className?: string }) {
                   <p className="text-sm font-medium text-ink/65">Alerts could not be loaded.</p>
                   <button
                     type="button"
-                    onClick={() => {
-                      setLoading(true);
-                      void load();
-                    }}
+                    onClick={() => void reload(true)}
                     className="mt-3 text-xs font-semibold text-green"
                   >
                     Try again

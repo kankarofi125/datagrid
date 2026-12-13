@@ -1,7 +1,7 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/SearchField";
@@ -24,34 +24,60 @@ type User = {
 export default function AdminUsersPage() {
   const [q, setQ] = useState("");
   const [users, setUsers] = useState<User[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
 
   const load = useCallback((query: string) => {
+    setLoadError(false);
     fetch(`/api/admin/users?q=${encodeURIComponent(query)}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setUsers(d.users || []))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    load("");
+    const frame = requestAnimationFrame(() => load(""));
+    return () => cancelAnimationFrame(frame);
   }, [load]);
 
   function patch(id: string, body: Record<string, unknown>) {
     start(async () => {
-      await fetch("/api/admin/users", {
+      setError(null);
+      const res = await fetch("/api/admin/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...body }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Update failed");
+        return;
+      }
       load(q);
     });
   }
 
   if (loading) {
     return <SkeletonPage variant="list" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Users could not load"
+        message="Unable to load user directory. Please try again."
+        onRetry={() => {
+          setLoading(true);
+          load(q);
+        }}
+      />
+    );
   }
 
   return (
@@ -65,6 +91,11 @@ export default function AdminUsersPage() {
         pending={pending}
         className="max-w-xl"
       />
+      {error && (
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
       <Card className="overflow-x-auto">
         <table className="w-full min-w-[800px] text-left text-sm">
           <thead>

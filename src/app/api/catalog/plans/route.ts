@@ -1,20 +1,26 @@
+import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { publicCatalogJson } from "@/lib/http-cache";
 
+const VALID_NETWORKS = new Set(["MTN", "GLO", "AIRTEL", "NINEMOBILE"]);
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const network = searchParams.get("network");
+  const raw = searchParams.get("network")?.trim().toUpperCase() || null;
+  const normalized = raw === "9MOBILE" ? "NINEMOBILE" : raw;
+
+  if (normalized && !VALID_NETWORKS.has(normalized)) {
+    return NextResponse.json({ error: "Unknown network" }, { status: 400 });
+  }
 
   const data = await cached(
-    CacheKeys.catalogPlans(network),
+    CacheKeys.catalogPlans(normalized),
     async () => {
       const plans = await prisma.plan.findMany({
         where: {
           isActive: true,
-          ...(network
-            ? { network: { code: network.toUpperCase() } }
-            : {}),
+          ...(normalized ? { network: { code: normalized } } : {}),
         },
         include: { network: true },
         orderBy: [{ sortOrder: "asc" }, { retailPrice: "asc" }],

@@ -1,9 +1,11 @@
-import { NextResponse } from "next/server";
 import { OTP_TTL_MS, requestOtp } from "@/lib/auth/otp";
-import { PENDING_2FA_SESSION_MS } from "@/lib/auth/resolve-account-phone";
+import { maskEmail } from "@/lib/auth/login-2fa";
 import { getSession } from "@/lib/auth/session";
+import { privateJson } from "@/lib/http-cache";
 
-/** Resend email 2FA code while pendingLogin2fa is active. */
+const MAX_RESENDS = 5;
+
+/** Resend email 2FA code while pendingLogin2fa is active (enforces cooldown & max resends). */
 export async function POST() {
   const session = await getSession();
   const pending =
@@ -12,7 +14,7 @@ export async function POST() {
       : null;
 
   if (!pending) {
-    return NextResponse.json(
+    return privateJson(
       {
         error: "No pending 2FA sign-in. Enter your PIN or use Google again.",
         code: "2FA_EXPIRED",
@@ -21,17 +23,32 @@ export async function POST() {
     );
   }
 
+  const resends = pending.resends ?? 0;
+  if (resends >= MAX_RESENDS) {
+    return privateJson(
+      {
+        error: "Resend limit reached. Start sign-in again.",
+        code: "2FA_RESEND_LIMIT",
+      },
+      { status: 429 }
+    );
+  }
+
   const otp = await requestOtp({
     email: pending.email,
+    purpose: "login_2fa",
     channels: "email",
     firstName: pending.name?.split(" ")[0] || "Customer",
-    skipCooldown: true,
+    skipCooldown: false,
   });
 
   if (!otp.ok) {
-    return NextResponse.json(
-      { error: otp.error || "Could not resend code" },
-      { status: 502 }
+    return privateJson(
+      {
+        error: otp.error || "Could not resend code",
+        cooldownSec: "cooldownSec" in otp ? otp.cooldownSec : undefined,
+      },
+      { status: "cooldownSec" in otp && otp.cooldownSec ? 429 : 502 }
     );
   }
 
@@ -40,20 +57,16 @@ export async function POST() {
       ? otp.expiresInSec
       : Math.floor(OTP_TTL_MS / 1000);
 
-  // Refresh identity window (20 min) — do not shrink to the 2‑min code TTL.
+  // Increment resend counter without extending session expiry indefinitely.
   session.pendingLogin2fa = {
     ...pending,
-    expiresAt: Date.now() + PENDING_2FA_SESSION_MS,
+    resends: resends + 1,
   };
   await session.save();
 
-  const [localPart, domain] = pending.email.split("@");
-  const hint =
-    localPart.length <= 2
-      ? `*@${domain}`
-      : `${localPart[0]}***@${domain}`;
+  const hint = maskEmail(pending.email);
 
-  return NextResponse.json({
+  return privateJson({
     ok: true,
     emailHint: hint,
     expiresInSec,

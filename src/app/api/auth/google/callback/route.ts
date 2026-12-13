@@ -15,7 +15,9 @@ import {
   startEmail2faChallenge,
 } from "@/lib/auth/login-2fa";
 import { PENDING_2FA_SESSION_MS } from "@/lib/auth/resolve-account-phone";
+import { createOAuthHandoff } from "@/lib/auth/oauth-handoff";
 import {
+  markSessionLogin,
   sessionOptions,
   type SessionData,
 } from "@/lib/auth/session";
@@ -199,18 +201,7 @@ async function finishReturningGoogleUser(
 ) {
   const email = (user.email || identity.email).trim().toLowerCase();
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: {
-      googleSub: identity.sub,
-      googleAvatar: identity.picture || user.googleAvatar,
-      name: user.name || identity.name || null,
-      email,
-      ...(!user.totpEnabled || !email ? { lastLoginAt: new Date() } : {}),
-    },
-  });
-
-  // --- Email 2FA required ---
+  // --- Email 2FA required: defer linking googleSub/profile until 2FA succeeds ---
   if (user.totpEnabled && email) {
     const provisional = NextResponse.redirect(
       new URL("/login?google=2fa", request.url),
@@ -240,6 +231,8 @@ async function finishReturningGoogleUser(
           identity.name?.split(" ")[0] ||
           "Customer",
         googleSub: identity.sub,
+        googleAvatar: identity.picture || null,
+        googleName: identity.name || null,
       }
     );
 
@@ -268,19 +261,25 @@ async function finishReturningGoogleUser(
       sessionOptions
     );
     session2.isLoggedIn = false;
+    delete session2.sid;
+    delete session2.loginAt;
     delete session2.userId;
     delete session2.phone;
     delete session2.role;
     delete session2.adminUsername;
     delete session2.pendingGoogle;
+    delete session2.pendingSecurity;
     const parked = session.pendingLogin2fa;
     session2.pendingLogin2fa = {
       userId: user.id,
       phone: (parked?.phone || user.phone).trim(),
       email: (parked?.email || email).trim().toLowerCase(),
       googleSub: parked?.googleSub || identity.sub,
+      googleAvatar: identity.picture || undefined,
+      googleName: identity.name || undefined,
       name: parked?.name || user.name || identity.name,
       role: parked?.role || user.role,
+      resends: 0,
       expiresAt:
         parked?.expiresAt && parked.expiresAt > Date.now()
           ? parked.expiresAt
@@ -291,10 +290,18 @@ async function finishReturningGoogleUser(
     return response;
   }
 
-  // Full login (no 2FA).
-  // Clear PKCE cookies first (headers.append only), then write session seal.
-  // Never clear OAuth cookies with response.cookies.set() after session.save() —
-  // that can drop iron-session's Set-Cookie and yield login?google=session.
+  // Full login (no 2FA): safe to link googleSub & update profile.
+  await prisma.user.update({
+    where: { id: user.id },
+    data: {
+      googleSub: identity.sub,
+      googleAvatar: identity.picture || user.googleAvatar,
+      name: user.name || identity.name || null,
+      email,
+      lastLoginAt: new Date(),
+    },
+  });
+
   const needsPin = !user.pinHash;
   const nextPath = needsPin ? "/login?setup=pin" : "/dashboard";
   const response = NextResponse.redirect(
@@ -311,21 +318,16 @@ async function finishReturningGoogleUser(
     response,
     sessionOptions
   );
-  session.userId = user.id;
-  session.phone = user.phone;
-  session.role = user.role;
-  session.isLoggedIn = true;
-  session.lastActivityAt = Date.now();
-  if (needsPin) session.needsPinSetup = true;
-  else delete session.needsPinSetup;
-  delete session.adminUsername;
-  delete session.pendingGoogle;
-  delete session.pendingLogin2fa;
-  delete session.pendingSignup;
+  markSessionLogin(session, {
+    userId: user.id,
+    phone: user.phone,
+    role: user.role,
+    needsPinSetup: needsPin,
+  });
   await session.save();
 
-  // One-shot handoff if the browser drops Set-Cookie on the cross-site hop.
-  const handoff = await sealLoginHandoff({
+  // Strictly single-use opaque Redis-backed handoff code (60s TTL, atomically consumed).
+  const handoff = await createOAuthHandoff({
     userId: user.id,
     phone: user.phone,
     role: user.role,
@@ -377,27 +379,6 @@ function clearOAuthCookies(response: NextResponse) {
   }
   response.headers.set("Cache-Control", "no-store");
   return response;
-}
-
-async function sealLoginHandoff(data: {
-  userId: string;
-  phone: string;
-  role: string;
-  needsPinSetup: boolean;
-}): Promise<string | null> {
-  try {
-    const { sealData } = await import("iron-session");
-    return await sealData(
-      { ...data, exp: Date.now() + 2 * 60 * 1000 },
-      { password: sessionOptions.password, ttl: 120 }
-    );
-  } catch (err) {
-    console.warn(
-      "[auth/google/callback] handoff seal failed",
-      err instanceof Error ? err.message : err
-    );
-    return null;
-  }
 }
 
 function parseCookieHeader(header: string): Map<string, string> {

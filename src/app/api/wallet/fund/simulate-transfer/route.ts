@@ -1,22 +1,21 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { privateJson } from "@/lib/http-cache";
+import { MAX_WALLET_FUND_NGN, parseStrictAmount } from "@/lib/money";
 import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
-import { creditWallet } from "@/lib/wallet/service";
-import { maybeSignupBonus } from "@/lib/commissions";
+import { creditWalletInTx, runWalletTransaction } from "@/lib/wallet/service";
 import { CacheTags, invalidate } from "@/lib/cache";
 
 /**
  * Simulate Monnify bank transfer credit for the logged-in user.
- * Allowed when PAYMENT_MODE=simulate (including Vercel until live payments).
- * Not available when payments are live.
+ * Permanently blocked in NODE_ENV === "production".
  */
 export async function POST(req: Request) {
   const { isPaymentSimulateMode } = await import("@/lib/payments/simulator");
   if (!isPaymentSimulateMode()) {
-    return NextResponse.json(
+    return privateJson(
       {
         error:
-          "Simulated transfers are only available when PAYMENT_MODE=simulate",
+          "Simulated transfers are only available in non-production PAYMENT_MODE=simulate",
       },
       { status: 403 }
     );
@@ -25,46 +24,52 @@ export async function POST(req: Request) {
   const { requireUser } = await import("@/lib/auth/session");
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
-  const amount = Number(body.amount || 0);
-  if (!amount || amount < 100) {
-    return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
+  const amount = parseStrictAmount(body.amount, {
+    min: 100,
+    max: MAX_WALLET_FUND_NGN,
+  });
+  if (amount === null) {
+    return privateJson({ error: "Invalid amount" }, { status: 400 });
   }
 
   const orderRef = makeOrderRef();
   const idem = makeIdempotencyKey("mon");
 
-  const tx = await prisma.transaction.create({
-    data: {
-      userId: session.userId,
-      service: "WALLET_FUND",
-      status: "DELIVERED",
-      amount,
-      idempotencyKey: idem,
-      orderRef,
-      fundingProvider: "MONNIFY",
-      deliveredAt: new Date(),
-      statusTrail: JSON.stringify([
-        {
-          at: new Date().toISOString(),
+  const { tx, balance } = await runWalletTransaction(
+    async (db) => {
+      const row = await db.transaction.create({
+        data: {
+          userId: session.userId!,
+          service: "WALLET_FUND",
           status: "DELIVERED",
-          note: "Sim VA credit webhook",
+          amount,
+          idempotencyKey: idem,
+          orderRef,
+          fundingProvider: "MONNIFY",
+          deliveredAt: new Date(),
+          statusTrail: JSON.stringify([
+            {
+              at: new Date().toISOString(),
+              status: "DELIVERED",
+              note: "Sim VA credit webhook",
+            },
+          ]),
         },
-      ]),
+      });
+      const bal = await creditWalletInTx(db, {
+        userId: session.userId!,
+        amount,
+        transactionId: row.id,
+        memo: "Monnify transfer (sim)",
+      });
+      return { tx: row, balance: bal };
     },
-  });
-
-  const balance = await creditWallet({
-    userId: session.userId,
-    amount,
-    transactionId: tx.id,
-    memo: "Monnify transfer (sim)",
-  });
-
-  await maybeSignupBonus({ userId: session.userId, transactionId: tx.id });
+    [session.userId]
+  );
 
   await prisma.notification.create({
     data: {
@@ -90,5 +95,5 @@ export async function POST(req: Request) {
     console.error("[wallet/fund/sim] monnify email", e);
   }
 
-  return NextResponse.json({ ok: true, balance, orderRef });
+  return privateJson({ ok: true, balance, orderRef });
 }

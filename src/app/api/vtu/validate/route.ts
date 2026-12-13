@@ -1,11 +1,23 @@
-import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/session";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit } from "@/lib/rate-limit";
 import { vtuRouter } from "@/lib/vtu/router";
 
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`vtu-validate:${session.userId}`, {
+    limit: 20,
+    windowSec: 300,
+  });
+  if (!rl.allowed) {
+    return privateJson(
+      { error: "Too many validation checks. Wait a moment and try again." },
+      { status: 429 }
+    );
   }
 
   const body = await req.json().catch(() => ({}));
@@ -17,9 +29,12 @@ export async function POST(req: Request) {
       meter: String(body.meter || "").replace(/\D/g, ""),
     });
     if (!result.success) {
-      return NextResponse.json({ error: result.error || "Invalid meter" }, { status: 400 });
+      return privateJson(
+        { error: result.error || "Invalid meter" },
+        { status: 400 }
+      );
     }
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       customerName: result.customerName,
       provider: result.providerCode,
@@ -32,14 +47,17 @@ export async function POST(req: Request) {
       smartCard: String(body.smartCard || ""),
     });
     if (!result.success) {
-      return NextResponse.json({ error: result.error || "Invalid IUC" }, { status: 400 });
+      return privateJson(
+        { error: result.error || "Invalid IUC" },
+        { status: 400 }
+      );
     }
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       customerName: result.customerName,
       provider: result.providerCode,
     });
   }
 
-  return NextResponse.json({ error: "Unknown validation type" }, { status: 400 });
+  return privateJson({ error: "Unknown validation type" }, { status: 400 });
 }

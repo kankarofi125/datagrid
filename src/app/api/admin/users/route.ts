@@ -1,9 +1,20 @@
-import { NextResponse } from "next/server";
+import type { KycStatus, KycTier } from "@prisma/client";
 import { adminGate } from "@/lib/admin";
+import { revokeAllUserSessions } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { getClientIp } from "@/lib/rate-limit";
+
+const VALID_ROLES = new Set(["USER", "AGENT", "ADMIN"]);
+const VALID_KYC_STATUS = new Set<KycStatus>([
+  "NONE",
+  "PENDING",
+  "APPROVED",
+  "REJECTED",
+]);
+const VALID_KYC_TIER = new Set<KycTier>(["T0", "T1", "T2", "T3"]);
 
 export async function GET(req: Request) {
   const { error } = await adminGate();
@@ -61,61 +72,114 @@ export async function PATCH(req: Request) {
   if (error) return error;
 
   const body = await req.json().catch(() => ({}));
-  const id = String(body.id || "");
-  if (!id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  const id = String(body.id || "").trim();
+  if (!id) return privateJson({ error: "id required" }, { status: 400 });
 
   const before = await prisma.user.findUnique({ where: { id } });
-  if (!before) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!before) return privateJson({ error: "Not found" }, { status: 404 });
+
+  // Prevent ordinary ADMINs from modifying ANY field on ADMIN/SUPER_ADMIN targets.
+  const targetIsStaff =
+    before.role === "ADMIN" || before.role === "SUPER_ADMIN";
+  if (targetIsStaff && session!.role !== "SUPER_ADMIN") {
+    return privateJson(
+      { error: "Only SUPER_ADMIN can modify admin accounts" },
+      { status: 403 }
+    );
+  }
+
+  // Prevent self-suspension or self-demotion.
+  if (id === session!.userId) {
+    if (body.isActive === false || (body.role && body.role !== before.role)) {
+      return privateJson(
+        { error: "Cannot suspend or demote your own account" },
+        { status: 400 }
+      );
+    }
+  }
 
   const data: {
     role?: "USER" | "AGENT" | "ADMIN";
     isActive?: boolean;
-    kycStatus?: "NONE" | "PENDING" | "APPROVED" | "REJECTED";
-    kycTier?: "T0" | "T1" | "T2" | "T3";
+    kycStatus?: KycStatus;
+    kycTier?: KycTier;
   } = {};
 
-  if (body.role && ["USER", "AGENT", "ADMIN"].includes(body.role)) {
-    // Only SUPER_ADMIN may grant or change ADMIN role.
-    if (
-      body.role === "ADMIN" ||
-      before.role === "ADMIN" ||
-      before.role === "SUPER_ADMIN"
-    ) {
-      if (session!.role !== "SUPER_ADMIN") {
-        return NextResponse.json(
-          { error: "Only SUPER_ADMIN can change admin roles" },
-          { status: 403 }
-        );
-      }
+  if (body.role !== undefined) {
+    const nextRole = String(body.role);
+    if (!VALID_ROLES.has(nextRole)) {
+      return privateJson({ error: "Invalid role" }, { status: 400 });
     }
-    data.role = body.role;
+    if (nextRole === "ADMIN" && session!.role !== "SUPER_ADMIN") {
+      return privateJson(
+        { error: "Only SUPER_ADMIN can grant ADMIN role" },
+        { status: 403 }
+      );
+    }
+    data.role = nextRole as "USER" | "AGENT" | "ADMIN";
   }
-  if (body.isActive != null) data.isActive = Boolean(body.isActive);
-  if (body.kycStatus) data.kycStatus = body.kycStatus;
-  if (body.kycTier) data.kycTier = body.kycTier;
+
+  if (body.isActive != null) {
+    data.isActive = Boolean(body.isActive);
+  }
+
+  if (body.kycStatus !== undefined) {
+    const kycStatus = String(body.kycStatus) as KycStatus;
+    if (!VALID_KYC_STATUS.has(kycStatus)) {
+      return privateJson({ error: "Invalid kycStatus" }, { status: 400 });
+    }
+    data.kycStatus = kycStatus;
+  }
+
+  if (body.kycTier !== undefined) {
+    const kycTier = String(body.kycTier) as KycTier;
+    if (!VALID_KYC_TIER.has(kycTier)) {
+      return privateJson({ error: "Invalid kycTier" }, { status: 400 });
+    }
+    data.kycTier = kycTier;
+  }
 
   const after = await prisma.user.update({
     where: { id },
     data: {
       ...data,
       agentSince:
-        body.role === "AGENT" && !before.agentSince ? new Date() : before.agentSince,
+        data.role === "AGENT" && !before.agentSince
+          ? new Date()
+          : before.agentSince,
     },
   });
+
+  // Immediately revoke all web + mobile sessions if user was suspended.
+  if (before.isActive && after.isActive === false) {
+    await revokeAllUserSessions(id);
+  }
 
   await writeAudit({
     actorId: session!.userId,
     action: "USER_UPDATE",
     entityType: "User",
     entityId: id,
-    before: { role: before.role, isActive: before.isActive, kycStatus: before.kycStatus },
-    after: { role: after.role, isActive: after.isActive, kycStatus: after.kycStatus },
+    ip: getClientIp(req),
+    before: {
+      role: before.role,
+      isActive: before.isActive,
+      kycStatus: before.kycStatus,
+      kycTier: before.kycTier,
+    },
+    after: {
+      role: after.role,
+      isActive: after.isActive,
+      kycStatus: after.kycStatus,
+      kycTier: after.kycTier,
+    },
   });
   await invalidate([
     CacheKeys.userProfile(id),
     CacheKeys.appShell(id),
     CacheKeys.dashboard(id),
   ]);
+  await invalidate(CacheTags.admin, true).catch(() => {});
 
-  return NextResponse.json({ ok: true });
+  return privateJson({ ok: true });
 }

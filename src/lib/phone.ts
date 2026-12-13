@@ -12,11 +12,11 @@ export type NetworkCode = "MTN" | "GLO" | "AIRTEL" | "NINEMOBILE";
 
 export const DEFAULT_PREFIXES: Record<NetworkCode, string[]> = {
   MTN: [
-    "0703", "0706", "0803", "0806", "0810", "0813", "0814", "0816", "0903", "0906",
+    "0703", "0704", "0706", "0803", "0806", "0810", "0813", "0814", "0816", "0903", "0906",
     "0913", "0916",
   ],
-  GLO: ["0805", "0807", "0811", "0815", "0905", "0915"],
-  AIRTEL: ["0708", "0802", "0808", "0812", "0701", "0901", "0902", "0907"],
+  GLO: ["0705", "0805", "0807", "0811", "0815", "0905", "0915"],
+  AIRTEL: ["0701", "0708", "0802", "0808", "0812", "0901", "0902", "0904", "0907", "0911", "0912"],
   NINEMOBILE: ["0809", "0817", "0818", "0908", "0909"],
 };
 
@@ -82,16 +82,18 @@ export function sanitizeNgPhoneInput(input: string): string {
   return d;
 }
 
-/** Digits only local form starting with 0, or null */
+/** Digits only local form starting with 07/08/09, or null */
 export function toLocalPhone(input: string): string | null {
-  let d = input.replace(/\D/g, "");
+  const trimmed = (input || "").trim();
+  if (!trimmed || !/^[\d\s+\-().]+$/.test(trimmed)) return null;
+  let d = trimmed.replace(/\D/g, "");
   if (d.startsWith("234")) {
     d = d.slice(3);
     if (d.startsWith("0")) d = d.slice(1);
     if (d.length === NG_NSN_MAX_DIGITS) d = "0" + d;
   }
   if (d.length === NG_NSN_MAX_DIGITS && !d.startsWith("0")) d = "0" + d;
-  if (d.length === NG_LOCAL_MAX_DIGITS && d.startsWith("0")) return d;
+  if (/^0[789][01]\d{8}$/.test(d)) return d;
   return null;
 }
 

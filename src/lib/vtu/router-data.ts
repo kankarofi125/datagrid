@@ -5,18 +5,21 @@ import {
   normalizeProductType,
 } from "@/vendor/api-router-data/index.js";
 import type {
+  BillOrderResult,
   BillsRouter,
   BillsRouterConfig,
   DataRouter,
   Network as EngineNetwork,
   ProductType as EngineProductType,
   ProviderConfigBase,
+  ProviderId,
+  PurchaseResult,
   RouterConfig,
 } from "@/vendor/api-router-data/index.js";
 import type { AuthScheme } from "@/vendor/api-router-data/types.js";
-import type {
-  BillOrderResult,
-} from "@/vendor/api-router-data/index.js";
+import type { IdempotencyStore } from "@/vendor/api-router-data/orders/idempotency.js";
+import type { BillsIdempotencyStore } from "@/vendor/api-router-data/bills/idempotency.js";
+import { getRedis } from "@/lib/redis";
 import type {
   BuyAirtimeInput,
   BuyCableInput,
@@ -29,28 +32,91 @@ import type {
   VTUResult,
 } from "./types";
 
-/**
- * ROUTER_DATA — the sole fulfillment stack (vendored `api-router-data`).
- *
- * DATA goes through the price-aware multi-wholesaler router; airtime,
- * electricity, cable and exam pins go through the ordered-failover bills
- * router (VTpass → ClubKonnect). There is no other provider and no
- * simulator: a failure here is final (refund + honest error).
- *
- * Safety rules:
- * - Dormant (no credentials) → fast, explicit failure.
- * - Data/cable/exam cost above the charged amount → failure (never sell
- *   at a loss through this path).
- * - Ambiguous / still-pending engine outcome → `retryable: false` so no
- *   other provider is ever tried with the same order (double-buy risk).
- *   purchase.ts refunds and the provider ref in `raw` supports requery.
- */
-
 const CODE = "ROUTER_DATA";
+const IDEM_TTL_SEC = 24 * 60 * 60;
+const MAX_LOCAL_IDEM = 2000;
 
-function envFlag(name: string): boolean {
-  const v = (process.env[name] || "").trim().toLowerCase();
-  return v === "1" || v === "true";
+function createDistributedIdempotencyStore<T>(prefix: string): {
+  get(key: string): Promise<T | undefined>;
+  set(key: string, value: T): Promise<void>;
+  setIfAbsent(key: string, value: T): Promise<boolean>;
+  delete(key: string): Promise<void>;
+} {
+  const local = new Map<string, { value: T; exp: number }>();
+
+  function prune(now: number) {
+    if (local.size < MAX_LOCAL_IDEM) return;
+    for (const [k, v] of local) {
+      if (v.exp <= now) local.delete(k);
+    }
+    if (local.size >= MAX_LOCAL_IDEM) {
+      const first = local.keys().next().value;
+      if (first) local.delete(first);
+    }
+  }
+
+  return {
+    async get(key: string) {
+      const rk = `vtu-idem:${prefix}:${key}`;
+      const redis = getRedis();
+      if (redis) {
+        try {
+          const hit = await redis.get<T>(rk);
+          return hit ?? undefined;
+        } catch {
+          // fallback
+        }
+      }
+      const entry = local.get(rk);
+      if (!entry) return undefined;
+      if (entry.exp <= Date.now()) {
+        local.delete(rk);
+        return undefined;
+      }
+      return entry.value;
+    },
+    async set(key: string, value: T) {
+      const rk = `vtu-idem:${prefix}:${key}`;
+      const redis = getRedis();
+      if (redis) {
+        try {
+          await redis.set(rk, value, { ex: IDEM_TTL_SEC });
+          return;
+        } catch {
+          // fallback
+        }
+      }
+      const now = Date.now();
+      prune(now);
+      local.set(rk, { value, exp: now + IDEM_TTL_SEC * 1000 });
+    },
+    async setIfAbsent(key: string, value: T) {
+      const rk = `vtu-idem:${prefix}:${key}`;
+      const redis = getRedis();
+      if (redis) {
+        try {
+          const res = await redis.set(rk, value, { nx: true, ex: IDEM_TTL_SEC });
+          return res === "OK";
+        } catch {
+          // fallback
+        }
+      }
+      const now = Date.now();
+      prune(now);
+      const existing = local.get(rk);
+      if (existing && existing.exp > now) return false;
+      local.set(rk, { value, exp: now + IDEM_TTL_SEC * 1000 });
+      return true;
+    },
+    async delete(key: string) {
+      const rk = `vtu-idem:${prefix}:${key}`;
+      local.delete(rk);
+      const redis = getRedis();
+      if (redis) {
+        await redis.del(rk).catch(() => {});
+      }
+    },
+  };
 }
 
 function masterEnabled(): boolean {
@@ -64,18 +130,17 @@ function providerTimeoutMs(): number {
 }
 
 /**
- * Explicit *_ENABLED flag wins; otherwise a present credential activates
- * the provider so pasting tokens is enough to go live.
+ * Explicit non-empty *_ENABLED flag wins ("1"/"true" enables, "0"/"false" disables).
+ * Blank *_ENABLED="" is treated as unset, and all required credentials must be present.
  */
-function providerOn(flagName: string, ...tokenEnvNames: string[]): boolean {
-  if (envFlag(flagName)) return true;
-  if (
-    Object.prototype.hasOwnProperty.call(process.env, flagName) &&
-    !envFlag(flagName)
-  ) {
-    return false;
-  }
-  return tokenEnvNames.some((k) => Boolean(process.env[k]?.trim()));
+function providerOn(flagName: string, ...requiredEnvNames: string[]): boolean {
+  const raw = (process.env[flagName] || "").trim().toLowerCase();
+  if (raw === "1" || raw === "true") return true;
+  if (raw === "0" || raw === "false") return false;
+  return (
+    requiredEnvNames.length > 0 &&
+    requiredEnvNames.every((k) => Boolean(process.env[k]?.trim()))
+  );
 }
 
 function msorg(
@@ -171,17 +236,18 @@ function buildBillsConfig(): BillsRouterConfig | null {
 }
 
 let dataEngine: DataRouter | null = null;
-let dataAttempted = false;
 let billsEngine: BillsRouter | null = null;
-let billsAttempted = false;
+const dataIdemStore: IdempotencyStore =
+  createDistributedIdempotencyStore<PurchaseResult>("data");
+const billsIdemStore: BillsIdempotencyStore =
+  createDistributedIdempotencyStore<BillOrderResult>("bills");
 
 function getDataEngine(): DataRouter | null {
-  if (dataAttempted) return dataEngine;
-  dataAttempted = true;
+  if (dataEngine) return dataEngine;
   try {
     const config = buildDataConfig();
     if (!config) return null;
-    dataEngine = createRouter(config);
+    dataEngine = createRouter(config, { idempotency: dataIdemStore });
     return dataEngine;
   } catch (e) {
     console.error("[router-data] data engine init failed", e);
@@ -190,12 +256,11 @@ function getDataEngine(): DataRouter | null {
 }
 
 function getBillsEngine(): BillsRouter | null {
-  if (billsAttempted) return billsEngine;
-  billsAttempted = true;
+  if (billsEngine) return billsEngine;
   try {
     const config = buildBillsConfig();
     if (!config) return null;
-    billsEngine = createBillsRouter(config);
+    billsEngine = createBillsRouter(config, { idempotency: billsIdemStore });
     return billsEngine;
   } catch (e) {
     console.error("[router-data] bills engine init failed", e);
@@ -203,32 +268,38 @@ function getBillsEngine(): BillsRouter | null {
   }
 }
 
-/** Webapp network codes (MTN/GLO/AIRTEL/NINEMOBILE) → engine networks. */
 function mapNetwork(code: string): EngineNetwork {
   const c = code.trim().toLowerCase();
   if (c === "ninemobile") return "9mobile";
-  // normalizeNetwork throws on unknown — caller converts to a failure.
   return normalizeNetwork(c);
 }
 
 /**
- * Webapp Plan.type → engine product type. SME/GIFTING are authoritative;
- * RETAIL (and anything else) is inferred from the plan name, else unknown
- * (which simply matches nothing and fails honestly).
+ * Webapp Plan.type → engine product type. Explicit DB plan types (SME, CG, SME2,
+ * GIFTING) always win so admin renames of plan display labels cannot break routing.
  */
 function mapProductType(planType?: string, planName?: string): EngineProductType {
   const t = (planType || "").trim().toUpperCase();
   if (t === "SME") return "sme";
+  if (t === "CG") return "cg";
+  if (t === "SME2") return "sme2";
   if (t === "GIFTING") return "gifting";
   return normalizeProductType(planName || planType || undefined);
 }
 
-function fail(error: string, latencyMs: number, extra?: Partial<VTUResult>): VTUResult {
+function fail(
+  error: string,
+  latencyMs: number,
+  extra?: Partial<VTUResult>
+): VTUResult {
   return { success: false, error, latencyMs, ...extra };
 }
 
-/** Engine bills order → webapp result (pending stops any further retry). */
-function billResult(r: BillOrderResult, amount: number, latencyMs: number): VTUResult {
+function billResult(
+  r: BillOrderResult,
+  amount: number,
+  latencyMs: number
+): VTUResult {
   if (r.ok && r.status === "success") {
     return {
       success: true,
@@ -247,11 +318,14 @@ function billResult(r: BillOrderResult, amount: number, latencyMs: number): VTUR
   const ambiguous = r.status === "pending";
   return fail(
     ambiguous
-      ? `Provider outcome unknown (${r.providerId || "?"}${r.providerRef ? ` ${r.providerRef}` : ""}) — refunded, requery before retrying`
+      ? "Order is still processing with the network provider. We will confirm delivery shortly."
       : r.message || "Provider failed",
     latencyMs,
     {
       retryable: !ambiguous,
+      ambiguous,
+      providerRef: r.providerRef,
+      costNgn: r.priceNgn,
       raw: {
         engineProvider: r.providerId,
         providerRef: r.providerRef,
@@ -259,6 +333,29 @@ function billResult(r: BillOrderResult, amount: number, latencyMs: number): VTUR
         attempts: r.attempts,
       },
     }
+  );
+}
+
+/** Requery a previously ambiguous/pending order for cron reconciliation. */
+export async function requeryVtuOrder(opts: {
+  service: string;
+  engineProvider: string;
+  providerRef: string;
+}): Promise<{
+  status: "success" | "pending" | "failed" | "unknown";
+  message?: string;
+  raw?: unknown;
+}> {
+  if (opts.service === "DATA") {
+    const engine = getDataEngine();
+    if (!engine) return { status: "unknown", message: "Data engine not configured" };
+    return engine.getStatus(opts.engineProvider as ProviderId, opts.providerRef);
+  }
+  const bills = getBillsEngine();
+  if (!bills) return { status: "unknown", message: "Bills engine not configured" };
+  return bills.getStatus(
+    opts.engineProvider as "vtpass" | "clubkonnect",
+    opts.providerRef
   );
 }
 
@@ -270,7 +367,7 @@ export const RouterDataProvider: VTUProvider = {
     const engine = getDataEngine();
     if (!engine) {
       return fail(
-        "Data engine is not configured (no provider credentials)",
+        "Data fulfillment is temporarily unavailable",
         Date.now() - t0
       );
     }
@@ -280,22 +377,23 @@ export const RouterDataProvider: VTUProvider = {
       network = mapNetwork(input.network);
     } catch {
       return fail(
-        `Data engine cannot route network "${input.network}"`,
+        `Unsupported network "${input.network}"`,
         Date.now() - t0
       );
     }
     const productType = mapProductType(input.planType, input.planName);
     const sizeMb = Number(input.sizeMb || 0);
     const validityDays = Number(input.validityDays || 0);
-    if (!Number.isFinite(sizeMb) || sizeMb <= 0 || !Number.isFinite(validityDays) || validityDays <= 0) {
-      return fail(
-        "Data engine needs plan sizeMb + validityDays (plan not mapped)",
-        Date.now() - t0
-      );
+    if (
+      !Number.isFinite(sizeMb) ||
+      sizeMb <= 0 ||
+      !Number.isFinite(validityDays) ||
+      validityDays <= 0
+    ) {
+      return fail("Plan configuration incomplete", Date.now() - t0);
     }
 
     try {
-      // Margin guard: never buy above what the wallet was charged.
       const quote = await engine.quote({
         network,
         size: sizeMb,
@@ -305,17 +403,26 @@ export const RouterDataProvider: VTUProvider = {
       const selected = quote.selected;
       if (!selected) {
         return fail(
-          quote.error || "Data engine has no eligible provider for this plan",
+          "This data plan is currently unavailable. Please pick another plan.",
           Date.now() - t0
         );
       }
       if (selected.priceNgn > input.amount) {
+        console.warn("[router-data] margin guard rejected plan", {
+          network,
+          sizeMb,
+          validityDays,
+          productType,
+          costNgn: selected.priceNgn,
+          chargedNgn: input.amount,
+        });
         return fail(
-          `Data engine cost ₦${selected.priceNgn} exceeds charged ₦${input.amount}`,
+          "This plan is temporarily unavailable due to rate updates. Please try another plan.",
           Date.now() - t0
         );
       }
 
+      // Pass hard price ceiling so failover never buys from a more expensive provider at a loss.
       const order = await engine.purchase({
         network,
         size: sizeMb,
@@ -323,21 +430,23 @@ export const RouterDataProvider: VTUProvider = {
         productType,
         phone: input.phone,
         idempotencyKey: input.idempotencyKey,
+        maxPriceNgn: input.amount,
       });
 
       if (!order.ok || order.status !== "success") {
         const ambiguous = order.status === "pending";
         return fail(
           ambiguous
-            ? `Data engine outcome unknown (${order.providerId || "?"}${
-                order.providerRef ? ` ${order.providerRef}` : ""
-              }) — refunded, requery before retrying`
-            : order.message || "Data engine purchase failed",
+            ? "Order is still processing with the network provider. We will confirm delivery shortly."
+            : order.message || "Data delivery failed",
           Date.now() - t0,
           {
             retryable: !ambiguous,
+            ambiguous,
+            providerRef: order.providerRef,
+            costNgn: order.priceNgn,
             raw: {
-              providerId: order.providerId,
+              engineProvider: order.providerId,
               providerRef: order.providerRef,
               status: order.status,
               attempts: order.attempts,
@@ -369,19 +478,13 @@ export const RouterDataProvider: VTUProvider = {
     const t0 = Date.now();
     const bills = getBillsEngine();
     if (!bills) {
-      return fail(
-        "Bills engine is not configured (no provider credentials)",
-        Date.now() - t0
-      );
+      return fail("Airtime fulfillment is temporarily unavailable", Date.now() - t0);
     }
     let network: EngineNetwork;
     try {
       network = mapNetwork(input.network);
     } catch {
-      return fail(
-        `Bills engine cannot route network "${input.network}"`,
-        Date.now() - t0
-      );
+      return fail(`Unsupported network "${input.network}"`, Date.now() - t0);
     }
     try {
       const order = await bills.buyAirtime({
@@ -403,10 +506,7 @@ export const RouterDataProvider: VTUProvider = {
     const t0 = Date.now();
     const bills = getBillsEngine();
     if (!bills) {
-      return fail(
-        "Bills engine is not configured (no provider credentials)",
-        Date.now() - t0
-      );
+      return fail("Electricity fulfillment is temporarily unavailable", Date.now() - t0);
     }
     try {
       const order = await bills.buyElectricity({
@@ -430,10 +530,7 @@ export const RouterDataProvider: VTUProvider = {
     const t0 = Date.now();
     const bills = getBillsEngine();
     if (!bills) {
-      return fail(
-        "Bills engine is not configured (no provider credentials)",
-        Date.now() - t0
-      );
+      return fail("Cable TV fulfillment is temporarily unavailable", Date.now() - t0);
     }
     try {
       const order = await bills.buyCable({
@@ -457,10 +554,7 @@ export const RouterDataProvider: VTUProvider = {
     const t0 = Date.now();
     const bills = getBillsEngine();
     if (!bills) {
-      return fail(
-        "Bills engine is not configured (no provider credentials)",
-        Date.now() - t0
-      );
+      return fail("Exam PIN fulfillment is temporarily unavailable", Date.now() - t0);
     }
     try {
       const order = await bills.buyExamPin({
@@ -483,7 +577,7 @@ export const RouterDataProvider: VTUProvider = {
     const t0 = Date.now();
     const bills = getBillsEngine();
     if (!bills) {
-      return fail("Bills engine is not configured", Date.now() - t0);
+      return fail("Electricity validation is temporarily unavailable", Date.now() - t0);
     }
     try {
       const res = await bills.validateMeter({
@@ -509,7 +603,7 @@ export const RouterDataProvider: VTUProvider = {
     const t0 = Date.now();
     const bills = getBillsEngine();
     if (!bills) {
-      return fail("Bills engine is not configured", Date.now() - t0);
+      return fail("Cable validation is temporarily unavailable", Date.now() - t0);
     }
     try {
       const res = await bills.validateIUC({

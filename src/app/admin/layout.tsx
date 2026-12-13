@@ -43,6 +43,7 @@ export default async function AdminLayout({
     where: { id: session.userId },
     select: {
       role: true,
+      isActive: true,
       phoneLocal: true,
       username: true,
       name: true,
@@ -51,6 +52,10 @@ export default async function AdminLayout({
 
   if (!user || (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
     notFound();
+  }
+
+  if (!user.isActive) {
+    redirect("/api/auth/session/expire?next=/auth/admin");
   }
 
   // Role drift: do not save session in layout (cookie mutation). Rely on next API touch.

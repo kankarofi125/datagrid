@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requestOtp } from "@/lib/auth/otp";
 import {
@@ -7,26 +6,43 @@ import {
   type SecurityPurpose,
 } from "@/lib/auth/security-action";
 import { requireUser } from "@/lib/auth/session";
+import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Start OTP for a security action:
- * - pin_change  → WhatsApp (SMS fallback) to account phone
- * - email_change → Brevo email to the *new* address
+ * Start purpose-bound OTP for a security action:
+ * - pin_change   → WhatsApp (SMS fallback) to account phone
+ * - email_change → Brevo email to the *new* address (requires transaction PIN if replacing existing email)
  */
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const rl = await checkRateLimit(`sec-otp:${session.userId}`, {
+    limit: 6,
+    windowSec: 600,
+  });
+  if (!rl.allowed) {
+    return privateJson(
+      {
+        error: "Too many security code requests. Try again later.",
+        cooldownSec: rl.retryAfterSec,
+      },
+      { status: 429 }
+    );
   }
 
   const body = await req.json().catch(() => ({}));
   const purpose = String(body.purpose || "") as SecurityPurpose;
 
   if (purpose !== "pin_change" && purpose !== "email_change") {
-    return NextResponse.json({ error: "Invalid security purpose" }, { status: 400 });
+    return privateJson({ error: "Invalid security purpose" }, { status: 400 });
   }
 
   const user = await prisma.user.findUnique({
@@ -37,19 +53,20 @@ export async function POST(req: Request) {
       phoneLocal: true,
       email: true,
       name: true,
+      pinHash: true,
       isActive: true,
     },
   });
 
   if (!user?.isActive) {
-    return NextResponse.json({ error: "Account not available" }, { status: 403 });
+    return privateJson({ error: "Account not available" }, { status: 403 });
   }
 
   const firstName = user.name?.split(" ")[0] || "Customer";
 
   if (purpose === "pin_change") {
     if (!user.phone) {
-      return NextResponse.json(
+      return privateJson(
         { error: "No phone on this account. Contact support." },
         { status: 400 }
       );
@@ -57,13 +74,14 @@ export async function POST(req: Request) {
 
     const otp = await requestOtp({
       phone: user.phone,
+      purpose: "pin_change",
       channels: "whatsapp",
       firstName,
-      skipCooldown: body.resend === true,
+      skipCooldown: false,
     });
 
     if (!otp.ok) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: otp.error || "Could not send verification code",
           cooldownSec: "cooldownSec" in otp ? otp.cooldownSec : undefined,
@@ -79,7 +97,7 @@ export async function POST(req: Request) {
       destinationHint: hint,
     });
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       purpose,
       channel: otp.channels?.[0] || "whatsapp",
@@ -92,20 +110,59 @@ export async function POST(req: Request) {
     });
   }
 
-  // email_change — prove ownership of the new inbox
+  // email_change — prove ownership of the new inbox + PIN step-up when replacing existing email
   const targetEmail = String(body.email || "").trim().toLowerCase();
   if (!targetEmail || !EMAIL_PATTERN.test(targetEmail) || targetEmail.length > 120) {
-    return NextResponse.json(
+    return privateJson(
       { error: "Enter a valid email address" },
       { status: 400 }
     );
   }
 
   if (user.email && user.email.toLowerCase() === targetEmail) {
-    return NextResponse.json(
+    return privateJson(
       { error: "That email is already on your account" },
       { status: 400 }
     );
+  }
+
+  // Replacing an existing email (which may back 2FA/Google login) requires PIN step-up.
+  if (user.email && user.pinHash && body.resend !== true) {
+    const pin = String(body.pin || "");
+    const pinCheck = await verifyTransactionPinWithLockout(
+      user.id,
+      pin,
+      user.pinHash
+    );
+    if (!pinCheck.ok) {
+      return privateJson(
+        {
+          error:
+            pinCheck.code === "PIN_LOCKED" || pinCheck.code === "PIN_INVALID"
+              ? pinCheck.error
+              : "Enter your transaction PIN to change your email address.",
+          code: pinCheck.code,
+          attemptsLeft: pinCheck.attemptsLeft,
+          retryAfterSec: pinCheck.retryAfterSec,
+        },
+        { status: pinCheck.status }
+      );
+    }
+  } else if (body.resend === true) {
+    // Only permit resend if an active email_change challenge for the exact targetEmail is already parked.
+    const existingPending = session.pendingSecurity;
+    if (
+      !existingPending ||
+      existingPending.purpose !== "email_change" ||
+      existingPending.userId !== user.id ||
+      existingPending.targetEmail !== targetEmail ||
+      existingPending.expiresAt <= Date.now()
+    ) {
+      return privateJson(
+        { error: "Verification expired. Start again.", code: "SECURITY_EXPIRED" },
+        { status: 401 }
+      );
+    }
   }
 
   const taken = await prisma.user.findFirst({
@@ -116,7 +173,7 @@ export async function POST(req: Request) {
     select: { id: true },
   });
   if (taken) {
-    return NextResponse.json(
+    return privateJson(
       { error: "That email is already connected to another account" },
       { status: 409 }
     );
@@ -125,13 +182,14 @@ export async function POST(req: Request) {
   try {
     const otp = await requestOtp({
       email: targetEmail,
+      purpose: "email_change",
       channels: "email",
       firstName,
-      skipCooldown: body.resend === true,
+      skipCooldown: false,
     });
 
     if (!otp.ok) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: otp.error || "Could not send verification email",
           cooldownSec: "cooldownSec" in otp ? otp.cooldownSec : undefined,
@@ -148,13 +206,13 @@ export async function POST(req: Request) {
       destinationHint: hint,
     });
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       purpose,
       channel: "email",
       channels: otp.channels,
       destinationHint: hint,
-      targetEmail, // client already knows it; used to keep form in sync
+      targetEmail,
       expiresInSec: otp.expiresInSec ?? 120,
       message: `Code sent to ${hint}`,
     });
@@ -163,7 +221,7 @@ export async function POST(req: Request) {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      return NextResponse.json(
+      return privateJson(
         { error: "That email is already connected to another account" },
         { status: 409 }
       );

@@ -3,7 +3,7 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -32,18 +32,25 @@ export default function AdminWalletsPage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
+  const isDev = process.env.NODE_ENV === "development";
 
   function load() {
+    setLoadError(false);
     return fetch("/api/admin/wallets")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setRequests(d.requests || []))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    load();
+    const frame = requestAnimationFrame(() => void load());
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function create() {
@@ -90,12 +97,25 @@ export default function AdminWalletsPage() {
     return <SkeletonPage variant="admin" />;
   }
 
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Wallet credit requests unavailable"
+        message="Unable to load manual credit requests. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          void load();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
         kicker="DUAL APPROVAL"
         title="WALLET CREDITS."
-        description="Manual credits require two admins: one requests, another approves. Dev may force with the same admin only when dual approval blocks."
+        description="Manual credits require two admins: one requests, another approves."
       />
 
       <Card className="max-w-md p-5">
@@ -149,14 +169,16 @@ export default function AdminWalletsPage() {
                 <Button size="sm" onClick={() => decide(r.id, "APPROVE")} disabled={pending}>
                   Approve
                 </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => decide(r.id, "APPROVE", true)}
-                  disabled={pending}
-                >
-                  Force (dev)
-                </Button>
+                {isDev && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => decide(r.id, "APPROVE", true)}
+                    disabled={pending}
+                  >
+                    Force (dev)
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="danger"

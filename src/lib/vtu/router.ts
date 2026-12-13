@@ -2,18 +2,17 @@ import { RouterDataProvider } from "./router-data";
 import { prisma } from "@/lib/db";
 import type { VTUProvider, VTUResult } from "./types";
 
-/**
- * Single-stack fulfillment: every action goes through ROUTER_DATA
- * (vendored price/failover engine). Failover across wholesalers happens
- * inside the engine — this chain only logs the outcome per action.
- *
- * Unknown Provider rows (legacy codes) are ignored here; deactivate them
- * in the DB to keep the admin view clean. History (transactions, logs)
- * still resolves through their stored providerId.
- */
 const registry: Record<string, VTUProvider> = {
   ROUTER_DATA: RouterDataProvider,
 };
+
+function sanitizeLogError(raw: string | undefined): string | null {
+  if (!raw) return null;
+  // Redact any query-string secrets (APIKey, UserID, token, key, password).
+  return raw
+    .replace(/([?&](?:APIKey|UserID|api_?key|token|secret|password)=)[^&\s]+/gi, "$1[REDACTED]")
+    .slice(0, 500);
+}
 
 export async function resolveProviderChain(): Promise<VTUProvider[]> {
   try {
@@ -44,15 +43,25 @@ async function withFailover(
     const t0 = Date.now();
     try {
       const result = await action(p);
-      // Provider doesn't serve this action — move on without logging noise.
       if (result.skipped) continue;
-      await logProvider(p.code, logAction, result.success, Date.now() - t0, result.error);
+      await logProvider(
+        p.code,
+        logAction,
+        result.success,
+        Date.now() - t0,
+        result.error
+      );
       if (result.success) return { ...result, providerCode: p.code };
       lastError = result.error || lastError;
-      // Ambiguous outcome (provider may have delivered) — stop the chain.
-      // Retrying elsewhere risks a double purchase.
-      if (result.retryable === false) {
-        return { success: false, error: lastError, providerCode: p.code };
+      // Preserve ambiguous flag, providerRef, and raw metadata so caller can reconcile.
+      if (result.retryable === false || result.ambiguous) {
+        return {
+          ...result,
+          success: false,
+          error: lastError,
+          retryable: false,
+          providerCode: p.code,
+        };
       }
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Provider error";
@@ -60,7 +69,11 @@ async function withFailover(
       lastError = msg;
     }
   }
-  return { success: false, error: lastError, providerCode: providers[0]?.code ?? "NONE" };
+  return {
+    success: false,
+    error: lastError,
+    providerCode: providers[0]?.code ?? "NONE",
+  };
 }
 
 async function logProvider(
@@ -79,10 +92,9 @@ async function logProvider(
         action,
         success,
         latencyMs,
-        error: error || null,
+        error: sanitizeLogError(error),
       },
     });
-    // rolling success rate (simple)
     const recent = await prisma.providerLog.findMany({
       where: { providerId: provider.id },
       orderBy: { createdAt: "desc" },

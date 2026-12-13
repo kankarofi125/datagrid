@@ -60,6 +60,8 @@ export interface PurchaseRequest extends QuoteRequest {
     idempotencyKey: string;
     /** Force a specific provider (still must be ≤ baseline). */
     preferProvider?: ProviderId;
+    /** Hard price ceiling in NGN — failover skips any candidate above this price. */
+    maxPriceNgn?: number;
 }
 export interface PurchaseResult {
     ok: boolean;

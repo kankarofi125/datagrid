@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -14,17 +14,12 @@ function AdminLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const notice =
+    params.get("session") === "expired"
+      ? "Your staff session expired after 10 minutes of inactivity. Sign in again."
+      : null;
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
-
-  useEffect(() => {
-    if (params.get("session") === "expired") {
-      setNotice(
-        "Your staff session expired after 10 minutes of inactivity. Sign in again."
-      );
-    }
-  }, [params]);
 
   const canSubmit =
     username.trim().length > 0 && password.length > 0 && !busy;

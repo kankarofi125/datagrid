@@ -1,5 +1,6 @@
 import "server-only";
 
+import { createHash } from "crypto";
 import type { IronSession } from "iron-session";
 import {
   getGoogleAudiences,
@@ -9,6 +10,34 @@ import {
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { markSessionLogin, type SessionData } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { getRedis } from "@/lib/redis";
+
+const localUsedTokens = new Map<string, number>();
+
+async function claimGoogleTokenOnce(idToken: string): Promise<boolean> {
+  const hash = createHash("sha256").update(idToken).digest("hex");
+  const key = `google-idtok-used:${hash}`;
+  const ttlSec = 3600;
+  const redis = getRedis();
+  if (redis) {
+    try {
+      const res = await redis.set(key, "1", { nx: true, ex: ttlSec });
+      return res === "OK";
+    } catch {
+      // fall through
+    }
+  }
+  const now = Date.now();
+  if (localUsedTokens.size > 2000) {
+    for (const [k, exp] of localUsedTokens) {
+      if (exp <= now) localUsedTokens.delete(k);
+    }
+  }
+  const existing = localUsedTokens.get(key);
+  if (existing && existing > now) return false;
+  localUsedTokens.set(key, now + ttlSec * 1000);
+  return true;
+}
 
 export type GoogleWebLoginResult =
   | {
@@ -46,7 +75,7 @@ export type GoogleWebLoginResult =
 
 /**
  * Shared resolver for browser Google One Tap / GIS credential responses.
- * Mutates and saves the iron-session (login, 2FA park, or pendingGoogle).
+ * Guards against ID-token replay and defers binding googleSub until after 2FA succeeds.
  */
 export async function completeGoogleWebLogin(
   session: IronSession<SessionData>,
@@ -92,6 +121,17 @@ export async function completeGoogleWebLogin(
     };
   }
 
+  // Prevent ID token replay across requests within Google's 1-hour exp window.
+  const fresh = await claimGoogleTokenOnce(idToken);
+  if (!fresh) {
+    return {
+      ok: false,
+      error: "Google sign-in token was already used. Please try again.",
+      code: "GOOGLE_INVALID",
+      statusCode: 401,
+    };
+  }
+
   const bySub = await prisma.user.findUnique({
     where: { googleSub: identity.sub },
   });
@@ -111,9 +151,12 @@ export async function completeGoogleWebLogin(
       expiresAt: Date.now() + 20 * 60 * 1000,
     };
     session.isLoggedIn = false;
+    delete session.sid;
+    delete session.loginAt;
     delete session.userId;
     delete session.pendingLogin2fa;
     delete session.pendingSignup;
+    delete session.pendingSecurity;
     await session.save();
 
     const qs = new URLSearchParams({
@@ -151,18 +194,8 @@ export async function completeGoogleWebLogin(
   }
 
   const email = (byEmail.email || identity.email).trim().toLowerCase();
-  await prisma.user.update({
-    where: { id: byEmail.id },
-    data: {
-      googleSub: identity.sub,
-      googleAvatar: identity.picture || byEmail.googleAvatar,
-      name: byEmail.name || identity.name || null,
-      email,
-      ...(!byEmail.totpEnabled || !email ? { lastLoginAt: new Date() } : {}),
-    },
-  });
 
-  // --- Email 2FA ---
+  // --- Email 2FA: do NOT mutate User.googleSub / profile before 2FA succeeds ---
   if (byEmail.totpEnabled && email) {
     const challenge = await startEmail2faChallenge(
       session,
@@ -182,6 +215,8 @@ export async function completeGoogleWebLogin(
           identity.name?.split(" ")[0] ||
           "Customer",
         googleSub: identity.sub,
+        googleAvatar: identity.picture || null,
+        googleName: identity.name || null,
       }
     );
 
@@ -210,7 +245,18 @@ export async function completeGoogleWebLogin(
     };
   }
 
-  // --- Full login ---
+  // --- Full login (no 2FA): safe to link googleSub & update profile ---
+  await prisma.user.update({
+    where: { id: byEmail.id },
+    data: {
+      googleSub: identity.sub,
+      googleAvatar: identity.picture || byEmail.googleAvatar,
+      name: byEmail.name || identity.name || null,
+      email,
+      lastLoginAt: new Date(),
+    },
+  });
+
   const needsPin = !byEmail.pinHash;
   markSessionLogin(session, {
     userId: byEmail.id,

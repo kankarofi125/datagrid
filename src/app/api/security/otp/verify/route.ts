@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { verifyOtp } from "@/lib/auth/otp";
@@ -10,18 +9,12 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CacheKeys, invalidate } from "@/lib/cache";
+import { privateJson } from "@/lib/http-cache";
 
-/**
- * Confirm OTP for pin_change (phone) or email_change (target email).
- *
- * For email_change: verifies the code AND saves the email on the user in one
- * step (avoids a second PATCH that could fail session/cache races).
- * For pin_change: only marks pendingSecurity.verified for the PIN form to finish.
- */
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
@@ -29,15 +22,15 @@ export async function POST(req: Request) {
   const code = String(body.code || "").trim();
 
   if (purpose !== "pin_change" && purpose !== "email_change") {
-    return NextResponse.json({ error: "Invalid security purpose" }, { status: 400 });
+    return privateJson({ error: "Invalid security purpose" }, { status: 400 });
   }
   if (!/^\d{4,8}$/.test(code)) {
-    return NextResponse.json({ error: "Enter the 6-digit code" }, { status: 400 });
+    return privateJson({ error: "Enter the 6-digit code" }, { status: 400 });
   }
 
   const pending = getPendingSecurity(session, purpose);
   if (!pending || pending.userId !== session.userId) {
-    return NextResponse.json(
+    return privateJson(
       {
         error: "Verification expired. Request a new code.",
         code: "SECURITY_EXPIRED",
@@ -52,16 +45,18 @@ export async function POST(req: Request) {
       select: { phone: true },
     });
     if (!user?.phone) {
-      return NextResponse.json({ error: "Account has no phone" }, { status: 400 });
+      return privateJson({ error: "Account has no phone" }, { status: 400 });
     }
-    const result = await verifyOtp(user.phone, code);
+    const result = await verifyOtp(user.phone, code, {
+      purpose: "pin_change",
+    });
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: 400 });
+      return privateJson({ error: result.error }, { status: 400 });
     }
 
     await markSecurityVerified(session, purpose);
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       purpose,
       verified: true,
@@ -71,18 +66,21 @@ export async function POST(req: Request) {
     });
   }
 
-  // ---- email_change: verify code + persist email atomically ----
+  // ---- email_change: verify purpose-bound code + persist email ----
   const targetEmail = (pending.targetEmail || "").trim().toLowerCase();
   if (!targetEmail || !targetEmail.includes("@")) {
-    return NextResponse.json(
+    return privateJson(
       { error: "No email pending verification. Start again." },
       { status: 400 }
     );
   }
 
-  const result = await verifyOtp(targetEmail, code, { email: targetEmail });
+  const result = await verifyOtp(targetEmail, code, {
+    email: targetEmail,
+    purpose: "email_change",
+  });
   if (!result.ok) {
-    return NextResponse.json({ error: result.error }, { status: 400 });
+    return privateJson({ error: result.error }, { status: 400 });
   }
 
   try {
@@ -103,12 +101,7 @@ export async function POST(req: Request) {
     revalidatePath("/settings");
     revalidatePath("/(app)/settings", "page");
 
-    console.info("[security/otp/verify] email saved", {
-      userId: session.userId,
-      email: targetEmail.replace(/^(.{1,2}).*(@.*)$/, "$1***$2"),
-    });
-
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       purpose,
       verified: true,
@@ -123,7 +116,7 @@ export async function POST(req: Request) {
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: "That email is already connected to another account.",
           code: "EMAIL_IN_USE",
@@ -132,9 +125,8 @@ export async function POST(req: Request) {
       );
     }
     console.error("[security/otp/verify] email save failed", error);
-    // Code was valid — keep verified flag so a retry PATCH can still work.
     await markSecurityVerified(session, purpose);
-    return NextResponse.json(
+    return privateJson(
       {
         error: "Code was correct but saving failed. Tap save again or retry.",
         code: "SAVE_FAILED",

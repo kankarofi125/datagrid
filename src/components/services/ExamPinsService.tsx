@@ -185,7 +185,6 @@ export default function ExamPinsService() {
         <div className="space-y-5 px-4 py-6">
           <MotionMobileHeader kicker="EDU" title="EXAM PINS." />
           <Reveal delay={120}>{form}</Reveal>
-          {sheet}
         </div>
       </MobileOnly>
       <DesktopOnly>
@@ -198,9 +197,9 @@ export default function ExamPinsService() {
           <Reveal delay={140}>
             <Card className="max-w-xl p-6">{form}</Card>
           </Reveal>
-          {sheet}
         </div>
       </DesktopOnly>
+      {sheet}
     </>
   );
 }

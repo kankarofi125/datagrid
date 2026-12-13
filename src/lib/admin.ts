@@ -10,12 +10,16 @@ export async function adminGate() {
       error: privateJson({ error: "Not found" }, { status: 404 }),
     };
   }
-  // Refresh role from DB in case session is stale
+  // Refresh role & active status from DB in case session is stale
   const user = await prisma.user.findUnique({
     where: { id: session.userId! },
-    select: { role: true, id: true },
+    select: { role: true, id: true, isActive: true },
   });
-  if (!user || (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
+  if (
+    !user ||
+    !user.isActive ||
+    (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")
+  ) {
     return {
       session: null as null,
       error: privateJson({ error: "Not found" }, { status: 404 }),

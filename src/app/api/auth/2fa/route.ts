@@ -1,18 +1,18 @@
-import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/session";
+import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
-import { verifyPin } from "@/lib/auth/pin";
 import { CacheKeys, invalidate } from "@/lib/cache";
+import { privateJson } from "@/lib/http-cache";
 
 /**
  * Toggle email login 2FA (User.totpEnabled).
  * Enabling requires a verified email.
- * Disabling requires transaction PIN step-up (stolen session protection).
+ * Disabling requires transaction PIN step-up with atomic brute-force lockout.
  */
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
@@ -28,29 +28,41 @@ export async function POST(req: Request) {
     },
   });
   if (!user) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
+    return privateJson({ error: "User not found" }, { status: 404 });
   }
 
   if (enabled && (!user.email || !user.email.includes("@"))) {
-    return NextResponse.json(
+    return privateJson(
       {
-        error: "Add an email address to your profile before enabling email 2FA.",
+        error:
+          "Add an email address to your profile before enabling email 2FA.",
         code: "EMAIL_REQUIRED",
       },
       { status: 400 }
     );
   }
 
-  // Step-up: disabling 2FA requires correct PIN
   if (!enabled && user.totpEnabled) {
     const pin = String(body.pin || "");
-    if (!user.pinHash || !(await verifyPin(pin, user.pinHash))) {
-      return NextResponse.json(
+    const pinCheck = await verifyTransactionPinWithLockout(
+      user.id,
+      pin,
+      user.pinHash
+    );
+    if (!pinCheck.ok) {
+      return privateJson(
         {
-          error: "Enter your transaction PIN to turn off email 2FA.",
-          code: "PIN_REQUIRED",
+          error:
+            pinCheck.code === "PIN_INVALID"
+              ? pinCheck.error
+              : pinCheck.code === "PIN_LOCKED"
+                ? pinCheck.error
+                : "Enter your transaction PIN to turn off email 2FA.",
+          code: pinCheck.code,
+          attemptsLeft: pinCheck.attemptsLeft,
+          retryAfterSec: pinCheck.retryAfterSec,
         },
-        { status: 401 }
+        { status: pinCheck.status }
       );
     }
   }
@@ -66,7 +78,7 @@ export async function POST(req: Request) {
     CacheKeys.dashboard(session.userId),
   ]);
 
-  return NextResponse.json({
+  return privateJson({
     ok: true,
     enabled: updated.totpEnabled,
     email: updated.email,
@@ -76,13 +88,13 @@ export async function POST(req: Request) {
 export async function GET() {
   const session = await requireUser({ allowWithoutPin: true });
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
     select: { totpEnabled: true, email: true },
   });
-  return NextResponse.json({
+  return privateJson({
     ok: true,
     enabled: Boolean(user?.totpEnabled),
     email: user?.email || null,

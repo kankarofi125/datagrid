@@ -268,7 +268,6 @@ export default function AirtimeService({
             }
           />
           <Reveal delay={120}>{form}</Reveal>
-          {sheet}
         </div>
       </MobileOnly>
 
@@ -301,9 +300,9 @@ export default function AirtimeService({
               </div>
             </Reveal>
           </div>
-          {sheet}
         </div>
       </DesktopOnly>
+      {sheet}
     </>
   );
 }

@@ -281,7 +281,6 @@ export default function CableService() {
         <div className="space-y-5 px-4 py-6">
           <MotionMobileHeader kicker="TV" title="CABLE." />
           <Reveal delay={120}>{form}</Reveal>
-          {sheet}
         </div>
       </MobileOnly>
       <DesktopOnly>
@@ -294,9 +293,9 @@ export default function CableService() {
           <Reveal delay={140}>
             <Card className="max-w-2xl p-6">{form}</Card>
           </Reveal>
-          {sheet}
         </div>
       </DesktopOnly>
+      {sheet}
     </>
   );
 }

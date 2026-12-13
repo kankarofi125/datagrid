@@ -4,19 +4,28 @@ import type { BillerCategory } from "@prisma/client";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { publicCatalogJson } from "@/lib/http-cache";
 
+const VALID_CATEGORIES = new Set<BillerCategory>([
+  "ELECTRICITY",
+  "CABLE",
+  "EXAM",
+]);
+
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const category = searchParams.get("category")?.toUpperCase() as
-    | BillerCategory
-    | undefined;
+  const raw = searchParams.get("category")?.trim().toUpperCase() || null;
 
-  if (category === "BETTING") {
+  if (raw === "BETTING") {
     return NextResponse.json(
       { billers: [], cachedAt: new Date().toISOString() },
       { status: 410 }
     );
   }
 
+  if (raw && !VALID_CATEGORIES.has(raw as BillerCategory)) {
+    return NextResponse.json({ error: "Unknown biller category" }, { status: 400 });
+  }
+
+  const category = (raw as BillerCategory | null) || undefined;
   const cacheKey = `${CacheKeys.catalogBillers()}:${category || "all"}`;
 
   const data = await cached(
@@ -48,8 +57,7 @@ export async function GET(req: Request) {
             code: p.code,
             name: p.name,
             amount: Number(p.amount),
-            resellerPrice:
-              p.resellerPrice != null ? Number(p.resellerPrice) : null,
+            // resellerPrice omitted from public catalog (margin protection)
             validityDays: p.validityDays,
           })),
         })),

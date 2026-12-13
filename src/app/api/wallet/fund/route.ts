@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { privateJson } from "@/lib/http-cache";
+import { MAX_WALLET_FUND_NGN, parseStrictAmount } from "@/lib/money";
 import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { initializePaystack } from "@/lib/payments/paystack";
 import { initializeFlutterwave } from "@/lib/payments/flutterwave";
@@ -9,69 +10,111 @@ import {
   initializeMonnifyCheckout,
 } from "@/lib/payments/monnify";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
-import { creditWallet } from "@/lib/wallet/service";
-import { maybeSignupBonus } from "@/lib/commissions";
+import { isGatewayEnabled } from "@/lib/settings";
+import { absoluteUrl } from "@/lib/site";
+import { creditWalletInTx, runWalletTransaction } from "@/lib/wallet/service";
 
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
-  const amount = Number(body.amount || 0);
-  const method = String(body.method || "monnify");
-  if (!amount || amount < 100) {
-    return NextResponse.json({ error: "Minimum fund is ₦100" }, { status: 400 });
+  const method = String(body.method || "monnify").trim().toLowerCase();
+  const allowedMethods = new Set([
+    "monnify",
+    "monnify_checkout",
+    "paystack",
+    "flutterwave",
+  ]);
+  if (!allowedMethods.has(method)) {
+    return privateJson({ error: "Unsupported funding method" }, { status: 400 });
+  }
+
+  const amount = parseStrictAmount(body.amount, {
+    min: 100,
+    max: MAX_WALLET_FUND_NGN,
+  });
+  if (amount === null) {
+    return privateJson(
+      {
+        error: `Enter a valid amount between ₦100 and ₦${MAX_WALLET_FUND_NGN.toLocaleString("en-NG")}`,
+      },
+      { status: 400 }
+    );
   }
 
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
     include: { virtualAccounts: true },
   });
-  if (!user) return NextResponse.json({ error: "User not found" }, { status: 404 });
+  if (!user || !user.isActive) {
+    return privateJson({ error: "User not found" }, { status: 404 });
+  }
+
+  const simulate = isPaymentSimulateMode();
 
   if (method === "paystack") {
+    if (!(await isGatewayEnabled("paystack"))) {
+      return privateJson(
+        { error: "Paystack funding is currently disabled" },
+        { status: 503 }
+      );
+    }
+
     const orderRef = makeOrderRef();
     const idem = makeIdempotencyKey("psk");
-    const init = await initializePaystack({
-      amountNaira: amount,
-      email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
-      userId: user.id,
-      callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/wallet`,
-      reference: idem,
-    });
-
-    // Pending fund record
-    const tx = await prisma.transaction.create({
-      data: {
+    let init;
+    try {
+      init = await initializePaystack({
+        amountNaira: amount,
+        email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
         userId: user.id,
-        service: "WALLET_FUND",
-        status: isPaymentSimulateMode() ? "DELIVERED" : "PENDING",
-        amount,
-        idempotencyKey: idem,
-        orderRef,
-        fundingProvider: "PAYSTACK",
-        fundingRef: init.reference,
-        deliveredAt: isPaymentSimulateMode() ? new Date() : null,
-        statusTrail: JSON.stringify([
-          {
-            at: new Date().toISOString(),
-            status: isPaymentSimulateMode() ? "DELIVERED" : "PENDING",
-            note: isPaymentSimulateMode() ? "Paystack sim credit" : "Awaiting payment",
-          },
-        ]),
-      },
-    });
-
-    if (isPaymentSimulateMode()) {
-      const balance = await creditWallet({
-        userId: user.id,
-        amount,
-        transactionId: tx.id,
-        memo: "Paystack fund (sim)",
+        callbackUrl: absoluteUrl("/wallet"),
+        reference: idem,
       });
-      await maybeSignupBonus({ userId: user.id, transactionId: tx.id });
+    } catch (e) {
+      return privateJson(
+        { error: e instanceof Error ? e.message : "Paystack initialization failed" },
+        { status: 502 }
+      );
+    }
+
+    if (simulate && init.simulated) {
+      const { balance } = await runWalletTransaction(
+        async (tx) => {
+          const row = await tx.transaction.create({
+            data: {
+              userId: user.id,
+              service: "WALLET_FUND",
+              status: "DELIVERED",
+              amount,
+              idempotencyKey: idem,
+              orderRef,
+              fundingProvider: "PAYSTACK",
+              fundingRef: init.reference,
+              deliveredAt: new Date(),
+              statusTrail: JSON.stringify([
+                {
+                  at: new Date().toISOString(),
+                  status: "DELIVERED",
+                  note: "Paystack sim credit",
+                },
+              ]),
+            },
+          });
+          const nextBal = await creditWalletInTx(tx, {
+            userId: user.id,
+            amount,
+            transactionId: row.id,
+            memo: "Paystack fund (sim)",
+          });
+          return { tx: row, balance: nextBal };
+        },
+        [user.id]
+      );
+
       try {
         const { emailWalletFunded } = await import("@/lib/email/notify");
         await emailWalletFunded({
@@ -84,7 +127,7 @@ export async function POST(req: Request) {
       } catch (e) {
         console.error("[wallet/fund] paystack email", e);
       }
-      return NextResponse.json({
+      return privateJson({
         simulated: true,
         authorization_url: init.authorization_url,
         reference: init.reference,
@@ -93,7 +136,27 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({
+    await prisma.transaction.create({
+      data: {
+        userId: user.id,
+        service: "WALLET_FUND",
+        status: "PENDING",
+        amount,
+        idempotencyKey: idem,
+        orderRef,
+        fundingProvider: "PAYSTACK",
+        fundingRef: init.reference,
+        statusTrail: JSON.stringify([
+          {
+            at: new Date().toISOString(),
+            status: "PENDING",
+            note: "Awaiting payment",
+          },
+        ]),
+      },
+    });
+
+    return privateJson({
       simulated: false,
       authorization_url: init.authorization_url,
       reference: init.reference,
@@ -102,6 +165,20 @@ export async function POST(req: Request) {
   }
 
   if (method === "flutterwave") {
+    // Live Flutterwave webhook verification is not yet enabled; only allow in non-prod simulation.
+    if (!simulate) {
+      return privateJson(
+        { error: "Flutterwave funding is currently unavailable. Please use Monnify." },
+        { status: 501 }
+      );
+    }
+    if (!(await isGatewayEnabled("flutterwave", false))) {
+      return privateJson(
+        { error: "Flutterwave funding is currently disabled" },
+        { status: 503 }
+      );
+    }
+
     const orderRef = makeOrderRef();
     const idem = makeIdempotencyKey("flw");
     const init = await initializeFlutterwave({
@@ -109,74 +186,77 @@ export async function POST(req: Request) {
       email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
       userId: user.id,
       phone: user.phoneLocal,
-      callbackUrl: `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/wallet`,
+      callbackUrl: absoluteUrl("/wallet"),
     });
 
-    const tx = await prisma.transaction.create({
-      data: {
-        userId: user.id,
-        service: "WALLET_FUND",
-        status: init.simulated ? "DELIVERED" : "PENDING",
-        amount,
-        idempotencyKey: idem,
-        orderRef,
-        fundingProvider: "FLUTTERWAVE",
-        fundingRef: init.reference,
-        deliveredAt: init.simulated ? new Date() : null,
-        statusTrail: JSON.stringify([
-          {
-            at: new Date().toISOString(),
-            status: init.simulated ? "DELIVERED" : "PENDING",
-            note: init.simulated ? "Flutterwave sim credit" : "Awaiting Flutterwave",
+    const { balance } = await runWalletTransaction(
+      async (tx) => {
+        const row = await tx.transaction.create({
+          data: {
+            userId: user.id,
+            service: "WALLET_FUND",
+            status: "DELIVERED",
+            amount,
+            idempotencyKey: idem,
+            orderRef,
+            fundingProvider: "FLUTTERWAVE",
+            fundingRef: init.reference,
+            deliveredAt: new Date(),
+            statusTrail: JSON.stringify([
+              {
+                at: new Date().toISOString(),
+                status: "DELIVERED",
+                note: "Flutterwave sim credit",
+              },
+            ]),
           },
-        ]),
-      },
-    });
-
-    if (init.simulated) {
-      const balance = await creditWallet({
-        userId: user.id,
-        amount,
-        transactionId: tx.id,
-        memo: "Flutterwave fund (sim)",
-      });
-      await maybeSignupBonus({ userId: user.id, transactionId: tx.id });
-      try {
-        const { emailWalletFunded } = await import("@/lib/email/notify");
-        await emailWalletFunded({
+        });
+        const nextBal = await creditWalletInTx(tx, {
           userId: user.id,
           amount,
-          orderRef,
-          balance,
-          method: "Flutterwave",
+          transactionId: row.id,
+          memo: "Flutterwave fund (sim)",
         });
-      } catch (e) {
-        console.error("[wallet/fund] flutterwave email", e);
-      }
-      return NextResponse.json({
-        simulated: true,
-        authorization_url: init.authorization_url,
-        reference: init.reference,
-        balance,
-        orderRef,
-        provider: "FLUTTERWAVE",
-      });
-    }
+        return { balance: nextBal };
+      },
+      [user.id]
+    );
 
-    return NextResponse.json({
-      simulated: false,
+    try {
+      const { emailWalletFunded } = await import("@/lib/email/notify");
+      await emailWalletFunded({
+        userId: user.id,
+        amount,
+        orderRef,
+        balance,
+        method: "Flutterwave",
+      });
+    } catch (e) {
+      console.error("[wallet/fund] flutterwave email", e);
+    }
+    return privateJson({
+      simulated: true,
       authorization_url: init.authorization_url,
       reference: init.reference,
+      balance,
       orderRef,
       provider: "FLUTTERWAVE",
     });
   }
 
+  if (!(await isGatewayEnabled("monnify"))) {
+    return privateJson(
+      { error: "Monnify funding is currently disabled" },
+      { status: 503 }
+    );
+  }
+
   if (method === "monnify_checkout") {
     const orderRef = makeOrderRef();
     const paymentReference = makeIdempotencyKey("mny");
-    const origin = new URL(req.url).origin;
-    const callbackUrl = `${origin}/wallet?monnifyRef=${encodeURIComponent(paymentReference)}`;
+    const callbackUrl = absoluteUrl(
+      `/wallet?monnifyRef=${encodeURIComponent(paymentReference)}`
+    );
     try {
       const init = await initializeMonnifyCheckout({
         amountNaira: amount,
@@ -207,7 +287,7 @@ export async function POST(req: Request) {
         },
       });
 
-      return NextResponse.json({
+      return privateJson({
         simulated: false,
         authorization_url: init.checkoutUrl,
         reference: init.reference,
@@ -216,12 +296,14 @@ export async function POST(req: Request) {
       });
     } catch (e) {
       const message = e instanceof Error ? e.message : "Monnify checkout failed";
-      return NextResponse.json({ error: message }, { status: 502 });
+      return privateJson({ error: message }, { status: 502 });
     }
   }
 
   // Monnify reserved virtual account (sandbox or live)
-  const existing = user.virtualAccounts.find((v) => v.provider === "MONNIFY" && v.isActive);
+  const existing = user.virtualAccounts.find(
+    (v) => v.provider === "MONNIFY" && v.isActive
+  );
   let vaData;
   try {
     vaData = await ensureVirtualAccount({
@@ -238,14 +320,22 @@ export async function POST(req: Request) {
         : null,
     });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Monnify virtual account failed";
-    return NextResponse.json({ error: message }, { status: 502 });
+    const message =
+      e instanceof Error ? e.message : "Monnify virtual account failed";
+    return privateJson({ error: message }, { status: 502 });
   }
 
   let va = existing;
   if (!va) {
-    va = await prisma.virtualAccount.create({
-      data: {
+    va = await prisma.virtualAccount.upsert({
+      where: {
+        provider_accountNumber: {
+          provider: "MONNIFY",
+          accountNumber: vaData.accountNumber,
+        },
+      },
+      update: { isActive: true },
+      create: {
         userId: user.id,
         provider: "MONNIFY",
         accountNumber: vaData.accountNumber,
@@ -256,7 +346,7 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.json({
+  return privateJson({
     virtualAccount: {
       accountNumber: va.accountNumber,
       bankName: va.bankName,

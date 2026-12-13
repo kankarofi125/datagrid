@@ -1,21 +1,11 @@
 "use client";
 
-import { createContext, useContext, useMemo } from "react";
-import { useRealtime, type RealtimeMessage } from "@/hooks/useRealtime";
-
-type Ctx = {
-  connected: boolean;
-  lastEvent: RealtimeMessage | null;
-  seq: number;
-  channel: string | null;
-};
-
-const RealtimeCtx = createContext<Ctx>({
-  connected: false,
-  lastEvent: null,
-  seq: 0,
-  channel: null,
-});
+import { useCallback, useContext, useEffect, useMemo, useRef } from "react";
+import {
+  RealtimeCtx,
+  type RealtimeMessage,
+} from "@/components/realtime/context";
+import { useRealtime } from "@/hooks/useRealtime";
 
 export function RealtimeProvider({
   channel,
@@ -26,18 +16,58 @@ export function RealtimeProvider({
   children: React.ReactNode;
   onEvent?: (msg: RealtimeMessage) => void;
 }) {
-  const { connected, lastEvent, seq } = useRealtime(channel, onEvent);
+  const listenersRef = useRef(new Set<(msg: RealtimeMessage) => void>());
+  const onEventRef = useRef(onEvent);
+
+  useEffect(() => {
+    onEventRef.current = onEvent;
+  }, [onEvent]);
+
+  const dispatch = useCallback((msg: RealtimeMessage) => {
+    onEventRef.current?.(msg);
+    for (const listener of listenersRef.current) {
+      try {
+        listener(msg);
+      } catch {
+        /* isolate subscriber errors */
+      }
+    }
+  }, []);
+
+  const subscribe = useCallback((listener: (msg: RealtimeMessage) => void) => {
+    listenersRef.current.add(listener);
+    return () => {
+      listenersRef.current.delete(listener);
+    };
+  }, []);
+
+  const { connected, lastEvent, seq } = useRealtime(channel, dispatch);
+
   const value = useMemo(
-    () => ({ connected, lastEvent, seq, channel: channel || null }),
-    [connected, lastEvent, seq, channel]
+    () => ({
+      connected,
+      lastEvent,
+      seq,
+      channel: channel || null,
+      subscribe,
+    }),
+    [connected, lastEvent, seq, channel, subscribe]
   );
-  return (
-    <RealtimeCtx.Provider value={value}>{children}</RealtimeCtx.Provider>
-  );
+
+  return <RealtimeCtx.Provider value={value}>{children}</RealtimeCtx.Provider>;
 }
 
 export function useRealtimeStatus() {
-  return useContext(RealtimeCtx);
+  const ctx = useContext(RealtimeCtx);
+  return (
+    ctx ?? {
+      connected: false,
+      lastEvent: null,
+      seq: 0,
+      channel: null,
+      subscribe: () => () => {},
+    }
+  );
 }
 
 /** Live indicator for top bars */

@@ -3,8 +3,8 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
-import { useEffect, useState } from "react";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
 
 type Log = {
@@ -20,18 +20,41 @@ type Log = {
 
 export default function AdminAuditPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [logs, setLogs] = useState<Log[]>([]);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/audit")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setLogs(d.logs || []))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
+
   if (loading) {
     return <SkeletonPage variant="list" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Audit log could not load"
+        message="Unable to load audit events. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   }
 
   return (

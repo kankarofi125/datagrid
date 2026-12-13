@@ -3,7 +3,7 @@ import "server-only";
 import type { IronSession } from "iron-session";
 import type { SessionData } from "@/lib/auth/session";
 
-export type SecurityPurpose = "pin_change" | "email_change";
+export type SecurityPurpose = "pin_change" | "email_change" | "email_clear";
 
 /** Time allowed to enter OTP after send. */
 export const SECURITY_OTP_WINDOW_MS = 2 * 60 * 1000;
@@ -30,6 +30,7 @@ export function getPendingSecurity(
   const pending = session.pendingSecurity;
   if (!pending) return null;
   if (pending.purpose !== purpose) return null;
+  if (!session.userId || pending.userId !== session.userId) return null;
   if (pending.expiresAt <= Date.now()) return null;
   return pending;
 }
@@ -98,16 +99,19 @@ export function requireVerifiedSecurity(
       error: "Enter the verification code before continuing.",
     };
   }
-  if (
-    purpose === "email_change" &&
-    opts?.targetEmail &&
-    pending.targetEmail &&
-    pending.targetEmail !== opts.targetEmail.trim().toLowerCase()
-  ) {
-    return {
-      ok: false,
-      error: "Email does not match the address we verified. Start again.",
-    };
+  if (purpose === "email_change") {
+    if (!pending.targetEmail || !opts?.targetEmail) {
+      return {
+        ok: false,
+        error: "Email verification is incomplete. Start again.",
+      };
+    }
+    if (pending.targetEmail !== opts.targetEmail.trim().toLowerCase()) {
+      return {
+        ok: false,
+        error: "Email does not match the address we verified. Start again.",
+      };
+    }
   }
   return { ok: true };
 }

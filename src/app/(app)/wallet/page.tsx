@@ -103,7 +103,7 @@ export default function WalletPage() {
             setFundReceipt({
               orderRef: data.orderRef,
               service: "WALLET_FUND",
-              amount: Number(amount),
+              amount: Number(data.amount ?? 0),
               planName: "Monnify funding",
             });
             setOpen(true);
@@ -122,7 +122,7 @@ export default function WalletPage() {
       url.searchParams.delete("paymentReference");
       window.history.replaceState({}, "", url.pathname + url.search);
     })();
-  }, [amount, refresh]);
+  }, [refresh]);
 
   function fund() {
     start(async () => {
@@ -482,9 +482,6 @@ export default function WalletPage() {
               {msg}
             </p>
           )}
-          {fundSheet}
-          {xferSheet}
-          {payoutSheet}
         </div>
       </MobileOnly>
 
@@ -541,11 +538,11 @@ export default function WalletPage() {
             </div>
             <Reveal delay={160} className="xl:col-span-8">{ledgerList}</Reveal>
           </div>
-          {fundSheet}
-          {xferSheet}
-          {payoutSheet}
         </div>
       </DesktopOnly>
+      {fundSheet}
+      {xferSheet}
+      {payoutSheet}
     </>
   );
 }
@@ -556,7 +553,7 @@ function AirtimeToCashPreview() {
   const get = Math.floor(send * rate);
   return (
     <div className="mt-3">
-      <label className="block text-sm text-ink/65 lg:text-paper/70">
+      <label className="block text-sm text-ink/65">
         <span className="text-inherit">Send ₦</span>
         <input
           type="number"
@@ -569,7 +566,7 @@ function AirtimeToCashPreview() {
       <p className="font-mono-num mt-2 text-lg font-semibold text-green">
         → get {formatNaira(get)} @ 75%
       </p>
-      <p className="mt-1 text-xs opacity-50">Live provider rates. Fulfillment in M3.</p>
+      <p className="mt-1 text-xs text-ink/50">Indicative rate · Airtime-to-cash settlement coming soon.</p>
     </div>
   );
 }

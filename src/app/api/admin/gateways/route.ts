@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
 import { adminGate } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { isPaymentSimulateMode } from "@/lib/payments/simulator";
+import { getClientIp } from "@/lib/rate-limit";
 
 const GATEWAY_KEYS = [
   "gateway.paystack",
@@ -14,28 +15,25 @@ const DEFAULTS: Record<string, object> = {
   "gateway.paystack": {
     name: "Paystack",
     enabled: false,
-    mode: "simulate",
-    publicKeySet: false,
-    secretKeySet: false,
+    mode: "live",
   },
   "gateway.flutterwave": {
     name: "Flutterwave",
     enabled: false,
-    mode: "simulate",
-    secretKeySet: false,
+    mode: "live",
   },
   "gateway.monnify": {
     name: "Monnify",
-    enabled: false,
-    mode: "simulate",
-    apiKeySet: false,
-    contractSet: false,
+    enabled: true,
+    mode: "live",
   },
 };
 
 export async function GET() {
   const { error } = await adminGate();
   if (error) return error;
+
+  const runtimeMode = isPaymentSimulateMode() ? "simulate" : "live";
 
   const data = await cached(
     CacheKeys.adminGateways(),
@@ -46,9 +44,9 @@ export async function GET() {
       const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
 
       const envHints = {
-        paystack: Boolean(process.env.PAYSTACK_SECRET_KEY),
-        flutterwave: Boolean(process.env.FLUTTERWAVE_SECRET_KEY),
-        monnify: Boolean(process.env.MONNIFY_API_KEY),
+        paystack: Boolean(process.env.PAYSTACK_SECRET_KEY?.trim()),
+        flutterwave: Boolean(process.env.FLUTTERWAVE_SECRET_KEY?.trim()),
+        monnify: Boolean(process.env.MONNIFY_API_KEY?.trim()),
       };
 
       const gateways = GATEWAY_KEYS.map((key) => {
@@ -64,17 +62,17 @@ export async function GET() {
           code,
           ...cfg,
           envConfigured: envHints[code as keyof typeof envHints] || false,
-          paymentMode: process.env.PAYMENT_MODE || "simulate",
+          paymentMode: runtimeMode,
         };
       });
 
       return {
         gateways,
-        paymentMode: process.env.PAYMENT_MODE || "simulate",
+        paymentMode: runtimeMode,
         cachedAt: new Date().toISOString(),
       };
     },
-    { ttl: CacheTTL.settings, tags: [CacheTags.admin] }
+    { ttl: CacheTTL.settings, tags: [CacheTags.admin, CacheTags.settings] }
   );
 
   return privateJson(data);
@@ -84,10 +82,24 @@ export async function PATCH(req: Request) {
   const { session, error } = await adminGate();
   if (error) return error;
 
+  if (session!.role !== "SUPER_ADMIN") {
+    return privateJson(
+      { error: "Only SUPER_ADMIN can update payment gateways" },
+      { status: 403 }
+    );
+  }
+
   const body = await req.json().catch(() => ({}));
   const key = String(body.key || "");
   if (!GATEWAY_KEYS.includes(key as (typeof GATEWAY_KEYS)[number])) {
-    return NextResponse.json({ error: "Unknown gateway" }, { status: 400 });
+    return privateJson({ error: "Unknown gateway" }, { status: 400 });
+  }
+
+  if (body.mode !== undefined && body.mode !== "simulate" && body.mode !== "live") {
+    return privateJson(
+      { error: "mode must be 'simulate' or 'live'" },
+      { status: 400 }
+    );
   }
 
   const existing = await prisma.setting.findUnique({ where: { key } });
@@ -101,7 +113,7 @@ export async function PATCH(req: Request) {
   const next = {
     ...prev,
     enabled: body.enabled != null ? Boolean(body.enabled) : prev.enabled,
-    mode: body.mode || prev.mode,
+    mode: body.mode ?? prev.mode,
   };
 
   await prisma.setting.upsert({
@@ -116,13 +128,13 @@ export async function PATCH(req: Request) {
       action: "GATEWAY_UPDATE",
       entityType: "Setting",
       entityId: key,
+      ip: getClientIp(req),
       before: JSON.stringify(prev),
       after: JSON.stringify(next),
     },
   });
 
-  await invalidate(CacheKeys.adminGateways());
-  await invalidate([CacheTags.admin], true);
+  await invalidate([CacheTags.admin, CacheTags.settings], true);
 
-  return NextResponse.json({ ok: true, gateway: { key, ...next } });
+  return privateJson({ ok: true, gateway: { key, ...next } });
 }

@@ -1,8 +1,9 @@
-import { NextResponse } from "next/server";
 import { resolveApiKey, hasScope } from "@/lib/api-keys";
 import { purchaseWithWallet } from "@/lib/transactions/purchase";
 import { prisma } from "@/lib/db";
 import { isAgentRole } from "@/lib/commissions";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 /**
  * Reseller API: POST /api/public/v1/data
@@ -15,13 +16,20 @@ import { isAgentRole } from "@/lib/commissions";
 export async function POST(req: Request) {
   const auth = await resolveApiKey(req.headers.get("authorization"));
   if (!auth) {
-    return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+    return privateJson({ error: "Invalid API key" }, { status: 401 });
+  }
+  const rl = await checkRateLimit(`pub-api:${auth.apiKeyId}`, {
+    limit: 60,
+    windowSec: 60,
+  });
+  if (!rl.allowed) {
+    return privateJson({ error: "Rate limit exceeded" }, { status: 429 });
   }
   if (!hasScope(auth.scopes, "data:buy")) {
-    return NextResponse.json({ error: "Scope data:buy required" }, { status: 403 });
+    return privateJson({ error: "Scope data:buy required" }, { status: 403 });
   }
   if (!isAgentRole(auth.user.role)) {
-    return NextResponse.json({ error: "Agent role required" }, { status: 403 });
+    return privateJson({ error: "Agent role required" }, { status: 403 });
   }
 
   const body = await req.json().catch(() => ({}));
@@ -46,13 +54,13 @@ export async function POST(req: Request) {
   });
 
   if (!result.ok) {
-    return NextResponse.json(
+    return privateJson(
       { error: result.error, code: "code" in result ? result.code : undefined },
       { status: result.status }
     );
   }
 
-  return NextResponse.json({
+  return privateJson({
     ok: true,
     orderRef: result.transaction.orderRef,
     status: result.transaction.status,

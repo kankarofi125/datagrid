@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
@@ -22,34 +22,43 @@ export default function AdminGatewaysPage() {
   const [gateways, setGateways] = useState<Gateway[]>([]);
   const [paymentMode, setPaymentMode] = useState("simulate");
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
 
   const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/gateways")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => {
         setGateways(d.gateways || []);
         setPaymentMode(d.paymentMode || "simulate");
       })
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    load();
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
   }, [load]);
 
   function toggle(g: Gateway) {
     start(async () => {
       setMsg(null);
+      setError(null);
       const res = await fetch("/api/admin/gateways", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: g.key, enabled: !g.enabled }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg("Update failed");
+        setError(data.error || "Update failed");
         return;
       }
       setMsg(`${g.name} ${!g.enabled ? "enabled" : "disabled"}`);
@@ -59,6 +68,19 @@ export default function AdminGatewaysPage() {
 
   if (loading) {
     return <SkeletonPage variant="admin" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Payment gateways could not load"
+        message="Unable to load gateway status. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   }
 
   return (
@@ -74,7 +96,8 @@ export default function AdminGatewaysPage() {
         <p className="font-mono-num mt-0.5 text-sm font-semibold text-ink">{paymentMode}</p>
       </div>
 
-      {msg && <p className="text-xs text-green">{msg}</p>}
+      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
+      {msg && <p className="text-xs text-green" role="status">{msg}</p>}
 
       <MobileOnly>
         <ul className="space-y-2">

@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 /**
  * Site-wide pause. When HOSTING_PAUSED is "1" / "true" / "on",
- * every request (pages + APIs) gets a blank 503 page.
+ * every matched request (pages + APIs) gets a 503 response.
  * Turn off: HOSTING_PAUSED=0 (or unset) and restart / redeploy.
  */
 function hostingPaused(): boolean {
@@ -34,9 +34,22 @@ const PAUSED_HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-export function middleware(_request: NextRequest) {
+export function proxy(request: NextRequest) {
   if (!hostingPaused()) {
     return NextResponse.next();
+  }
+
+  if (request.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.json(
+      { error: "Service temporarily paused" },
+      {
+        status: 503,
+        headers: {
+          "cache-control": "no-store, no-cache, must-revalidate",
+          "retry-after": "3600",
+        },
+      }
+    );
   }
 
   return new NextResponse(PAUSED_HTML, {
@@ -50,5 +63,7 @@ export function middleware(_request: NextRequest) {
 }
 
 export const config = {
-  matcher: "/:path*",
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icons/|media/|manifest.webmanifest|sw.js).*)",
+  ],
 };

@@ -1,8 +1,8 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
-import { useEffect, useState, useTransition } from "react";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { formatNaira } from "@/lib/money";
 import { Input } from "@/components/ui/Input";
@@ -21,31 +21,40 @@ type Plan = {
 export default function AdminRatesPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
 
-  function load() {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/plans")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setPlans(d.plans || []))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }
+  }, []);
 
   useEffect(() => {
-    load();
-  }, []);
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
 
   function update(id: string, patch: Partial<Plan>) {
     start(async () => {
       setMsg(null);
+      setError(null);
       const res = await fetch("/api/admin/plans", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...patch }),
       });
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setMsg("Update failed");
+        setError(data.error || "Update failed");
         return;
       }
       setMsg("Saved");
@@ -57,10 +66,24 @@ export default function AdminRatesPage() {
     return <SkeletonPage variant="admin" />;
   }
 
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Plans could not load"
+        message="Unable to load rate catalog. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader kicker="CATALOG" title="RATES." description="Bulk-friendly plan editor. Retail + reseller margin control." />
-      {msg && <p className="text-sm text-green">{msg}</p>}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+      {msg && <p className="text-sm text-green" role="status">{msg}</p>}
 
       <Card className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-left text-sm">

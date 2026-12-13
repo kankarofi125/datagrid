@@ -41,6 +41,7 @@ export async function POST(req: Request) {
       }
       const otp = await requestOtp({
         email: pending.email,
+        purpose: "signup_email",
         channels: "email",
         firstName: pending.name.split(" ")[0],
       });
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
     }
     const otp = await requestOtp({
       phone: pending.phone,
+      purpose: "signup_phone",
       channels: "whatsapp",
       firstName: pending.name.split(" ")[0],
     });

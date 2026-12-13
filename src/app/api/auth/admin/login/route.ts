@@ -1,20 +1,36 @@
-import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import { getSession } from "@/lib/auth/session";
+import { getSession, markSessionLogin } from "@/lib/auth/session";
 import {
   clearLoginFailures,
   getLoginLockStatus,
   recordLoginFailure,
 } from "@/lib/auth/login-lockout";
 import { prisma } from "@/lib/db";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+// Valid bcrypt hash used to equalize timing when username does not exist.
+const DUMMY_BCRYPT_HASH =
+  "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 /**
  * Staff ERP login — username + password.
- * Only ADMIN / SUPER_ADMIN with passwordHash may sign in here.
- * 5 failed attempts → 15 minute lockout (per username key).
+ * Constant-time failure path against username timing enumeration + IP & account lockouts.
  */
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`admin-login:${ip}`, {
+      limit: 15,
+      windowSec: 300,
+    });
+    if (!rl.allowed) {
+      return privateJson(
+        { error: "Too many sign-in attempts. Try again shortly." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const username = String(body.username || "")
       .trim()
@@ -22,29 +38,26 @@ export async function POST(req: Request) {
     const password = String(body.password || "");
 
     if (!username || !password) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Username and password required" },
-        { status: 400, headers: { "Cache-Control": "no-store" } }
+        { status: 400 }
       );
     }
 
     if (username.length > 64 || password.length > 256) {
-      return NextResponse.json(
-        { error: "Invalid credentials" },
-        { status: 401, headers: { "Cache-Control": "no-store" } }
-      );
+      return privateJson({ error: "Invalid credentials" }, { status: 401 });
     }
 
     const lockKey = username;
     const lock = await getLoginLockStatus("admin", lockKey);
     if (lock.locked) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: `Too many failed sign-in attempts. Try again in ${lock.retryAfterSec}s.`,
           code: "ADMIN_LOCKED",
           retryAfterSec: lock.retryAfterSec,
         },
-        { status: 429, headers: { "Cache-Control": "no-store" } }
+        { status: 429 }
       );
     }
 
@@ -56,46 +69,29 @@ export async function POST(req: Request) {
       },
     });
 
-    if (!user?.passwordHash) {
-      const fail = await recordLoginFailure("admin", lockKey);
-      if (fail.locked) {
-        return NextResponse.json(
-          {
-            error: `Too many failed sign-in attempts. Try again in ${fail.retryAfterSec}s.`,
-            code: "ADMIN_LOCKED",
-            retryAfterSec: fail.retryAfterSec,
-          },
-          { status: 429, headers: { "Cache-Control": "no-store" } }
-        );
-      }
-      return NextResponse.json(
-        {
-          error: "Invalid credentials",
-          attemptsLeft: fail.attemptsLeft,
-        },
-        { status: 401, headers: { "Cache-Control": "no-store" } }
-      );
-    }
+    // Always run bcrypt.compare to prevent username timing enumeration.
+    const hashToCheck = user?.passwordHash || DUMMY_BCRYPT_HASH;
+    const hashMatches = await bcrypt.compare(password, hashToCheck);
+    const ok = Boolean(user?.passwordHash) && hashMatches;
 
-    const ok = await bcrypt.compare(password, user.passwordHash);
-    if (!ok) {
+    if (!ok || !user) {
       const fail = await recordLoginFailure("admin", lockKey);
       if (fail.locked) {
-        return NextResponse.json(
+        return privateJson(
           {
             error: `Too many failed sign-in attempts. Try again in ${fail.retryAfterSec}s.`,
             code: "ADMIN_LOCKED",
             retryAfterSec: fail.retryAfterSec,
           },
-          { status: 429, headers: { "Cache-Control": "no-store" } }
+          { status: 429 }
         );
       }
-      return NextResponse.json(
+      return privateJson(
         {
           error: "Invalid credentials",
           attemptsLeft: fail.attemptsLeft,
         },
-        { status: 401, headers: { "Cache-Control": "no-store" } }
+        { status: 401 }
       );
     }
 
@@ -113,38 +109,33 @@ export async function POST(req: Request) {
           action: "ADMIN_LOGIN",
           entityType: "User",
           entityId: user.id,
+          ip,
           after: JSON.stringify({ username: user.username }),
         },
       })
       .catch(() => {});
 
     const session = await getSession();
-    session.userId = user.id;
-    session.phone = user.phone;
-    session.role = user.role;
-    session.adminUsername = user.username || username;
-    session.isLoggedIn = true;
-    session.lastActivityAt = Date.now();
-    delete session.needsPinSetup;
+    markSessionLogin(session, {
+      userId: user.id,
+      phone: user.phone,
+      role: user.role,
+      adminUsername: user.username || username,
+      needsPinSetup: false,
+    });
     await session.save();
 
-    return NextResponse.json(
-      {
-        ok: true,
-        user: {
-          id: user.id,
-          username: user.username,
-          name: user.name,
-          role: user.role,
-        },
+    return privateJson({
+      ok: true,
+      user: {
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        role: user.role,
       },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    });
   } catch (err) {
     console.error("[auth/admin/login]", err);
-    return NextResponse.json(
-      { error: "Login failed" },
-      { status: 500, headers: { "Cache-Control": "no-store" } }
-    );
+    return privateJson({ error: "Login failed" }, { status: 500 });
   }
 }

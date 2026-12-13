@@ -87,10 +87,16 @@ export class BillsRouterEngine {
                 res = await attempt(adapter);
             }
             catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                const isAmbiguousErr = err instanceof Error &&
+                    (err.name === "AbortError" ||
+                        err.name === "TimeoutError" ||
+                        /abort|timeout|econnreset|socket|fetch failed/i.test(msg));
                 res = {
                     ok: false,
-                    status: "failed",
-                    message: err instanceof Error ? err.message : String(err),
+                    status: isAmbiguousErr ? "pending" : "failed",
+                    message: msg,
+                    ambiguous: isAmbiguousErr ? true : undefined,
                 };
             }
             attempts.push({

@@ -2,6 +2,9 @@ import { adminGate } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { isBrevoConfigured } from "@/lib/email/brevo";
+import { isPaymentSimulateMode } from "@/lib/payments/simulator";
+import { isSendchampLive } from "@/lib/sendchamp";
 
 /** Live integration health for ERP dashboard */
 export async function GET() {
@@ -14,6 +17,7 @@ export async function GET() {
       const providers = await prisma.provider.findMany({
         orderBy: { priority: "asc" },
       });
+      const paymentMode = isPaymentSimulateMode() ? "simulate" : "live";
 
       return {
         integrations: [
@@ -29,35 +33,45 @@ export async function GET() {
               : "Direct / unknown",
           },
           {
-            id: "otp",
-            name: "OTP / Termii",
+            id: "otp-phone",
+            name: "Sendchamp (SMS / WhatsApp)",
             category: "Messaging",
-            status:
-              process.env.OTP_MODE === "simulate" || !process.env.TERMII_API_KEY
-                ? "SIMULATE"
-                : "LIVE",
-            detail: process.env.OTP_MODE || "simulate",
+            status: isSendchampLive() ? "LIVE" : "SIMULATE",
+            detail: process.env.OTP_MODE || "unset",
+          },
+          {
+            id: "email-brevo",
+            name: "Brevo (Email 2FA & Receipts)",
+            category: "Messaging",
+            status: isBrevoConfigured() ? "LIVE" : "OFF",
+            detail: process.env.BREVO_TRANSPORT || "auto",
           },
           {
             id: "paystack",
             name: "Paystack",
             category: "Payments",
-            status: process.env.PAYSTACK_SECRET_KEY ? "CONFIGURED" : "SIMULATE",
-            detail: process.env.PAYMENT_MODE || "simulate",
+            status: process.env.PAYSTACK_SECRET_KEY?.trim()
+              ? "CONFIGURED"
+              : paymentMode === "simulate"
+                ? "SIMULATE"
+                : "OFF",
+            detail: paymentMode,
           },
           {
             id: "flutterwave",
             name: "Flutterwave",
             category: "Payments",
-            status: process.env.FLUTTERWAVE_SECRET_KEY ? "CONFIGURED" : "OFF",
-            detail: "Card / transfer",
+            status: process.env.FLUTTERWAVE_SECRET_KEY?.trim()
+              ? "CONFIGURED"
+              : "OFF",
+            detail: "Disabled (no live webhook)",
           },
           {
             id: "monnify",
             name: "Monnify",
             category: "Payments",
-            status: process.env.MONNIFY_API_KEY ? "CONFIGURED" : "OFF",
-            detail: "Virtual accounts",
+            status: process.env.MONNIFY_API_KEY?.trim() ? "CONFIGURED" : "OFF",
+            detail: process.env.MONNIFY_ENV || "sandbox",
           },
           ...providers.map((provider) => ({
             id: `vtu-${provider.code}`,

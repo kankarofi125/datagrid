@@ -1,142 +1,219 @@
-import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { requireUser } from "@/lib/auth/session";
+import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
-import { debitWallet, creditWallet, WalletError } from "@/lib/wallet/service";
+import { privateJson } from "@/lib/http-cache";
+import { MAX_TRANSFER_NGN, parseStrictAmount } from "@/lib/money";
+import {
+  creditWalletInTx,
+  debitWalletInTx,
+  getWalletBalance,
+  runWalletTransaction,
+  WalletError,
+} from "@/lib/wallet/service";
 import { toLocalPhone, toE164 } from "@/lib/phone";
-import { verifyPin } from "@/lib/auth/pin";
 import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { CacheTags, invalidate } from "@/lib/cache";
 
-/** Wallet → wallet transfer by phone */
+/** Atomic wallet → wallet transfer by phone */
 export async function POST(req: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await req.json().catch(() => ({}));
-  const amount = Number(body.amount || 0);
+  const amount = parseStrictAmount(body.amount, {
+    min: 50,
+    max: MAX_TRANSFER_NGN,
+  });
   const pin = String(body.pin || "");
   const local = toLocalPhone(String(body.phone || ""));
   const e164 = local ? toE164(local) : null;
+  const rawIdem =
+    typeof body.idempotencyKey === "string"
+      ? body.idempotencyKey.trim().slice(0, 80)
+      : "";
 
   if (!local || !e164) {
-    return NextResponse.json({ error: "Invalid recipient phone" }, { status: 400 });
+    return privateJson({ error: "Invalid recipient phone" }, { status: 400 });
   }
-  if (!amount || amount < 50) {
-    return NextResponse.json({ error: "Minimum transfer is ₦50" }, { status: 400 });
+  if (amount === null) {
+    return privateJson(
+      {
+        error: `Enter a valid transfer amount between ₦50 and ₦${MAX_TRANSFER_NGN.toLocaleString("en-NG")}`,
+      },
+      { status: 400 }
+    );
   }
 
   const sender = await prisma.user.findUnique({ where: { id: session.userId } });
-  if (!sender?.pinHash) {
-    return NextResponse.json({ error: "Set transaction PIN first" }, { status: 400 });
+  if (!sender || !sender.isActive) {
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
-  if (!(await verifyPin(pin, sender.pinHash))) {
-    return NextResponse.json({ error: "Incorrect PIN" }, { status: 401 });
+
+  const pinCheck = await verifyTransactionPinWithLockout(
+    sender.id,
+    pin,
+    sender.pinHash
+  );
+  if (!pinCheck.ok) {
+    return privateJson(
+      {
+        error: pinCheck.error,
+        code: pinCheck.code,
+        attemptsLeft: pinCheck.attemptsLeft,
+        retryAfterSec: pinCheck.retryAfterSec,
+      },
+      { status: pinCheck.status }
+    );
   }
 
   const recipient = await prisma.user.findFirst({
     where: { OR: [{ phoneLocal: local }, { phone: e164 }] },
   });
-  if (!recipient) {
-    return NextResponse.json(
-      { error: "Recipient has no DataGrid account. Ask them to sign up." },
+  if (!recipient || !recipient.isActive) {
+    return privateJson(
+      { error: "Recipient has no active DataGrid account." },
       { status: 404 }
     );
   }
   if (recipient.id === sender.id) {
-    return NextResponse.json({ error: "Cannot transfer to yourself" }, { status: 400 });
+    return privateJson({ error: "Cannot transfer to yourself" }, { status: 400 });
+  }
+
+  const idem = rawIdem
+    ? `${sender.id}:xfer:${rawIdem}`
+    : `${sender.id}:${makeIdempotencyKey("xfer")}`;
+
+  // User-scoped idempotency replay
+  const existing = await prisma.transaction.findFirst({
+    where: { idempotencyKey: idem, userId: sender.id },
+  });
+  if (existing) {
+    if (existing.status === "DELIVERED") {
+      const balance = await getWalletBalance(sender.id, "MAIN");
+      return privateJson({
+        ok: true,
+        replayed: true,
+        orderRef: existing.orderRef,
+        balance,
+        recipient: existing.phone || local,
+      });
+    }
+    return privateJson(
+      { error: "Transfer already in progress or failed. Use a new request." },
+      { status: 409 }
+    );
   }
 
   const orderRef = makeOrderRef();
-  const idem = makeIdempotencyKey("xfer");
+  const now = new Date();
 
   try {
-    const txOut = await prisma.transaction.create({
-      data: {
-        userId: sender.id,
-        service: "WALLET_TRANSFER",
-        status: "PROCESSING",
-        amount,
-        phone: local,
-        idempotencyKey: idem,
-        orderRef,
-        meta: JSON.stringify({ toUserId: recipient.id, direction: "OUT" }),
-        statusTrail: JSON.stringify([
-          { at: new Date().toISOString(), status: "PROCESSING", note: "Transfer out" },
-        ]),
+    const { balanceAfter } = await runWalletTransaction(
+      async (tx) => {
+        const txOut = await tx.transaction.create({
+          data: {
+            userId: sender.id,
+            service: "WALLET_TRANSFER",
+            status: "DELIVERED",
+            amount,
+            phone: local,
+            idempotencyKey: idem,
+            orderRef,
+            deliveredAt: now,
+            meta: JSON.stringify({ toUserId: recipient.id, direction: "OUT" }),
+            statusTrail: JSON.stringify([
+              { at: now.toISOString(), status: "DELIVERED", note: `To ${local}` },
+            ]),
+          },
+        });
+
+        const nextSenderBal = await debitWalletInTx(tx, {
+          userId: sender.id,
+          amount,
+          transactionId: txOut.id,
+          memo: `Transfer to ${local}`,
+        });
+
+        await creditWalletInTx(tx, {
+          userId: recipient.id,
+          amount,
+          transactionId: txOut.id,
+          memo: `Transfer from ${sender.phoneLocal}`,
+        });
+
+        await tx.transaction.create({
+          data: {
+            userId: recipient.id,
+            service: "WALLET_TRANSFER",
+            status: "DELIVERED",
+            amount,
+            phone: sender.phoneLocal,
+            idempotencyKey: `${idem}:in`,
+            orderRef: makeOrderRef(),
+            deliveredAt: now,
+            meta: JSON.stringify({
+              fromUserId: sender.id,
+              direction: "IN",
+              pair: orderRef,
+            }),
+            statusTrail: JSON.stringify([
+              { at: now.toISOString(), status: "DELIVERED", note: "Transfer in" },
+            ]),
+          },
+        });
+
+        return { balanceAfter: nextSenderBal };
       },
-    });
+      [sender.id, recipient.id]
+    );
 
-    const balanceAfter = await debitWallet({
-      userId: sender.id,
-      amount,
-      transactionId: txOut.id,
-      memo: `Transfer to ${local}`,
-    });
-
-    await creditWallet({
-      userId: recipient.id,
-      amount,
-      transactionId: txOut.id,
-      memo: `Transfer from ${sender.phoneLocal}`,
-    });
-
-    await prisma.transaction.update({
-      where: { id: txOut.id },
-      data: {
-        status: "DELIVERED",
-        deliveredAt: new Date(),
-        statusTrail: JSON.stringify([
-          { at: new Date().toISOString(), status: "DELIVERED", note: `To ${local}` },
-        ]),
-      },
-    });
-
-    // Mirror credit record for recipient history
-    await prisma.transaction.create({
-      data: {
-        userId: recipient.id,
-        service: "WALLET_TRANSFER",
-        status: "DELIVERED",
-        amount,
-        phone: sender.phoneLocal,
-        idempotencyKey: makeIdempotencyKey("xferin"),
-        orderRef: makeOrderRef(),
-        deliveredAt: new Date(),
-        meta: JSON.stringify({ fromUserId: sender.id, direction: "IN", pair: orderRef }),
-        statusTrail: JSON.stringify([
-          { at: new Date().toISOString(), status: "DELIVERED", note: "Transfer in" },
-        ]),
-      },
-    });
-
-    await prisma.notification.create({
-      data: {
-        userId: recipient.id,
-        title: "Wallet transfer received",
-        body: `₦${amount.toLocaleString("en-NG")} from ${sender.phoneLocal}`,
-        channel: "IN_APP",
-      },
-    });
+    await prisma.notification
+      .create({
+        data: {
+          userId: recipient.id,
+          title: "Wallet transfer received",
+          body: `₦${amount.toLocaleString("en-NG")} from ${sender.phoneLocal}`,
+          channel: "IN_APP",
+        },
+      })
+      .catch(() => {});
     await invalidate(CacheTags.notifications(recipient.id), true).catch(() => {});
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       orderRef,
       balance: balanceAfter,
       recipient: local,
     });
   } catch (e) {
+    if (
+      e instanceof Prisma.PrismaClientKnownRequestError &&
+      e.code === "P2002"
+    ) {
+      const replay = await prisma.transaction.findFirst({
+        where: { idempotencyKey: idem, userId: sender.id },
+      });
+      if (replay?.status === "DELIVERED") {
+        const balance = await getWalletBalance(sender.id, "MAIN");
+        return privateJson({
+          ok: true,
+          replayed: true,
+          orderRef: replay.orderRef,
+          balance,
+          recipient: local,
+        });
+      }
+      return privateJson({ error: "Duplicate transfer request" }, { status: 409 });
+    }
     if (e instanceof WalletError) {
-      return NextResponse.json(
+      return privateJson(
         { error: e.message, code: e.code },
         { status: e.code === "INSUFFICIENT" ? 402 : 400 }
       );
     }
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Transfer failed" },
-      { status: 500 }
-    );
+    return privateJson({ error: "Transfer failed" }, { status: 500 });
   }
 }

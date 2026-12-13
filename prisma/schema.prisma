@@ -134,7 +134,7 @@ model User {
   referredBy     User?     @relation("Referrals", fields: [referredById], references: [id])
   referrals      User[]    @relation("Referrals")
   agentSince     DateTime?
-  lifetimeVolume Decimal   @default(0)
+  lifetimeVolume Decimal   @default(0) @db.Decimal(18, 2)
   isActive       Boolean   @default(true)
   lastLoginAt    DateTime?
   createdAt      DateTime  @default(now())
@@ -155,6 +155,10 @@ model User {
   tickets         SupportTicket[]
   otpChallenges   OtpChallenge[]
   sessions        Session[]
+
+  @@index([referredById])
+  @@index([createdAt])
+  @@index([role])
 }
 
 model Session {
@@ -166,35 +170,40 @@ model Session {
   userAgent String?
   ip        String?
   createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model OtpChallenge {
-  id         String    @id @default(cuid())
-  userId     String?
-  user       User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id          String    @id @default(cuid())
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// Destination phone (E.164). Empty string when challenge is email-only.
-  phone      String    @default("")
-  /// Optional email destination for Sendchamp email OTP.
-  email      String?
-  /// sms | email | both — how the code was delivered.
-  channel    String    @default("sms")
+  phone       String    @default("")
+  /// Optional email destination for Brevo email OTP.
+  email       String?
+  /// Bound flow purpose: login | login_2fa | signup_phone | signup_email | pin_change | email_change | email_clear
+  purpose     String    @default("login")
+  /// sms | whatsapp | email | whatsapp+sms — how the code was delivered.
+  channel     String    @default("sms")
   /// Sendchamp verification reference (MN-OTP-…) for confirm API.
   providerRef String?
-  codeHash   String
-  attempts   Int       @default(0)
-  expiresAt  DateTime
-  consumedAt DateTime?
-  createdAt  DateTime  @default(now())
+  codeHash    String
+  attempts    Int       @default(0)
+  expiresAt   DateTime
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
 
-  @@index([phone, createdAt])
-  @@index([email, createdAt])
+  @@index([phone, purpose, createdAt])
+  @@index([email, purpose, createdAt])
   @@index([providerRef])
 }
 
 model KycDocument {
   id         String    @id @default(cuid())
   userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Restrict)
   tier       KycTier
   docType    String
   payload    String // JSON
@@ -203,14 +212,16 @@ model KycDocument {
   reviewedBy String?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
+
+  @@index([userId, createdAt])
 }
 
 model Wallet {
   id        String     @id @default(cuid())
   userId    String
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict)
   kind      WalletKind @default(MAIN)
-  balance   Decimal    @default(0)
+  balance   Decimal    @default(0) @db.Decimal(18, 2)
   currency  String     @default("NGN")
   version   Int        @default(0)
   updatedAt DateTime   @updatedAt
@@ -224,19 +235,22 @@ model Wallet {
 model WalletLedger {
   id            String   @id @default(cuid())
   walletId      String
-  wallet        Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  wallet        Wallet   @relation(fields: [walletId], references: [id], onDelete: Restrict)
   transactionId String?
   direction     String
-  amount        Decimal
-  balanceAfter  Decimal
+  amount        Decimal  @db.Decimal(18, 2)
+  balanceAfter  Decimal  @db.Decimal(18, 2)
   memo          String?
   createdAt     DateTime @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([transactionId])
 }
 
 model VirtualAccount {
   id            String          @id @default(cuid())
   userId        String
-  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User            @relation(fields: [userId], references: [id], onDelete: Restrict)
   provider      FundingProvider @default(MONNIFY)
   accountNumber String
   bankName      String
@@ -247,19 +261,20 @@ model VirtualAccount {
   createdAt     DateTime        @default(now())
 
   @@unique([provider, accountNumber])
+  @@index([userId])
 }
 
 model Transaction {
   id              String           @id @default(cuid())
   userId          String?
-  user            User?            @relation(fields: [userId], references: [id])
+  user            User?            @relation(fields: [userId], references: [id], onDelete: Restrict)
   guestPhone      String?
   guestEmail      String?
   service         TxService
   status          TxStatus         @default(PENDING)
-  amount          Decimal
-  cost            Decimal?
-  commission      Decimal          @default(0)
+  amount          Decimal          @db.Decimal(18, 2)
+  cost            Decimal?         @db.Decimal(18, 2)
+  commission      Decimal          @default(0) @db.Decimal(18, 2)
   phone           String?
   networkCode     String?
   planId          String?
@@ -292,6 +307,13 @@ model Transaction {
   disputes      Dispute[]
   notifications Notification[]
   providerLogs  ProviderLog[]
+
+  @@unique([fundingProvider, fundingRef])
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([service, createdAt])
+  @@index([providerRef])
 }
 
 model Network {
@@ -300,7 +322,7 @@ model Network {
   name        String
   color       String
   isActive    Boolean       @default(true)
-  uptimePct   Decimal       @default(99.9)
+  uptimePct   Decimal       @default(99.9) @db.Decimal(5, 2)
   status      String        @default("OPERATIONAL")
   ussdBalance String?
   sortOrder   Int           @default(0)
@@ -324,8 +346,8 @@ model Plan {
   name          String
   sizeMb        Int
   validityDays  Int
-  retailPrice   Decimal
-  resellerPrice Decimal
+  retailPrice   Decimal          @db.Decimal(18, 2)
+  resellerPrice Decimal          @db.Decimal(18, 2)
   providerCode  String?
   isActive      Boolean          @default(true)
   sortOrder     Int              @default(0)
@@ -333,6 +355,9 @@ model Plan {
   updatedAt     DateTime         @updatedAt
   transactions  Transaction[]
   schedules     ScheduledTopUp[]
+
+  @@index([networkId, isActive, sortOrder])
+  @@index([providerCode])
 }
 
 model Biller {
@@ -349,16 +374,16 @@ model Biller {
 }
 
 model BillerPackage {
-  id            String  @id @default(cuid())
+  id            String   @id @default(cuid())
   billerId      String
-  biller        Biller  @relation(fields: [billerId], references: [id], onDelete: Cascade)
+  biller        Biller   @relation(fields: [billerId], references: [id], onDelete: Cascade)
   code          String
   name          String
-  amount        Decimal
-  resellerPrice Decimal?
+  amount        Decimal  @db.Decimal(18, 2)
+  resellerPrice Decimal? @db.Decimal(18, 2)
   validityDays  Int?
-  isActive      Boolean @default(true)
-  sortOrder     Int     @default(0)
+  isActive      Boolean  @default(true)
+  sortOrder     Int      @default(0)
 
   @@unique([billerId, code])
 }
@@ -372,7 +397,7 @@ model Provider {
   priority    Int          @default(100)
   baseUrl     String?
   config      String?
-  successRate Decimal      @default(100)
+  successRate Decimal      @default(100) @db.Decimal(5, 2)
   lastHealth  DateTime?
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -394,6 +419,9 @@ model ProviderLog {
   latencyMs     Int?
   error         String?
   createdAt     DateTime     @default(now())
+
+  @@index([providerId, createdAt])
+  @@index([createdAt])
 }
 
 model Beneficiary {
@@ -408,20 +436,26 @@ model Beneficiary {
   service     TxService
   meta        String?
   createdAt   DateTime  @default(now())
+
+  @@index([userId, service, createdAt])
 }
 
 model Commission {
   id            String       @id @default(cuid())
   earnerId      String
-  earner        User         @relation("Earner", fields: [earnerId], references: [id])
+  earner        User         @relation("Earner", fields: [earnerId], references: [id], onDelete: Restrict)
   sourceUserId  String?
   sourceUser    User?        @relation("Source", fields: [sourceUserId], references: [id])
   transactionId String?
   transaction   Transaction? @relation(fields: [transactionId], references: [id])
   kind          String
-  amount        Decimal
+  amount        Decimal      @db.Decimal(18, 2)
   rateBps       Int?
   createdAt     DateTime     @default(now())
+
+  @@unique([transactionId, kind])
+  @@index([earnerId, createdAt])
+  @@index([sourceUserId, kind])
 }
 
 model ScheduledTopUp {
@@ -433,7 +467,7 @@ model ScheduledTopUp {
   networkCode String?
   planId      String?
   plan        Plan?             @relation(fields: [planId], references: [id])
-  amount      Decimal?
+  amount      Decimal?          @db.Decimal(18, 2)
   frequency   ScheduleFrequency
   dayOfWeek   Int?
   hourWat     Int
@@ -442,6 +476,9 @@ model ScheduledTopUp {
   isActive    Boolean           @default(true)
   lastRunAt   DateTime?
   createdAt   DateTime          @default(now())
+
+  @@index([isActive, nextRunAt])
+  @@index([userId])
 }
 
 model ApiKey {
@@ -455,6 +492,8 @@ model ApiKey {
   lastUsedAt DateTime?
   revokedAt  DateTime?
   createdAt  DateTime  @default(now())
+
+  @@index([userId])
 }
 
 model Dispute {
@@ -469,6 +508,10 @@ model Dispute {
   resolvedBy    String?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+
+  @@index([transactionId, status])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }
 
 model Notification {
@@ -483,6 +526,9 @@ model Notification {
   status        NotificationStatus  @default(UNREAD)
   meta          String?
   createdAt     DateTime            @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
 }
 
 model SupportTicket {
@@ -495,6 +541,8 @@ model SupportTicket {
   status    String   @default("OPEN")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
 }
 
 model AuditLog {
@@ -508,6 +556,10 @@ model AuditLog {
   after      String?
   ip         String?
   createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([entityType, entityId])
 }
 
 model Setting {
@@ -526,7 +578,7 @@ enum CreditRequestStatus {
 model WalletCreditRequest {
   id          String              @id @default(cuid())
   userId      String
-  amount      Decimal
+  amount      Decimal             @db.Decimal(18, 2)
   reason      String
   status      CreditRequestStatus @default(PENDING)
   requestedBy String
@@ -535,4 +587,7 @@ model WalletCreditRequest {
   note        String?
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
 }

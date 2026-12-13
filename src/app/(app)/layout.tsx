@@ -13,6 +13,13 @@ export const metadata: Metadata = {
   },
 };
 
+type ShellData = {
+  phoneLocal: string;
+  balance: number;
+  needsPin: boolean;
+  isActive: boolean;
+};
+
 export default async function AppLayout({
   children,
 }: {
@@ -35,49 +42,59 @@ export default async function AppLayout({
     redirect("/login?setup=pin");
   }
 
-  let balance = 0;
-  let phoneLocal = "";
+  let shell: ShellData | null = null;
   try {
-    const shell = await cached(
+    shell = await cached<ShellData>(
       CacheKeys.appShell(session.userId),
       async () => {
         const user = await prisma.user.findUnique({
           where: { id: session.userId },
           include: { wallets: true },
         });
-        if (user && !user.pinHash) {
+        if (!user || !user.isActive) {
+          return {
+            phoneLocal: "",
+            balance: 0,
+            needsPin: false,
+            isActive: false,
+          };
+        }
+        if (!user.pinHash) {
           return {
             phoneLocal: user.phoneLocal || "",
             balance: 0,
-            needsPin: true as const,
+            needsPin: true,
+            isActive: true,
           };
         }
         return {
-          phoneLocal: user?.phoneLocal || "",
+          phoneLocal: user.phoneLocal || "",
           balance: Number(
-            user?.wallets.find((w) => w.kind === "MAIN")?.balance ?? 0
+            user.wallets.find((w) => w.kind === "MAIN")?.balance ?? 0
           ),
-          needsPin: false as const,
+          needsPin: false,
+          isActive: true,
         };
       },
       {
         ttl: CacheTTL.realtime,
-        staleTtl: 300,
         tags: [CacheTags.wallet(session.userId)],
       }
     );
-    if (shell.needsPin) {
-      // Don't session.save() here — RSC cookie mutation breaks the page.
-      redirect("/login?setup=pin");
-    }
-    phoneLocal = shell.phoneLocal;
-    balance = shell.balance;
   } catch {
-    /* db may be empty pre-seed */
+    /* db may be temporarily unreachable */
+  }
+
+  // Keep redirects OUTSIDE try/catch — Next.js redirect() throws NEXT_REDIRECT.
+  if (shell && !shell.isActive) {
+    redirect("/api/auth/session/expire?next=/login");
+  }
+  if (shell?.needsPin) {
+    redirect("/login?setup=pin");
   }
 
   return (
-    <AppShell balance={balance} phone={phoneLocal}>
+    <AppShell balance={shell?.balance ?? 0} phone={shell?.phoneLocal ?? ""}>
       {children}
     </AppShell>
   );

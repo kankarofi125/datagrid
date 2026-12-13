@@ -3,9 +3,9 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Reveal } from "@/components/motion/Reveal";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
@@ -33,48 +33,81 @@ type Log = {
 export default function AdminProvidersPage() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
+  const isDev = process.env.NODE_ENV === "development";
 
-  function load() {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/providers")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => {
         setProviders(d.providers || []);
         setLogs(d.logs || []);
       })
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
-  }
+  }, []);
 
   useEffect(() => {
-    load();
-  }, []);
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
 
   function patch(id: string, body: Record<string, unknown>) {
     start(async () => {
-      await fetch("/api/admin/providers", {
+      setError(null);
+      const res = await fetch("/api/admin/providers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, ...body }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Update failed");
+        return;
+      }
       load();
     });
   }
 
   function action(act: string) {
     start(async () => {
-      await fetch("/api/admin/providers", {
+      setError(null);
+      const res = await fetch("/api/admin/providers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: act }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Action failed");
+        return;
+      }
       load();
     });
   }
 
   if (loading) {
     return <SkeletonPage variant="admin" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Providers could not load"
+        message="Unable to load VTU provider status. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
   }
 
   return (
@@ -87,17 +120,20 @@ export default function AdminProvidersPage() {
             <Button size="sm" variant="ghost" onClick={() => action("health")} disabled={pending}>
               Health check
             </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => action("simulate_failure")}
-              disabled={pending}
-            >
-              Sim failure
-            </Button>
+            {isDev && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => action("simulate_failure")}
+                disabled={pending}
+              >
+                Sim failure
+              </Button>
+            )}
           </div>
         }
       />
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
       <Reveal delay={120}>
         <ul className="space-y-3">

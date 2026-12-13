@@ -90,13 +90,18 @@ export function useBuyData(initial?: {
     return list;
   }, [plans, network, typeFilter]);
 
+  const effectiveSelected = useMemo(
+    () => (selected && filtered.some((p) => p.id === selected.id) ? selected : null),
+    [selected, filtered]
+  );
+
   function openConfirm() {
     setError(null);
     if (!local) {
       setError("Enter a valid Nigerian number");
       return;
     }
-    if (!selected) {
+    if (!effectiveSelected) {
       setError("Select a plan");
       return;
     }
@@ -104,7 +109,7 @@ export function useBuyData(initial?: {
       setError("Set a transaction PIN in Settings first");
       return;
     }
-    if (balance != null && balance < selected.retailPrice) {
+    if (balance != null && balance < effectiveSelected.retailPrice) {
       setError(`Insufficient balance. Fund wallet (have ${formatNaira(balance)})`);
       return;
     }
@@ -117,7 +122,7 @@ export function useBuyData(initial?: {
 
   function pay(pinCode?: string) {
     const code = pinCode ?? pin;
-    if (!selected || !local || code.length < 4) return;
+    if (!effectiveSelected || !local || code.length < 4) return;
     if (pinCode) setPin(pinCode);
     start(async () => {
       await runBlocking(async () => {
@@ -132,7 +137,7 @@ export function useBuyData(initial?: {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             phone: local,
-            planId: selected.id,
+            planId: effectiveSelected.id,
             networkCode: network,
             pin: code,
           }),
@@ -187,7 +192,7 @@ export function useBuyData(initial?: {
     setPhone,
     plans,
     beneficiaries,
-    selected,
+    selected: effectiveSelected,
     setSelected,
     typeFilter,
     setTypeFilter,

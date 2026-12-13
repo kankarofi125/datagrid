@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeading } from "@/components/ui/Card";
+import { DigitField } from "@/components/ui/DigitField";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import {
   SecurityOtpStep,
@@ -24,21 +25,16 @@ export function ProfileEditor({
   embedded?: boolean;
 }) {
   const router = useRouter();
-  const [name, setName] = useState(initialName);
-  const [savedName, setSavedName] = useState(initialName);
-  const [email, setEmail] = useState(initialEmail);
-  const [savedEmail, setSavedEmail] = useState(initialEmail);
-  /** Ignore stale server props briefly after a successful local save. */
-  const [localSaveAt, setLocalSaveAt] = useState(0);
+  const [savedNameOverride, setSavedNameOverride] = useState<string | null>(null);
+  const [savedEmailOverride, setSavedEmailOverride] = useState<string | null>(null);
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [emailDraft, setEmailDraft] = useState<string | null>(null);
+  const [emailPin, setEmailPin] = useState("");
 
-  useEffect(() => {
-    // Don't clobber a fresher local save with stale cached RSC props.
-    if (localSaveAt && Date.now() - localSaveAt < 15_000) return;
-    setName(initialName);
-    setSavedName(initialName);
-    setEmail(initialEmail);
-    setSavedEmail(initialEmail);
-  }, [initialName, initialEmail, localSaveAt]);
+  const savedName = savedNameOverride ?? initialName;
+  const savedEmail = savedEmailOverride ?? initialEmail;
+  const name = nameDraft ?? savedName;
+  const email = emailDraft ?? savedEmail;
 
   const [emailStep, setEmailStep] = useState<EmailStep>("idle");
   const [destinationHint, setDestinationHint] = useState<string | null>(null);
@@ -52,6 +48,7 @@ export function ProfileEditor({
     email.trim().toLowerCase() !== (savedEmail || "").toLowerCase();
   const emailLooksValid =
     !email.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const needsEmailPin = Boolean(savedEmail) && emailChanged;
 
   function saveNameOnly() {
     run("name", async () => {
@@ -67,8 +64,8 @@ export function ProfileEditor({
         setError(data.error || "Could not update your name.");
         return;
       }
-      setSavedName(name.trim());
-      setLocalSaveAt(Date.now());
+      setSavedNameOverride(name.trim());
+      setNameDraft(null);
       setMessage("Name updated.");
       router.refresh();
     });
@@ -78,19 +75,24 @@ export function ProfileEditor({
     run("email", async () => {
       setMessage(null);
       setError(null);
+      if (needsEmailPin && emailPin.length < 4) {
+        setError("Enter your 4-digit transaction PIN to continue.");
+        return;
+      }
       if (!email.trim()) {
         const response = await fetch("/api/profile", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email: "" }),
+          body: JSON.stringify({ email: "", pin: emailPin }),
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) {
           setError(data.error || "Could not remove email.");
           return;
         }
-        setSavedEmail("");
-        setLocalSaveAt(Date.now());
+        setSavedEmailOverride("");
+        setEmailDraft(null);
+        setEmailPin("");
         setMessage("Email removed. Email 2FA was turned off if it was on.");
         router.refresh();
         return;
@@ -106,6 +108,7 @@ export function ProfileEditor({
         body: JSON.stringify({
           purpose: "email_change",
           email: email.trim().toLowerCase(),
+          ...(needsEmailPin ? { pin: emailPin } : {}),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -113,6 +116,7 @@ export function ProfileEditor({
         setError(data.error || "Could not send verification code");
         return;
       }
+      setEmailPin("");
       setDestinationHint(data.destinationHint || null);
       setExpiresInSec(data.expiresInSec || 120);
       setEmailStep("otp");
@@ -153,7 +157,6 @@ export function ProfileEditor({
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      // Code OK but DB save failed — try one PATCH recovery.
       if (data.code === "SAVE_FAILED" && data.targetEmail) {
         const patch = await fetch("/api/profile", {
           method: "PATCH",
@@ -163,9 +166,8 @@ export function ProfileEditor({
         const patchData = await patch.json().catch(() => ({}));
         if (patch.ok) {
           const saved = String(patchData.user?.email || data.targetEmail);
-          setSavedEmail(saved);
-          setEmail(saved);
-          setLocalSaveAt(Date.now());
+          setSavedEmailOverride(saved);
+          setEmailDraft(null);
           setEmailStep("done");
           setMessage("Email verified and saved. You can enable email 2FA now.");
           router.refresh();
@@ -178,9 +180,8 @@ export function ProfileEditor({
 
     if (data.saved && data.email) {
       const saved = String(data.email).toLowerCase();
-      setSavedEmail(saved);
-      setEmail(saved);
-      setLocalSaveAt(Date.now());
+      setSavedEmailOverride(saved);
+      setEmailDraft(null);
       setEmailStep("done");
       setMessage(
         data.message ||
@@ -191,7 +192,6 @@ export function ProfileEditor({
       return { ok: true as const };
     }
 
-    // Fallback: verified but not auto-saved (pin path style) — PATCH.
     const patch = await fetch("/api/profile", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -205,9 +205,8 @@ export function ProfileEditor({
       };
     }
     const saved = String(patchData.user?.email || email).toLowerCase();
-    setSavedEmail(saved);
-    setEmail(saved);
-    setLocalSaveAt(Date.now());
+    setSavedEmailOverride(saved);
+    setEmailDraft(null);
     setEmailStep("done");
     setMessage("Email verified and saved. You can enable email 2FA now.");
     router.refresh();
@@ -234,7 +233,7 @@ export function ProfileEditor({
             value={name}
             maxLength={70}
             placeholder="Add your full name"
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setNameDraft(event.target.value)}
             disabled={emailStep === "otp"}
           />
           <Button
@@ -289,13 +288,33 @@ export function ProfileEditor({
                     ? `Saved on account: ${savedEmail}`
                     : "No email on file yet — verify to save"
                 }
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => setEmailDraft(event.target.value)}
               />
+              {needsEmailPin && (
+                <div className="space-y-1.5 rounded-xl border border-line bg-paper/60 p-3">
+                  <p className="text-xs text-ink/60">
+                    Enter your 4-digit transaction PIN to{" "}
+                    {!email.trim() ? "remove" : "replace"} your saved email.
+                  </p>
+                  <DigitField
+                    label="Transaction PIN"
+                    length={4}
+                    value={emailPin}
+                    onChange={setEmailPin}
+                    masked
+                  />
+                </div>
+              )}
               <Button
                 type="button"
                 fullWidth
                 loading={pending && action === "email"}
-                disabled={!emailChanged || pending || !emailLooksValid}
+                disabled={
+                  !emailChanged ||
+                  pending ||
+                  !emailLooksValid ||
+                  (needsEmailPin && emailPin.length < 4)
+                }
                 onClick={startEmailVerify}
               >
                 {pending && action === "email"

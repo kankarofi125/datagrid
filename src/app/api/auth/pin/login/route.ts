@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server";
-import { getSession } from "@/lib/auth/session";
+import { getSession, markSessionLogin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { isValidPin, verifyPin } from "@/lib/auth/pin";
 import {
@@ -9,6 +8,8 @@ import {
 } from "@/lib/auth/pin-lockout";
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { resolveUserByIdentifier } from "@/lib/auth/resolve-identifier";
+import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 /**
  * Login with phone OR email + PIN.
@@ -16,10 +17,22 @@ import { resolveUserByIdentifier } from "@/lib/auth/resolve-identifier";
  */
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`pin-login:${ip}`, {
+      limit: 25,
+      windowSec: 300,
+    });
+    if (!rl.allowed) {
+      return privateJson(
+        { error: "Too many login attempts. Wait a moment and try again." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const pin = String(body.pin || "");
     if (!isValidPin(pin)) {
-      return NextResponse.json({ error: "PIN must be 4 digits" }, { status: 400 });
+      return privateJson({ error: "PIN must be 4 digits" }, { status: 400 });
     }
 
     const resolved = await resolveUserByIdentifier({
@@ -29,7 +42,7 @@ export async function POST(req: Request) {
 
     if (!resolved.ok) {
       const status = resolved.code === "NOT_FOUND" ? 404 : 400;
-      return NextResponse.json(
+      return privateJson(
         {
           error:
             resolved.code === "NOT_FOUND"
@@ -43,7 +56,7 @@ export async function POST(req: Request) {
 
     const user = resolved.user;
     if (!user.isActive) {
-      return NextResponse.json(
+      return privateJson(
         { error: "This account is suspended. Contact support." },
         { status: 403 }
       );
@@ -52,7 +65,7 @@ export async function POST(req: Request) {
     const lockKey = user.phone;
     const lock = await getPinLockStatus(lockKey);
     if (lock.locked) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: `Too many incorrect PINs. Try again in ${lock.retryAfterSec}s.`,
           code: "PIN_LOCKED",
@@ -63,7 +76,7 @@ export async function POST(req: Request) {
     }
 
     if (!user.pinHash) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Set up your PIN with OTP first.", code: "PIN_REQUIRED" },
         { status: 400 }
       );
@@ -73,7 +86,7 @@ export async function POST(req: Request) {
     if (!ok) {
       const fail = await recordPinFailure(lockKey);
       if (fail.locked) {
-        return NextResponse.json(
+        return privateJson(
           {
             error: `Too many incorrect PINs. Try again in ${fail.retryAfterSec}s.`,
             code: "PIN_LOCKED",
@@ -82,7 +95,7 @@ export async function POST(req: Request) {
           { status: 429 }
         );
       }
-      return NextResponse.json(
+      return privateJson(
         {
           error: "Incorrect PIN",
           attemptsLeft: fail.attemptsLeft,
@@ -97,6 +110,7 @@ export async function POST(req: Request) {
     delete session.adminUsername;
     delete session.pendingGoogle;
     delete session.pendingSignup;
+    delete session.pendingSecurity;
     delete session.needsPinSetup;
 
     if (user.totpEnabled && user.email) {
@@ -111,18 +125,16 @@ export async function POST(req: Request) {
 
       if (!challenge.ok && !challenge.phoneFallback) {
         console.error("[auth/pin/login] 2FA email failed", challenge.error);
-        return NextResponse.json(
+        return privateJson(
           {
-            error:
-              challenge.error ||
-              "Could not send your 2FA email code. Check Brevo settings.",
+            error: "Could not send your 2FA email code. Try again shortly.",
             code: "2FA_SEND_FAILED",
           },
           { status: 502 }
         );
       }
 
-      return NextResponse.json({
+      return privateJson({
         ok: true,
         needs2fa: true,
         emailHint: challenge.emailHint,
@@ -139,16 +151,15 @@ export async function POST(req: Request) {
       data: { lastLoginAt: new Date() },
     });
 
-    delete session.pendingLogin2fa;
-    session.userId = user.id;
-    session.phone = user.phone;
-    session.role = user.role;
-    session.isLoggedIn = true;
-    session.lastActivityAt = Date.now();
-    session.needsPinSetup = false;
+    markSessionLogin(session, {
+      userId: user.id,
+      phone: user.phone,
+      role: user.role,
+      needsPinSetup: false,
+    });
     await session.save();
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       needs2fa: false,
       user: {
@@ -160,6 +171,6 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("[auth/pin/login]", err);
-    return NextResponse.json({ error: "Login failed. Try again." }, { status: 500 });
+    return privateJson({ error: "Login failed. Try again." }, { status: 500 });
   }
 }

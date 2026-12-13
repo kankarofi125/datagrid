@@ -1,17 +1,32 @@
 /* DataGrid PWA cache.
  *
- * Documents are network-first so a stale deployment can never trap the Next.js
- * client in a reload loop. Only stable public assets use stale-while-revalidate.
+ * Only allowlisted public marketing pages and stable public static assets are
+ * cached. Authenticated app/admin/auth pages and API responses are NEVER cached
+ * so private user data cannot linger in Cache Storage on shared devices.
  */
 const CACHE_PREFIX = "datagrid-";
-const STATIC_CACHE = `${CACHE_PREFIX}static-v2`;
-const PAGE_CACHE = `${CACHE_PREFIX}pages-v2`;
+const STATIC_CACHE = `${CACHE_PREFIX}static-v3`;
+const PAGE_CACHE = `${CACHE_PREFIX}pages-v3`;
 const PRECACHE = [
   "/manifest.webmanifest",
-  "/media/scroll/poster.jpg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
 ];
+
+const PUBLIC_PAGE_EXACT = new Set([
+  "/",
+  "/rates",
+  "/about",
+  "/privacy",
+  "/terms",
+  "/support",
+]);
+
+function isPublicPage(pathname) {
+  if (PUBLIC_PAGE_EXACT.has(pathname)) return true;
+  if (/^\/rates\/(?:mtn|airtel|glo|9mobile)\/?$/i.test(pathname)) return true;
+  return false;
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -42,6 +57,12 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "CLEAR_CACHES") {
+    event.waitUntil(caches.delete(PAGE_CACHE));
+  }
+});
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -59,7 +80,10 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.mode === "navigate") {
-    event.respondWith(networkFirstPage(request));
+    // Only cache allowlisted public marketing pages; never cache private routes.
+    if (isPublicPage(url.pathname)) {
+      event.respondWith(networkFirstPublicPage(request));
+    }
     return;
   }
 
@@ -68,12 +92,21 @@ self.addEventListener("fetch", (event) => {
   }
 });
 
-async function networkFirstPage(request) {
+function isCacheablePublicResponse(response) {
+  if (!response || !response.ok) return false;
+  const cc = (response.headers.get("cache-control") || "").toLowerCase();
+  if (cc.includes("private") || cc.includes("no-store")) return false;
+  return true;
+}
+
+async function networkFirstPublicPage(request) {
   const cache = await caches.open(PAGE_CACHE);
 
   try {
     const response = await fetch(request);
-    if (response.ok) await cache.put(request, response.clone());
+    if (isCacheablePublicResponse(response)) {
+      await cache.put(request, response.clone());
+    }
     return response;
   } catch {
     const cached = await cache.match(request);
@@ -95,7 +128,9 @@ async function staleWhileRevalidate(request) {
 
   const update = fetch(request)
     .then(async (response) => {
-      if (response.ok) await cache.put(request, response.clone());
+      if (isCacheablePublicResponse(response)) {
+        await cache.put(request, response.clone());
+      }
       return response;
     })
     .catch(() => cached);

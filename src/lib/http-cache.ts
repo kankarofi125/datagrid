@@ -12,7 +12,7 @@ function withCacheHeaders(init: ResponseInit | undefined, cacheControl: string) 
 /** Personalized and privileged data may use the server cache, never a browser/shared HTTP cache. */
 export function privateJson<T>(body: T, init?: ResponseInit) {
   const response = NextResponse.json(body, withCacheHeaders(init, PRIVATE_NO_STORE));
-  response.headers.append("Vary", "Cookie");
+  response.headers.set("Vary", "Cookie, Authorization");
   return response;
 }
 

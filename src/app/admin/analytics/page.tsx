@@ -12,7 +12,7 @@ import {
 import { formatNaira } from "@/lib/money";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useRealtimeRefresh } from "@/hooks/useRealtime";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { Button } from "@/components/ui/Button";
@@ -47,12 +47,17 @@ type Analytics = {
 export default function AdminAnalyticsPage() {
   const [days, setDays] = useState(30);
   const [data, setData] = useState<Analytics | null>(null);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
+    setLoadError(false);
     fetch(`/api/admin/analytics?days=${days}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then(setData)
-      .catch(() => {});
+      .catch(() => setLoadError(true));
   }, [days]);
 
   useEffect(() => {
@@ -99,6 +104,16 @@ export default function AdminAnalyticsPage() {
       })),
     [data]
   );
+
+  if (loadError && !data) {
+    return (
+      <LoadFailure
+        title="Analytics could not load"
+        message="Check your session or connection and retry."
+        onRetry={load}
+      />
+    );
+  }
 
   if (!data) {
     return <SkeletonPage variant="analytics" />;

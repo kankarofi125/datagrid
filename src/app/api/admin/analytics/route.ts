@@ -8,7 +8,10 @@ export async function GET(req: Request) {
   if (error) return error;
 
   const { searchParams } = new URL(req.url);
-  const days = Math.min(90, Math.max(7, Number(searchParams.get("days") || 30)));
+  const rawDays = Number(searchParams.get("days") || 30);
+  const days = Number.isFinite(rawDays)
+    ? Math.min(90, Math.max(7, Math.trunc(rawDays)))
+    : 30;
 
   const data = await cached(
     CacheKeys.analytics(days),
@@ -114,14 +117,14 @@ export async function GET(req: Request) {
           : 100;
 
       const prevSince = new Date(since.getTime() - days * 24 * 60 * 60 * 1000);
-      const prevDelivered = await prisma.transaction.findMany({
+      const prevAgg = await prisma.transaction.aggregate({
         where: {
           status: "DELIVERED",
           createdAt: { gte: prevSince, lt: since },
         },
-        select: { amount: true },
+        _sum: { amount: true },
       });
-      const prevGmv = prevDelivered.reduce((s, t) => s + Number(t.amount), 0);
+      const prevGmv = Number(prevAgg._sum.amount ?? 0);
       const gmvDeltaPct =
         prevGmv > 0 ? ((gmv - prevGmv) / prevGmv) * 100 : gmv > 0 ? 100 : 0;
 

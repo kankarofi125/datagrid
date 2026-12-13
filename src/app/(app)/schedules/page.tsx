@@ -4,6 +4,7 @@ import { formatNigeriaDateTime } from "@/lib/time";
 
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
+import { DigitField } from "@/components/ui/DigitField";
 import { Input } from "@/components/ui/Input";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
@@ -20,7 +21,6 @@ import { cn } from "@/lib/cn";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { Card } from "@/components/ui/Card";
 import { Select } from "@/components/ui/Select";
-import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 
 type Plan = {
   id: string;
@@ -46,7 +46,6 @@ type Schedule = {
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function SchedulesPage() {
-  const { runBlocking } = useBlockingLoader();
   const [schedules, setSchedules] = useState<Schedule[]>([]);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [phone, setPhone] = useState("");
@@ -56,6 +55,7 @@ export default function SchedulesPage() {
   const [frequency, setFrequency] = useState<"DAILY" | "WEEKLY" | "MONTHLY">("WEEKLY");
   const [dayOfWeek, setDayOfWeek] = useState(5);
   const [hourWat, setHourWat] = useState(18);
+  const [pin, setPin] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -86,6 +86,9 @@ export default function SchedulesPage() {
   const filteredPlans = network
     ? plans.filter((p) => p.networkCode === network)
     : plans;
+  const effectivePlanId = filteredPlans.some((p) => p.id === planId)
+    ? planId
+    : filteredPlans[0]?.id || "";
 
   function create() {
     start(async () => {
@@ -96,19 +99,24 @@ export default function SchedulesPage() {
         setError("Invalid phone");
         return;
       }
+      if (pin.length < 4) {
+        setError("Enter your 4-digit transaction PIN");
+        return;
+      }
       const res = await fetch("/api/schedules", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           service,
           phone: local,
-          planId: service === "DATA" ? planId : undefined,
+          planId: service === "DATA" ? effectivePlanId : undefined,
           amount: service === "AIRTIME" ? Number(amount) : undefined,
           networkCode: network,
           frequency,
           dayOfWeek: frequency === "WEEKLY" ? dayOfWeek : undefined,
           hourWat,
           minuteWat: 0,
+          pin,
         }),
       });
       const data = await res.json();
@@ -116,6 +124,7 @@ export default function SchedulesPage() {
         setError(data.error || "Failed");
         return;
       }
+      setPin("");
       setMsg("Schedule created");
       load();
     });
@@ -136,18 +145,6 @@ export default function SchedulesPage() {
     start(async () => {
       await fetch(`/api/schedules?id=${id}`, { method: "DELETE" });
       load();
-    });
-  }
-
-  async function runNow() {
-    start(async () => {
-      await runBlocking(async () => {
-        setMsg(null);
-        const res = await fetch("/api/schedules/run", { method: "POST" });
-        const data = await res.json();
-        setMsg(`Runner processed ${data.processed} due job(s)`);
-        await load();
-      });
     });
   }
 
@@ -187,7 +184,7 @@ export default function SchedulesPage() {
         {service === "DATA" ? (
           <Select
             label="Plan"
-            value={planId}
+            value={effectivePlanId}
             onChange={(e) => setPlanId(e.target.value)}
             mono
           >
@@ -246,9 +243,16 @@ export default function SchedulesPage() {
           onChange={(e) => setHourWat(Number(e.target.value))}
           mono
         />
+        <DigitField
+          label="Transaction PIN (authorizes recurring debits)"
+          length={4}
+          value={pin}
+          onChange={setPin}
+          masked
+        />
         {error && <p className="text-sm text-danger">{error}</p>}
         {msg && <p className="text-sm text-green">{msg}</p>}
-        <Button type="submit" fullWidth disabled={pending}>
+        <Button type="submit" fullWidth disabled={pending || pin.length < 4}>
           Create schedule
         </Button>
       </form>
@@ -259,11 +263,8 @@ export default function SchedulesPage() {
     <section className="space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
-          ACTIVE · DUE RUNNER
+          ACTIVE SCHEDULES · AUTO-RUN
         </h2>
-        <Button size="sm" variant="ghost" onClick={runNow} disabled={pending}>
-          Run due now
-        </Button>
       </div>
       {schedules.length === 0 ? (
         <p className="text-sm text-ink/50">No schedules yet.</p>

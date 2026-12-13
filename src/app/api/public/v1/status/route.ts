@@ -1,27 +1,35 @@
-import { NextResponse } from "next/server";
 import { resolveApiKey, hasScope } from "@/lib/api-keys";
 import { prisma } from "@/lib/db";
 import { privateJson } from "@/lib/http-cache";
+import { checkRateLimit } from "@/lib/rate-limit";
 
-/** GET /api/public/v1/status?orderRef=DG-... or wallet balance */
+/** GET /api/public/v1/status?orderRef=DG-... (requires status:read) or wallet balance (requires wallet:read) */
 export async function GET(req: Request) {
   const auth = await resolveApiKey(req.headers.get("authorization"));
   if (!auth) {
-    return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
+    return privateJson({ error: "Invalid API key" }, { status: 401 });
   }
-  if (!hasScope(auth.scopes, "status:read") && !hasScope(auth.scopes, "wallet:read")) {
-    return NextResponse.json({ error: "Scope status:read or wallet:read required" }, { status: 403 });
+
+  const rl = await checkRateLimit(`pub-api:${auth.apiKeyId}`, {
+    limit: 120,
+    windowSec: 60,
+  });
+  if (!rl.allowed) {
+    return privateJson({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
   const { searchParams } = new URL(req.url);
-  const orderRef = searchParams.get("orderRef");
+  const orderRef = searchParams.get("orderRef")?.trim();
 
   if (orderRef) {
+    if (!hasScope(auth.scopes, "status:read")) {
+      return privateJson({ error: "Scope status:read required" }, { status: 403 });
+    }
     const tx = await prisma.transaction.findFirst({
       where: { orderRef, userId: auth.userId },
     });
     if (!tx) {
-      return NextResponse.json({ error: "Not found" }, { status: 404 });
+      return privateJson({ error: "Not found" }, { status: 404 });
     }
     return privateJson({
       orderRef: tx.orderRef,
@@ -32,6 +40,10 @@ export async function GET(req: Request) {
       token: tx.token,
       deliveredAt: tx.deliveredAt,
     });
+  }
+
+  if (!hasScope(auth.scopes, "wallet:read")) {
+    return privateJson({ error: "Scope wallet:read required" }, { status: 403 });
   }
 
   const wallet = auth.user.wallets.find((w) => w.kind === "MAIN");

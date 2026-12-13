@@ -43,7 +43,8 @@ export function escapeHtml(value: string): string {
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 /**
@@ -109,7 +110,7 @@ export function brandedEmailShell(opts: {
           </tr>
           <tr>
             <td style="padding:20px 28px 28px;" align="center">
-              <a href="${ctaHref}" style="display:inline-block;background:${B.green};color:${B.white};text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:12px;">
+              <a href="${escapeHtml(ctaHref)}" style="display:inline-block;background:${B.green};color:${B.white};text-decoration:none;font-weight:600;font-size:14px;padding:12px 22px;border-radius:12px;">
                 ${escapeHtml(ctaLabel)}
               </a>
             </td>

@@ -3,13 +3,7 @@ import "server-only";
 import { prisma } from "@/lib/db";
 import type { SessionData } from "@/lib/auth/session";
 
-/**
- * How long a Google/PIN 2FA session stays usable for phone OTP fallback.
- * Separate from the 2-minute OTP *code* lifetime.
- */
 export const PENDING_2FA_SESSION_MS = 20 * 60 * 1000;
-
-/** Allow resolving phone a bit after session expiry (slow user / clock skew). */
 const IDENTITY_GRACE_MS = 10 * 60 * 1000;
 
 export type ResolvedAccountPhone = {
@@ -21,15 +15,7 @@ export type ResolvedAccountPhone = {
 
 /**
  * Resolve the account phone for "Use OTP instead" after Google / email 2FA.
- *
- * Source of truth is the User row (phone is always on the account), not the
- * client form. Session only proves the user already passed Google or PIN.
- *
- * Lookup order:
- *  1. pendingLogin2fa.userId → User.phone
- *  2. pendingLogin2fa.phone (cached)
- *  3. pendingLogin2fa.email / pendingGoogle.email → User by email
- *  4. pendingGoogle.sub → User.googleSub
+ * Immediately rejects suspended accounts rather than falling through to cached session fields.
  */
 export async function resolveAccountPhoneFromSession(
   session: SessionData,
@@ -56,24 +42,23 @@ export async function resolveAccountPhoneFromSession(
   const pendingGoogle = session.pendingGoogle || null;
 
   const pending2faUsable =
-    pending2fa &&
-    pending2fa.expiresAt + IDENTITY_GRACE_MS > now;
-
+    pending2fa && pending2fa.expiresAt + IDENTITY_GRACE_MS > now;
   const pendingGoogleUsable =
-    pendingGoogle &&
-    pendingGoogle.expiresAt + IDENTITY_GRACE_MS > now;
+    pendingGoogle && pendingGoogle.expiresAt + IDENTITY_GRACE_MS > now;
 
   // 1) Authoritative: load User by parked userId (Google/PIN already verified).
   if (pending2faUsable && pending2fa.userId) {
     const user = await prisma.user.findUnique({
       where: { id: pending2fa.userId },
-      select: {
-        id: true,
-        phone: true,
-        email: true,
-        isActive: true,
-      },
+      select: { id: true, phone: true, email: true, isActive: true },
     });
+    if (user && !user.isActive) {
+      return {
+        ok: false,
+        code: "SUSPENDED",
+        error: "This account is suspended. Contact support.",
+      };
+    }
     if (user?.isActive && user.phone?.trim()) {
       return {
         ok: true,
@@ -87,20 +72,7 @@ export async function resolveAccountPhoneFromSession(
     }
   }
 
-  // 2) Cached phone on session (should match DB).
-  if (pending2faUsable && pending2fa.phone?.trim()) {
-    return {
-      ok: true,
-      result: {
-        phone: pending2fa.phone.trim(),
-        userId: pending2fa.userId,
-        email: pending2fa.email || null,
-        source: "pendingLogin2fa.phone",
-      },
-    };
-  }
-
-  // 3) Email → User (same DataGrid account).
+  // 2) Email → User
   const emails: string[] = [];
   if (pending2faUsable && pending2fa.email) emails.push(pending2fa.email);
   if (pendingGoogleUsable && pendingGoogle.email) {
@@ -112,14 +84,17 @@ export async function resolveAccountPhoneFromSession(
     if (!email.includes("@")) continue;
 
     const user = await prisma.user.findFirst({
-      where: {
-        email: { equals: email, mode: "insensitive" },
-        isActive: true,
-      },
-      select: { id: true, phone: true, email: true },
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true, phone: true, email: true, isActive: true },
     });
-
-    if (user?.phone?.trim()) {
+    if (user && !user.isActive) {
+      return {
+        ok: false,
+        code: "SUSPENDED",
+        error: "This account is suspended. Contact support.",
+      };
+    }
+    if (user?.isActive && user.phone?.trim()) {
       return {
         ok: true,
         result: {
@@ -132,12 +107,19 @@ export async function resolveAccountPhoneFromSession(
     }
   }
 
-  // 4) Google subject → User.googleSub
+  // 3) Google subject → User.googleSub
   if (pendingGoogleUsable && pendingGoogle.sub) {
     const user = await prisma.user.findUnique({
       where: { googleSub: pendingGoogle.sub },
       select: { id: true, phone: true, email: true, isActive: true },
     });
+    if (user && !user.isActive) {
+      return {
+        ok: false,
+        code: "SUSPENDED",
+        error: "This account is suspended. Contact support.",
+      };
+    }
     if (user?.isActive && user.phone?.trim()) {
       return {
         ok: true,

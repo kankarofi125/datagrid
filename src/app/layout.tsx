@@ -206,7 +206,6 @@ export default function RootLayout({
       className={`${anton.variable} ${instrument.variable} ${plex.variable} h-full antialiased`}
     >
       <head>
-        <link rel="preload" href="/media/scroll/poster.jpg" as="image" />
         <noscript>
           <style>{`
             [data-motion-owned] {
@@ -225,7 +224,9 @@ export default function RootLayout({
           </a>
           <script
             type="application/ld+json"
-            dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+            dangerouslySetInnerHTML={{
+              __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+            }}
           />
           {children}
           <RegisterSW />

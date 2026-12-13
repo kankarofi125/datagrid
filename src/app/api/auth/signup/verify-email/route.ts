@@ -51,6 +51,7 @@ export async function POST(req: Request) {
       }
       const result = await verifyOtp(pending.email, code, {
         email: pending.email,
+        purpose: "signup_email",
       });
       if (!result.ok) {
         return NextResponse.json({ error: result.error }, { status: 400 });

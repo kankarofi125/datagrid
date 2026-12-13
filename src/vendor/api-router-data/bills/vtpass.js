@@ -74,7 +74,7 @@ export function createVtpassAdapter(config, fetchFn) {
     const paths = {
         pay: config.paths?.pay ?? "/pay",
         verify: config.paths?.verify ?? "/merchant-verify",
-        requery: config.paths?.requery ?? "/api/requery",
+        requery: config.paths?.requery ?? "/requery",
         variations: config.paths?.variations ?? "/service-variations",
     };
     const discoIds = { ...DISCO_SERVICE_IDS, ...config.discoServiceIds };
@@ -222,6 +222,7 @@ export function createVtpassAdapter(config, fetchFn) {
         }
         if (http >= 500 ||
             http === 429 ||
+            code === "099" ||
             status === "pending" ||
             status === "initiated" ||
             status === "processing") {
@@ -243,13 +244,18 @@ export function createVtpassAdapter(config, fetchFn) {
             raw: data,
         };
     }
+    function isAmbiguousNetworkError(err) {
+        return (err instanceof Error &&
+            (isTimeout(err) ||
+                /econnreset|socket|fetch failed|und_err/i.test(err.message)));
+    }
     function networkError(err) {
         return {
             ok: false,
-            status: "failed",
+            status: isAmbiguousNetworkError(err) ? "pending" : "failed",
             message: err instanceof Error ? err.message : "VTpass network error",
-            // A timeout/abort after submit may still have executed server-side.
-            ambiguous: isTimeout(err) ? true : undefined,
+            // A timeout/abort/socket reset after submit may still have executed server-side.
+            ambiguous: isAmbiguousNetworkError(err) ? true : undefined,
         };
     }
     async function verify(serviceID, billersCode, type) {
@@ -301,13 +307,14 @@ export function createVtpassAdapter(config, fetchFn) {
                         message: `VTpass has no airtime service for ${a.network}`,
                     };
                 }
+                const reqId = vtpassRequestId(a.idempotencyKey);
                 const { http, data } = await post(paths.pay, {
-                    request_id: vtpassRequestId(a.idempotencyKey),
+                    request_id: reqId,
                     serviceID,
                     amount: a.amount,
                     phone: a.phone,
                 });
-                const result = mapPay(http, data, a.idempotencyKey);
+                const result = mapPay(http, data, reqId);
                 return result.ok ? { ...result, priceNgn: a.amount } : result;
             }
             catch (err) {
@@ -336,15 +343,16 @@ export function createVtpassAdapter(config, fetchFn) {
                     };
                 }
                 const meterType = a.meterType ?? "prepaid";
+                const reqId = vtpassRequestId(a.idempotencyKey);
                 const { http, data } = await post(paths.pay, {
-                    request_id: vtpassRequestId(a.idempotencyKey),
+                    request_id: reqId,
                     serviceID,
                     billersCode: a.meter,
                     variation_code: meterType,
                     amount: a.amount,
                     ...(a.phone ? { phone: a.phone } : {}),
                 });
-                const result = mapPay(http, data, a.idempotencyKey);
+                const result = mapPay(http, data, reqId);
                 return result.ok ? { ...result, priceNgn: a.amount } : result;
             }
             catch (err) {
@@ -394,8 +402,9 @@ export function createVtpassAdapter(config, fetchFn) {
                         message: `VTpass price ₦${resolved.livePrice} exceeds charged ₦${a.amount}`,
                     };
                 }
+                const reqId = vtpassRequestId(a.idempotencyKey);
                 const { http, data } = await post(paths.pay, {
-                    request_id: vtpassRequestId(a.idempotencyKey),
+                    request_id: reqId,
                     serviceID,
                     billersCode: a.smartCard,
                     variation_code: resolved.code,
@@ -403,7 +412,7 @@ export function createVtpassAdapter(config, fetchFn) {
                     ...(a.phone ? { phone: a.phone } : {}),
                     subscription_type: "change",
                 });
-                const result = mapPay(http, data, a.idempotencyKey);
+                const result = mapPay(http, data, reqId);
                 return result.ok
                     ? { ...result, priceNgn: resolved.livePrice ?? a.amount }
                     : result;
@@ -445,15 +454,16 @@ export function createVtpassAdapter(config, fetchFn) {
                         message: `VTpass price ₦${resolved.livePrice} × ${qty} exceeds charged ₦${a.amount}`,
                     };
                 }
+                const reqId = vtpassRequestId(a.idempotencyKey);
                 const { http, data } = await post(paths.pay, {
-                    request_id: vtpassRequestId(a.idempotencyKey),
+                    request_id: reqId,
                     serviceID: product.serviceID,
                     variation_code: resolved.code,
                     amount: resolved.livePrice ?? a.amount,
                     quantity: qty,
                     ...(a.phone ? { phone: a.phone } : {}),
                 });
-                const result = mapPay(http, data, a.idempotencyKey);
+                const result = mapPay(http, data, reqId);
                 return result.ok
                     ? {
                         ...result,

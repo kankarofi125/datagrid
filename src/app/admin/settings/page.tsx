@@ -1,8 +1,8 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
-import { useEffect, useState, useTransition } from "react";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
@@ -10,38 +10,51 @@ import { Card } from "@/components/ui/Card";
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<Record<string, string | number>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/settings")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setSettings((d.settings || {}) as Record<string, string | number>))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
 
   function save() {
     start(async () => {
       setMsg(null);
+      setError(null);
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           settings: {
-            "referral.signup_bonus_ngn": Number(settings["referral.signup_bonus_ngn"] || 0),
-            "referral.purchase_pct_bps": Number(settings["referral.purchase_pct_bps"] || 0),
-            "referral.window_months": Number(settings["referral.window_months"] || 12),
+            "referral.signup_bonus_ngn": Number(settings["referral.signup_bonus_ngn"] ?? 0),
+            "referral.purchase_pct_bps": Number(settings["referral.purchase_pct_bps"] ?? 0),
+            "referral.window_months": Number(settings["referral.window_months"] ?? 12),
             "agent.volume_threshold_ngn": Number(
-              settings["agent.volume_threshold_ngn"] || 500000
+              settings["agent.volume_threshold_ngn"] ?? 500000
             ),
             "support.whatsapp": String(settings["support.whatsapp"] || ""),
             "brand.cac_rc": String(settings["brand.cac_rc"] || ""),
           },
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) setMsg("Settings saved");
-      else setMsg("Save failed");
+      else setError(data.error || "Save failed");
     });
   }
 
@@ -66,6 +79,19 @@ export default function AdminSettingsPage() {
     return <SkeletonPage variant="form" />;
   }
 
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Settings could not load"
+        message="Unable to load platform settings. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-6">
       <AdminPageHeader kicker="PLATFORM" title="SETTINGS." />
@@ -86,7 +112,8 @@ export default function AdminSettingsPage() {
           <Button type="submit" fullWidth disabled={pending}>
             Save
           </Button>
-          {msg && <p className="text-sm text-green">{msg}</p>}
+          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
+          {msg && <p className="text-sm text-green" role="status">{msg}</p>}
         </form>
       </Card>
     </div>

@@ -174,7 +174,6 @@ export function GoogleOneTap({
         // Full OAuth redirect only checks redirect URIs — that is why the
         // button can work while One Tap returns origin_mismatch.
         if (process.env.NODE_ENV !== "production") {
-          // eslint-disable-next-line no-console
           console.info(
             "[Google One Tap] page origin must be in Authorized JavaScript origins:",
             window.location.origin
@@ -194,7 +193,6 @@ export function GoogleOneTap({
         window.google.accounts.id.prompt((notification) => {
           if (notification.isNotDisplayed()) {
             const reason = notification.getNotDisplayedReason?.() || "unknown";
-            // eslint-disable-next-line no-console
             console.warn("[Google One Tap] not displayed:", reason, {
               origin: window.location.origin,
               hint:

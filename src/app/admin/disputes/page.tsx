@@ -3,7 +3,7 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -27,28 +27,41 @@ export default function AdminDisputesPage() {
   const [disputes, setDisputes] = useState<Dispute[]>([]);
   const [orderRef, setOrderRef] = useState("");
   const [reason, setReason] = useState("Customer complaint");
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
 
   function load() {
+    setLoadError(false);
     return fetch("/api/admin/disputes")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => setDisputes(d.disputes || []))
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }
 
   useEffect(() => {
-    load();
+    const frame = requestAnimationFrame(() => void load());
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   function openDispute() {
     start(async () => {
-      await fetch("/api/admin/disputes", {
+      setError(null);
+      const res = await fetch("/api/admin/disputes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "open", orderRef, reason }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Could not open dispute");
+        return;
+      }
       load();
     });
   }
@@ -56,7 +69,8 @@ export default function AdminDisputesPage() {
   function resolve(id: string, refund: boolean) {
     start(async () => {
       await runBlocking(async () => {
-        await fetch("/api/admin/disputes", {
+        setError(null);
+        const res = await fetch("/api/admin/disputes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -66,6 +80,11 @@ export default function AdminDisputesPage() {
             resolution: refund ? "Refunded to wallet" : "Resolved without refund",
           }),
         });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(data.error || "Could not update dispute");
+          return;
+        }
         await load();
       });
     });
@@ -73,6 +92,19 @@ export default function AdminDisputesPage() {
 
   if (loading) {
     return <SkeletonPage variant="list" />;
+  }
+
+  if (loadError) {
+    return (
+      <LoadFailure
+        title="Disputes could not load"
+        message="Check your session or connection and try again."
+        onRetry={() => {
+          setLoading(true);
+          void load();
+        }}
+      />
+    );
   }
 
   return (
@@ -103,6 +135,7 @@ export default function AdminDisputesPage() {
             Open
           </Button>
         </form>
+        {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
       </Card>
 
       <ul className="space-y-2">

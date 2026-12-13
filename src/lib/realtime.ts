@@ -8,6 +8,14 @@ export type RealtimeEvent = {
 
 const channelKey = (channel: string) => `rt:ch:${channel}`;
 
+function resolvePublishSecret(): string {
+  return (
+    process.env.REALTIME_WS_PUBLISH_SECRET?.trim() ||
+    process.env.REALTIME_WS_SECRET?.trim() ||
+    ""
+  );
+}
+
 /**
  * Publish an event onto a Redis list channel (works with REST).
  * Subscribers: SSE /api/realtime/stream OR Fly/Railway WebSocket service.
@@ -24,6 +32,8 @@ export async function publishRealtime(
     at: new Date().toISOString(),
   };
 
+  let persisted = false;
+  let seq: number | undefined;
   const redis = getRedis();
   if (redis) {
     try {
@@ -31,17 +41,17 @@ export async function publishRealtime(
       await redis.lpush(key, JSON.stringify(event));
       await redis.ltrim(key, 0, 99);
       await redis.expire(key, 60 * 60);
-      await redis.incr(`rt:seq:${channel}`);
+      seq = Number((await redis.incr(`rt:seq:${channel}`)) || 0);
+      persisted = true;
     } catch (e) {
       console.warn("[realtime] redis publish failed", channel, e);
     }
   }
 
   // Push immediately to dedicated WebSocket service (Fly/Railway)
-  const wsInternal = process.env.REALTIME_WS_INTERNAL_URL;
-  const secret =
-    process.env.REALTIME_WS_SECRET || process.env.CRON_SECRET || "";
-  if (wsInternal) {
+  const wsInternal = process.env.REALTIME_WS_INTERNAL_URL?.trim();
+  const secret = resolvePublishSecret();
+  if (wsInternal && secret) {
     try {
       await fetch(`${wsInternal.replace(/\/$/, "")}/publish`, {
         method: "POST",
@@ -49,7 +59,8 @@ export async function publishRealtime(
           "Content-Type": "application/json",
           "x-realtime-secret": secret,
         },
-        body: JSON.stringify({ channel, event }),
+        body: JSON.stringify({ channel, event, persisted, seq }),
+        signal: AbortSignal.timeout(2500),
       });
     } catch (e) {
       console.warn("[realtime] ws fanout failed", e);
@@ -79,7 +90,9 @@ export async function readRealtimeEvents(
     return (raw || [])
       .map((item) => {
         try {
-          return typeof item === "string" ? (JSON.parse(item) as RealtimeEvent) : (item as RealtimeEvent);
+          return typeof item === "string"
+            ? (JSON.parse(item) as RealtimeEvent)
+            : (item as RealtimeEvent);
         } catch {
           return null;
         }

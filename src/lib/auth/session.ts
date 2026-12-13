@@ -1,3 +1,4 @@
+import { randomBytes } from "crypto";
 import {
   getIronSession,
   type IronSession,
@@ -5,10 +6,85 @@ import {
 } from "iron-session";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
+import { getRedis } from "@/lib/redis";
+import { revokeAllMobileTokens } from "@/lib/auth/mobile-token";
 
 /** Idle timeout: log out after this much inactivity (sliding window). */
 export const SESSION_IDLE_MS = 10 * 60 * 1000;
 export const SESSION_IDLE_SEC = 10 * 60;
+const REVOCATION_TTL_SEC = SESSION_IDLE_SEC + 120;
+
+const localRevokedSids = new Map<string, number>();
+const localUserRevokedBefore = new Map<string, number>();
+
+function pruneMap(map: Map<string, number>, now: number) {
+  if (map.size < 2000) return;
+  for (const [k, exp] of map) {
+    if (exp <= now) map.delete(k);
+  }
+}
+
+export async function revokeSessionId(sid: string | undefined) {
+  if (!sid) return;
+  const exp = Date.now() + REVOCATION_TTL_SEC * 1000;
+  pruneMap(localRevokedSids, Date.now());
+  localRevokedSids.set(sid, exp);
+  const redis = getRedis();
+  if (redis) {
+    await redis.set(`revoked-sid:${sid}`, "1", { ex: REVOCATION_TTL_SEC }).catch(() => {});
+  }
+}
+
+/** Revoke all web cookie sessions and all mobile Bearer tokens for a user. */
+export async function revokeAllUserSessions(userId: string) {
+  const now = Date.now();
+  pruneMap(localUserRevokedBefore, now);
+  localUserRevokedBefore.set(userId, now);
+  const redis = getRedis();
+  if (redis) {
+    await redis
+      .set(`user-revoked-before:${userId}`, String(now), {
+        ex: REVOCATION_TTL_SEC,
+      })
+      .catch(() => {});
+  }
+  await revokeAllMobileTokens(userId).catch(() => {});
+}
+
+async function isWebSessionRevoked(
+  session: Pick<SessionData, "sid" | "userId" | "loginAt">
+): Promise<boolean> {
+  const now = Date.now();
+  if (session.sid) {
+    const localExp = localRevokedSids.get(session.sid);
+    if (localExp && localExp > now) return true;
+  }
+  if (session.userId) {
+    const localCutoff = localUserRevokedBefore.get(session.userId);
+    const issuedAt = session.loginAt ?? 0;
+    if (localCutoff && issuedAt < localCutoff) return true;
+  }
+
+  const redis = getRedis();
+  if (!redis) return false;
+  try {
+    if (session.sid) {
+      const hit = await redis.get<string>(`revoked-sid:${session.sid}`);
+      if (hit) return true;
+    }
+    if (session.userId) {
+      const cutoffRaw = await redis.get<string | number>(
+        `user-revoked-before:${session.userId}`
+      );
+      const cutoff = Number(cutoffRaw || 0);
+      const issuedAt = session.loginAt ?? 0;
+      if (cutoff > 0 && issuedAt < cutoff) return true;
+    }
+  } catch {
+    // Redis unavailable; rely on local check
+  }
+  return false;
+}
 
 function resolveSessionPassword(): string {
   const secret = process.env.SESSION_SECRET?.trim();
@@ -25,13 +101,12 @@ function resolveSessionPassword(): string {
     }
     return secret;
   }
-  return (
-    secret ||
-    "datagrid-dev-session-secret-change-in-prod-32b"
-  );
+  return secret || "datagrid-dev-session-secret-change-in-prod-32b";
 }
 
 export type SessionData = {
+  sid?: string;
+  loginAt?: number;
   userId?: string;
   phone?: string;
   role?: string;
@@ -49,12 +124,15 @@ export type SessionData = {
     phone: string;
     email: string;
     googleSub?: string;
+    googleAvatar?: string;
+    googleName?: string;
     name?: string | null;
     role: string;
+    resends?: number;
     expiresAt: number;
   };
   pendingSecurity?: {
-    purpose: "pin_change" | "email_change";
+    purpose: "pin_change" | "email_change" | "email_clear";
     userId: string;
     targetEmail?: string;
     destinationHint?: string;
@@ -85,8 +163,6 @@ export const PENDING_SIGNUP_MS = 20 * 60 * 1000;
 export const sessionOptions: SessionOptions = {
   password: resolveSessionPassword(),
   cookieName: "datagrid_session",
-  // Keep seal TTL and cookie maxAge aligned (iron-session docs).
-  // Idle logout is still enforced in requireUser via lastActivityAt.
   ttl: SESSION_IDLE_SEC,
   cookieOptions: {
     secure: process.env.NODE_ENV === "production",
@@ -102,18 +178,26 @@ export async function getSession() {
   return getIronSession<SessionData>(cookieStore, sessionOptions);
 }
 
+/** Fail closed: a logged-in session without a valid numeric lastActivityAt is treated as idle. */
 export function isLoggedInIdle(
   session: Pick<SessionData, "isLoggedIn" | "lastActivityAt">
 ): boolean {
   if (!session.isLoggedIn) return false;
   const last = session.lastActivityAt;
-  if (!last || typeof last !== "number") return false;
+  if (typeof last !== "number" || !Number.isFinite(last) || last <= 0) {
+    return true;
+  }
   return Date.now() - last > SESSION_IDLE_MS;
 }
 
 export async function clearLoggedInSession(
   session: IronSession<SessionData>
 ) {
+  if (session.sid) {
+    await revokeSessionId(session.sid);
+  }
+  delete session.sid;
+  delete session.loginAt;
   delete session.userId;
   delete session.phone;
   delete session.role;
@@ -123,6 +207,7 @@ export async function clearLoggedInSession(
   delete session.pendingLogin2fa;
   delete session.pendingSecurity;
   delete session.pendingSignup;
+  delete session.pendingGoogle;
   session.isLoggedIn = false;
   await session.save();
 }
@@ -150,20 +235,14 @@ export type RequireUserOpts = {
 };
 
 /**
- * Require active logged-in user. Re-checks isActive from DB.
+ * Require active logged-in user. Re-checks revocation + isActive from DB.
  * Enforces PIN setup unless allowWithoutPin.
- *
- * Accepts either:
- * - Browser iron-session cookie (web), or
- * - Authorization: Bearer dgm_… mobile token (Flutter app)
  */
 export async function requireUser(opts: RequireUserOpts = {}) {
-  // Mobile / native clients
   const { resolveBearerAuth } = await import("@/lib/auth/mobile-token");
   const bearer = await resolveBearerAuth(opts);
   if (bearer) {
     if (bearer.needsPinSetup && !opts.allowWithoutPin) return null;
-    // Shape compatible with iron-session callers (save is a no-op for bearer).
     return {
       userId: bearer.userId,
       phone: bearer.phone,
@@ -177,7 +256,7 @@ export async function requireUser(opts: RequireUserOpts = {}) {
 
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) return null;
-  if (isLoggedInIdle(session)) {
+  if (isLoggedInIdle(session) || (await isWebSessionRevoked(session))) {
     await clearLoggedInSession(session);
     return null;
   }
@@ -198,7 +277,6 @@ export async function requireUser(opts: RequireUserOpts = {}) {
     return null;
   }
 
-  // Keep session role in sync with DB (no extra save unless changed later).
   if (session.role !== user.role) {
     session.role = user.role;
   }
@@ -239,18 +317,44 @@ export function markSessionLogin(
     needsPinSetup?: boolean;
   }
 ) {
+  const now = Date.now();
+  session.sid = randomBytes(16).toString("hex");
+  session.loginAt = now;
   session.userId = data.userId;
   session.phone = data.phone;
   session.role = data.role;
   session.isLoggedIn = true;
-  session.lastActivityAt = Date.now();
+  session.lastActivityAt = now;
   delete session.pendingSignup;
   delete session.pendingLogin2fa;
   delete session.pendingGoogle;
+  delete session.pendingSecurity;
   if (data.adminUsername) session.adminUsername = data.adminUsername;
   else delete session.adminUsername;
   if (data.needsPinSetup) session.needsPinSetup = true;
   else delete session.needsPinSetup;
+}
+
+/** Verify same-origin browser request for CSRF-sensitive endpoints (e.g. One Tap / JSON auth). */
+export function isSameOriginRequest(req: Request): boolean {
+  const secFetchSite = (req.headers.get("sec-fetch-site") || "").toLowerCase();
+  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "same-site" && secFetchSite !== "none") {
+    return false;
+  }
+  const origin = req.headers.get("origin");
+  if (!origin) return true;
+  try {
+    const reqUrl = new URL(req.url);
+    const originUrl = new URL(origin);
+    if (originUrl.origin === reqUrl.origin) return true;
+    const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
+    if (configured && new URL(configured).origin === originUrl.origin) {
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 /** Safe relative redirect path only (blocks //evil.com open redirects). */
@@ -264,7 +368,6 @@ export function safeInternalPath(
     return fallback;
   }
   if (path.includes("://") || path.includes("\\")) return fallback;
-  // Disallow control characters
   if (/[\u0000-\u001f\u007f]/.test(path)) return fallback;
   return path;
 }

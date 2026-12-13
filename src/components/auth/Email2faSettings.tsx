@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { DigitField } from "@/components/ui/DigitField";
@@ -19,19 +19,16 @@ export function Email2faSettings({
   email: string | null;
 }) {
   const router = useRouter();
-  const [enabled, setEnabled] = useState(initial);
-  const [email, setEmail] = useState(emailProp);
+  const [enabledOverride, setEnabledOverride] = useState<boolean | null>(null);
+  const [emailOverride, setEmailOverride] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const { pending, run } = usePendingAction<"enable" | "disable">();
   const [confirmOff, setConfirmOff] = useState(false);
   const [pin, setPin] = useState("");
 
-  useEffect(() => {
-    setEnabled(initial);
-    setEmail(emailProp);
-  }, [initial, emailProp]);
-
+  const enabled = enabledOverride ?? initial;
+  const email = emailOverride ?? emailProp;
   const hasEmail = Boolean(email?.includes("@"));
 
   function set2fa(next: boolean, pinOverride?: string) {
@@ -43,7 +40,7 @@ export function Email2faSettings({
         const check = await fetch("/api/auth/2fa", { method: "GET" })
           .then((r) => r.json())
           .catch(() => ({}));
-        if (check.email) setEmail(check.email);
+        if (check.email) setEmailOverride(check.email);
         if (!check.email && !hasEmail) {
           setError(
             "Add and verify an email under Personal details first, then enable 2FA."
@@ -66,8 +63,8 @@ export function Email2faSettings({
         if (data.code === "PIN_REQUIRED") setConfirmOff(true);
         return;
       }
-      setEnabled(Boolean(data.enabled));
-      if (data.email) setEmail(data.email);
+      setEnabledOverride(Boolean(data.enabled));
+      if (data.email) setEmailOverride(data.email);
       setConfirmOff(false);
       setPin("");
       setMessage(

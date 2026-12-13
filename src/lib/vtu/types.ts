@@ -9,11 +9,16 @@ export type VTUResult = {
   latencyMs?: number;
   /**
    * False stops chain failover (the provider may have taken the money —
-   * retrying elsewhere risks a double purchase). The caller must treat the
-   * outcome as final (refund + requery, never silent retry).
+   * retrying elsewhere risks a double purchase).
    * Defaults to true.
    */
   retryable?: boolean;
+  /**
+   * True when the provider accepted the order asynchronously ("pending") or
+   * failed ambiguously (timeout / 5xx / reset). Callers MUST NOT auto-refund;
+   * keep transaction in PROCESSING and reconcile via getStatus().
+   */
+  ambiguous?: boolean;
   /**
    * True skips provider health logging and continues the chain silently.
    * For "this provider doesn't serve that action" fallthroughs.

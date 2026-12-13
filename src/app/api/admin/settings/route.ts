@@ -1,18 +1,14 @@
-import { NextResponse } from "next/server";
 import { adminGate } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { SETTING_BOUNDS, type NumericSettingKey } from "@/lib/settings";
+import { getClientIp } from "@/lib/rate-limit";
 
-const KEYS = [
-  "referral.signup_bonus_ngn",
-  "referral.purchase_pct_bps",
-  "referral.window_months",
-  "agent.volume_threshold_ngn",
-  "support.whatsapp",
-  "brand.cac_rc",
-] as const;
+const NUMERIC_KEYS = new Set<string>(Object.keys(SETTING_BOUNDS));
+const STRING_KEYS = new Set<string>(["support.whatsapp", "brand.cac_rc"]);
+const ALL_KEYS = [...NUMERIC_KEYS, ...STRING_KEYS];
 
 export async function GET() {
   const { error } = await adminGate();
@@ -22,7 +18,7 @@ export async function GET() {
     CacheKeys.adminSettings(),
     async () => {
       const rows = await prisma.setting.findMany({
-        where: { key: { in: [...KEYS] } },
+        where: { key: { in: ALL_KEYS } },
       });
       const settings: Record<string, unknown> = {};
       for (const row of rows) {
@@ -46,12 +42,50 @@ export async function PATCH(req: Request) {
 
   const body = await req.json().catch(() => ({}));
   const updates = body.settings as Record<string, unknown> | undefined;
-  if (!updates) {
-    return NextResponse.json({ error: "settings object required" }, { status: 400 });
+  if (!updates || typeof updates !== "object" || Array.isArray(updates)) {
+    return privateJson({ error: "settings object required" }, { status: 400 });
   }
 
-  for (const [key, value] of Object.entries(updates)) {
-    if (!KEYS.includes(key as (typeof KEYS)[number])) continue;
+  const sanitized: Record<string, number | string> = {};
+  for (const [key, rawValue] of Object.entries(updates)) {
+    if (NUMERIC_KEYS.has(key)) {
+      if (session!.role !== "SUPER_ADMIN") {
+        return privateJson(
+          { error: "Only SUPER_ADMIN can update financial settings" },
+          { status: 403 }
+        );
+      }
+      const n = typeof rawValue === "number" ? rawValue : Number(rawValue);
+      const bounds = SETTING_BOUNDS[key as NumericSettingKey];
+      if (!Number.isFinite(n) || n < bounds.min || n > bounds.max) {
+        return privateJson(
+          {
+            error: `${key} must be between ${bounds.min} and ${bounds.max}`,
+          },
+          { status: 400 }
+        );
+      }
+      sanitized[key] = Math.round(n * 100) / 100;
+    } else if (STRING_KEYS.has(key)) {
+      const s = String(rawValue ?? "").trim();
+      if (s.length > 100) {
+        return privateJson({ error: `${key} is too long` }, { status: 400 });
+      }
+      sanitized[key] = s;
+    }
+  }
+
+  const keysToWrite = Object.keys(sanitized);
+  if (keysToWrite.length === 0) {
+    return privateJson({ error: "No valid settings provided" }, { status: 400 });
+  }
+
+  const prevRows = await prisma.setting.findMany({
+    where: { key: { in: keysToWrite } },
+  });
+  const before = Object.fromEntries(prevRows.map((r) => [r.key, r.value]));
+
+  for (const [key, value] of Object.entries(sanitized)) {
     await prisma.setting.upsert({
       where: { key },
       update: { value: JSON.stringify(value) },
@@ -63,9 +97,11 @@ export async function PATCH(req: Request) {
     actorId: session!.userId,
     action: "SETTINGS_UPDATE",
     entityType: "Setting",
-    after: updates,
+    ip: getClientIp(req),
+    before,
+    after: sanitized,
   });
-  await invalidate(CacheTags.settings, true);
+  await invalidate([CacheTags.settings, CacheTags.admin], true);
 
-  return NextResponse.json({ ok: true });
+  return privateJson({ ok: true, settings: sanitized });
 }

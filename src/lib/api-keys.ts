@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "crypto";
 import { prisma } from "@/lib/db";
+import { isAgentRole } from "@/lib/commissions";
 
 export function hashApiKey(raw: string) {
   return createHash("sha256").update(raw).digest("hex");
@@ -55,6 +56,7 @@ export async function resolveApiKey(authHeader: string | null) {
   });
   if (!row || row.revokedAt) return null;
   if (!row.user?.isActive) return null;
+  if (!isAgentRole(row.user.role)) return null;
 
   await prisma.apiKey.update({
     where: { id: row.id },

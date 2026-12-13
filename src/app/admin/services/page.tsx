@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { formatNaira } from "@/lib/money";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
@@ -24,17 +24,39 @@ type Catalog = {
 
 export default function AdminServicesPage() {
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [data, setData] = useState<Catalog | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoadError(false);
     fetch("/api/admin/services")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then(setData)
-      .catch(() => {})
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
-  if (!data || loading) return <SkeletonPage variant="admin" />;
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => load());
+    return () => cancelAnimationFrame(frame);
+  }, [load]);
+
+  if (loading) return <SkeletonPage variant="admin" />;
+  if (loadError || !data) {
+    return (
+      <LoadFailure
+        title="Services catalog unavailable"
+        message="Unable to load services catalog. Please retry."
+        onRetry={() => {
+          setLoading(true);
+          load();
+        }}
+      />
+    );
+  }
 
   return (
     <div className="space-y-4 lg:space-y-6">

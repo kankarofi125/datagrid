@@ -3,13 +3,37 @@ import { getRedis } from "@/lib/redis";
 export type CacheOpts = {
   /** TTL seconds */
   ttl?: number;
-  /** How long an expired value may be used if the loader is temporarily unavailable. */
+  /** How long an expired value may be used if the loader is temporarily unavailable (public/catalog keys only). */
   staleTtl?: number;
   tags?: string[];
+  /** Override whether process-local memory cache is used alongside Redis. */
+  allowLocal?: boolean;
 };
 
 const DEFAULT_TTL = 60;
 const MAX_LOCAL_ENTRIES = 500;
+const MAX_LOCAL_PUBLIC_TTL = 30;
+const MAX_LOCAL_VOLATILE_DEV_TTL = 15;
+
+const VOLATILE_PREFIXES = [
+  "wallet:",
+  "app-shell:",
+  "dashboard:",
+  "user-profile:",
+  "user-analytics:",
+  "notif:",
+  "beneficiaries:",
+  "referrals:",
+  "schedules:",
+  "agent-keys:",
+  "history:",
+  "admin:",
+  "setting:",
+];
+
+function isVolatileKey(key: string): boolean {
+  return VOLATILE_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
 
 /** Shared cache durations by volatility class. */
 export const CacheTTL = {
@@ -40,7 +64,7 @@ function localSet<T>(
   key: string,
   value: T,
   ttl: number,
-  staleTtl = Math.max(ttl * 5, 300),
+  staleTtl = 0,
   tags: string[] = []
 ) {
   const now = Date.now();
@@ -48,7 +72,7 @@ function localSet<T>(
   localCache.set(key, {
     value,
     expiresAt: now + ttl * 1000,
-    staleUntil: now + (ttl + staleTtl) * 1000,
+    staleUntil: now + (ttl + Math.max(staleTtl, 0)) * 1000,
     tags,
   });
 
@@ -66,9 +90,11 @@ function localFresh<T>(key: string): T | null {
 }
 
 /**
- * Two-level cache-aside helper with request coalescing and stale-if-error.
- * Redis remains the shared cache; the small process cache absorbs repeat reads
- * and can keep a page useful through a brief upstream interruption.
+ * Cache-aside helper with request coalescing.
+ * - Mutable per-user, financial, admin, and live setting keys bypass process-local
+ *   memory cache whenever Redis is configured so cross-instance invalidations are
+ *   immediate and never serve stale financial/auth data on loader errors.
+ * - Public/catalog keys use a short bounded local cache plus stale-if-error fallback.
  */
 export async function cached<T>(
   key: string,
@@ -77,14 +103,32 @@ export async function cached<T>(
 ): Promise<T> {
   const redis = getRedis();
   const ttl = opts.ttl ?? DEFAULT_TTL;
-  const localHit = localFresh<T>(key);
-  if (localHit !== null) return localHit;
+  const volatile = isVolatileKey(key);
+  const useLocal =
+    opts.allowLocal !== undefined
+      ? opts.allowLocal
+      : !volatile || !redis;
+  const localTtl = volatile
+    ? Math.min(ttl, MAX_LOCAL_VOLATILE_DEV_TTL)
+    : redis
+      ? Math.min(ttl, MAX_LOCAL_PUBLIC_TTL)
+      : ttl;
+  const staleTtl = volatile
+    ? 0
+    : (opts.staleTtl ?? Math.min(Math.max(ttl * 2, 60), 180));
+
+  if (useLocal) {
+    const localHit = localFresh<T>(key);
+    if (localHit !== null) return localHit;
+  }
 
   if (redis) {
     try {
       const hit = await redis.get<T>(key);
       if (hit !== null && hit !== undefined) {
-        localSet(key, hit, ttl, opts.staleTtl, opts.tags);
+        if (useLocal) {
+          localSet(key, hit, localTtl, staleTtl, opts.tags);
+        }
         return hit as T;
       }
     } catch (e) {
@@ -98,16 +142,23 @@ export async function cached<T>(
   const load = (async () => {
     try {
       const value = await loader();
-      localSet(key, value, ttl, opts.staleTtl, opts.tags);
+      if (useLocal) {
+        localSet(key, value, localTtl, staleTtl, opts.tags);
+      }
 
       if (redis) {
         try {
-          await redis.set(key, value, { ex: ttl });
           if (opts.tags?.length) {
+            const pipe = redis.pipeline();
+            pipe.set(key, value, { ex: ttl });
+            const tagExpiry = Math.max(ttl * 4, 300);
             for (const tag of opts.tags) {
-              await redis.sadd(`tag:${tag}`, key);
-              await redis.expire(`tag:${tag}`, Math.max(ttl * 4, 300));
+              pipe.sadd(`tag:${tag}`, key);
+              pipe.expire(`tag:${tag}`, tagExpiry);
             }
+            await pipe.exec();
+          } else {
+            await redis.set(key, value, { ex: ttl });
           }
         } catch (e) {
           console.warn("[cache] set failed", key, e);
@@ -116,10 +167,12 @@ export async function cached<T>(
 
       return value;
     } catch (error) {
-      const stale = localCache.get(key);
-      if (stale && stale.staleUntil > Date.now()) {
-        console.warn("[cache] serving stale value after loader failure", key);
-        return stale.value as T;
+      if (!volatile) {
+        const stale = localCache.get(key);
+        if (stale && stale.staleUntil > Date.now()) {
+          console.warn("[cache] serving stale value after loader failure", key);
+          return stale.value as T;
+        }
       }
       throw error;
     } finally {
@@ -131,14 +184,22 @@ export async function cached<T>(
   return load;
 }
 
-export async function cacheGet<T>(key: string): Promise<T | null> {
-  const localHit = localFresh<T>(key);
-  if (localHit !== null) return localHit;
+export async function cacheGet<T>(
+  key: string,
+  localTtlSec = 10
+): Promise<T | null> {
   const redis = getRedis();
+  const useLocal = !isVolatileKey(key) || !redis;
+  if (useLocal) {
+    const localHit = localFresh<T>(key);
+    if (localHit !== null) return localHit;
+  }
   if (!redis) return null;
   try {
     const hit = (await redis.get<T>(key)) ?? null;
-    if (hit !== null) localSet(key, hit, DEFAULT_TTL);
+    if (hit !== null && useLocal) {
+      localSet(key, hit, Math.min(Math.max(localTtlSec, 1), MAX_LOCAL_PUBLIC_TTL));
+    }
     return hit;
   } catch {
     return null;
@@ -146,8 +207,14 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
 }
 
 export async function cacheSet<T>(key: string, value: T, ttl = DEFAULT_TTL) {
-  localSet(key, value, ttl);
   const redis = getRedis();
+  if (!isVolatileKey(key) || !redis) {
+    localSet(
+      key,
+      value,
+      redis ? Math.min(ttl, MAX_LOCAL_PUBLIC_TTL) : ttl
+    );
+  }
   if (!redis) return;
   try {
     await redis.set(key, value, { ex: ttl });

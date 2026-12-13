@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import {
@@ -6,19 +5,19 @@ import {
   requireVerifiedSecurity,
 } from "@/lib/auth/security-action";
 import { requireUser } from "@/lib/auth/session";
+import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
 import { CacheKeys, invalidate } from "@/lib/cache";
+import { privateJson } from "@/lib/http-cache";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Disallow control characters, quotes, angle brackets, commas (prevents SMTP header injection).
+const UNSAFE_NAME_CHARS = /[\u0000-\u001f\u007f"<>\\,;\r\n]/;
 
-/**
- * GET full customer profile — powers web settings + Flutter profile hub.
- * Mirrors `loadProfile` on the settings page (counts, KYC, security flags).
- */
 export async function GET() {
   const session = await requireUser({ allowWithoutPin: true });
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const [user, activeApiKeys] = await Promise.all([
@@ -54,7 +53,7 @@ export async function GET() {
   ]);
 
   if (!user) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return privateJson({ error: "Not found" }, { status: 404 });
   }
 
   const hasPin = Boolean(user.pinHash);
@@ -69,7 +68,7 @@ export async function GET() {
     (completionParts.filter(Boolean).length / completionParts.length) * 100
   );
 
-  return NextResponse.json({
+  return privateJson({
     name: user.name,
     email: user.email,
     phoneLocal: user.phoneLocal,
@@ -98,32 +97,45 @@ export async function GET() {
 
 /**
  * PATCH profile.
- * - Name-only updates: free.
- * - Email add/change: requires verified security OTP for that email.
+ * - Name-only updates: validated against header-injection / control chars.
+ * - Clearing existing email: requires transaction PIN step-up (prevents silent 2FA disable).
+ * - Email add/change: requires verified security OTP for that email (and PIN when replacing an existing email).
  */
 export async function PATCH(request: Request) {
   const session = await requireUser();
   if (!session?.userId) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
   const body = await request.json().catch(() => ({}));
-  const nameRaw = body.name !== undefined ? String(body.name || "").trim() : undefined;
+  const nameRaw =
+    body.name !== undefined ? String(body.name || "").trim() : undefined;
   const emailRaw =
-    body.email !== undefined ? String(body.email || "").trim().toLowerCase() : undefined;
+    body.email !== undefined
+      ? String(body.email || "").trim().toLowerCase()
+      : undefined;
+  const pin = String(body.pin || "");
 
-  if (nameRaw !== undefined && nameRaw && (nameRaw.length < 2 || nameRaw.length > 70)) {
-    return NextResponse.json(
-      { error: "Name must be between 2 and 70 characters." },
-      { status: 400 }
-    );
+  if (nameRaw !== undefined && nameRaw) {
+    if (nameRaw.length < 2 || nameRaw.length > 70) {
+      return privateJson(
+        { error: "Name must be between 2 and 70 characters." },
+        { status: 400 }
+      );
+    }
+    if (UNSAFE_NAME_CHARS.test(nameRaw)) {
+      return privateJson(
+        { error: "Name contains unsupported characters." },
+        { status: 400 }
+      );
+    }
   }
   if (
     emailRaw !== undefined &&
     emailRaw &&
     (emailRaw.length > 120 || !EMAIL_PATTERN.test(emailRaw))
   ) {
-    return NextResponse.json(
+    return privateJson(
       { error: "Enter a valid email address." },
       { status: 400 }
     );
@@ -131,10 +143,10 @@ export async function PATCH(request: Request) {
 
   const existing = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { email: true, name: true },
+    select: { id: true, email: true, name: true, pinHash: true, totpEnabled: true },
   });
   if (!existing) {
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
+    return privateJson({ error: "Not found" }, { status: 404 });
   }
 
   const nextName = nameRaw !== undefined ? nameRaw || null : existing.name;
@@ -145,14 +157,35 @@ export async function PATCH(request: Request) {
     emailRaw !== undefined &&
     (nextEmail || "").toLowerCase() !== (existing.email || "").toLowerCase();
 
-  // Clearing email: allow without OTP, but turn off 2FA if enabled.
-  // Adding/changing to a new address: OTP required.
+  // Removing an existing email requires PIN step-up (prevents stolen-session 2FA disable).
+  if (emailChanging && !nextEmail && existing.email) {
+    const pinCheck = await verifyTransactionPinWithLockout(
+      existing.id,
+      pin,
+      existing.pinHash
+    );
+    if (!pinCheck.ok) {
+      return privateJson(
+        {
+          error:
+            pinCheck.code === "PIN_LOCKED" || pinCheck.code === "PIN_INVALID"
+              ? pinCheck.error
+              : "Enter your transaction PIN to remove your email address.",
+          code: pinCheck.code,
+          attemptsLeft: pinCheck.attemptsLeft,
+          retryAfterSec: pinCheck.retryAfterSec,
+        },
+        { status: pinCheck.status }
+      );
+    }
+  }
+
   if (emailChanging && nextEmail) {
     const gate = requireVerifiedSecurity(session, "email_change", {
       targetEmail: nextEmail,
     });
     if (!gate.ok) {
-      return NextResponse.json(
+      return privateJson(
         { error: gate.error, code: "OTP_REQUIRED" },
         { status: 403 }
       );
@@ -160,8 +193,11 @@ export async function PATCH(request: Request) {
   }
 
   try {
-    const data: { name?: string | null; email?: string | null; totpEnabled?: boolean } =
-      {};
+    const data: {
+      name?: string | null;
+      email?: string | null;
+      totpEnabled?: boolean;
+    } = {};
     if (nameRaw !== undefined) data.name = nextName;
     if (emailRaw !== undefined) {
       data.email = nextEmail;
@@ -186,25 +222,19 @@ export async function PATCH(request: Request) {
       CacheKeys.appShell(session.userId),
     ]);
     revalidatePath("/settings");
+    revalidatePath("/(app)/settings", "page");
 
-    return NextResponse.json({
-      ok: true,
-      user,
-      emailVerified: emailChanging && Boolean(nextEmail),
-    });
+    return privateJson({ ok: true, user });
   } catch (error) {
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
-      return NextResponse.json(
-        { error: "That email address is already connected to another account." },
+      return privateJson(
+        { error: "That email is already connected to another account." },
         { status: 409 }
       );
     }
-    return NextResponse.json(
-      { error: "Could not update your profile right now." },
-      { status: 500 }
-    );
+    throw error;
   }
 }

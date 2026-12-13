@@ -1,17 +1,31 @@
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { privateJson } from "@/lib/http-cache";
 import { toE164, toLocalPhone } from "@/lib/phone";
 import {
   maskEmail,
   normalizeEmail,
 } from "@/lib/auth/resolve-identifier";
+import { maskDestination } from "@/lib/auth/security-action";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 /**
  * Check whether a phone or email is registered (login entry).
- * Does not create accounts.
+ * Rate-limited and never exposes unmasked phone numbers on email lookup.
  */
 export async function POST(req: Request) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimit(`auth-lookup:${ip}`, {
+      limit: 20,
+      windowSec: 300,
+    });
+    if (!rl.allowed) {
+      return privateJson(
+        { error: "Too many lookup requests. Try again shortly." },
+        { status: 429 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const rawPhone = String(body.phone || "").trim();
     const email = normalizeEmail(String(body.email || ""));
@@ -23,7 +37,6 @@ export async function POST(req: Request) {
           id: true,
           pinHash: true,
           isActive: true,
-          name: true,
           email: true,
           phoneLocal: true,
           totpEnabled: true,
@@ -31,28 +44,30 @@ export async function POST(req: Request) {
       });
 
       if (user && !user.isActive) {
-        return NextResponse.json(
+        return privateJson(
           { error: "This account is suspended. Contact support." },
           { status: 403 }
         );
       }
 
-      return NextResponse.json({
+      return privateJson({
         ok: true,
         identifierType: "email" as const,
         emailHint: user?.email ? maskEmail(user.email) : maskEmail(email),
+        phoneHint: user?.phoneLocal
+          ? maskDestination(user.phoneLocal, "phone")
+          : null,
         exists: Boolean(user),
         hasPin: Boolean(user?.pinHash),
         email2fa: Boolean(user?.totpEnabled && user?.email),
         isNew: !user,
-        phoneLocal: user?.phoneLocal || null,
       });
     }
 
     const e164 = toE164(rawPhone);
     const local = toLocalPhone(rawPhone);
     if (!e164 || !local) {
-      return NextResponse.json(
+      return privateJson(
         { error: "Enter a valid Nigerian phone number" },
         { status: 400 }
       );
@@ -64,20 +79,19 @@ export async function POST(req: Request) {
         id: true,
         pinHash: true,
         isActive: true,
-        name: true,
         email: true,
         totpEnabled: true,
       },
     });
 
     if (user && !user.isActive) {
-      return NextResponse.json(
+      return privateJson(
         { error: "This account is suspended. Contact support." },
         { status: 403 }
       );
     }
 
-    return NextResponse.json({
+    return privateJson({
       ok: true,
       identifierType: "phone" as const,
       phone: e164,
@@ -90,7 +104,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("[auth/lookup]", err);
-    return NextResponse.json(
+    return privateJson(
       { error: "Could not check account. Try again." },
       { status: 500 }
     );

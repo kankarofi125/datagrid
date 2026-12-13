@@ -188,7 +188,19 @@ export class DataRouterEngine {
                 attempts: [],
             };
         }
-        const order = failoverOrder(selection);
+        const maxPrice = typeof req.maxPriceNgn === "number" && Number.isFinite(req.maxPriceNgn)
+            ? req.maxPriceNgn
+            : null;
+        const order = failoverOrder(selection).filter((c) => maxPrice === null || c.priceNgn <= maxPrice);
+        if (order.length === 0) {
+            await this.idempotency.delete(req.idempotencyKey);
+            return {
+                ok: false,
+                status: "failed",
+                message: "No eligible provider within price limit",
+                attempts: [],
+            };
+        }
         const attempts = [];
         for (const candidate of order) {
             const adapter = this.adapters.get(candidate.providerId);
@@ -218,11 +230,10 @@ export class DataRouterEngine {
                     message: res.message,
                     providerRef: res.providerRef,
                 });
-                if (res.ambiguous) {
-                    // The provider may have processed the purchase (timeout / 5xx after
-                    // submit). DO NOT fail over — that risks a double purchase. Persist
-                    // a pending outcome so replays of this key get the same answer and
-                    // the caller can requery via getStatus().
+                if (res.ambiguous || res.status === "unknown") {
+                    // The provider may have processed the purchase (timeout / 5xx / unrecognized 200).
+                    // DO NOT fail over — that risks a double purchase. Persist a pending outcome so
+                    // replays get the same answer and caller can requery via getStatus().
                     const result = {
                         ok: false,
                         providerId: candidate.providerId,
