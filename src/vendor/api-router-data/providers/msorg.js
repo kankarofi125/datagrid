@@ -120,6 +120,41 @@ function dataplanRows(body) {
     }
     return out;
 }
+function parseNairaNumber(raw) {
+    if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0)
+        return raw;
+    if (typeof raw !== "string")
+        return null;
+    const cleaned = raw.replace(/[₦,\s]/g, "").trim();
+    if (!cleaned)
+        return null;
+    const n = Number(cleaned);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+}
+export function extractMsorgBalance(body) {
+    if (!body || typeof body !== "object" || Array.isArray(body))
+        return null;
+    const root = body;
+    const user = root.user && typeof root.user === "object"
+        ? root.user
+        : null;
+    const candidates = [
+        user?.Account_Balance,
+        user?.wallet_balance,
+        user?.account_balance,
+        user?.balance,
+        root.Account_Balance,
+        root.wallet_balance,
+        root.account_balance,
+        root.balance,
+    ];
+    for (const c of candidates) {
+        const parsed = parseNairaNumber(c);
+        if (parsed !== null)
+            return parsed;
+    }
+    return null;
+}
 export class MsorgClient {
     id;
     baseUrl;
@@ -129,6 +164,8 @@ export class MsorgClient {
     paths;
     authScheme;
     networkIds;
+    portedNumber;
+    lastBalanceNgn = null;
     constructor(opts) {
         this.id = opts.providerId;
         this.baseUrl = opts.baseUrl;
@@ -142,6 +179,10 @@ export class MsorgClient {
         };
         this.authScheme = opts.authScheme ?? "token";
         this.networkIds = { ...MSORG_LEGACY_NETWORK_IDS, ...opts.networkIds };
+        this.portedNumber = opts.portedNumber ?? true;
+    }
+    getLastBalanceNgn() {
+        return this.lastBalanceNgn;
     }
     headers() {
         const h = {
@@ -188,6 +229,9 @@ export class MsorgClient {
         if (status >= 400) {
             throw new Error(`${this.id} catalog HTTP ${status}`);
         }
+        const bal = extractMsorgBalance(body);
+        if (bal !== null)
+            this.lastBalanceNgn = bal;
         return this.parsePlans(body);
     }
     parsePlans(body) {
@@ -262,7 +306,7 @@ export class MsorgClient {
             network: this.networkIds[args.network],
             plan: args.planCode,
             mobile_number: args.phone,
-            Ported_number: false,
+            Ported_number: this.portedNumber,
             customer_ref: args.idempotencyKey,
         };
         const { status, body } = await this.request(this.paths.purchase, {

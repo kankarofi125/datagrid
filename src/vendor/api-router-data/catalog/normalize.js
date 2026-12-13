@@ -103,9 +103,15 @@ export function toNormalizedKey(network, size, validityDays, productType) {
         productType: normalizeProductType(productType),
     };
 }
+function sizesMatch(a, b) {
+    if (a === b)
+        return true;
+    // Nigerian VTU catalogs mix "500MB" (500) and "0.5GB" (512) for the same half-gig SKU.
+    return (a === 500 && b === 512) || (a === 512 && b === 500);
+}
 export function matchesPlan(a, b) {
     return (a.network === b.network &&
-        a.sizeMb === b.sizeMb &&
+        sizesMatch(a.sizeMb, b.sizeMb) &&
         a.validityDays === b.validityDays &&
         a.productType === b.productType);
 }

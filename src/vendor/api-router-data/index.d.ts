@@ -1,7 +1,7 @@
-import type { ProviderId, PurchaseRequest, QuoteRequest, RouterConfig, StatusResult } from "./types.js";
+import type { CatalogStore, ProviderDiagnosticSnapshot, ProviderId, PurchaseRequest, QuoteRequest, RouterConfig, StatusResult } from "./types.js";
 import { DataRouterEngine } from "./orders/purchase.js";
 import type { IdempotencyStore } from "./orders/idempotency.js";
-export type { Network, ProductType, ProviderId, ProviderPlan, QuoteRequest, QuoteResult, PurchaseRequest, PurchaseResult, StatusResult, RouterConfig, ProviderConfigBase, NormalizedPlanKey, OrderStatus, } from "./types.js";
+export type { Network, ProductType, ProviderId, ProviderPlan, QuoteRequest, QuoteCandidate, QuoteResult, PurchaseRequest, PurchaseResult, StatusResult, RouterConfig, ProviderConfigBase, NormalizedPlanKey, OrderStatus, CatalogStore, ProviderDiagnosticSnapshot, } from "./types.js";
 export { RouterError } from "./types.js";
 export { parseSizeToMb, formatSizeMb, normalizeNetwork, normalizeProductType, planKey, toNormalizedKey, matchesPlan, } from "./catalog/normalize.js";
 export { selectRoute, failoverOrder } from "./pricing/router.js";
@@ -16,7 +16,11 @@ export interface DataRouter {
     }): ReturnType<DataRouterEngine["quote"]>;
     purchase(req: PurchaseRequest): ReturnType<DataRouterEngine["purchase"]>;
     getStatus(providerId: ProviderId, providerRef: string): Promise<StatusResult>;
-    refreshCatalogs(): Promise<Partial<Record<ProviderId, number>>>;
+    refreshCatalogs(opts?: {
+        providerIds?: ProviderId[];
+        force?: boolean;
+    }): Promise<Partial<Record<ProviderId, number>>>;
+    getDiagnostics(): ProviderDiagnosticSnapshot[];
     listPopularPlans: DataRouterEngine["listPopularPlans"];
     getPopularPlansMatrix: DataRouterEngine["getPopularPlansMatrix"];
     routePopularPlans: DataRouterEngine["routePopularPlans"];
@@ -41,6 +45,7 @@ export interface DataRouter {
  */
 export declare function createRouter(config: RouterConfig, opts?: {
     idempotency?: IdempotencyStore;
+    catalogStore?: CatalogStore;
 }): DataRouter;
 export { POPULAR_PLANS, listPopularPlans, popularPlansByNetwork, popularPlanToKey, popularPlanKeyString, } from "./catalog/popularPlans.js";
 export type { PopularPlanDef } from "./catalog/popularPlans.js";
@@ -51,6 +56,6 @@ export type { BillsRouter } from "./bills/router.js";
 export { BILLS_FAILOVER_ORDER } from "./bills/registry.js";
 export { MemoryBillsIdempotencyStore } from "./bills/idempotency.js";
 export type { BillsIdempotencyStore } from "./bills/idempotency.js";
-export type { BillsProviderId, BillDomain, BillStatus, BillAdapterResult, AirtimeArgs, MeterType, MeterArgs, ElectricityArgs, IucArgs, CableArgs, ExamPinArgs, BillsProviderAdapter, BillAttempt, BillOrderResult, BillsRouterConfig, BillsProviderConfigBase, BillsVtpassConfig, BillsClubKonnectConfig, } from "./bills/types.js";
+export type { BillsProviderId, BillDomain, BillStatus, BillAdapterResult, AirtimeArgs, MeterType, MeterArgs, ElectricityArgs, IucArgs, CableArgs, ExamPinArgs, BillsProviderAdapter, BillsProviderHealth, BillAttempt, BillOrderResult, BillsRouterConfig, BillsProviderConfigBase, BillsVtpassConfig, BillsClubKonnectConfig, } from "./bills/types.js";
 export { BillsRouterError } from "./bills/types.js";
 //# sourceMappingURL=index.d.ts.map

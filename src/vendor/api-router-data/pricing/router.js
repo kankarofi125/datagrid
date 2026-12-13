@@ -3,14 +3,21 @@ import { tieBreakRank } from "../providers/registry.js";
 /**
  * Price-aware routing:
  * 1. Exact plan match only (network + size + validity + productType).
- * 2. Eligible if price ≤ Alrahuz baseline for that plan.
- * 3. Among eligible, cheapest; ties by Gsubz → Semz → Gladtidings → Easy Access → Peyflex → Alrahuz.
+ * 2. When Alrahuz stocks the plan: eligible if price ≤ Alrahuz baseline (and ≤ maxPriceNgn if set).
+ * 3. When Alrahuz is down or lacks the SKU (unless requireBaseline is true):
+ *    all matching providers within maxPriceNgn remain eligible (cheapest wins),
+ *    avoiding a single-provider outage taking down checkout.
+ * 4. Among eligible, cheapest; ties by Gsubz → Semz → Gladtidings → Easy Access → Peyflex → Alrahuz.
  *    DataGifting is not in the tie-break.
- * 4. If none eligible, fall back to Alrahuz if it has the plan; else error.
+ * 5. If none eligible, fall back to Alrahuz if it has the plan within maxPriceNgn; else error.
  */
 export function selectRoute(plan, catalogs, options) {
     const alrahuzPlans = catalogs.get("alrahuz") ?? [];
     const baseline = resolveAlrahuzBaseline(alrahuzPlans, plan);
+    const maxPrice = typeof options?.maxPriceNgn === "number" &&
+        Number.isFinite(options.maxPriceNgn)
+        ? options.maxPriceNgn
+        : null;
     const candidates = [];
     const matching = [];
     for (const [providerId, plans] of catalogs) {
@@ -27,26 +34,55 @@ export function selectRoute(plan, catalogs, options) {
         }
         matching.push(hit);
         if (!baseline) {
-            // Without baseline we only allow Alrahuz itself.
-            const eligible = providerId === "alrahuz";
-            candidates.push({
-                providerId,
-                planCode: hit.planCode,
-                priceNgn: hit.priceNgn,
-                eligible,
-                reason: eligible
-                    ? "baseline_missing_alrahuz_only"
-                    : "no_alrahuz_baseline",
-            });
-            continue;
-        }
-        if (hit.priceNgn <= baseline.priceNgn) {
+            if (options?.requireBaseline) {
+                const eligible = providerId === "alrahuz" &&
+                    (maxPrice === null || hit.priceNgn <= maxPrice);
+                candidates.push({
+                    providerId,
+                    planCode: hit.planCode,
+                    priceNgn: hit.priceNgn,
+                    eligible,
+                    reason: eligible
+                        ? "baseline_missing_alrahuz_only"
+                        : "no_alrahuz_baseline",
+                });
+                continue;
+            }
+            if (maxPrice !== null && hit.priceNgn > maxPrice) {
+                candidates.push({
+                    providerId,
+                    planCode: hit.planCode,
+                    priceNgn: hit.priceNgn,
+                    eligible: false,
+                    reason: `price_above_max(${hit.priceNgn}>${maxPrice})`,
+                });
+                continue;
+            }
             candidates.push({
                 providerId,
                 planCode: hit.planCode,
                 priceNgn: hit.priceNgn,
                 eligible: true,
-                reason: "price_le_baseline",
+                reason: "baseline_missing_fallback",
+            });
+            continue;
+        }
+        if (hit.priceNgn > baseline.priceNgn) {
+            candidates.push({
+                providerId,
+                planCode: hit.planCode,
+                priceNgn: hit.priceNgn,
+                eligible: false,
+                reason: `price_above_baseline(${hit.priceNgn}>${baseline.priceNgn})`,
+            });
+        }
+        else if (maxPrice !== null && hit.priceNgn > maxPrice) {
+            candidates.push({
+                providerId,
+                planCode: hit.planCode,
+                priceNgn: hit.priceNgn,
+                eligible: false,
+                reason: `price_above_max(${hit.priceNgn}>${maxPrice})`,
             });
         }
         else {
@@ -54,8 +90,8 @@ export function selectRoute(plan, catalogs, options) {
                 providerId,
                 planCode: hit.planCode,
                 priceNgn: hit.priceNgn,
-                eligible: false,
-                reason: `price_above_baseline(${hit.priceNgn}>${baseline.priceNgn})`,
+                eligible: true,
+                reason: "price_le_baseline",
             });
         }
     }
@@ -77,17 +113,21 @@ export function selectRoute(plan, catalogs, options) {
         })[0];
     }
     if (!selected) {
-        // Rule 4: use Alrahuz if configured with this plan
+        // Rule 5: use Alrahuz if configured with this plan and within price ceiling
         const alrahuzHit = matching.find((p) => p.providerId === "alrahuz");
-        if (alrahuzHit) {
+        if (alrahuzHit && (maxPrice === null || alrahuzHit.priceNgn <= maxPrice)) {
             selected = alrahuzHit;
         }
     }
-    const error = !selected && !baseline
-        ? "No Alrahuz baseline for this plan and no eligible provider"
-        : !selected
-            ? "No provider at or below Alrahuz baseline for this plan"
-            : undefined;
+    const error = !selected
+        ? matching.length === 0
+            ? "No configured provider stocks this plan"
+            : maxPrice !== null
+                ? "No eligible provider within price limit"
+                : !baseline
+                    ? "No Alrahuz baseline for this plan and no eligible provider"
+                    : "No provider at or below Alrahuz baseline for this plan"
+        : undefined;
     return {
         plan,
         baselinePriceNgn: baseline?.priceNgn ?? null,

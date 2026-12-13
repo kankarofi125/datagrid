@@ -39,6 +39,25 @@ export interface QuoteRequest {
     validityDays: number;
     productType: ProductType;
     phone?: string;
+    /** Hard price ceiling in NGN — excludes candidates above this price. */
+    maxPriceNgn?: number;
+    /** If true, reject non-Alrahuz providers when Alrahuz has no matching baseline SKU. */
+    requireBaseline?: boolean;
+}
+export interface CatalogStore {
+    get(providerId: ProviderId): Promise<ProviderPlan[] | null> | ProviderPlan[] | null;
+    set(providerId: ProviderId, plans: ProviderPlan[], ttlMs: number): Promise<void> | void;
+    delete?(providerId: ProviderId): Promise<void> | void;
+}
+export interface ProviderDiagnosticSnapshot {
+    providerId: ProviderId;
+    enabled: boolean;
+    planCount: number;
+    fetchedAt: number | null;
+    balanceNgn: number | null;
+    lastError: string | null;
+    coolingDownUntil: number | null;
+    latencyMs: number | null;
 }
 export interface QuoteCandidate {
     providerId: ProviderId;
@@ -123,6 +142,11 @@ export interface ProviderConfigBase {
      * is MTN 1, Glo 2, 9mobile 3, Airtel 4. Other MSORG sites may differ.
      */
     networkIds?: Partial<Record<Network, number>>;
+    /**
+     * MSORG `Ported_number` flag on data purchase. Defaults to `true` so
+     * MNP-ported numbers are not rejected by the wholesaler.
+     */
+    portedNumber?: boolean;
 }
 export interface RouterConfig {
     providers: {
@@ -138,6 +162,8 @@ export interface RouterConfig {
     fetchFn?: typeof fetch;
     /** Catalog TTL in ms (default 5 minutes). */
     catalogTtlMs?: number;
+    /** Cooldown after a failed catalog refresh before retrying that provider (default 60s). */
+    catalogFailBackoffMs?: number;
     /** Optional static fixture catalogs keyed by provider (for tests / offline). */
     fixtureCatalogs?: Partial<Record<ProviderId, ProviderPlan[]>>;
     /** Skip live catalog fetch when fixtures are present. */

@@ -11,16 +11,34 @@ import { listPopularPlans, } from "../catalog/popularPlans.js";
  * provider timeout chain (failoverOrder × timeoutMs).
  */
 const PURCHASE_LEASE_MS = 10 * 60 * 1000;
+const DEFAULT_CATALOG_TTL_MS = 5 * 60 * 1000;
+const DEFAULT_FAIL_BACKOFF_MS = 60 * 1000;
+const ALL_PROVIDER_IDS = [
+    "alrahuz",
+    "gladtidings",
+    "gsubz",
+    "peyflex",
+    "easyaccess",
+    "semz",
+    "datagifting",
+];
 export class DataRouterEngine {
     adapters;
     cache;
     idempotency;
+    catalogStore;
     config;
-    constructor(config, adapters, idempotency) {
+    ttlMs;
+    failBackoffMs;
+    inflightRefresh = new Map();
+    constructor(config, adapters, idempotency, catalogStore) {
         this.config = config;
         this.adapters = adapters;
-        this.cache = new CatalogCache(config.catalogTtlMs ?? 5 * 60 * 1000);
+        this.ttlMs = config.catalogTtlMs ?? DEFAULT_CATALOG_TTL_MS;
+        this.failBackoffMs = config.catalogFailBackoffMs ?? DEFAULT_FAIL_BACKOFF_MS;
+        this.cache = new CatalogCache(this.ttlMs);
         this.idempotency = idempotency ?? new MemoryIdempotencyStore();
+        this.catalogStore = catalogStore;
         if (config.fixtureCatalogs) {
             for (const [id, plans] of Object.entries(config.fixtureCatalogs)) {
                 const pid = id;
@@ -40,48 +58,101 @@ export class DataRouterEngine {
             return id === "alrahuz";
         return cfg.enabled === true;
     }
-    async refreshCatalogs() {
+    async refreshCatalogs(opts) {
+        const targetIds = opts?.providerIds ?? [...this.adapters.keys()];
+        return this.refreshProviders(targetIds, {
+            force: opts?.force === true,
+            throwIfAllEmpty: true,
+        });
+    }
+    async refreshSingleProvider(id, adapter, refreshErrors, counts) {
+        const started = Date.now();
+        try {
+            const plans = await adapter.listPlans();
+            const latencyMs = Date.now() - started;
+            this.cache.set(id, plans, latencyMs);
+            counts[id] = plans.length;
+            if (this.catalogStore && plans.length > 0) {
+                try {
+                    await this.catalogStore.set(id, plans, this.ttlMs);
+                }
+                catch {
+                    // External cache write failures must never break live routing.
+                }
+            }
+        }
+        catch (err) {
+            const latencyMs = Date.now() - started;
+            const errMsg = err instanceof Error ? err.message : String(err);
+            this.cache.setFailure(id, errMsg, this.failBackoffMs, latencyMs);
+            const stale = this.cache.getStale(id);
+            if (stale && stale.length > 0) {
+                counts[id] = stale.length;
+            }
+            else if (this.config.fixtureCatalogs?.[id]) {
+                this.cache.seed(id, this.config.fixtureCatalogs[id]);
+                counts[id] = this.config.fixtureCatalogs[id].length;
+            }
+            else {
+                // Isolate the failure to this provider — other providers' refreshes
+                // still land, and failure backoff prevents a refetch storm on every quote.
+                refreshErrors.push(`${id}: ${errMsg}`);
+                counts[id] = 0;
+            }
+        }
+    }
+    async refreshProviders(targetIds, opts) {
         const counts = {};
         if (this.config.useFixturesOnly) {
-            for (const id of this.adapters.keys()) {
+            for (const id of targetIds) {
                 const cached = this.cache.get(id);
                 counts[id] = cached?.length ?? 0;
             }
             return counts;
         }
+        if (opts.force) {
+            for (const id of targetIds) {
+                this.cache.clear(id);
+                if (this.catalogStore?.delete) {
+                    try {
+                        await this.catalogStore.delete(id);
+                    }
+                    catch {
+                        // Best-effort remote invalidation.
+                    }
+                }
+            }
+        }
         const refreshErrors = [];
-        await Promise.all([...this.adapters.entries()].map(async ([id, adapter]) => {
-            try {
-                const plans = await adapter.listPlans();
-                this.cache.set(id, plans);
-                counts[id] = plans.length;
+        await Promise.all(targetIds.map(async (id) => {
+            const adapter = this.adapters.get(id);
+            if (!adapter) {
+                counts[id] = 0;
+                return;
             }
-            catch (err) {
-                // Keep stale cache if present
-                const stale = this.cache.get(id);
-                if (stale) {
-                    this.cache.set(id, stale);
-                    counts[id] = stale.length;
+            const existing = this.inflightRefresh.get(id);
+            if (existing) {
+                await existing;
+                const post = this.cache.get(id) ?? this.cache.getStale(id);
+                counts[id] = post?.length ?? 0;
+                if ((post?.length ?? 0) === 0) {
+                    const meta = this.cache.getMeta(id);
+                    if (meta.lastError)
+                        refreshErrors.push(`${id}: ${meta.lastError}`);
                 }
-                else if (this.config.fixtureCatalogs?.[id]) {
-                    this.cache.seed(id, this.config.fixtureCatalogs[id]);
-                    counts[id] = this.config.fixtureCatalogs[id].length;
-                }
-                else {
-                    // Isolate the failure to this provider — other providers'
-                    // refreshes must still land.
-                    refreshErrors.push(`${id}: ${err instanceof Error ? err.message : String(err)}`);
-                    counts[id] = 0;
-                }
+                return;
             }
+            const run = this.refreshSingleProvider(id, adapter, refreshErrors, counts).finally(() => {
+                this.inflightRefresh.delete(id);
+            });
+            this.inflightRefresh.set(id, run);
+            await run;
         }));
-        if (refreshErrors.length > 0) {
-            const succeeded = Object.values(counts).some((c) => c > 0);
+        if (opts.throwIfAllEmpty && refreshErrors.length > 0) {
+            const succeeded = Object.values(counts).some((c) => (c ?? 0) > 0);
             if (!succeeded) {
                 throw new RouterError(`Failed to refresh catalogs: ${refreshErrors.join("; ")}`, "CATALOG_REFRESH_FAILED", { providers: refreshErrors });
             }
-            // Partial refresh: healthy providers are usable; the caller sees
-            // zero counts for the failed ones.
         }
         return counts;
     }
@@ -90,10 +161,30 @@ export class DataRouterEngine {
         const missing = [];
         for (const id of this.adapters.keys()) {
             const cached = this.cache.get(id);
-            if (cached)
+            if (cached) {
                 out.set(id, cached);
-            else
-                missing.push(id);
+                continue;
+            }
+            if (this.cache.isCoolingDown(id)) {
+                const stale = this.cache.getStale(id);
+                if (stale && stale.length > 0)
+                    out.set(id, stale);
+                continue;
+            }
+            if (this.catalogStore && !this.config.useFixturesOnly) {
+                try {
+                    const remote = await this.catalogStore.get(id);
+                    if (remote && remote.length > 0) {
+                        this.cache.set(id, remote);
+                        out.set(id, remote);
+                        continue;
+                    }
+                }
+                catch {
+                    // Fall through to live fetch on external store errors.
+                }
+            }
+            missing.push(id);
         }
         // Also include fixture-only providers not in adapters (tests)
         if (this.config.fixtureCatalogs) {
@@ -105,12 +196,15 @@ export class DataRouterEngine {
                 }
             }
         }
-        if (missing.length && !this.config.useFixturesOnly) {
-            await this.refreshCatalogs();
-            for (const id of this.adapters.keys()) {
-                const cached = this.cache.get(id);
-                if (cached)
-                    out.set(id, cached);
+        if (missing.length > 0 && !this.config.useFixturesOnly) {
+            await this.refreshProviders(missing, {
+                force: false,
+                throwIfAllEmpty: out.size === 0,
+            });
+            for (const id of missing) {
+                const loaded = this.cache.get(id) ?? this.cache.getStale(id);
+                if (loaded && loaded.length > 0)
+                    out.set(id, loaded);
             }
         }
         // Ensure Alrahuz fixture is visible even if adapter disabled but fixtures set
@@ -121,11 +215,32 @@ export class DataRouterEngine {
         }
         return out;
     }
+    getDiagnostics() {
+        return ALL_PROVIDER_IDS.map((providerId) => {
+            const cfg = this.config.providers[providerId];
+            const enabled = cfg?.enabled === true;
+            const meta = this.cache.getMeta(providerId);
+            const adapter = this.adapters.get(providerId);
+            const balanceNgn = adapter?.getLastBalanceNgn?.() ?? null;
+            return {
+                providerId,
+                enabled,
+                planCount: meta.planCount,
+                fetchedAt: meta.fetchedAt,
+                balanceNgn,
+                lastError: meta.lastError,
+                coolingDownUntil: meta.coolingDownUntil,
+                latencyMs: meta.latencyMs,
+            };
+        });
+    }
     async quote(req) {
         const plan = toNormalizedKey(req.network, req.size, req.validityDays, req.productType);
         const catalogs = await this.ensureCatalogs();
         const selection = selectRoute(plan, catalogs, {
             preferProvider: "preferProvider" in req ? req.preferProvider : undefined,
+            maxPriceNgn: "maxPriceNgn" in req ? req.maxPriceNgn : undefined,
+            requireBaseline: "requireBaseline" in req ? req.requireBaseline : undefined,
         });
         return toQuoteResult(selection);
     }
@@ -176,6 +291,8 @@ export class DataRouterEngine {
         const catalogs = await this.ensureCatalogs();
         const selection = selectRoute(plan, catalogs, {
             preferProvider: req.preferProvider,
+            maxPriceNgn: req.maxPriceNgn,
+            requireBaseline: req.requireBaseline,
         });
         if (!selection.selected) {
             // No purchase attempted — release reservation; caller may retry the
@@ -233,7 +350,7 @@ export class DataRouterEngine {
                 if (res.ambiguous || res.status === "unknown") {
                     // The provider may have processed the purchase (timeout / 5xx / unrecognized 200).
                     // DO NOT fail over — that risks a double purchase. Persist a pending outcome so
-                    // replays get the same answer and caller can requery via getStatus().
+                    // replays of this key get the same answer and the caller can requery via getStatus().
                     const result = {
                         ok: false,
                         providerId: candidate.providerId,

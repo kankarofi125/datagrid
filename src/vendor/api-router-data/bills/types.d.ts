@@ -69,6 +69,15 @@ export interface ExamPinArgs {
     phone?: string;
     idempotencyKey: string;
 }
+export interface BillsProviderHealth {
+    providerId: BillsProviderId;
+    enabled: boolean;
+    ok: boolean;
+    domains: BillDomain[];
+    latencyMs: number | null;
+    balanceNgn: number | null;
+    error: string | null;
+}
 export interface BillsProviderAdapter {
     readonly id: BillsProviderId;
     /** Domains this adapter can serve. Others return not_supported. */
@@ -83,6 +92,12 @@ export interface BillsProviderAdapter {
         status: BillStatus;
         message?: string;
         raw?: unknown;
+    }>;
+    checkHealth?(): Promise<{
+        ok: boolean;
+        latencyMs: number;
+        balanceNgn: number | null;
+        error: string | null;
     }>;
 }
 export interface BillAttempt {
@@ -129,6 +144,8 @@ export interface BillsProviderConfigBase {
 export interface BillsVtpassConfig extends BillsProviderConfigBase {
     apiKey?: string;
     secretKey?: string;
+    /** Required by VTpass on GET endpoints (/service-variations, /balance). */
+    publicKey?: string;
     /** Canonical disco code → VTpass serviceID. */
     discoServiceIds?: Record<string, string>;
     /** Canonical biller code → VTpass serviceID. */
@@ -145,6 +162,7 @@ export interface BillsVtpassConfig extends BillsProviderConfigBase {
         verify?: string;
         requery?: string;
         variations?: string;
+        balance?: string;
     };
 }
 export interface BillsClubKonnectConfig extends BillsProviderConfigBase {
@@ -160,6 +178,10 @@ export interface BillsClubKonnectConfig extends BillsProviderConfigBase {
         airtime?: string;
         electricity?: string;
         cable?: string;
+        verifyElectricity?: string;
+        verifyCable?: string;
+        requery?: string;
+        balance?: string;
     };
 }
 export declare class BillsRouterError extends Error {

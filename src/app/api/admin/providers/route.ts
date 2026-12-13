@@ -4,49 +4,87 @@ import { writeAudit } from "@/lib/audit";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { getClientIp } from "@/lib/rate-limit";
+import {
+  getRouterDiagnostics,
+  testDataRouteQuote,
+} from "@/lib/vtu/router-data";
 
-export async function GET() {
+export async function GET(req: Request) {
   const { error } = await adminGate();
   if (error) return error;
 
-  const data = await cached(
-    CacheKeys.adminProviders(),
-    async () => {
-      const [providers, logs] = await Promise.all([
-        prisma.provider.findMany({ orderBy: { priority: "asc" } }),
-        prisma.providerLog.findMany({
-          orderBy: { createdAt: "desc" },
-          take: 40,
-          include: { provider: true },
-        }),
-      ]);
+  const url = new URL(req.url);
+  const probe = url.searchParams.get("probe") === "1";
 
-      return {
-        providers: providers.map((provider) => ({
-          id: provider.id,
-          code: provider.code,
-          name: provider.name,
-          role: provider.role,
-          priority: provider.priority,
-          isActive: provider.isActive,
-          successRate: Number(provider.successRate),
-          lastHealth: provider.lastHealth,
-        })),
-        logs: logs.map((log) => ({
-          id: log.id,
-          provider: log.provider.code,
-          action: log.action,
-          success: log.success,
-          latencyMs: log.latencyMs,
-          error: log.error,
-          createdAt: log.createdAt,
-        })),
-      };
-    },
-    { ttl: CacheTTL.realtime, tags: [CacheTags.admin] }
-  );
+  const [dbData, engine] = await Promise.all([
+    cached(
+      CacheKeys.adminProviders(),
+      async () => {
+        const [providers, logs, plans] = await Promise.all([
+          prisma.provider.findMany({ orderBy: { priority: "asc" } }),
+          prisma.providerLog.findMany({
+            orderBy: { createdAt: "desc" },
+            take: 40,
+            include: { provider: true },
+          }),
+          prisma.plan.findMany({
+            where: { isActive: true },
+            orderBy: [{ network: { code: "asc" } }, { retailPrice: "asc" }],
+            take: 120,
+            select: {
+              id: true,
+              providerCode: true,
+              name: true,
+              type: true,
+              sizeMb: true,
+              validityDays: true,
+              retailPrice: true,
+              network: { select: { code: true, name: true } },
+            },
+          }),
+        ]);
 
-  return privateJson(data);
+        return {
+          providers: providers.map((provider) => ({
+            id: provider.id,
+            code: provider.code,
+            name: provider.name,
+            role: provider.role,
+            priority: provider.priority,
+            isActive: provider.isActive,
+            successRate: Number(provider.successRate),
+            lastHealth: provider.lastHealth,
+          })),
+          logs: logs.map((log) => ({
+            id: log.id,
+            provider: log.provider.code,
+            action: log.action,
+            success: log.success,
+            latencyMs: log.latencyMs,
+            error: log.error,
+            createdAt: log.createdAt,
+          })),
+          samplePlans: plans.map((plan) => ({
+            id: plan.id,
+            code: plan.providerCode || plan.id,
+            name: plan.name,
+            type: plan.type,
+            sizeMb: plan.sizeMb,
+            validityDays: plan.validityDays,
+            price: Number(plan.retailPrice),
+            networkCode: plan.network.code,
+            networkName: plan.network.name,
+          })),
+        };
+      },
+      { ttl: CacheTTL.realtime, tags: [CacheTags.admin] }
+    ),
+    getRouterDiagnostics(
+      probe ? { refreshData: true, probeBills: true } : undefined
+    ),
+  ]);
+
+  return privateJson({ ...dbData, engine });
 }
 
 export async function PATCH(req: Request) {
@@ -120,7 +158,93 @@ export async function POST(req: Request) {
   if (action === "health") {
     const { runProviderHealthChecks } = await import("@/lib/provider-health");
     const result = await runProviderHealthChecks();
-    return privateJson({ ok: true, ...result });
+    const engine = await getRouterDiagnostics();
+    return privateJson({ ok: true, ...result, engine });
+  }
+
+  if (action === "refresh_catalogs") {
+    const engine = await getRouterDiagnostics({
+      refreshData: true,
+      forceData: true,
+      probeBills: true,
+    });
+    await writeAudit({
+      actorId: session!.userId,
+      action: "PROVIDER_CATALOG_REFRESH",
+      entityType: "Provider",
+      entityId: "ROUTER_DATA",
+      ip: getClientIp(req),
+      after: {
+        dataHealthy: engine.summary.dataHealthy,
+        dataEnabled: engine.summary.dataEnabled,
+        totalPlansCached: engine.summary.totalPlansCached,
+        billsHealthy: engine.summary.billsHealthy,
+        billsEnabled: engine.summary.billsEnabled,
+      },
+    });
+    await invalidate(CacheTags.admin, true).catch(() => {});
+    return privateJson({ ok: true, engine });
+  }
+
+  if (action === "quote") {
+    const planId = String(body.planId || "").trim();
+    if (planId) {
+      const plan = await prisma.plan.findUnique({
+        where: { id: planId },
+        include: { network: { select: { code: true, name: true } } },
+      });
+      if (!plan) {
+        return privateJson({ error: "Plan not found" }, { status: 404 });
+      }
+      const retailPrice = Number(plan.retailPrice);
+      const result = await testDataRouteQuote({
+        network: plan.network.code,
+        sizeMb: plan.sizeMb,
+        validityDays: plan.validityDays,
+        planType: plan.type,
+        planName: plan.name,
+        maxPriceNgn: retailPrice,
+      });
+      const engine = await getRouterDiagnostics();
+      return privateJson({
+        ...result,
+        retailPriceNgn: retailPrice,
+        planMeta: {
+          id: plan.id,
+          code: plan.providerCode || plan.id,
+          name: plan.name,
+          type: plan.type,
+          networkCode: plan.network.code,
+          sizeMb: plan.sizeMb,
+          validityDays: plan.validityDays,
+        },
+        engine,
+      });
+    }
+
+    const network = String(body.network || "").trim();
+    const sizeMb = Number(body.sizeMb || 0);
+    const validityDays = Number(body.validityDays || 0);
+    const planType = String(body.planType || "CG").trim();
+    const maxPriceNgn =
+      body.maxPriceNgn != null && Number.isFinite(Number(body.maxPriceNgn))
+        ? Number(body.maxPriceNgn)
+        : undefined;
+    if (!network || sizeMb <= 0 || validityDays <= 0) {
+      return privateJson(
+        { error: "planId or valid network/sizeMb/validityDays required" },
+        { status: 400 }
+      );
+    }
+    const result = await testDataRouteQuote({
+      network,
+      sizeMb,
+      validityDays,
+      planType,
+      maxPriceNgn,
+    });
+    const engine = await getRouterDiagnostics();
+    return privateJson({ ...result, engine });
   }
 
   if (action === "simulate_failure") {

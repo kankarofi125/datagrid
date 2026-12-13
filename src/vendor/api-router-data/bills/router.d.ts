@@ -6,7 +6,7 @@
  * adapter. The router guarantees at-most-once execution per idempotency key
  * and never fails over after an ambiguous outcome.
  */
-import type { AirtimeArgs, BillAdapterResult, BillOrderResult, BillsProviderAdapter, BillsProviderId, BillsRouterConfig, BillStatus, CableArgs, ElectricityArgs, ExamPinArgs, IucArgs, MeterArgs } from "./types.js";
+import type { AirtimeArgs, BillAdapterResult, BillOrderResult, BillsProviderAdapter, BillsProviderHealth, BillsProviderId, BillsRouterConfig, BillStatus, CableArgs, ElectricityArgs, ExamPinArgs, IucArgs, MeterArgs } from "./types.js";
 import type { BillsIdempotencyStore } from "./idempotency.js";
 export declare class BillsRouterEngine {
     private readonly adapters;
@@ -28,6 +28,7 @@ export declare class BillsRouterEngine {
         message?: string;
         raw?: unknown;
     }>;
+    checkHealth(): Promise<BillsProviderHealth[]>;
 }
 export interface BillsRouter {
     buyAirtime(a: AirtimeArgs): Promise<BillOrderResult>;
@@ -41,6 +42,7 @@ export interface BillsRouter {
         message?: string;
         raw?: unknown;
     }>;
+    checkHealth(): Promise<BillsProviderHealth[]>;
     engine: BillsRouterEngine;
 }
 export declare function createBillsRouter(config: BillsRouterConfig, opts?: {

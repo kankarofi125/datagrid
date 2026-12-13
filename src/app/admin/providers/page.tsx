@@ -1,11 +1,10 @@
 "use client";
 
 import { formatNigeriaDateTime } from "@/lib/time";
-
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Reveal } from "@/components/motion/Reveal";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 
@@ -30,18 +29,128 @@ type Log = {
   createdAt: string;
 };
 
+type WholesalerStatus = "HEALTHY" | "DEGRADED" | "IDLE" | "DISABLED";
+
+type DataWholesaler = {
+  providerId: string;
+  label: string;
+  enabled: boolean;
+  planCount: number;
+  fetchedAt: number | null;
+  balanceNgn: number | null;
+  lastError: string | null;
+  coolingDownUntil: number | null;
+  latencyMs: number | null;
+  status: WholesalerStatus;
+};
+
+type BillsWholesaler = {
+  providerId: string;
+  label: string;
+  enabled: boolean;
+  ok: boolean;
+  domains: string[];
+  latencyMs: number | null;
+  balanceNgn: number | null;
+  error: string | null;
+  status: WholesalerStatus;
+};
+
+type EngineDiagnostics = {
+  masterEnabled: boolean;
+  redisCatalogCache: boolean;
+  data: DataWholesaler[];
+  bills: BillsWholesaler[];
+  summary: {
+    dataEnabled: number;
+    dataHealthy: number;
+    totalPlansCached: number;
+    billsEnabled: number;
+    billsHealthy: number;
+  };
+};
+
+type SamplePlan = {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  sizeMb: number;
+  validityDays: number;
+  price: number;
+  networkCode: string;
+  networkName: string;
+};
+
+type QuoteCandidate = {
+  providerId: string;
+  planCode: string;
+  priceNgn: number;
+  eligible: boolean;
+  reason?: string;
+};
+
+type QuoteTestResult = {
+  ok: boolean;
+  latencyMs: number;
+  retailPriceNgn?: number;
+  planMeta?: {
+    id: string;
+    code: string;
+    name: string;
+    type: string;
+    networkCode: string;
+    sizeMb: number;
+    validityDays: number;
+  };
+  quote?: {
+    baselinePriceNgn: number | null;
+    selected: QuoteCandidate | null;
+    candidates: QuoteCandidate[];
+    error?: string;
+  };
+  error?: string;
+};
+
+function fmtNgn(value: number): string {
+  return `₦${value.toLocaleString("en-NG", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function statusPillClass(status: WholesalerStatus): string {
+  switch (status) {
+    case "HEALTHY":
+      return "bg-green/12 text-green border-green/25";
+    case "DEGRADED":
+      return "bg-danger/10 text-danger border-danger/25";
+    case "IDLE":
+      return "bg-ink/5 text-ink/70 border-line";
+    case "DISABLED":
+      return "bg-ink/4 text-ink/40 border-line/70";
+  }
+}
+
 export default function AdminProvidersPage() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
+  const [engine, setEngine] = useState<EngineDiagnostics | null>(null);
+  const [samplePlans, setSamplePlans] = useState<SamplePlan[]>([]);
+  const [selectedNetwork, setSelectedNetwork] = useState<string>("ALL");
+  const [selectedPlanId, setSelectedPlanId] = useState<string>("");
+  const [quoteResult, setQuoteResult] = useState<QuoteTestResult | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
   const isDev = process.env.NODE_ENV === "development";
 
-  const load = useCallback(() => {
+  const load = useCallback((probe = false) => {
     setLoadError(false);
-    fetch("/api/admin/providers")
+    fetch(probe ? "/api/admin/providers?probe=1" : "/api/admin/providers")
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
@@ -49,19 +158,43 @@ export default function AdminProvidersPage() {
       .then((d) => {
         setProviders(d.providers || []);
         setLogs(d.logs || []);
+        setEngine(d.engine || null);
+        const plans: SamplePlan[] = d.samplePlans || [];
+        setSamplePlans(plans);
+        setSelectedPlanId((prev) =>
+          prev && plans.some((p) => p.id === prev) ? prev : plans[0]?.id || ""
+        );
       })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => load());
+    const frame = requestAnimationFrame(() => load(false));
     return () => cancelAnimationFrame(frame);
   }, [load]);
+
+  const filteredPlans = useMemo(() => {
+    if (selectedNetwork === "ALL") return samplePlans;
+    return samplePlans.filter((p) => p.networkCode === selectedNetwork);
+  }, [samplePlans, selectedNetwork]);
+
+  const activePlanId = useMemo(() => {
+    if (filteredPlans.some((p) => p.id === selectedPlanId)) {
+      return selectedPlanId;
+    }
+    return filteredPlans[0]?.id || "";
+  }, [filteredPlans, selectedPlanId]);
+
+  const sortedDataWholesalers = useMemo(() => {
+    if (!engine) return [];
+    return [...engine.data].sort((a, b) => Number(b.enabled) - Number(a.enabled));
+  }, [engine]);
 
   function patch(id: string, body: Record<string, unknown>) {
     start(async () => {
       setError(null);
+      setNotice(null);
       const res = await fetch("/api/admin/providers", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -72,13 +205,14 @@ export default function AdminProvidersPage() {
         setError(data.error || "Update failed");
         return;
       }
-      load();
+      load(false);
     });
   }
 
   function action(act: string) {
     start(async () => {
       setError(null);
+      setNotice(null);
       const res = await fetch("/api/admin/providers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -89,8 +223,40 @@ export default function AdminProvidersPage() {
         setError(data.error || "Action failed");
         return;
       }
-      load();
+      if (data.engine) setEngine(data.engine);
+      if (act === "refresh_catalogs") {
+        setNotice(
+          `Catalogs refreshed (${data.engine?.summary?.totalPlansCached ?? 0} plans across ${data.engine?.summary?.dataHealthy ?? 0}/${data.engine?.summary?.dataEnabled ?? 0} data rails)`
+        );
+      } else if (act === "health") {
+        setNotice("Live health probe completed across configured rails.");
+      }
+      load(false);
     });
+  }
+
+  async function runQuoteTest() {
+    if (!activePlanId) return;
+    setQuoting(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/providers", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "quote", planId: activePlanId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Route test failed");
+        return;
+      }
+      setQuoteResult(data);
+      if (data.engine) setEngine(data.engine);
+    } catch {
+      setError("Network error running route test");
+    } finally {
+      setQuoting(false);
+    }
   }
 
   if (loading) {
@@ -104,11 +270,13 @@ export default function AdminProvidersPage() {
         message="Unable to load VTU provider status. Please retry."
         onRetry={() => {
           setLoading(true);
-          load();
+          load(false);
         }}
       />
     );
   }
+
+  const networkTabs = ["ALL", "MTN", "AIRTEL", "GLO", "9MOBILE"];
 
   return (
     <div className="space-y-6">
@@ -116,8 +284,21 @@ export default function AdminProvidersPage() {
         kicker="VTU ROUTER"
         title="PROVIDERS."
         actions={
-          <div className="flex gap-2">
-            <Button size="sm" variant="ghost" onClick={() => action("health")} disabled={pending}>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => action("refresh_catalogs")}
+              disabled={pending}
+            >
+              {pending ? "Probing…" : "Refresh catalogs"}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => action("health")}
+              disabled={pending}
+            >
               Health check
             </Button>
             {isDev && (
@@ -133,54 +314,421 @@ export default function AdminProvidersPage() {
           </div>
         }
       />
-      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
-      <Reveal delay={120}>
-        <ul className="space-y-3">
-          {providers.map((p) => (
-            <Card
-              as="li"
-              key={p.id}
-              className="surface-interactive flex flex-wrap items-center justify-between gap-3 p-4"
-            >
-              <div>
-                <p className="font-semibold">
-                  {p.name}{" "}
-                  <span className="font-mono-num text-xs text-ink/45">{p.code}</span>
-                </p>
-                <p className="font-mono-num text-xs text-ink/50">
-                  {p.role} · priority {p.priority} · success {p.successRate}%
-                  {p.lastHealth
-                    ? ` · health ${formatNigeriaDateTime(p.lastHealth)}`
-                    : ""}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant={p.isActive ? "primary" : "ghost"}
-                  onClick={() => patch(p.id, { isActive: !p.isActive })}
-                >
-                  {p.isActive ? "Active" : "Inactive"}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() =>
-                    patch(p.id, {
-                      role: p.role === "PRIMARY" ? "FALLBACK" : "PRIMARY",
-                    })
-                  }
-                >
-                  Make {p.role === "PRIMARY" ? "fallback" : "primary"}
-                </Button>
-              </div>
+      {error && (
+        <p className="text-sm text-danger" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="text-sm text-green" role="status">
+          {notice}
+        </p>
+      )}
+
+      {engine && (
+        <Reveal delay={60}>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <Card className="p-3.5">
+              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
+                DATA WHOLESALERS
+              </p>
+              <p className="font-mono-num mt-1 text-xl font-bold">
+                {engine.summary.dataHealthy}
+                <span className="text-sm font-normal text-ink/45">
+                  /{engine.summary.dataEnabled}
+                </span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink/50">
+                Loaded & ready
+              </p>
             </Card>
-          ))}
-        </ul>
+            <Card className="p-3.5">
+              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
+                CACHED SKUS
+              </p>
+              <p className="font-mono-num mt-1 text-xl font-bold">
+                {engine.summary.totalPlansCached.toLocaleString()}
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink/50">
+                Live normalized plans
+              </p>
+            </Card>
+            <Card className="p-3.5">
+              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
+                BILLS & AIRTIME
+              </p>
+              <p className="font-mono-num mt-1 text-xl font-bold">
+                {engine.summary.billsHealthy}
+                <span className="text-sm font-normal text-ink/45">
+                  /{engine.summary.billsEnabled}
+                </span>
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink/50">
+                VTpass / ClubKonnect
+              </p>
+            </Card>
+            <Card className="p-3.5">
+              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
+                CATALOG CACHE
+              </p>
+              <p className="font-mono-num mt-1 text-xl font-bold">
+                {engine.redisCatalogCache ? "Redis" : "Memory"}
+              </p>
+              <p className="mt-0.5 text-[11px] text-ink/50">
+                {engine.redisCatalogCache
+                  ? "Shared across serverless"
+                  : "Per-instance TTL"}
+              </p>
+            </Card>
+          </div>
+        </Reveal>
+      )}
+
+      {engine && (
+        <Reveal delay={100}>
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+                DATA WHOLESALERS (PRICE-AWARE ROUTING)
+              </h2>
+              <span className="text-[11px] text-ink/45">
+                Alrahuz baseline + automatic fallback
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {sortedDataWholesalers.map((w) => (
+                <Card
+                  key={w.providerId}
+                  className={`p-4 ${w.enabled ? "" : "opacity-65"}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-ink">{w.label}</p>
+                      <p className="font-mono-num text-[11px] uppercase text-ink/45">
+                        {w.providerId}
+                      </p>
+                    </div>
+                    <span
+                      className={`font-mono-num rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider ${statusPillClass(w.status)}`}
+                    >
+                      {w.status}
+                    </span>
+                  </div>
+
+                  <div className="font-mono-num mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="block text-[10px] text-ink/45">PLANS</span>
+                      <span className="font-semibold text-ink">
+                        {w.planCount}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-ink/45">BALANCE</span>
+                      <span className="font-semibold text-ink">
+                        {w.balanceNgn != null ? fmtNgn(w.balanceNgn) : "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-ink/45">LATENCY</span>
+                      <span className="text-ink/80">
+                        {w.latencyMs != null ? `${w.latencyMs}ms` : "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-ink/45">FETCHED</span>
+                      <span className="text-ink/80">
+                        {w.fetchedAt
+                          ? formatNigeriaDateTime(new Date(w.fetchedAt).toISOString())
+                          : "Never"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {w.lastError && (
+                    <p className="mt-2.5 rounded-lg bg-danger/6 px-2.5 py-1.5 text-[11px] leading-snug text-danger">
+                      {w.lastError}
+                    </p>
+                  )}
+                </Card>
+              ))}
+            </div>
+          </section>
+        </Reveal>
+      )}
+
+      {engine && (
+        <Reveal delay={130}>
+          <section className="space-y-3">
+            <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+              BILLS & AIRTIME WHOLESALERS (ORDERED FAILOVER)
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {engine.bills.map((b) => (
+                <Card
+                  key={b.providerId}
+                  className={`p-4 ${b.enabled ? "" : "opacity-65"}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-ink">{b.label}</p>
+                      <p className="mt-0.5 text-[11px] text-ink/50">
+                        {b.domains.join(" · ")}
+                      </p>
+                    </div>
+                    <span
+                      className={`font-mono-num rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider ${statusPillClass(b.status)}`}
+                    >
+                      {b.status}
+                    </span>
+                  </div>
+
+                  <div className="font-mono-num mt-3 grid grid-cols-2 gap-2 text-xs">
+                    <div>
+                      <span className="block text-[10px] text-ink/45">WALLET</span>
+                      <span className="font-semibold text-ink">
+                        {b.balanceNgn != null ? fmtNgn(b.balanceNgn) : "—"}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[10px] text-ink/45">LATENCY</span>
+                      <span className="text-ink/80">
+                        {b.latencyMs != null ? `${b.latencyMs}ms` : "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {b.error && (
+                    <p className="mt-2.5 rounded-lg bg-danger/6 px-2.5 py-1.5 text-[11px] leading-snug text-danger">
+                      {b.error}
+                    </p>
+                  )}
+                </Card>
+              ))}
+            </div>
+          </section>
+        </Reveal>
+      )}
+
+      {samplePlans.length > 0 && (
+        <Reveal delay={150}>
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+                LIVE ROUTE INSPECTOR (READ-ONLY QUOTE)
+              </h2>
+              <div className="flex flex-wrap gap-1">
+                {networkTabs.map((net) => (
+                  <button
+                    key={net}
+                    type="button"
+                    onClick={() => setSelectedNetwork(net)}
+                    className={`font-mono-num rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+                      selectedNetwork === net
+                        ? "bg-ink text-paper"
+                        : "bg-ink/5 text-ink/60 hover:bg-ink/10"
+                    }`}
+                  >
+                    {net}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <Card className="space-y-4 p-4">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <select
+                  value={activePlanId}
+                  onChange={(e) => setSelectedPlanId(e.target.value)}
+                  className="h-10 flex-1 rounded-xl border border-line bg-paper px-3 text-sm text-ink outline-none focus:border-ink/40"
+                >
+                  {filteredPlans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.networkCode} · {p.name} ({p.type}, {p.validityDays}d) — Retail ₦
+                      {p.price.toLocaleString()}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={runQuoteTest}
+                  disabled={quoting || !activePlanId}
+                >
+                  {quoting ? "Testing…" : "Test route"}
+                </Button>
+              </div>
+
+              {quoteResult && (
+                <div className="space-y-3 border-t border-line pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      <span
+                        className={`font-mono-num rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
+                          quoteResult.ok
+                            ? "border-green/25 bg-green/12 text-green"
+                            : "border-danger/25 bg-danger/10 text-danger"
+                        }`}
+                      >
+                        {quoteResult.ok ? "ROUTABLE" : "UNROUTABLE"}
+                      </span>
+                      {quoteResult.quote?.selected ? (
+                        <span className="font-semibold text-ink">
+                          Winner:{" "}
+                          <span className="uppercase">
+                            {quoteResult.quote.selected.providerId}
+                          </span>{" "}
+                          @ {fmtNgn(quoteResult.quote.selected.priceNgn)}
+                        </span>
+                      ) : (
+                        <span className="text-danger">
+                          {quoteResult.error || "No eligible provider"}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono-num text-xs text-ink/45">
+                      {quoteResult.latencyMs}ms
+                    </span>
+                  </div>
+
+                  {quoteResult.quote?.selected &&
+                    quoteResult.retailPriceNgn != null && (
+                      <div className="font-mono-num flex flex-wrap gap-x-5 gap-y-1 text-xs text-ink/70">
+                        <span>
+                          Retail: <strong>{fmtNgn(quoteResult.retailPriceNgn)}</strong>
+                        </span>
+                        <span>
+                          Margin:{" "}
+                          <strong
+                            className={
+                              quoteResult.retailPriceNgn -
+                                quoteResult.quote.selected.priceNgn >=
+                              0
+                                ? "text-green"
+                                : "text-danger"
+                            }
+                          >
+                            {fmtNgn(
+                              quoteResult.retailPriceNgn -
+                                quoteResult.quote.selected.priceNgn
+                            )}
+                          </strong>
+                        </span>
+                        <span>
+                          Alrahuz baseline:{" "}
+                          <strong>
+                            {quoteResult.quote.baselinePriceNgn != null
+                              ? fmtNgn(quoteResult.quote.baselinePriceNgn)
+                              : "Missing (fallback active)"}
+                          </strong>
+                        </span>
+                      </div>
+                    )}
+
+                  {quoteResult.quote && quoteResult.quote.candidates.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="font-mono-num border-b border-line text-[10px] text-ink/45">
+                            <th className="py-1.5 pr-3">PROVIDER</th>
+                            <th className="py-1.5 pr-3">PLAN CODE</th>
+                            <th className="py-1.5 pr-3">WHOLESALE</th>
+                            <th className="py-1.5 pr-3">ELIGIBLE</th>
+                            <th className="py-1.5">REASON</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-line/60">
+                          {quoteResult.quote.candidates.map((c) => (
+                            <tr key={`${c.providerId}-${c.planCode || "none"}`}>
+                              <td className="font-mono-num py-1.5 pr-3 font-semibold uppercase">
+                                {c.providerId}
+                              </td>
+                              <td className="font-mono-num py-1.5 pr-3 text-ink/70">
+                                {c.planCode || "—"}
+                              </td>
+                              <td className="font-mono-num py-1.5 pr-3">
+                                {Number.isFinite(c.priceNgn)
+                                  ? fmtNgn(c.priceNgn)
+                                  : "—"}
+                              </td>
+                              <td className="py-1.5 pr-3">
+                                <span
+                                  className={
+                                    c.eligible ? "text-green" : "text-ink/45"
+                                  }
+                                >
+                                  {c.eligible ? "Yes" : "No"}
+                                </span>
+                              </td>
+                              <td className="font-mono-num py-1.5 text-ink/55">
+                                {c.reason || "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              )}
+            </Card>
+          </section>
+        </Reveal>
+      )}
+
+      <Reveal delay={180}>
+        <section className="space-y-2">
+          <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+            REGISTERED ROUTER RAILS
+          </h2>
+          <ul className="space-y-3">
+            {providers.map((p) => (
+              <Card
+                as="li"
+                key={p.id}
+                className="surface-interactive flex flex-wrap items-center justify-between gap-3 p-4"
+              >
+                <div>
+                  <p className="font-semibold">
+                    {p.name}{" "}
+                    <span className="font-mono-num text-xs text-ink/45">
+                      {p.code}
+                    </span>
+                  </p>
+                  <p className="font-mono-num text-xs text-ink/50">
+                    {p.role} · priority {p.priority} · success {p.successRate}%
+                    {p.lastHealth
+                      ? ` · health ${formatNigeriaDateTime(p.lastHealth)}`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    size="sm"
+                    variant={p.isActive ? "primary" : "ghost"}
+                    onClick={() => patch(p.id, { isActive: !p.isActive })}
+                  >
+                    {p.isActive ? "Active" : "Inactive"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() =>
+                      patch(p.id, {
+                        role: p.role === "PRIMARY" ? "FALLBACK" : "PRIMARY",
+                      })
+                    }
+                  >
+                    Make {p.role === "PRIMARY" ? "fallback" : "primary"}
+                  </Button>
+                </div>
+              </Card>
+            ))}
+          </ul>
+        </section>
       </Reveal>
 
-      <Reveal delay={200}>
+      <Reveal delay={220}>
         <section>
           <h2 className="font-mono-num mb-2 text-[11px] tracking-widest text-ink/45">
             PROVIDER LOGS
@@ -196,9 +744,14 @@ export default function AdminProvidersPage() {
                   {l.success ? "OK" : "FAIL"}
                 </span>
                 {l.latencyMs != null && (
-                  <span className="font-mono-num text-xs text-ink/40"> {l.latencyMs}ms</span>
+                  <span className="font-mono-num text-xs text-ink/40">
+                    {" "}
+                    {l.latencyMs}ms
+                  </span>
                 )}
-                {l.error && <span className="block text-xs text-danger">{l.error}</span>}
+                {l.error && (
+                  <span className="block text-xs text-danger">{l.error}</span>
+                )}
               </li>
             ))}
             {logs.length === 0 && (

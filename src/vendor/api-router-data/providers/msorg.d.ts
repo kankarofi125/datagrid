@@ -48,6 +48,7 @@ export declare function snapVtuThousands(sizeMb: number, raw: string): number;
  * instead of inheriting the bucket.
  */
 export declare function productFromMsorg(bucket: string, planType: string): ProductType;
+export declare function extractMsorgBalance(body: unknown): number | null;
 export declare class MsorgClient implements DataProviderAdapter {
     readonly id: ProviderId;
     private readonly baseUrl;
@@ -57,7 +58,10 @@ export declare class MsorgClient implements DataProviderAdapter {
     private readonly paths;
     private readonly authScheme;
     private readonly networkIds;
+    private readonly portedNumber;
+    private lastBalanceNgn;
     constructor(opts: MsorgClientOptions);
+    getLastBalanceNgn(): number | null;
     private headers;
     private request;
     listPlans(): Promise<ProviderPlan[]>;

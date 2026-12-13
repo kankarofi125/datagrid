@@ -4,7 +4,9 @@ import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { isBrevoConfigured } from "@/lib/email/brevo";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
+import { redisEnabled } from "@/lib/redis";
 import { isSendchampLive } from "@/lib/sendchamp";
+import { getRouterDiagnostics } from "@/lib/vtu/router-data";
 
 /** Live integration health for ERP dashboard */
 export async function GET() {
@@ -14,9 +16,10 @@ export async function GET() {
   const data = await cached(
     CacheKeys.adminIntegrations(),
     async () => {
-      const providers = await prisma.provider.findMany({
-        orderBy: { priority: "asc" },
-      });
+      const [providers, engine] = await Promise.all([
+        prisma.provider.findMany({ orderBy: { priority: "asc" } }),
+        getRouterDiagnostics(),
+      ]);
       const paymentMode = isPaymentSimulateMode() ? "simulate" : "live";
 
       return {
@@ -31,6 +34,15 @@ export async function GET() {
             detail: process.env.DATABASE_URL?.includes("pooler")
               ? "Pooled"
               : "Direct / unknown",
+          },
+          {
+            id: "redis",
+            name: "Upstash Redis",
+            category: "Infrastructure",
+            status: redisEnabled() ? "UP" : "OFF",
+            detail: redisEnabled()
+              ? "Shared idempotency, rate limits & VTU catalog cache"
+              : "In-memory fallback",
           },
           {
             id: "otp-phone",
@@ -73,13 +85,19 @@ export async function GET() {
             status: process.env.MONNIFY_API_KEY?.trim() ? "CONFIGURED" : "OFF",
             detail: process.env.MONNIFY_ENV || "sandbox",
           },
-          ...providers.map((provider) => ({
-            id: `vtu-${provider.code}`,
-            name: provider.name,
-            category: "VTU",
-            status: provider.isActive ? "ACTIVE" : "DISABLED",
-            detail: `${provider.role} · ${Number(provider.successRate).toFixed(1)}% success`,
-          })),
+          ...providers.map((provider) => {
+            const isRouter = provider.code === "ROUTER_DATA";
+            const routerSummary = isRouter
+              ? ` · ${engine.summary.dataEnabled} data / ${engine.summary.billsEnabled} bills rails`
+              : "";
+            return {
+              id: `vtu-${provider.code}`,
+              name: provider.name,
+              category: "VTU",
+              status: provider.isActive ? "ACTIVE" : "DISABLED",
+              detail: `${provider.role} · ${Number(provider.successRate).toFixed(1)}% success${routerSummary}`,
+            };
+          }),
         ],
       };
     },

@@ -26,8 +26,8 @@ const DISCO_SERVICE_IDS = {
     IBEDC: "ibadan-electric",
     IKEDC: "ikeja-electric",
     JEDC: "jos-electric",
-    KAEDCO: "kano-electric",
-    KEDCO: "kaduna-electric",
+    KAEDCO: "kaduna-electric",
+    KEDCO: "kano-electric",
     PHED: "portharcourt-electric",
     YEDC: "yola-electric",
 };
@@ -43,6 +43,7 @@ const PACKAGE_CODES = {
     "DSTV:YANGA": "dstv-yanga",
     "GOTV:JOLLI": "gotv-jolli",
     "STARTIMES:NOVA": "nova",
+    "SHOWMAX:MOBILE": "mobile_only",
 };
 /**
  * Canonical exam biller → VTpass serviceID + documented default variation.
@@ -76,13 +77,14 @@ export function createVtpassAdapter(config, fetchFn) {
         verify: config.paths?.verify ?? "/merchant-verify",
         requery: config.paths?.requery ?? "/requery",
         variations: config.paths?.variations ?? "/service-variations",
+        balance: config.paths?.balance ?? "/balance",
     };
     const discoIds = { ...DISCO_SERVICE_IDS, ...config.discoServiceIds };
     const cableIds = { ...CABLE_SERVICE_IDS, ...config.cableServiceIds };
     const packageCodes = { ...PACKAGE_CODES, ...config.packageCodes };
     const examProducts = { ...EXAM_PRODUCTS, ...config.examServiceIds };
     const variationCache = new Map();
-    function headers() {
+    function postHeaders() {
         return {
             Accept: "application/json",
             "Content-Type": "application/json",
@@ -90,13 +92,27 @@ export function createVtpassAdapter(config, fetchFn) {
             "secret-key": config.secretKey ?? "",
         };
     }
+    /** VTpass GET endpoints (/service-variations, /balance) authenticate with api-key + public-key. */
+    function getHeaders() {
+        const h = {
+            Accept: "application/json",
+            "api-key": config.apiKey ?? "",
+        };
+        if (config.publicKey) {
+            h["public-key"] = config.publicKey;
+        }
+        else if (config.secretKey) {
+            h["secret-key"] = config.secretKey;
+        }
+        return h;
+    }
     async function post(path, body) {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), timeoutMs);
         try {
             const res = await fetchImpl(joinUrl(baseUrl, path), {
                 method: "POST",
-                headers: headers(),
+                headers: postHeaders(),
                 body: JSON.stringify(body),
                 signal: ctrl.signal,
             });
@@ -121,7 +137,7 @@ export function createVtpassAdapter(config, fetchFn) {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), timeoutMs);
         try {
-            const res = await fetchImpl(`${joinUrl(baseUrl, paths.variations)}?serviceID=${encodeURIComponent(serviceID)}`, { headers: headers(), signal: ctrl.signal });
+            const res = await fetchImpl(`${joinUrl(baseUrl, paths.variations)}?serviceID=${encodeURIComponent(serviceID)}`, { headers: getHeaders(), signal: ctrl.signal });
             const data = (await res.json().catch(() => ({})));
             const rows = [];
             for (const v of data.content?.variations ?? []) {
@@ -207,13 +223,18 @@ export function createVtpassAdapter(config, fetchFn) {
                 return s || p ? `Serial ${s}, Pin ${p}`.trim() : "";
             })
                 .filter(Boolean);
+            const tokenStr = (typeof data.purchased_code === "string" && data.purchased_code) ||
+                (typeof data.token === "string" && data.token) ||
+                (typeof data.mainToken === "string" && data.mainToken) ||
+                (typeof data.Token === "string" && data.Token) ||
+                (typeof tx.purchased_code === "string" && tx.purchased_code) ||
+                (typeof tx.token === "string" && tx.token) ||
+                undefined;
             return {
                 ok: true,
                 status: "success",
                 providerRef: ref,
-                token: typeof data.purchased_code === "string" && data.purchased_code
-                    ? data.purchased_code
-                    : undefined,
+                token: tokenStr,
                 pins: pins.length ? pins : undefined,
                 customerName: typeof tx.name === "string" && tx.name ? tx.name : undefined,
                 message,
@@ -250,12 +271,13 @@ export function createVtpassAdapter(config, fetchFn) {
                 /econnreset|socket|fetch failed|und_err/i.test(err.message)));
     }
     function networkError(err) {
+        const amb = isAmbiguousNetworkError(err);
         return {
             ok: false,
-            status: isAmbiguousNetworkError(err) ? "pending" : "failed",
+            status: amb ? "pending" : "failed",
             message: err instanceof Error ? err.message : "VTpass network error",
             // A timeout/abort/socket reset after submit may still have executed server-side.
-            ambiguous: isAmbiguousNetworkError(err) ? true : undefined,
+            ambiguous: amb ? true : undefined,
         };
     }
     async function verify(serviceID, billersCode, type) {
@@ -403,15 +425,18 @@ export function createVtpassAdapter(config, fetchFn) {
                     };
                 }
                 const reqId = vtpassRequestId(a.idempotencyKey);
-                const { http, data } = await post(paths.pay, {
+                const payBody = {
                     request_id: reqId,
                     serviceID,
                     billersCode: a.smartCard,
                     variation_code: resolved.code,
                     amount: resolved.livePrice ?? a.amount,
                     ...(a.phone ? { phone: a.phone } : {}),
-                    subscription_type: "change",
-                });
+                };
+                if (serviceID !== "showmax") {
+                    payBody.subscription_type = "change";
+                }
+                const { http, data } = await post(paths.pay, payBody);
                 const result = mapPay(http, data, reqId);
                 return result.ok
                     ? { ...result, priceNgn: resolved.livePrice ?? a.amount }
@@ -499,6 +524,89 @@ export function createVtpassAdapter(config, fetchFn) {
                     status: "unknown",
                     message: err instanceof Error ? err.message : "requery error",
                 };
+            }
+        },
+        async checkHealth() {
+            const started = Date.now();
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), Math.min(timeoutMs, 10_000));
+            try {
+                const res = await fetchImpl(joinUrl(baseUrl, paths.balance), {
+                    method: "GET",
+                    headers: getHeaders(),
+                    signal: ctrl.signal,
+                });
+                const text = await res.text();
+                let data = {};
+                try {
+                    data = text ? JSON.parse(text) : {};
+                }
+                catch {
+                    /* keep {} */
+                }
+                const contents = (data.contents ?? data.content ?? {});
+                const rawBal = contents.balance ?? data.balance;
+                const parsedBal = typeof rawBal === "number"
+                    ? rawBal
+                    : typeof rawBal === "string"
+                        ? Number(rawBal.replace(/[₦,\s]/g, ""))
+                        : NaN;
+                const balanceNgn = Number.isFinite(parsedBal) ? parsedBal : null;
+                const code = String(data.code ?? "");
+                if (res.ok &&
+                    (code === "1" || code === "000" || balanceNgn !== null)) {
+                    return {
+                        ok: true,
+                        latencyMs: Date.now() - started,
+                        balanceNgn,
+                        error: null,
+                    };
+                }
+                // Auth errors must surface directly — never mask them with public /service-variations.
+                if (res.status === 401 || res.status === 403 || code === "087") {
+                    return {
+                        ok: false,
+                        latencyMs: Date.now() - started,
+                        balanceNgn: null,
+                        error: String(data.message ??
+                            data.response_description ??
+                            `VTpass auth HTTP ${res.status}`) || `VTpass auth HTTP ${res.status}`,
+                    };
+                }
+                // Fallback probe only if /balance path is unavailable (e.g. 404).
+                if (res.status === 404) {
+                    const varRes = await fetchImpl(`${joinUrl(baseUrl, paths.variations)}?serviceID=dstv`, { method: "GET", headers: getHeaders(), signal: ctrl.signal });
+                    if (varRes.ok) {
+                        const vData = (await varRes.json().catch(() => ({})));
+                        if (Array.isArray(vData.content?.variations)) {
+                            return {
+                                ok: true,
+                                latencyMs: Date.now() - started,
+                                balanceNgn: null,
+                                error: null,
+                            };
+                        }
+                    }
+                }
+                return {
+                    ok: false,
+                    latencyMs: Date.now() - started,
+                    balanceNgn: null,
+                    error: String(data.response_description ??
+                        data.message ??
+                        `VTpass HTTP ${res.status}`) || `VTpass HTTP ${res.status}`,
+                };
+            }
+            catch (err) {
+                return {
+                    ok: false,
+                    latencyMs: Date.now() - started,
+                    balanceNgn: null,
+                    error: err instanceof Error ? err.message : "VTpass health error",
+                };
+            }
+            finally {
+                clearTimeout(t);
             }
         },
     };

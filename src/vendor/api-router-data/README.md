@@ -29,7 +29,9 @@ Then run `npx tsc --noEmit` and `npm run build` in `data_webapp`.
 - Only the library surface is used (`createRouter`, `createBillsRouter`,
   normalizers, types). The bundled HTTP server (`http/`) is not started by
   the web app.
-- Vendored from a working tree that includes uncommitted upstream work:
-  `refreshCatalogs` partial-failure tolerance, and the whole `src/bills/`
-  module (VTpass + ClubKonnect adapters, bills router, bills HTTP routes,
-  bills tests).
+- Vendored with:
+  - Resilient Alrahuz baseline fallback (routes to cheapest healthy wholesaler within `maxPriceNgn` when Alrahuz is down or lacks a SKU),
+  - Pluggable `CatalogStore` (Upstash Redis in `data_webapp`), per-provider failure backoff, in-flight refresh coalescing, and parallelized Gsubz/Peyflex catalog fetches,
+  - Fixed VTpass (`KAEDCO`/`KEDCO` DisCo IDs, `public-key` on GET endpoints, Showmax support, broadened token extraction, `/balance` health probe),
+  - Fixed ClubKonnect (numeric `MobileNetwork` codes, `DISCO_VALUES` + `MeterType`, lowercase `CableTV`, meter/IUC verification, `/APIQueryV1.asp` requery, `/APIWalletBalanceV1.asp` health probe),
+  - MSORG `Ported_number: true` + wallet balance extraction, Peyflex `21-30` day span snapping + per-network error isolation, and `500MB`/`0.5GB` SKU matching.

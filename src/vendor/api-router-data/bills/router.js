@@ -202,6 +202,46 @@ export class BillsRouterEngine {
         }
         return adapter.getStatus(providerRef);
     }
+    async checkHealth() {
+        const allIds = ["vtpass", "clubkonnect"];
+        return Promise.all(allIds.map(async (providerId) => {
+            const adapter = this.adapters.get(providerId);
+            if (!adapter) {
+                return {
+                    providerId,
+                    enabled: false,
+                    ok: false,
+                    domains: providerId === "vtpass"
+                        ? ["airtime", "electricity", "cable", "exampin"]
+                        : ["airtime", "electricity", "cable"],
+                    latencyMs: null,
+                    balanceNgn: null,
+                    error: null,
+                };
+            }
+            if (!adapter.checkHealth) {
+                return {
+                    providerId,
+                    enabled: true,
+                    ok: true,
+                    domains: adapter.domains,
+                    latencyMs: null,
+                    balanceNgn: null,
+                    error: null,
+                };
+            }
+            const probe = await adapter.checkHealth();
+            return {
+                providerId,
+                enabled: true,
+                ok: probe.ok,
+                domains: adapter.domains,
+                latencyMs: probe.latencyMs,
+                balanceNgn: probe.balanceNgn,
+                error: probe.error,
+            };
+        }));
+    }
 }
 export function createBillsRouter(config, opts) {
     const engine = new BillsRouterEngine(config, undefined, opts?.idempotency);
@@ -213,6 +253,7 @@ export function createBillsRouter(config, opts) {
         buyCable: (a) => engine.buyCable(a),
         buyExamPin: (a) => engine.buyExamPin(a),
         getStatus: (id, ref) => engine.getStatus(id, ref),
+        checkHealth: () => engine.checkHealth(),
         engine,
     };
 }

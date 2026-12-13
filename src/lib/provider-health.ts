@@ -35,7 +35,7 @@ export async function runProviderHealthChecks(): Promise<{
         const { RouterDataProvider } = await import("@/lib/vtu/router-data");
         const status = await RouterDataProvider.status();
         ok = Boolean(status.ok);
-        if (!ok) error = "engine has no provider credentials";
+        if (!ok) error = status.detail || "engine upstream probe failed";
       } else {
         // Retired legacy code (VTpass/ClubKonnect/Simulator rows kept for
         // history) — never probed, never healed.

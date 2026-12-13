@@ -28,5 +28,7 @@ export interface DataProviderAdapter {
     }): Promise<PurchaseAdapterResult>;
     /** Requery by provider reference. */
     getStatus(providerRef: string): Promise<StatusResult>;
+    /** Optional last observed wallet balance in NGN (populated during catalog/user fetches). */
+    getLastBalanceNgn?(): number | null;
 }
 //# sourceMappingURL=types.d.ts.map

@@ -24,12 +24,13 @@ export { createHttpServer, startServer } from "./http/server.js";
  */
 export function createRouter(config, opts) {
     const adapters = buildProviderRegistry(config);
-    const engine = new DataRouterEngine(config, adapters, opts?.idempotency);
+    const engine = new DataRouterEngine(config, adapters, opts?.idempotency, opts?.catalogStore);
     return {
         quote: (req) => engine.quote(req),
         purchase: (req) => engine.purchase(req),
         getStatus: (providerId, providerRef) => engine.getStatus(providerId, providerRef),
-        refreshCatalogs: () => engine.refreshCatalogs(),
+        refreshCatalogs: (refreshOpts) => engine.refreshCatalogs(refreshOpts),
+        getDiagnostics: () => engine.getDiagnostics(),
         listPopularPlans: (network) => engine.listPopularPlans(network),
         getPopularPlansMatrix: (network) => engine.getPopularPlansMatrix(network),
         routePopularPlans: (opts) => engine.routePopularPlans(opts),

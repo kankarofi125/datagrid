@@ -227,21 +227,21 @@ export class GsubzAdapter {
     async listPlans() {
         const out = [];
         const errors = [];
-        for (const service of this.services) {
+        const sep = this.plansPath.includes("?") ? "&" : "?";
+        await Promise.all(this.services.map(async (service) => {
             const q = new URLSearchParams({ service });
-            const sep = this.plansPath.includes("?") ? "&" : "?";
             try {
                 const { status, body } = await this.request(`${this.plansPath}${sep}${q.toString()}`, { method: "GET" });
                 if (status >= 400) {
                     errors.push(`${service} HTTP ${status}`);
-                    continue;
+                    return;
                 }
                 out.push(...parseGsubzServicePlans(service, body));
             }
             catch (err) {
                 errors.push(`${service} ${err instanceof Error ? err.message : String(err)}`);
             }
-        }
+        }));
         if (out.length === 0 && errors.length > 0) {
             throw new Error(`gsubz catalog failed: ${errors.join("; ")}`);
         }

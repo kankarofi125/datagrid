@@ -24,9 +24,11 @@ export async function POST(req: Request) {
   const type = String(body.type || "").toUpperCase();
 
   if (type === "METER") {
+    const rawMeterType = String(body.meterType || "").toLowerCase();
     const result = await vtuRouter.validateMeter({
       disco: String(body.disco || body.billerCode || ""),
       meter: String(body.meter || "").replace(/\D/g, ""),
+      meterType: rawMeterType === "postpaid" ? "postpaid" : "prepaid",
     });
     if (!result.success) {
       return privateJson(

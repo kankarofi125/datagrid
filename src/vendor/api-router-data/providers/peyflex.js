@@ -95,9 +95,14 @@ function productFromPeyflexNetwork(title, ident) {
 /** Pull a real duration out of "1GB = N360 (30 DAYS)". No silent 30. */
 function validityFromText(raw) {
     const s = raw.toLowerCase();
-    const range = s.match(/(\d+)\s*[-–]\s*(\d+)\s*days?\b/);
-    if (range)
-        return Math.round((Number(range[1]) + Number(range[2])) / 2);
+    const range = s.match(/(\d+)\s*(?:days?)?\s*(?:to|[-–])\s*(\d+)\s*days?\b/);
+    if (range) {
+        const a = Number(range[1]);
+        const b = Number(range[2]);
+        if (a >= 20 && a <= 31 && b >= 20 && b <= 31)
+            return 30;
+        return Math.round((a + b) / 2);
+    }
     const days = s.match(/(\d+)\s*days?\b/);
     if (days)
         return Number(days[1]);
@@ -244,14 +249,24 @@ export class PeyflexAdapter {
             throw new Error("peyflex networks response had no network ids");
         }
         const out = [];
-        for (const { id, title } of listed) {
+        const errors = [];
+        const sep = this.plansPath.includes("?") ? "&" : "?";
+        await Promise.all(listed.map(async ({ id, title }) => {
             const q = new URLSearchParams({ network: id });
-            const sep = this.plansPath.includes("?") ? "&" : "?";
-            const { status, body } = await this.request(`${this.plansPath}${sep}${q.toString()}`, { method: "GET" });
-            if (status >= 400) {
-                throw new Error(`peyflex plans HTTP ${status} for ${id}`);
+            try {
+                const { status, body } = await this.request(`${this.plansPath}${sep}${q.toString()}`, { method: "GET" });
+                if (status >= 400) {
+                    errors.push(`${id} HTTP ${status}`);
+                    return;
+                }
+                out.push(...parsePeyflexPlans(body, id, title));
             }
-            out.push(...parsePeyflexPlans(body, id, title));
+            catch (err) {
+                errors.push(`${id} ${err instanceof Error ? err.message : String(err)}`);
+            }
+        }));
+        if (out.length === 0 && errors.length > 0) {
+            throw new Error(`peyflex catalog failed: ${errors.join("; ")}`);
         }
         return out;
     }

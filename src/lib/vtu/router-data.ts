@@ -6,20 +6,25 @@ import {
 } from "@/vendor/api-router-data/index.js";
 import type {
   BillOrderResult,
+  BillsProviderHealth,
   BillsRouter,
   BillsRouterConfig,
+  CatalogStore,
   DataRouter,
   Network as EngineNetwork,
   ProductType as EngineProductType,
   ProviderConfigBase,
+  ProviderDiagnosticSnapshot,
   ProviderId,
+  ProviderPlan,
   PurchaseResult,
+  QuoteResult,
   RouterConfig,
 } from "@/vendor/api-router-data/index.js";
 import type { AuthScheme } from "@/vendor/api-router-data/types.js";
 import type { IdempotencyStore } from "@/vendor/api-router-data/orders/idempotency.js";
 import type { BillsIdempotencyStore } from "@/vendor/api-router-data/bills/idempotency.js";
-import { getRedis } from "@/lib/redis";
+import { getRedis, redisEnabled } from "@/lib/redis";
 import type {
   BuyAirtimeInput,
   BuyCableInput,
@@ -35,6 +40,90 @@ import type {
 const CODE = "ROUTER_DATA";
 const IDEM_TTL_SEC = 24 * 60 * 60;
 const MAX_LOCAL_IDEM = 2000;
+const CATALOG_KEY_PREFIX = "vtu-catalog:v1:";
+const BILLS_HEALTH_TTL_MS = 60 * 1000;
+
+const DATA_PROVIDER_LABELS: Record<ProviderId, string> = {
+  alrahuz: "Alrahuz Data",
+  gladtidings: "Gladtidings Data",
+  gsubz: "Gsubz",
+  peyflex: "Peyflex",
+  easyaccess: "Easy Access",
+  semz: "Semz Data",
+  datagifting: "DataGifting",
+};
+
+const BILLS_PROVIDER_LABELS: Record<"vtpass" | "clubkonnect", string> = {
+  vtpass: "VTpass",
+  clubkonnect: "ClubKonnect",
+};
+
+function sanitizeDiagnosticError(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  return raw
+    .replace(
+      /([?&](?:APIKey|UserID|api_?key|token|secret|password)=)[^&\s]+/gi,
+      "$1[REDACTED]"
+    )
+    .replace(/\b(Bearer|Token)\s+[A-Za-z0-9._-]+/gi, "$1 [REDACTED]")
+    .slice(0, 300);
+}
+
+/**
+ * Shared Upstash Redis catalog store for serverless instances.
+ * Strips raw upstream blobs so each provider's catalog stays compact in Redis.
+ */
+function createDistributedCatalogStore(): CatalogStore {
+  return {
+    async get(providerId: ProviderId): Promise<ProviderPlan[] | null> {
+      const redis = getRedis();
+      if (!redis) return null;
+      try {
+        const cached = await redis.get<ProviderPlan[]>(
+          `${CATALOG_KEY_PREFIX}${providerId}`
+        );
+        return Array.isArray(cached) && cached.length > 0 ? cached : null;
+      } catch {
+        return null;
+      }
+    },
+    async set(
+      providerId: ProviderId,
+      plans: ProviderPlan[],
+      ttlMs: number
+    ): Promise<void> {
+      const redis = getRedis();
+      if (!redis || plans.length === 0) return;
+      const compact: ProviderPlan[] = plans.map((p) => ({
+        providerId: p.providerId,
+        planCode: p.planCode,
+        network: p.network,
+        sizeMb: p.sizeMb,
+        validityDays: p.validityDays,
+        productType: p.productType,
+        priceNgn: p.priceNgn,
+        ...(p.label ? { label: p.label } : {}),
+      }));
+      const ttlSec = Math.max(30, Math.round(ttlMs / 1000));
+      try {
+        await redis.set(`${CATALOG_KEY_PREFIX}${providerId}`, compact, {
+          ex: ttlSec,
+        });
+      } catch {
+        // Non-fatal: in-memory cache still holds the catalog.
+      }
+    },
+    async delete(providerId: ProviderId): Promise<void> {
+      const redis = getRedis();
+      if (!redis) return;
+      try {
+        await redis.del(`${CATALOG_KEY_PREFIX}${providerId}`);
+      } catch {
+        // Non-fatal
+      }
+    },
+  };
+}
 
 function createDistributedIdempotencyStore<T>(prefix: string): {
   get(key: string): Promise<T | undefined>;
@@ -214,6 +303,7 @@ function buildBillsConfig(): BillsRouterConfig | null {
         baseUrl: process.env.VTPASS_BASE_URL?.trim() || "https://vtpass.com/api",
         apiKey: process.env.VTPASS_API_KEY?.trim() || undefined,
         secretKey: process.env.VTPASS_SECRET_KEY?.trim() || undefined,
+        publicKey: process.env.VTPASS_PUBLIC_KEY?.trim() || undefined,
         timeoutMs: providerTimeoutMs(),
       },
       clubkonnect: {
@@ -237,17 +327,22 @@ function buildBillsConfig(): BillsRouterConfig | null {
 
 let dataEngine: DataRouter | null = null;
 let billsEngine: BillsRouter | null = null;
+let lastBillsHealth: { at: number; rows: BillsProviderHealth[] } | null = null;
 const dataIdemStore: IdempotencyStore =
   createDistributedIdempotencyStore<PurchaseResult>("data");
 const billsIdemStore: BillsIdempotencyStore =
   createDistributedIdempotencyStore<BillOrderResult>("bills");
+const dataCatalogStore: CatalogStore = createDistributedCatalogStore();
 
 function getDataEngine(): DataRouter | null {
   if (dataEngine) return dataEngine;
   try {
     const config = buildDataConfig();
     if (!config) return null;
-    dataEngine = createRouter(config, { idempotency: dataIdemStore });
+    dataEngine = createRouter(config, {
+      idempotency: dataIdemStore,
+      catalogStore: dataCatalogStore,
+    });
     return dataEngine;
   } catch (e) {
     console.error("[router-data] data engine init failed", e);
@@ -357,6 +452,253 @@ export async function requeryVtuOrder(opts: {
     opts.engineProvider as "vtpass" | "clubkonnect",
     opts.providerRef
   );
+}
+
+export type WholesalerStatus = "HEALTHY" | "DEGRADED" | "IDLE" | "DISABLED";
+
+export type DataWholesalerDiagnostic = {
+  providerId: ProviderId;
+  label: string;
+  enabled: boolean;
+  planCount: number;
+  fetchedAt: number | null;
+  balanceNgn: number | null;
+  lastError: string | null;
+  coolingDownUntil: number | null;
+  latencyMs: number | null;
+  status: WholesalerStatus;
+};
+
+export type BillsWholesalerDiagnostic = {
+  providerId: "vtpass" | "clubkonnect";
+  label: string;
+  enabled: boolean;
+  ok: boolean;
+  domains: string[];
+  latencyMs: number | null;
+  balanceNgn: number | null;
+  error: string | null;
+  status: WholesalerStatus;
+};
+
+export type RouterDiagnostics = {
+  masterEnabled: boolean;
+  redisCatalogCache: boolean;
+  data: DataWholesalerDiagnostic[];
+  bills: BillsWholesalerDiagnostic[];
+  summary: {
+    dataEnabled: number;
+    dataHealthy: number;
+    totalPlansCached: number;
+    billsEnabled: number;
+    billsHealthy: number;
+  };
+};
+
+function classifyDataStatus(snap: ProviderDiagnosticSnapshot): WholesalerStatus {
+  if (!snap.enabled) return "DISABLED";
+  if (snap.lastError) return "DEGRADED";
+  if (snap.planCount > 0) return "HEALTHY";
+  return "IDLE";
+}
+
+function defaultDisabledDataDiagnostics(): DataWholesalerDiagnostic[] {
+  return (Object.keys(DATA_PROVIDER_LABELS) as ProviderId[]).map(
+    (providerId) => ({
+      providerId,
+      label: DATA_PROVIDER_LABELS[providerId],
+      enabled: false,
+      planCount: 0,
+      fetchedAt: null,
+      balanceNgn: null,
+      lastError: null,
+      coolingDownUntil: null,
+      latencyMs: null,
+      status: "DISABLED",
+    })
+  );
+}
+
+/**
+ * Live diagnostic snapshot of every configured data and bills wholesaler.
+ * Read-only: fetches catalogs and wallet balances only — never places orders.
+ */
+export async function getRouterDiagnostics(opts?: {
+  refreshData?: boolean;
+  forceData?: boolean;
+  probeBills?: boolean;
+}): Promise<RouterDiagnostics> {
+  const engine = getDataEngine();
+  const bills = getBillsEngine();
+
+  if (engine && opts?.refreshData) {
+    await engine
+      .refreshCatalogs({ force: opts.forceData === true })
+      .catch(() => ({}));
+  }
+
+  const dataRows: DataWholesalerDiagnostic[] = engine
+    ? engine.getDiagnostics().map((snap) => ({
+        providerId: snap.providerId,
+        label: DATA_PROVIDER_LABELS[snap.providerId] || snap.providerId,
+        enabled: snap.enabled,
+        planCount: snap.planCount,
+        fetchedAt: snap.fetchedAt,
+        balanceNgn: snap.balanceNgn,
+        lastError: sanitizeDiagnosticError(snap.lastError),
+        coolingDownUntil: snap.coolingDownUntil,
+        latencyMs: snap.latencyMs,
+        status: classifyDataStatus(snap),
+      }))
+    : defaultDisabledDataDiagnostics();
+
+  let billProbes: BillsProviderHealth[] | null = null;
+  if (bills) {
+    const stale =
+      !lastBillsHealth || Date.now() - lastBillsHealth.at > BILLS_HEALTH_TTL_MS;
+    if (opts?.probeBills || (opts?.refreshData && stale)) {
+      try {
+        const rows = await bills.checkHealth();
+        lastBillsHealth = { at: Date.now(), rows };
+        billProbes = rows;
+      } catch {
+        billProbes = lastBillsHealth?.rows ?? null;
+      }
+    } else if (lastBillsHealth) {
+      billProbes = lastBillsHealth.rows;
+    }
+  }
+
+  const billsCfg = buildBillsConfig();
+  const billsRows: BillsWholesalerDiagnostic[] = (
+    ["vtpass", "clubkonnect"] as const
+  ).map((providerId) => {
+    const enabled = Boolean(billsCfg?.providers[providerId]?.enabled);
+    const probe = billProbes?.find((r) => r.providerId === providerId);
+    const defaultDomains =
+      providerId === "vtpass"
+        ? ["airtime", "electricity", "cable", "exampin"]
+        : ["airtime", "electricity", "cable"];
+    if (!enabled) {
+      return {
+        providerId,
+        label: BILLS_PROVIDER_LABELS[providerId],
+        enabled: false,
+        ok: false,
+        domains: defaultDomains,
+        latencyMs: null,
+        balanceNgn: null,
+        error: null,
+        status: "DISABLED",
+      };
+    }
+    if (!probe) {
+      return {
+        providerId,
+        label: BILLS_PROVIDER_LABELS[providerId],
+        enabled: true,
+        ok: false,
+        domains: defaultDomains,
+        latencyMs: null,
+        balanceNgn: null,
+        error: null,
+        status: "IDLE",
+      };
+    }
+    return {
+      providerId,
+      label: BILLS_PROVIDER_LABELS[providerId],
+      enabled: true,
+      ok: probe.ok,
+      domains: probe.domains,
+      latencyMs: probe.latencyMs,
+      balanceNgn: probe.balanceNgn,
+      error: sanitizeDiagnosticError(probe.error),
+      status: probe.ok ? "HEALTHY" : "DEGRADED",
+    };
+  });
+
+  const dataEnabled = dataRows.filter((d) => d.enabled).length;
+  const dataHealthy = dataRows.filter(
+    (d) => d.enabled && d.planCount > 0
+  ).length;
+  const totalPlansCached = dataRows.reduce((s, d) => s + d.planCount, 0);
+  const billsEnabled = billsRows.filter((b) => b.enabled).length;
+  const billsHealthy = billsRows.filter((b) => b.enabled && b.ok).length;
+
+  return {
+    masterEnabled: masterEnabled(),
+    redisCatalogCache: redisEnabled(),
+    data: dataRows,
+    bills: billsRows,
+    summary: {
+      dataEnabled,
+      dataHealthy,
+      totalPlansCached,
+      billsEnabled,
+      billsHealthy,
+    },
+  };
+}
+
+/** Read-only route simulation for Admin diagnostics (never debits or purchases). */
+export async function testDataRouteQuote(input: {
+  network: string;
+  sizeMb: number;
+  validityDays: number;
+  planType?: string;
+  planName?: string;
+  maxPriceNgn?: number;
+}): Promise<{
+  ok: boolean;
+  latencyMs: number;
+  quote?: QuoteResult;
+  error?: string;
+}> {
+  const t0 = Date.now();
+  const engine = getDataEngine();
+  if (!engine) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - t0,
+      error: "Data router engine is not configured",
+    };
+  }
+  let network: EngineNetwork;
+  try {
+    network = mapNetwork(input.network);
+  } catch {
+    return {
+      ok: false,
+      latencyMs: Date.now() - t0,
+      error: `Unsupported network "${input.network}"`,
+    };
+  }
+  const productType = mapProductType(input.planType, input.planName);
+  try {
+    const quote = await engine.quote({
+      network,
+      size: input.sizeMb,
+      validityDays: input.validityDays,
+      productType,
+      maxPriceNgn: input.maxPriceNgn,
+    });
+    return {
+      ok: Boolean(quote.selected),
+      latencyMs: Date.now() - t0,
+      quote,
+      error: quote.error,
+    };
+  } catch (e) {
+    return {
+      ok: false,
+      latencyMs: Date.now() - t0,
+      error:
+        sanitizeDiagnosticError(
+          e instanceof Error ? e.message : "Quote simulation failed"
+        ) || "Quote simulation failed",
+    };
+  }
 }
 
 export const RouterDataProvider: VTUProvider = {
@@ -583,6 +925,7 @@ export const RouterDataProvider: VTUProvider = {
       const res = await bills.validateMeter({
         disco: input.disco,
         meter: input.meter,
+        meterType: input.meterType,
       });
       if (!res.ok) return fail(res.message || "Meter validation failed", Date.now() - t0);
       return {
@@ -627,7 +970,33 @@ export const RouterDataProvider: VTUProvider = {
 
   async status() {
     const t0 = Date.now();
-    const ready = Boolean(getDataEngine() || getBillsEngine());
-    return { ok: ready, latencyMs: Date.now() - t0 };
+    if (!getDataEngine() && !getBillsEngine()) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - t0,
+        detail: "no provider credentials configured",
+      };
+    }
+    const diag = await getRouterDiagnostics({
+      refreshData: true,
+      probeBills: true,
+    });
+    const { dataEnabled, dataHealthy, billsEnabled, billsHealthy } =
+      diag.summary;
+    const dataOk = dataEnabled === 0 || dataHealthy > 0;
+    const billsOk = billsEnabled === 0 || billsHealthy > 0;
+    const ok = (dataHealthy > 0 || billsHealthy > 0) && dataOk && billsOk;
+    const issues = [
+      ...diag.data
+        .filter((d) => d.enabled && d.lastError)
+        .map((d) => `${d.providerId}: ${d.lastError}`),
+      ...diag.bills
+        .filter((b) => b.enabled && !b.ok)
+        .map((b) => `${b.providerId}: ${b.error || "unreachable"}`),
+    ];
+    const detail = issues.length
+      ? `data ${dataHealthy}/${dataEnabled}, bills ${billsHealthy}/${billsEnabled} — ${issues.join("; ")}`
+      : `data ${dataHealthy}/${dataEnabled} (${diag.summary.totalPlansCached} plans), bills ${billsHealthy}/${billsEnabled}`;
+    return { ok, latencyMs: Date.now() - t0, detail };
   },
 };

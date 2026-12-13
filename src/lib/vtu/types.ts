@@ -80,7 +80,11 @@ export type BuyExamPinInput = {
   phone?: string;
 };
 
-export type ValidateMeterInput = { disco: string; meter: string };
+export type ValidateMeterInput = {
+  disco: string;
+  meter: string;
+  meterType?: "prepaid" | "postpaid";
+};
 export type ValidateIUCInput = { biller: string; smartCard: string };
 
 export interface VTUProvider {
@@ -92,5 +96,5 @@ export interface VTUProvider {
   buyExamPin(input: BuyExamPinInput): Promise<VTUResult>;
   validateMeter(input: ValidateMeterInput): Promise<VTUResult>;
   validateIUC(input: ValidateIUCInput): Promise<VTUResult>;
-  status(): Promise<{ ok: boolean; latencyMs: number }>;
+  status(): Promise<{ ok: boolean; latencyMs: number; detail?: string }>;
 }
