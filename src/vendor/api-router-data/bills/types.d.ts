@@ -156,6 +156,8 @@ export interface BillsAlrahuzConfig extends BillsProviderConfigBase {
     packageIds?: Record<string, string>;
     paths?: {
         user?: string;
+        balance?: string;
+        cableCatalog?: string;
         airtime?: string;
         airtimeStatus?: string;
         electricity?: string;

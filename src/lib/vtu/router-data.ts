@@ -42,6 +42,8 @@ const CODE = "ROUTER_DATA";
 const IDEM_TTL_SEC = 24 * 60 * 60;
 const MAX_LOCAL_IDEM = 2000;
 const CATALOG_KEY_PREFIX = "vtu-catalog:v1:";
+const DIAG_SNAPSHOT_KEY = "vtu-diag:snapshot:v1";
+const DIAG_SNAPSHOT_TTL_SEC = 90;
 const BILLS_HEALTH_TTL_MS = 60 * 1000;
 
 const DATA_PROVIDER_LABELS: Record<ProviderId, string> = {
@@ -559,22 +561,52 @@ function defaultDisabledDataDiagnostics(): DataWholesalerDiagnostic[] {
 /**
  * Live diagnostic snapshot of every configured data and bills wholesaler.
  * Read-only: fetches catalogs and wallet balances only — never places orders.
+ * Shares snapshots across Vercel serverless instances via Upstash Redis.
  */
 export async function getRouterDiagnostics(opts?: {
   refreshData?: boolean;
   forceData?: boolean;
   probeBills?: boolean;
+  autoProbeIfCold?: boolean;
 }): Promise<RouterDiagnostics> {
+  const redis = getRedis();
+  const explicitProbe = Boolean(
+    opts?.refreshData || opts?.forceData || opts?.probeBills
+  );
+
+  // Across Vercel serverless lambdas, serve the recent Redis snapshot on plain reads
+  // instead of returning a cold IDLE/empty state.
+  if (!explicitProbe && redis) {
+    try {
+      const cachedSnap = await redis.get<RouterDiagnostics>(DIAG_SNAPSHOT_KEY);
+      if (cachedSnap && cachedSnap.data && cachedSnap.bills) {
+        return cachedSnap;
+      }
+    } catch {
+      // Fall through to in-memory / live probe
+    }
+  }
+
   const engine = getDataEngine();
   const bills = getBillsEngine();
 
-  if (engine && opts?.refreshData) {
+  const shouldProbeData =
+    Boolean(opts?.refreshData) ||
+    (Boolean(opts?.autoProbeIfCold) &&
+      Boolean(engine) &&
+      engine!.getDiagnostics().every((d) => !d.enabled || d.planCount === 0));
+
+  const shouldProbeBills =
+    Boolean(opts?.probeBills) ||
+    (Boolean(opts?.autoProbeIfCold) && Boolean(bills) && !lastBillsHealth);
+
+  if (engine && shouldProbeData) {
     await engine
-      .refreshCatalogs({ force: opts.forceData === true })
+      .refreshCatalogs({ force: opts?.forceData === true })
       .catch(() => ({}));
   }
 
-  const dataRows: DataWholesalerDiagnostic[] = engine
+  let dataRows: DataWholesalerDiagnostic[] = engine
     ? engine.getDiagnostics().map((snap) => ({
         providerId: snap.providerId,
         label: DATA_PROVIDER_LABELS[snap.providerId] || snap.providerId,
@@ -593,7 +625,7 @@ export async function getRouterDiagnostics(opts?: {
   if (bills) {
     const stale =
       !lastBillsHealth || Date.now() - lastBillsHealth.at > BILLS_HEALTH_TTL_MS;
-    if (opts?.probeBills || (opts?.refreshData && stale)) {
+    if (shouldProbeBills || (shouldProbeData && stale)) {
       try {
         const rows = await bills.checkHealth();
         lastBillsHealth = { at: Date.now(), rows };
@@ -608,7 +640,7 @@ export async function getRouterDiagnostics(opts?: {
 
   const billsCfg = buildBillsConfig();
   const billsOrder = billsCfg?.order ?? parseBillsOrder();
-  const billsRows: BillsWholesalerDiagnostic[] = billsOrder.map(
+  let billsRows: BillsWholesalerDiagnostic[] = billsOrder.map(
     (providerId, idx) => {
       const enabled = Boolean(billsCfg?.providers[providerId]?.enabled);
       const probe = billProbes?.find((r) => r.providerId === providerId);
@@ -660,6 +692,25 @@ export async function getRouterDiagnostics(opts?: {
     }
   );
 
+  // Alrahuz data & bills share the exact same wallet — mirror live balance between both cards.
+  const alrBillBal =
+    billsRows.find((b) => b.providerId === "alrahuz")?.balanceNgn ?? null;
+  const alrDataBal =
+    dataRows.find((d) => d.providerId === "alrahuz")?.balanceNgn ?? null;
+  const sharedAlrBal = alrBillBal ?? alrDataBal;
+  if (sharedAlrBal != null) {
+    dataRows = dataRows.map((d) =>
+      d.providerId === "alrahuz" && d.balanceNgn == null
+        ? { ...d, balanceNgn: sharedAlrBal }
+        : d
+    );
+    billsRows = billsRows.map((b) =>
+      b.providerId === "alrahuz" && b.balanceNgn == null
+        ? { ...b, balanceNgn: sharedAlrBal }
+        : b
+    );
+  }
+
   const dataEnabled = dataRows.filter((d) => d.enabled).length;
   const dataHealthy = dataRows.filter(
     (d) => d.enabled && d.planCount > 0
@@ -668,7 +719,7 @@ export async function getRouterDiagnostics(opts?: {
   const billsEnabled = billsRows.filter((b) => b.enabled).length;
   const billsHealthy = billsRows.filter((b) => b.enabled && b.ok).length;
 
-  return {
+  const snapshot: RouterDiagnostics = {
     masterEnabled: masterEnabled(),
     redisCatalogCache: redisEnabled(),
     data: dataRows,
@@ -681,6 +732,14 @@ export async function getRouterDiagnostics(opts?: {
       billsHealthy,
     },
   };
+
+  if ((shouldProbeData || shouldProbeBills) && redis) {
+    await redis
+      .set(DIAG_SNAPSHOT_KEY, snapshot, { ex: DIAG_SNAPSHOT_TTL_SEC })
+      .catch(() => {});
+  }
+
+  return snapshot;
 }
 
 /** Read-only route simulation for Admin diagnostics (never debits or purchases). */

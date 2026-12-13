@@ -21,7 +21,7 @@ export declare const ALRAHUZ_DISCO_IDS: Record<string, number>;
 export declare const ALRAHUZ_DISCO_NAMES: Record<string, string>;
 /** Alrahuz Cable numeric IDs (from live Cableplan.cablename & Postman collection). */
 export declare const ALRAHUZ_CABLE_IDS: Record<string, number>;
-/** Exact cablename strings required by GET /api/validateiuc (numeric IDs 500 on Alrahuz). */
+/** Exact cablename strings required by GET /api/validateiuc/ (numeric IDs 500 on Alrahuz). */
 export declare const ALRAHUZ_CABLE_VALIDATE_NAMES: Record<string, string>;
 export declare function createAlrahuzBillsAdapter(config: BillsAlrahuzConfig, fetchFn?: typeof fetch): BillsProviderAdapter;
 //# sourceMappingURL=alrahuz.d.ts.map

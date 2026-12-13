@@ -51,11 +51,11 @@ export const ALRAHUZ_CABLE_IDS = {
     DSTV: 2,
     STARTIMES: 3,
 };
-/** Exact cablename strings required by GET /api/validateiuc (numeric IDs 500 on Alrahuz). */
+/** Exact cablename strings required by GET /api/validateiuc/ (numeric IDs 500 on Alrahuz). */
 export const ALRAHUZ_CABLE_VALIDATE_NAMES = {
     GOTV: "GOTV",
     DSTV: "DSTV",
-    STARTIMES: "STARTIME",
+    STARTIMES: "STARTIMES",
 };
 function joinUrl(base, path) {
     return `${base.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
@@ -64,7 +64,7 @@ function parseCableCatalog(body) {
     if (!body || typeof body !== "object")
         return [];
     const root = body;
-    const cp = root.Cableplan;
+    const cp = (root.Cableplan ?? root);
     if (!cp || typeof cp !== "object")
         return [];
     const out = [];
@@ -175,14 +175,16 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
     const portedNumber = config.portedNumber ?? true;
     const paths = {
         user: config.paths?.user ?? "/api/user/",
+        balance: config.paths?.balance ?? "/api/v1/wallet-balance/",
+        cableCatalog: config.paths?.cableCatalog ?? "/api/get/cable/",
         airtime: config.paths?.airtime ?? "/api/topup/",
         airtimeStatus: config.paths?.airtimeStatus ?? "/api/topup/{ref}",
         electricity: config.paths?.electricity ?? "/api/billpayment/",
         electricityStatus: config.paths?.electricityStatus ?? "/api/billpayment/{ref}",
-        validateMeter: config.paths?.validateMeter ?? "/api/validatemeter",
+        validateMeter: config.paths?.validateMeter ?? "/api/validatemeter/",
         cable: config.paths?.cable ?? "/api/cablesub/",
         cableStatus: config.paths?.cableStatus ?? "/api/cablesub/{ref}",
-        validateIuc: config.paths?.validateIuc ?? "/api/validateiuc",
+        validateIuc: config.paths?.validateIuc ?? "/api/validateiuc/",
         epin: config.paths?.epin ?? "/api/epin/",
         epinStatus: config.paths?.epinStatus ?? "/api/epin/{ref}",
     };
@@ -265,9 +267,21 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
             const { http, data } = await request(paths.user, { method: "GET" });
             if (http >= 400)
                 return catalogCache;
+            let cablePlans = parseCableCatalog(data);
+            if (cablePlans.length === 0) {
+                try {
+                    const cableRes = await request(paths.cableCatalog, { method: "GET" });
+                    if (cableRes.http < 400) {
+                        cablePlans = parseCableCatalog(cableRes.data);
+                    }
+                }
+                catch {
+                    // Best-effort fallback to /api/get/cable/
+                }
+            }
             catalogCache = {
                 at: Date.now(),
-                cablePlans: parseCableCatalog(data),
+                cablePlans,
                 exams: parseExamCatalog(data),
                 balanceNgn: extractMsorgBalance(data),
             };
@@ -425,7 +439,7 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                     method: "POST",
                     body: JSON.stringify({
                         network: netId,
-                        amount: a.amount,
+                        amount: String(a.amount),
                         mobile_number: a.phone,
                         Ported_number: portedNumber,
                         airtime_type: "VTU",
@@ -454,7 +468,7 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                     message: `Alrahuz has no service for disco ${v.disco}`,
                 };
             }
-            const mtype = v.meterType === "postpaid" ? "POSTPAID" : "PREPAID";
+            const mtype = v.meterType === "postpaid" ? "Postpaid" : "Prepaid";
             const q = new URLSearchParams({
                 meternumber: v.meter,
                 disconame: discoName ?? String(discoIds[discoKey]),
@@ -501,7 +515,7 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                     message: `Alrahuz has no service for disco ${a.disco}`,
                 };
             }
-            const meterTypeId = a.meterType === "postpaid" ? 2 : 1;
+            const meterTypeLabel = a.meterType === "postpaid" ? "Postpaid" : "Prepaid";
             try {
                 const { http, data } = await request(paths.electricity, {
                     method: "POST",
@@ -509,8 +523,8 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                         disco_name: discoId,
                         amount: a.amount,
                         meter_number: a.meter,
-                        MeterType: meterTypeId,
-                        ...(a.phone ? { phone: a.phone } : {}),
+                        MeterType: meterTypeLabel,
+                        Customer_Phone: a.phone || "08000000000",
                         customer_ref: a.idempotencyKey,
                     }),
                 });
@@ -598,12 +612,13 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                     message: `Alrahuz price ₦${resolved.priceNgn} exceeds charged ₦${a.amount}`,
                 };
             }
+            const numericPlan = Number(resolved.id);
             try {
                 const { http, data } = await request(paths.cable, {
                     method: "POST",
                     body: JSON.stringify({
                         cablename: cableId,
-                        cableplan: resolved.id,
+                        cableplan: Number.isFinite(numericPlan) ? numericPlan : resolved.id,
                         smart_card_number: a.smartCard,
                         customer_ref: a.idempotencyKey,
                     }),
@@ -718,8 +733,33 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
         },
         async checkHealth() {
             const started = Date.now();
+            const probeTimeout = Math.min(timeoutMs, 10_000);
             try {
-                const { http, data } = await request(paths.user, { method: "GET" }, Math.min(timeoutMs, 10_000));
+                // Primary: Alrahuz documented GET /api/v1/wallet-balance/ -> { balance, currency }
+                const balRes = await request(paths.balance, { method: "GET" }, probeTimeout);
+                if (balRes.http === 401 || balRes.http === 403) {
+                    return {
+                        ok: false,
+                        latencyMs: Date.now() - started,
+                        balanceNgn: null,
+                        error: String(balRes.data.detail ??
+                            balRes.data.message ??
+                            `Alrahuz HTTP ${balRes.http}`) || `Alrahuz HTTP ${balRes.http}`,
+                    };
+                }
+                if (balRes.http < 400) {
+                    const bal = extractMsorgBalance(balRes.data);
+                    if (bal !== null) {
+                        return {
+                            ok: true,
+                            latencyMs: Date.now() - started,
+                            balanceNgn: bal,
+                            error: null,
+                        };
+                    }
+                }
+                // Fallback: classic profile endpoint GET /api/user/
+                const { http, data } = await request(paths.user, { method: "GET" }, probeTimeout);
                 if (http >= 400) {
                     return {
                         ok: false,

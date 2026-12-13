@@ -80,7 +80,9 @@ export async function GET(req: Request) {
       { ttl: CacheTTL.realtime, tags: [CacheTags.admin] }
     ),
     getRouterDiagnostics(
-      probe ? { refreshData: true, probeBills: true } : undefined
+      probe
+        ? { refreshData: true, probeBills: true }
+        : { autoProbeIfCold: true }
     ),
   ]);
 

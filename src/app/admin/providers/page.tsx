@@ -149,7 +149,7 @@ export default function AdminProvidersPage() {
   const [pending, start] = useTransition();
   const isDev = process.env.NODE_ENV === "development";
 
-  const load = useCallback((probe = false) => {
+  const load = useCallback((probe = false, keepEngine = false) => {
     setLoadError(false);
     fetch(probe ? "/api/admin/providers?probe=1" : "/api/admin/providers")
       .then((r) => {
@@ -159,7 +159,7 @@ export default function AdminProvidersPage() {
       .then((d) => {
         setProviders(d.providers || []);
         setLogs(d.logs || []);
-        setEngine(d.engine || null);
+        if (!keepEngine && d.engine) setEngine(d.engine);
         const plans: SamplePlan[] = d.samplePlans || [];
         setSamplePlans(plans);
         setSelectedPlanId((prev) =>
@@ -232,7 +232,7 @@ export default function AdminProvidersPage() {
       } else if (act === "health") {
         setNotice("Live health probe completed across configured rails.");
       }
-      load(false);
+      load(false, Boolean(data.engine));
     });
   }
 
