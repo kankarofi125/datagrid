@@ -27,9 +27,8 @@ type Props = {
 };
 
 /**
- * Branded dropdown — closed field looks like our Select, but the opened
- * menu is fully ours (bottom sheet on mobile, dialog on desktop) instead
- * of the browser's unstyleable native list.
+ * Branded dropdown — closed field matches Input styling, opened menu renders
+ * inside an accessible Sheet with keyboard navigation and instant search.
  */
 export function Picker({
   label,
@@ -49,6 +48,8 @@ export function Picker({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef(new Map<string, HTMLButtonElement>());
   const listId = useId().replace(/:/g, "");
+  const labelId = label ? `${listId}-label` : undefined;
+  const msgId = error || hint ? `${listId}-msg` : undefined;
 
   const showSearch = searchable ?? options.length > 6;
   const selected = options.find((o) => o.value === value) || null;
@@ -59,7 +60,8 @@ export function Picker({
     return options.filter(
       (o) =>
         o.label.toLowerCase().includes(q) ||
-        (o.meta || "").toLowerCase().includes(q)
+        (o.meta || "").toLowerCase().includes(q) ||
+        (o.price || "").toLowerCase().includes(q)
     );
   }, [options, query]);
 
@@ -84,8 +86,6 @@ export function Picker({
     buttonRef.current?.focus();
   }
 
-  // Autofocus search on precise pointers only — popping the keyboard on
-  // every open would be hostile on touch devices.
   useEffect(() => {
     if (!open || !showSearch) return;
     if (window.matchMedia("(pointer: fine)").matches) {
@@ -93,11 +93,12 @@ export function Picker({
     }
   }, [open, showSearch, listId]);
 
-  // Keep the keyboard-active option in view.
   useEffect(() => {
     if (!open) return;
     const current = visible[active];
-    if (current) optionRefs.current.get(current.value)?.scrollIntoView({ block: "nearest" });
+    if (current) {
+      optionRefs.current.get(current.value)?.scrollIntoView({ block: "nearest" });
+    }
   }, [open, active, visible]);
 
   function onListKeyDown(e: React.KeyboardEvent) {
@@ -119,8 +120,14 @@ export function Picker({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <span className="font-mono-num flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-ink/70 sm:text-[11px]">
-          <span className="inline-block h-3 w-0.5 rounded-full bg-green" aria-hidden />
+        <span
+          id={labelId}
+          className="font-mono-num flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-ink/75 sm:text-[11px]"
+        >
+          <span
+            className="inline-block h-3 w-0.5 rounded-full bg-green"
+            aria-hidden
+          />
           {label}
         </span>
       )}
@@ -130,6 +137,8 @@ export function Picker({
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
+        aria-labelledby={labelId}
+        aria-describedby={msgId}
         onClick={openPicker}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
@@ -138,9 +147,9 @@ export function Picker({
           }
         }}
         className={cn(
-          "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-white py-3 pl-3.5 pr-2.5 text-left shadow-[0_1px_0_rgba(14,33,26,.02)] transition-[border-color,box-shadow]",
-          "outline-none ring-0 focus:border-green focus:outline-none focus:ring-2 focus:ring-green/12",
-          !selected && "text-ink/40",
+          "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-white py-3 pl-3.5 pr-2.5 text-left shadow-[0_1px_0_rgba(14,33,26,.02)] transition-[border-color,box-shadow] duration-150",
+          "hover:border-ink/25 outline-none ring-0 focus:border-green focus:outline-none focus:ring-2 focus:ring-green/15",
+          !selected && "text-ink/45",
           selected && "font-semibold text-ink",
           error && "border-danger",
           "disabled:opacity-50"
@@ -149,6 +158,11 @@ export function Picker({
         <span className="font-mono-num min-w-0 flex-1 truncate text-[15px] tracking-wide sm:text-base">
           {selected ? selected.label : placeholder}
         </span>
+        {selected?.price && (
+          <span className="font-mono-num shrink-0 text-xs font-semibold text-green tabular-nums">
+            {selected.price}
+          </span>
+        )}
         <span
           aria-hidden
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green/10"
@@ -165,30 +179,86 @@ export function Picker({
         </span>
       </button>
       {error ? (
-        <p className="text-sm text-danger" role="alert">{error}</p>
+        <p id={msgId} className="text-sm text-danger" role="alert">
+          {error}
+        </p>
       ) : hint ? (
-        <p className="font-mono-num text-[11px] text-ink/50">{hint}</p>
+        <p id={msgId} className="font-mono-num text-[11px] text-ink/55">
+          {hint}
+        </p>
       ) : null}
 
-      <Sheet open={open} onClose={() => closePicker(false)} title={label || "Choose"}>
+      <Sheet
+        open={open}
+        onClose={() => closePicker(true)}
+        title={label || "Choose"}
+      >
         {showSearch && (
-          <div className="sticky top-0 z-10 bg-paper pb-2 pt-1">
-            <input
-              id={`${listId}-search`}
-              type="search"
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActive(0);
-              }}
-              onKeyDown={onListKeyDown}
-              placeholder="Search…"
-              autoComplete="off"
-              className="h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink outline-none placeholder:text-ink/30 focus:border-green focus:ring-2 focus:ring-green/12"
-            />
+          <div className="sticky top-0 z-10 bg-paper pb-3 pt-0.5">
+            <div className="relative">
+              <svg
+                viewBox="0 0 20 20"
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
+                fill="none"
+                aria-hidden
+              >
+                <circle
+                  cx="9"
+                  cy="9"
+                  r="5.5"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                />
+                <path
+                  d="m13.5 13.5 3.5 3.5"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <input
+                id={`${listId}-search`}
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={onListKeyDown}
+                placeholder="Search plans, size, or price…"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="h-11 w-full rounded-xl border border-line bg-white pl-10 pr-20 text-base text-ink outline-none placeholder:text-ink/35 focus:border-green focus:ring-2 focus:ring-green/15"
+              />
+              <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setActive(0);
+                    }}
+                    aria-label="Clear search"
+                    className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-ink/60 hover:bg-ink/10 hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                )}
+                <span className="font-mono-num text-[10px] text-ink/40 tabular-nums">
+                  {visible.length}
+                </span>
+              </div>
+            </div>
           </div>
         )}
-        <div role="listbox" aria-label={label || "Options"} onKeyDown={onListKeyDown}>
+        <div
+          role="listbox"
+          aria-label={label || "Options"}
+          onKeyDown={onListKeyDown}
+          className="space-y-2"
+        >
           {visible.map((o, i) => {
             const isSelected = o.value === value;
             const isActive = i === active;
@@ -205,13 +275,16 @@ export function Picker({
                 onClick={() => choose(o.value)}
                 onMouseEnter={() => setActive(i)}
                 className={cn(
-                  "edge-card flex w-full items-center justify-between gap-3 rounded-xl border bg-paper px-3.5 py-3 text-left transition",
-                  isActive ? "border-green/60" : "border-line",
-                  isSelected && "ring-2 ring-green/20"
+                  "pressable flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
+                  isSelected
+                    ? "border-green bg-green/[0.065] shadow-[0_6px_18px_-14px_rgba(22,134,83,.7)]"
+                    : isActive
+                      ? "border-green/55 bg-white shadow-sm"
+                      : "border-line bg-white hover:border-green/35"
                 )}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-2 font-semibold">
+                  <span className="flex items-center gap-2 font-semibold text-ink">
                     {isSelected && (
                       <svg
                         className="h-4 w-4 shrink-0 text-green"
@@ -231,7 +304,7 @@ export function Picker({
                     <span className="truncate">{o.label}</span>
                   </span>
                   {o.meta && (
-                    <span className="font-mono-num mt-0.5 block truncate text-[11px] text-ink/50">
+                    <span className="font-mono-num mt-0.5 block truncate text-[11px] text-ink/55">
                       {o.meta}
                     </span>
                   )}
@@ -245,9 +318,18 @@ export function Picker({
             );
           })}
           {visible.length === 0 && (
-            <p className="py-6 text-center text-sm text-ink/50">
-              No matches. Try another search.
-            </p>
+            <div className="rounded-xl border border-dashed border-line bg-white/60 py-8 text-center">
+              <p className="text-sm font-medium text-ink/65">
+                No matches for &ldquo;{query}&rdquo;.
+              </p>
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="mt-2 font-mono-num text-xs font-semibold text-green hover:underline"
+              >
+                Reset search
+              </button>
+            </div>
           )}
         </div>
       </Sheet>

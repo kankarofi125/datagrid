@@ -3,6 +3,7 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { formatNaira } from "@/lib/money";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/SearchField";
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Card";
+import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 
 type Tx = {
   id: string;
@@ -148,24 +150,28 @@ export default function AdminTransactionsPage() {
           {rows.map((t, i) => (
             <li
               key={t.id}
-              className={cn(
-                "flex items-center justify-between gap-2 px-2.5 py-2",
-                i > 0 && "border-t border-line"
-              )}
+              className={cn(i > 0 && "border-t border-line")}
             >
-              <div className="min-w-0">
-                <p className="truncate text-[12px] font-semibold">
-                  {t.service}{" "}
-                  <span className="font-mono-num font-normal text-ink/40">{t.status}</span>
+              <Link
+                href={`/history/${t.orderRef}`}
+                className="flex items-center justify-between gap-2 px-3 py-2.5 transition hover:bg-white"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="truncate text-[12px] font-semibold">
+                      {formatServiceLabel(t.service)}
+                    </p>
+                    <StatusBadge status={t.status} size="xs" />
+                  </div>
+                  <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/45">
+                    {t.orderRef}
+                    {t.phone ? ` · ${t.phone}` : ""}
+                  </p>
+                </div>
+                <p className="font-mono-num shrink-0 text-[12px] font-semibold text-green tabular-nums">
+                  {formatNaira(t.amount, { compact: true })}
                 </p>
-                <p className="font-mono-num truncate text-[9px] text-ink/40">
-                  {t.orderRef}
-                  {t.phone ? ` · ${t.phone}` : ""}
-                </p>
-              </div>
-              <p className="font-mono-num shrink-0 text-[12px] font-semibold text-green">
-                {formatNaira(t.amount, { compact: true })}
-              </p>
+              </Link>
             </li>
           ))}
           {rows.length === 0 && (
@@ -175,15 +181,21 @@ export default function AdminTransactionsPage() {
       </MobileOnly>
 
       <DesktopOnly>
-        <Card className="overflow-x-auto">
-          <table className="w-full min-w-[720px] text-left text-sm">
+        <Card
+          role="region"
+          aria-label="Admin transactions ledger"
+          tabIndex={0}
+          className="overflow-x-auto"
+        >
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead>
               <tr className="border-b border-line bg-ink/[0.03]">
                 {["REF", "SERVICE", "STATUS", "AMOUNT", "PHONE", "NET", "PROVIDER", "WHEN"].map(
                   (h) => (
                     <th
                       key={h}
-                      className="font-mono-num px-3 py-2 text-[10px] tracking-wider text-ink/45"
+                      scope="col"
+                      className="font-mono-num px-3 py-2.5 text-[10px] tracking-wider text-ink/50"
                     >
                       {h}
                     </th>
@@ -194,16 +206,25 @@ export default function AdminTransactionsPage() {
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
-                  <td className="font-mono-num px-3 py-2 text-green">{t.orderRef}</td>
-                  <td className="px-3 py-2">{t.service}</td>
-                  <td className="font-mono-num px-3 py-2 text-xs">{t.status}</td>
-                  <td className="font-mono-num px-3 py-2 font-semibold">
+                  <td className="px-3 py-2.5">
+                    <Link
+                      href={`/history/${t.orderRef}`}
+                      className="font-mono-num text-xs font-semibold text-green hover:underline"
+                    >
+                      {t.orderRef}
+                    </Link>
+                  </td>
+                  <td className="px-3 py-2.5 font-medium">{formatServiceLabel(t.service)}</td>
+                  <td className="px-3 py-2.5">
+                    <StatusBadge status={t.status} size="xs" />
+                  </td>
+                  <td className="font-mono-num px-3 py-2.5 font-semibold tabular-nums">
                     {formatNaira(t.amount, { compact: true })}
                   </td>
-                  <td className="font-mono-num px-3 py-2 text-xs">{t.phone || "—"}</td>
-                  <td className="font-mono-num px-3 py-2 text-xs">{t.networkCode || "—"}</td>
-                  <td className="font-mono-num px-3 py-2 text-xs">{t.providerCode || "—"}</td>
-                  <td className="font-mono-num px-3 py-2 text-xs text-ink/50">
+                  <td className="font-mono-num px-3 py-2.5 text-xs">{t.phone || "—"}</td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs">{t.networkCode || "—"}</td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs">{t.providerCode || "—"}</td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs text-ink/50">
                     {formatNigeriaDateTime(t.createdAt)}
                   </td>
                 </tr>

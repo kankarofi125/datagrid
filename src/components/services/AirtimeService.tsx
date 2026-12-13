@@ -21,6 +21,7 @@ import {
   toLocalPhone,
 } from "@/lib/phone";
 import { formatNaira } from "@/lib/money";
+import { cn } from "@/lib/cn";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { isPinDenied } from "@/lib/pin-feedback";
 import { Card } from "@/components/ui/Card";
@@ -46,6 +47,7 @@ export default function AirtimeService({
   const [pin, setPin] = useState("");
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "processing" | "delivered" | "failed">("idle");
+  const [txStatus, setTxStatus] = useState<string>("DELIVERED");
   const [trail, setTrail] = useState<{ at: string; status: string; note?: string }[]>([]);
   const [orderRef, setOrderRef] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,6 +115,7 @@ export default function AirtimeService({
           return;
         }
         setOrderRef(data.transaction.orderRef);
+        setTxStatus(data.transaction.status || "DELIVERED");
         setTrail(data.transaction.statusTrail || []);
         if (data.balance != null) setBalance(data.balance);
         setStatus("delivered");
@@ -157,17 +160,26 @@ export default function AirtimeService({
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
-      <div className="flex flex-wrap gap-2">
-        {QUICK.map((q) => (
-          <button
-            key={q}
-            type="button"
-            onClick={() => setAmount(String(q))}
-            className="font-mono-num rounded border border-line px-3 py-2 text-sm transition hover:border-green hover:-translate-y-0.5"
-          >
-            {formatNaira(q, { compact: true })}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Quick airtime amounts">
+        {QUICK.map((q) => {
+          const active = n === q;
+          return (
+            <button
+              key={q}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setAmount(String(q))}
+              className={cn(
+                "pressable font-mono-num rounded-xl border px-3.5 py-2 text-sm font-semibold transition",
+                active
+                  ? "border-green bg-green text-white shadow-[0_6px_16px_-10px_rgba(22,134,83,.8)]"
+                  : "border-line bg-white text-ink/80 hover:border-green/50"
+              )}
+            >
+              {formatNaira(q, { compact: true })}
+            </button>
+          );
+        })}
       </div>
       {error && !open && (
         <p className="text-sm text-danger" role="alert">
@@ -197,6 +209,7 @@ export default function AirtimeService({
         <ReceiptCard
           orderRef={orderRef}
           service="AIRTIME"
+          status={txStatus}
           amount={n}
           phone={local}
           networkCode={network}

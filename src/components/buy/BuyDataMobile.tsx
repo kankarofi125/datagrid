@@ -199,6 +199,7 @@ export function BuyDataConfirmSheet({ s }: { s: BuyDataState }) {
         <ReceiptCard
           orderRef={s.orderRef}
           service="DATA"
+          status={s.txStatus}
           amount={s.selected.retailPrice}
           phone={s.local}
           networkCode={s.network}

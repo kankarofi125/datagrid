@@ -47,7 +47,7 @@ export function DesktopTopBar({
             <BalanceEyeButton className="h-8 w-8 border-0 bg-transparent text-ink/55 hover:bg-ink/[0.04] hover:text-ink" />
           </div>
           <Link
-            href="/wallet"
+            href="/wallet?action=fund"
             className="flex h-9 items-center gap-1.5 rounded-xl bg-green px-3.5 text-sm font-semibold text-white shadow-[0_8px_18px_-12px_rgba(22,134,83,.8)] pressable"
           >
             <span aria-hidden>+</span>

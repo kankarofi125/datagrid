@@ -52,6 +52,7 @@ export function useBuyData(initial?: {
   const [pin, setPin] = useState("");
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<"idle" | "processing" | "delivered" | "failed">("idle");
+  const [txStatus, setTxStatus] = useState<string>("DELIVERED");
   const [trail, setTrail] = useState<{ at: string; status: string; note?: string }[]>([]);
   const [orderRef, setOrderRef] = useState<string | null>(null);
   const [ussdHint, setUssdHint] = useState<string | null>(null);
@@ -152,6 +153,7 @@ export function useBuyData(initial?: {
           return;
         }
         setOrderRef(data.transaction.orderRef);
+        setTxStatus(data.transaction.status || "DELIVERED");
         setTrail(data.transaction.statusTrail || []);
         setUssdHint(data.ussdHint || null);
         if (data.balance != null) setBalance(data.balance);
@@ -202,6 +204,7 @@ export function useBuyData(initial?: {
     setPin,
     open,
     status,
+    txStatus,
     trail,
     orderRef,
     ussdHint,

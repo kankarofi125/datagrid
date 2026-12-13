@@ -77,8 +77,8 @@ export function DashboardDesktop({
             View transactions
           </Link>
           <Link
-            href="/wallet"
-            className="flex h-11 items-center gap-2 rounded-xl bg-amber px-4 text-sm font-bold text-[#2c1b02] shadow-[0_10px_24px_-16px_rgba(242,166,61,.9)]"
+            href="/wallet?action=fund"
+            className="pressable flex h-11 items-center gap-2 rounded-xl bg-amber px-4 text-sm font-bold text-[#2c1b02] shadow-[0_10px_24px_-16px_rgba(242,166,61,.9)]"
           >
             <span className="text-lg font-normal" aria-hidden>+</span>
             Fund wallet
@@ -133,14 +133,14 @@ export function DashboardDesktop({
             </div>
             <div className="mt-4 flex items-center gap-3">
               <Link
-                href="/wallet"
-                className="flex h-10 flex-1 items-center justify-center rounded-xl bg-amber text-sm font-bold text-[#2c1b02]"
+                href="/wallet?action=fund"
+                className="pressable flex h-10 flex-1 items-center justify-center rounded-xl bg-amber text-sm font-bold text-[#2c1b02]"
               >
                 Fund wallet
               </Link>
               <Link
-                href="/wallet"
-                className="flex h-10 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-sm font-semibold text-paper"
+                href="/wallet?action=send"
+                className="pressable flex h-10 flex-1 items-center justify-center rounded-xl border border-white/15 bg-white/[0.08] text-sm font-semibold text-paper transition hover:bg-white/[0.14]"
               >
                 Send money
               </Link>
@@ -166,31 +166,56 @@ export function DashboardDesktop({
                 key={service.href}
                 href={service.href}
                 className={cn(
-                  "group flex min-h-[91px] items-center gap-3 rounded-2xl border p-3 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg",
+                  "group relative flex min-h-[96px] items-center gap-3 rounded-2xl border p-3.5 transition duration-200 hover:-translate-y-0.5 hover:shadow-lg",
                   index === 0
-                    ? "border-green-deep bg-green-deep text-paper"
-                    : "border-line bg-[#faf9f5] text-ink"
+                    ? "col-span-2 justify-between border-green-deep bg-green-deep px-4 text-paper"
+                    : "border-line bg-[#faf9f5] text-ink hover:border-green/35 hover:bg-white"
                 )}
               >
-                <span
-                  className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                    service.iconClass
-                  )}
-                >
-                  <DashboardIcon name={service.icon} className="h-[18px] w-[18px]" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-bold">{service.label}</span>
+                <span className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      "mt-0.5 block truncate text-[11px]",
-                      index === 0 ? "text-paper/50" : "text-ink/40"
+                      "flex shrink-0 items-center justify-center rounded-xl",
+                      index === 0 ? "h-11 w-11" : "h-9 w-9",
+                      service.iconClass
                     )}
                   >
-                    {service.blurb}
+                    <DashboardIcon
+                      name={service.icon}
+                      className={index === 0 ? "h-5 w-5" : "h-[18px] w-[18px]"}
+                    />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="text-sm font-bold">
+                        {index === 0 ? `${service.label} bundles` : service.label}
+                      </span>
+                      {index === 0 && (
+                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[8px] font-bold uppercase tracking-wide text-[#2c1b02]">
+                          Most used
+                        </span>
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        "mt-0.5 block truncate text-[11px]",
+                        index === 0 ? "text-paper/65" : "text-ink/52"
+                      )}
+                    >
+                      {index === 0
+                        ? `${service.blurb} · MTN, Airtel, Glo, 9mobile`
+                        : service.blurb}
+                    </span>
                   </span>
                 </span>
+                {index === 0 && (
+                  <span
+                    className="font-mono-num shrink-0 text-sm text-amber transition group-hover:translate-x-0.5"
+                    aria-hidden
+                  >
+                    →
+                  </span>
+                )}
               </Link>
             ))}
           </div>

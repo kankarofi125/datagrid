@@ -13,6 +13,7 @@ import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
 import { Card } from "@/components/ui/Card";
 import { TokenReceipt } from "@/components/buy/TokenReceipt";
 import { formatNaira } from "@/lib/money";
+import { cn } from "@/lib/cn";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 
@@ -84,7 +85,7 @@ export default function ElectricityService() {
   function openConfirm() {
     setError(null);
     if (!customerName) {
-      setError("Validate meter first — trust moment before payment");
+      setError("Validate the meter number first to confirm the customer name");
       return;
     }
     if (n < 500 || n > 200000) {
@@ -179,9 +180,27 @@ export default function ElectricityService() {
         {validating ? "Validating…" : "Validate meter"}
       </Button>
       {customerName && (
-        <div className="rounded-lg border border-green/40 bg-green/5 px-3 py-3">
-          <p className="font-mono-num text-[10px] tracking-widest text-green">CUSTOMER</p>
-          <p className="mt-1 font-semibold">{customerName}</p>
+        <div className="flex items-center gap-3 rounded-xl border border-green/35 bg-green/[0.06] px-3.5 py-3">
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green text-white"
+            aria-hidden
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none">
+              <path
+                d="M3.5 8.5 6.5 11.5 12.5 5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <div className="min-w-0">
+            <p className="font-mono-num text-[10px] font-semibold tracking-widest text-green">
+              VERIFIED METER HOLDER
+            </p>
+            <p className="mt-0.5 truncate font-semibold text-ink">{customerName}</p>
+          </div>
         </div>
       )}
 
@@ -192,17 +211,26 @@ export default function ElectricityService() {
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
-      <div className="flex flex-wrap gap-2">
-        {QUICK.map((q) => (
-          <button
-            key={q}
-            type="button"
-            onClick={() => setAmount(String(q))}
-            className="font-mono-num rounded border border-line px-3 py-2 text-sm hover:border-green"
-          >
-            {formatNaira(q, { compact: true })}
-          </button>
-        ))}
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Quick electricity amounts">
+        {QUICK.map((q) => {
+          const active = n === q;
+          return (
+            <button
+              key={q}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setAmount(String(q))}
+              className={cn(
+                "pressable font-mono-num rounded-xl border px-3.5 py-2 text-sm font-semibold transition",
+                active
+                  ? "border-green bg-green text-white shadow-[0_6px_16px_-10px_rgba(22,134,83,.8)]"
+                  : "border-line bg-white text-ink/80 hover:border-green/50"
+              )}
+            >
+              {formatNaira(q, { compact: true })}
+            </button>
+          );
+        })}
       </div>
 
       {error && !open && (

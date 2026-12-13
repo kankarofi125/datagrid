@@ -194,11 +194,29 @@ export default function CableService() {
         {validating ? "Validating…" : "Validate & show name"}
       </Button>
       {customerName && (
-        <div className="rounded-lg border border-green/40 bg-green/5 px-3 py-3">
-          <p className="font-mono-num text-[10px] tracking-widest text-green">
-            TRUST MOMENT · CUSTOMER
-          </p>
-          <p className="mt-1 text-lg font-semibold">{customerName}</p>
+        <div className="flex items-center gap-3 rounded-xl border border-green/35 bg-green/[0.06] px-3.5 py-3">
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green text-white"
+            aria-hidden
+          >
+            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none">
+              <path
+                d="M3.5 8.5 6.5 11.5 12.5 5"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <div className="min-w-0">
+            <p className="font-mono-num text-[10px] font-semibold tracking-widest text-green">
+              VERIFIED SUBSCRIBER
+            </p>
+            <p className="mt-0.5 truncate text-base font-semibold text-ink">
+              {customerName}
+            </p>
+          </div>
         </div>
       )}
 

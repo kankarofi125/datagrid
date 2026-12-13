@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { formatNaira } from "@/lib/money";
 import { Card } from "@/components/ui/Card";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 
 type Req = {
@@ -154,14 +155,17 @@ export default function AdminWalletsPage() {
             className="flex flex-wrap items-center justify-between gap-3 p-4"
           >
             <div>
-              <p className="font-mono-num font-semibold text-green">
-                {formatNaira(r.amount)}
-              </p>
-              <p className="text-sm">
+              <div className="flex items-center gap-2">
+                <p className="font-mono-num font-semibold text-green tabular-nums">
+                  {formatNaira(r.amount)}
+                </p>
+                <StatusBadge status={r.status} size="xs" />
+              </div>
+              <p className="mt-1 text-sm">
                 {r.phone} · {r.reason}
               </p>
-              <p className="font-mono-num text-[10px] text-ink/45">
-                {r.status} · {formatNigeriaDateTime(r.createdAt)}
+              <p className="font-mono-num mt-0.5 text-[10px] text-ink/45">
+                {formatNigeriaDateTime(r.createdAt)}
               </p>
             </div>
             {r.status === "PENDING" && (

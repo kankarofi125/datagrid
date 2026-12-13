@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { formatNaira } from "@/lib/money";
 import { Card } from "@/components/ui/Card";
+import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 
 type Dispute = {
@@ -143,13 +144,17 @@ export default function AdminDisputesPage() {
           <Card as="li" key={d.id} className="p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono-num text-green">{d.orderRef}</p>
-                <p className="text-sm">
-                  {d.userPhone} · {d.service} · {formatNaira(d.amount, { compact: true })}
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-mono-num font-semibold text-green">{d.orderRef}</p>
+                  <StatusBadge status={d.status} size="xs" />
+                </div>
+                <p className="mt-1 text-sm">
+                  {d.userPhone} · {formatServiceLabel(d.service)} ·{" "}
+                  {formatNaira(d.amount, { compact: true })}
                 </p>
                 <p className="mt-1 text-sm text-ink/65">{d.reason}</p>
-                <p className="font-mono-num text-[10px] text-ink/40">
-                  {d.status} · {formatNigeriaDateTime(d.createdAt)}
+                <p className="font-mono-num mt-0.5 text-[10px] text-ink/45">
+                  {formatNigeriaDateTime(d.createdAt)}
                 </p>
               </div>
               {(d.status === "OPEN" || d.status === "INVESTIGATING") && (

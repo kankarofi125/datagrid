@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { triggerHaptic } from "@/lib/haptics";
 
@@ -29,15 +29,18 @@ export function PinPad({
   const reduced = useReducedMotion();
   const [showDenial, setShowDenial] = useState(false);
   const [denialLocked, setDenialLocked] = useState(false);
+  const [pressedKey, setPressedKey] = useState<string | null>(null);
+  const valueRef = useRef(value);
   const onChangeRef = useRef(onChange);
   const onDeniedResetRef = useRef(onDeniedReset);
   const onCompleteRef = useRef(onComplete);
 
   useEffect(() => {
+    valueRef.current = value;
     onChangeRef.current = onChange;
     onDeniedResetRef.current = onDeniedReset;
     onCompleteRef.current = onComplete;
-  }, [onChange, onDeniedReset, onComplete]);
+  }, [value, onChange, onDeniedReset, onComplete]);
 
   useEffect(() => {
     if (!denied) {
@@ -72,22 +75,65 @@ export function PinPad({
     };
   }, [controls, denied, reduced]);
 
-  function press(k: string) {
+  const press = useCallback(
+    (k: string) => {
+      if (disabled || denialLocked) return;
+      if (denied) onDeniedResetRef.current?.();
+      const current = valueRef.current;
+      if (k === "⌫") {
+        onChangeRef.current(current.slice(0, -1));
+        return;
+      }
+      if (k === "") return;
+      if (current.length >= maxLength) return;
+      const next = current + k;
+      onChangeRef.current(next);
+      if (next.length === maxLength) {
+        window.setTimeout(() => onCompleteRef.current?.(next), 0);
+      }
+    },
+    [denied, denialLocked, disabled, maxLength]
+  );
+
+  // Allow desktop users to type their PIN directly on a physical keyboard.
+  useEffect(() => {
     if (disabled || denialLocked) return;
-    if (denied) onDeniedResetRef.current?.();
-    if (k === "⌫") {
-      onChange(value.slice(0, -1));
-      return;
-    }
-    if (k === "") return;
-    if (value.length >= maxLength) return;
-    const next = value + k;
-    onChange(next);
-    if (next.length === maxLength) {
-      // Defer so parent state has the full PIN before submit handlers run.
-      window.setTimeout(() => onCompleteRef.current?.(next), 0);
-    }
-  }
+    let flashTimer: number | undefined;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        setPressedKey(e.key);
+        window.clearTimeout(flashTimer);
+        flashTimer = window.setTimeout(() => setPressedKey(null), 130);
+        press(e.key);
+      } else if (e.key === "Backspace") {
+        e.preventDefault();
+        setPressedKey("⌫");
+        window.clearTimeout(flashTimer);
+        flashTimer = window.setTimeout(() => setPressedKey(null), 130);
+        press("⌫");
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.clearTimeout(flashTimer);
+    };
+  }, [disabled, denialLocked, press]);
 
   return (
     <motion.div
@@ -101,27 +147,33 @@ export function PinPad({
       aria-invalid={showDenial}
     >
       <div
-        className="mb-3 flex justify-center gap-2"
-        aria-label="PIN digits"
+        className="mb-3.5 flex justify-center gap-2.5"
+        aria-label={`PIN entry, ${value.length} of ${maxLength} digits entered`}
         aria-live="polite"
       >
-        {Array.from({ length: maxLength }).map((_, i) => (
-          <span
-            key={i}
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-lg border font-mono-num text-base font-semibold transition-colors",
-              showDenial
-                ? "border-danger/35 bg-white text-danger"
-                : i < value.length
-                  ? "border-green/20 bg-green/[0.055] text-ink"
-                  : "border-line bg-white text-ink/22"
-            )}
-          >
-            {i < value.length ? "•" : ""}
-          </span>
-        ))}
+        {Array.from({ length: maxLength }).map((_, i) => {
+          const filled = i < value.length;
+          const isNext = i === value.length && !disabled && !showDenial;
+          return (
+            <span
+              key={i}
+              className={cn(
+                "flex h-10 w-10 items-center justify-center rounded-xl border font-mono-num text-lg font-semibold transition-all duration-150",
+                showDenial
+                  ? "border-danger/45 bg-white text-danger"
+                  : filled
+                    ? "scale-[1.03] border-green/40 bg-green/[0.08] text-green-deep shadow-[0_4px_12px_-8px_rgba(22,134,83,.7)]"
+                    : isNext
+                      ? "border-green/50 bg-white text-ink/30 ring-2 ring-green/10"
+                      : "border-line bg-white text-ink/22"
+              )}
+            >
+              {filled ? "•" : ""}
+            </span>
+          );
+        })}
       </div>
-      <div className="mx-auto grid max-w-[260px] grid-cols-3 gap-2">
+      <div className="mx-auto grid max-w-[272px] grid-cols-3 gap-2">
         {KEYS.map((k, i) => (
           <button
             key={`${k}-${i}`}
@@ -130,19 +182,24 @@ export function PinPad({
             onClick={() => press(k)}
             data-haptic="key"
             className={cn(
-              "pressable font-mono-num h-14 rounded-lg text-xl font-semibold",
+              "pressable font-mono-num h-14 rounded-xl text-xl font-semibold transition-[transform,background-color,border-color,box-shadow] duration-100",
               k === ""
                 ? "invisible"
                 : showDenial
                   ? "border border-danger/25 bg-white text-danger"
-                  : "border border-line bg-white text-ink hover:bg-ink/5 active:bg-green/10"
+                  : pressedKey === k
+                    ? "scale-95 border border-green bg-green/12 text-green-deep"
+                    : "border border-line bg-white text-ink shadow-[0_1px_0_rgba(14,33,26,.04)] hover:border-green/35 hover:bg-green/[0.03] active:bg-green/10"
             )}
-            aria-label={k === "⌫" ? "Delete" : k}
+            aria-label={k === "⌫" ? "Delete digit" : `Digit ${k}`}
           >
             {k}
           </button>
         ))}
       </div>
+      <p className="mt-2.5 hidden text-center font-mono-num text-[10px] tracking-wide text-ink/40 sm:block">
+        Tap keypad or type 0–9 on your keyboard
+      </p>
     </motion.div>
   );
 }

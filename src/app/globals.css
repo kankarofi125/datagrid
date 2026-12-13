@@ -10,8 +10,9 @@
   --green-deep: #0a2e22;
   --green-deep-2: #123b2a;
   --amber: #f2a63d;
+  --amber-ink: #8a5608;
   --red: #e5484d;
-  --line: rgba(14, 33, 26, 0.1);
+  --line: rgba(14, 33, 26, 0.11);
   --mtn: #ffcc00;
   --glo: #3dae2b;
   --airtel: #e4002b;
@@ -32,6 +33,7 @@
   --color-green: var(--green);
   --color-green-deep: var(--green-deep);
   --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
   --color-danger: var(--red);
   --color-line: var(--line);
   --color-mtn: var(--mtn);
@@ -46,7 +48,10 @@
 }
 
 html {
+  color-scheme: light;
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+  scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
 }
 
 body {
@@ -56,6 +61,30 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 2rem;
+  }
+}
+
+/* Subtle custom scrollbars for overflow containers */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(14, 33, 26, 0.18) transparent;
 }
 
 ::selection {
@@ -440,6 +469,13 @@ a {
 :focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 input:focus-visible,

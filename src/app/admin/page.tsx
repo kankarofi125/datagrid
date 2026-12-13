@@ -10,6 +10,7 @@ import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useRealtimeRefresh } from "@/hooks/useRealtime";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { ButtonLink } from "@/components/ui/Button";
+import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 
 type Analytics = {
   gmv: number;
@@ -160,20 +161,27 @@ export default function AdminCommandPage() {
               {data.recent.slice(0, 6).map((t, i) => (
                 <li
                   key={t.orderRef}
-                  className={cn(
-                    "flex items-center justify-between gap-2 px-2.5 py-2",
-                    i > 0 && "border-t border-line"
-                  )}
+                  className={cn(i > 0 && "border-t border-line")}
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-[11px] font-semibold">{t.service}</p>
-                    <p className="font-mono-num truncate text-[9px] text-ink/40">
-                      {t.status}
+                  <Link
+                    href={`/history/${t.orderRef}`}
+                    className="flex items-center justify-between gap-2 px-3 py-2.5 transition hover:bg-white"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-[12px] font-semibold">
+                          {formatServiceLabel(t.service)}
+                        </p>
+                        <StatusBadge status={t.status} size="xs" />
+                      </div>
+                      <p className="font-mono-num mt-0.5 truncate text-[9px] text-ink/45">
+                        {t.orderRef}
+                      </p>
+                    </div>
+                    <p className="font-mono-num shrink-0 text-[12px] font-semibold text-green tabular-nums">
+                      {formatNaira(t.amount, { compact: true })}
                     </p>
-                  </div>
-                  <p className="font-mono-num shrink-0 text-[11px] font-semibold text-green">
-                    {formatNaira(t.amount, { compact: true })}
-                  </p>
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -321,10 +329,19 @@ export default function AdminCommandPage() {
                 <table className="w-full text-left text-sm">
                   <tbody>
                     {data.recent.slice(0, 8).map((t) => (
-                      <tr key={t.orderRef} className="border-b border-line last:border-0">
-                        <td className="py-2 font-medium">{t.service}</td>
-                        <td className="font-mono-num py-2 text-xs text-ink/50">{t.status}</td>
-                        <td className="font-mono-num py-2 text-right font-semibold text-green">
+                      <tr key={t.orderRef} className="border-b border-line last:border-0 hover:bg-white/70">
+                        <td className="py-2.5 font-medium">
+                          <Link
+                            href={`/history/${t.orderRef}`}
+                            className="hover:text-green hover:underline"
+                          >
+                            {formatServiceLabel(t.service)}
+                          </Link>
+                        </td>
+                        <td className="py-2.5">
+                          <StatusBadge status={t.status} size="xs" />
+                        </td>
+                        <td className="font-mono-num py-2.5 text-right font-semibold text-green tabular-nums">
                           {formatNaira(t.amount, { compact: true })}
                         </td>
                       </tr>

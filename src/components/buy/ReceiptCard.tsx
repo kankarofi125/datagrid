@@ -50,7 +50,9 @@ export function ReceiptCard({
   const [tokenCopied, setTokenCopied] = useState(false);
   const celebrated = useRef(false);
   const formattedAmount = formatNaira(amount);
-  const delivered = status === "DELIVERED";
+  const upperStatus = status.toUpperCase();
+  const delivered = upperStatus === "DELIVERED";
+  const inProgress = upperStatus === "PROCESSING" || upperStatus === "PENDING";
   const playCelebration = celebrate && delivered && !reduced;
   const serviceName = humanize(service);
   const issuedLabel = formatIssuedAt(issuedAt);
@@ -167,7 +169,11 @@ export function ReceiptCard({
         <section
           className={cn(
             "relative overflow-hidden px-4 py-5 text-paper sm:px-5 sm:py-6",
-            delivered ? "bg-green-deep" : "bg-[#702b2e]"
+            delivered
+              ? "bg-green-deep"
+              : inProgress
+                ? "bg-[#5a3b08]"
+                : "bg-[#702b2e]"
           )}
         >
           <div className="relative flex items-center justify-between gap-3">
@@ -231,10 +237,14 @@ export function ReceiptCard({
               </motion.span>
               <div>
                 <p className="text-[15px] font-semibold">
-                  {delivered ? "Payment confirmed" : "Transaction update"}
+                  {delivered
+                    ? "Payment confirmed"
+                    : inProgress
+                      ? "Order submitted · verifying"
+                      : "Transaction update"}
                 </p>
-                <p className="mt-0.5 font-mono-num text-[8px] uppercase tracking-[0.17em] text-paper/48">
-                  {serviceName} · {status}
+                <p className="mt-0.5 font-mono-num text-[9px] uppercase tracking-[0.16em] text-paper/65">
+                  {serviceName} · {upperStatus}
                 </p>
               </div>
             </div>

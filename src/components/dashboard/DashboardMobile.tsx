@@ -198,7 +198,7 @@ export function DashboardMobile({
               />
             </div>
             <Link
-              href="/wallet"
+              href="/wallet?action=fund"
               className="pressable flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-amber px-3.5 text-[13px] font-bold text-[#2c1b02] shadow-[0_10px_24px_-14px_rgba(242,166,61,.9)]"
             >
               <span className="text-base font-normal leading-none" aria-hidden>+</span>
@@ -206,17 +206,17 @@ export function DashboardMobile({
             </Link>
           </div>
 
-          <div className="mt-3 flex items-center gap-2 border-t border-white/10 pt-2.5 font-mono-num text-[8px] uppercase tracking-[0.09em] text-paper/45">
+          <div className="mt-3 flex items-center gap-2 border-t border-white/10 pt-2.5 font-mono-num text-[9px] uppercase tracking-[0.08em] text-paper/62">
             <span>
-              Spent <strong className="ml-1 font-semibold text-paper/80">{formatNaira(recentSpend, { compact: true })}</strong>
+              Spent <strong className="ml-1 font-semibold text-paper/90">{formatNaira(recentSpend, { compact: true })}</strong>
             </span>
-            <span className="h-1 w-1 rounded-full bg-paper/20" />
+            <span className="h-1 w-1 rounded-full bg-paper/30" />
             <span>
-              Orders <strong className="ml-1 font-semibold text-paper/80">{lastTx.length}</strong>
+              Orders <strong className="ml-1 font-semibold text-paper/90">{lastTx.length}</strong>
             </span>
-            <span className="h-1 w-1 rounded-full bg-paper/20" />
+            <span className="h-1 w-1 rounded-full bg-paper/30" />
             <span>
-              Live <strong className="ml-1 font-semibold text-paper/80">{operational}/{networkRows.length}</strong>
+              Live <strong className="ml-1 font-semibold text-paper/90">{operational}/{networkRows.length}</strong>
             </span>
           </div>
         </div>
@@ -275,45 +275,64 @@ export function DashboardMobile({
 
       <section className="mb-5">
         <SectionHeading>Services</SectionHeading>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           {DASHBOARD_SERVICES.map((service, index) => (
             <Link
               key={service.href}
               href={service.href}
               className={cn(
-                "pressable relative min-h-[124px] overflow-hidden rounded-[16px] border p-3.5 shadow-[0_12px_30px_-26px_rgba(14,33,26,.8)]",
+                "pressable relative overflow-hidden rounded-[16px] border p-3.5 shadow-[0_12px_30px_-26px_rgba(14,33,26,.8)] transition hover:border-green/35",
                 index === 0
-                  ? "border-green-deep bg-green-deep text-paper"
-                  : "border-line bg-white text-ink"
+                  ? "col-span-2 flex items-center justify-between gap-3 border-green-deep bg-green-deep py-4 text-paper"
+                  : "min-h-[118px] border-line bg-white text-ink"
               )}
             >
-              {index === 0 && (
-                <span className="absolute right-2.5 top-2.5 rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[7px] font-bold uppercase tracking-wide text-[#2c1b02]">
-                  Most used
-                </span>
+              {index === 0 ? (
+                <>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                        service.iconClass
+                      )}
+                    >
+                      <DashboardIcon name={service.icon} className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-[15px] font-bold">{service.label} bundles</p>
+                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[8px] font-bold uppercase tracking-wide text-[#2c1b02]">
+                          Most used
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-paper/65">
+                        {service.blurb} · MTN, Airtel, Glo, 9mobile
+                      </p>
+                    </div>
+                  </div>
+                  <span className="font-mono-num shrink-0 text-sm text-amber" aria-hidden>
+                    →
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded-[10px]",
+                      service.iconClass
+                    )}
+                  >
+                    <DashboardIcon name={service.icon} className="h-4 w-4" />
+                  </span>
+                  <div className="mt-3.5">
+                    <p className="font-mono-num text-[9px] font-semibold tracking-[0.14em] text-ink/45">
+                      {service.mono}
+                    </p>
+                    <p className="mt-0.5 text-[14px] font-bold">{service.label}</p>
+                    <p className="mt-0.5 text-[11px] text-ink/55">{service.blurb}</p>
+                  </div>
+                </>
               )}
-              <span
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-[10px]",
-                  service.iconClass
-                )}
-              >
-                <DashboardIcon name={service.icon} className="h-4 w-4" />
-              </span>
-              <div className="mt-4">
-                <p
-                  className={cn(
-                    "font-mono-num text-[9px] font-semibold tracking-[0.14em]",
-                    index === 0 ? "text-paper/45" : "text-ink/35"
-                  )}
-                >
-                  {service.mono}
-                </p>
-                <p className="mt-0.5 text-[14px] font-bold">{service.label}</p>
-                <p className={cn("mt-0.5 text-[11px]", index === 0 ? "text-paper/55" : "text-ink/48")}>
-                  {service.blurb}
-                </p>
-              </div>
             </Link>
           ))}
         </div>

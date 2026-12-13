@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ReactNode,
@@ -21,18 +22,22 @@ type Props = {
 
 const DISMISS_PX = 96;
 const DISMISS_VELOCITY = 0.45; // px/ms
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Bottom sheet (mobile) / centered dialog (sm+).
- * Drag the handle or top of the panel down to dismiss.
+ * Accessible bottom sheet (mobile) / centered dialog (sm+).
+ * Manages focus trap + return focus, Esc dismiss, and mobile swipe-down.
  */
 export function Sheet({ open, onClose, title, children, className }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
   const startY = useRef(0);
   const startT = useRef(0);
   const dragging = useRef(false);
   const [offset, setOffset] = useState(0);
   const [draggingUi, setDraggingUi] = useState(false);
+  const titleId = useId();
 
   useEffect(() => {
     if (!open) {
@@ -42,14 +47,63 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
       });
       return () => cancelAnimationFrame(frame);
     }
+
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    // Move focus into the dialog if it isn't already inside (e.g. autofocus input).
+    const focusFrame = requestAnimationFrame(() => {
+      const panel = panelRef.current;
+      if (!panel) return;
+      if (!panel.contains(document.activeElement)) {
+        panel.focus({ preventScroll: true });
+      }
+    });
+
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+        return;
+      }
+      if (e.key === "Tab" && panelRef.current) {
+        const focusables = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          panelRef.current.focus();
+          return;
+        }
+        const first = focusables[0]!;
+        const last = focusables[focusables.length - 1]!;
+        const active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || active === panelRef.current) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else if (active === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      }
     };
+
     document.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
     return () => {
+      cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      document.body.style.overflow = prevOverflow;
+      const prev = previousFocusRef.current;
+      if (prev && prev.isConnected) {
+        prev.focus({ preventScroll: true });
+      }
     };
   }, [open, onClose]);
 
@@ -72,7 +126,6 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
   );
 
   function onTouchStart(e: TouchEvent) {
-    // Only start drag from handle / header zone (data-drag-handle)
     const target = e.target as HTMLElement;
     if (!target.closest("[data-drag-handle]")) return;
     const t = e.touches[0];
@@ -89,7 +142,6 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
     if (!t) return;
     const dy = Math.max(0, t.clientY - startY.current);
     setOffset(dy);
-    // Prevent page scroll while dragging sheet closed
     if (dy > 4) e.preventDefault();
   }
 
@@ -100,30 +152,31 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
 
   if (!open) return null;
 
-  const backdropOpacity = Math.max(0.15, 0.5 * (1 - offset / 320));
+  const backdropOpacity = Math.max(0.18, 0.54 * (1 - offset / 320));
 
   const sheet = (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <button
-        type="button"
-        aria-label="Close"
-        className="absolute inset-0 backdrop-blur-[2px] transition-opacity"
-        style={{ backgroundColor: `rgba(11, 35, 26, ${backdropOpacity})` }}
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 backdrop-blur-[3px] transition-opacity"
+        style={{ backgroundColor: `rgba(10, 34, 25, ${backdropOpacity})` }}
         onClick={onClose}
       />
       <div
         ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-label={title || "Dialog"}
+        aria-labelledby={title ? titleId : undefined}
+        aria-label={title ? undefined : "Dialog"}
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
         className={cn(
-          "relative z-10 flex w-full max-w-lg min-h-0 flex-col border border-line bg-paper shadow-2xl",
-          "rounded-t-2xl sm:rounded-xl",
-          "max-h-[min(94dvh,calc(100dvh-8px))] sm:max-h-[90vh]",
+          "relative z-10 flex w-full max-w-lg min-h-0 flex-col border border-line bg-paper shadow-[0_28px_70px_-24px_rgba(7,31,23,.55)] focus:outline-none",
+          "rounded-t-[24px] sm:rounded-2xl",
+          "max-h-[min(94dvh,calc(100dvh-8px))] sm:max-h-[88vh]",
           !draggingUi && "sheet-enter",
           className
         )}
@@ -139,30 +192,49 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
         {/* Drag handle — mobile */}
         <div
           data-drag-handle
-          className="sticky top-0 z-10 cursor-grab bg-paper pt-3 pb-1 sm:hidden active:cursor-grabbing"
+          className="sticky top-0 z-10 cursor-grab rounded-t-[24px] bg-paper pb-1 pt-3 sm:hidden active:cursor-grabbing"
           aria-hidden
         >
-          <div className="mx-auto h-1 w-10 rounded-full bg-ink/20" />
-          <p className="mt-1.5 text-center font-mono-num text-[9px] tracking-wide text-ink/30">
+          <div className="mx-auto h-1 w-10 rounded-full bg-ink/22" />
+          <p className="mt-1.5 text-center font-mono-num text-[9px] tracking-[0.14em] text-ink/38">
             SWIPE DOWN TO CLOSE
           </p>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-1.5 sm:p-5 [-webkit-overflow-scrolling:touch]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-2 sm:p-6 [-webkit-overflow-scrolling:touch]">
           {title && (
             <div
               data-drag-handle
-              className="mb-3 flex items-center justify-between gap-3 sm:mb-4"
+              className="mb-4 flex items-center justify-between gap-3 border-b border-line/70 pb-3 sm:mb-5"
             >
-              <h2 className="font-display text-[22px] text-ink sm:text-2xl">
+              <h2
+                id={titleId}
+                className="font-display text-[22px] text-ink sm:text-2xl"
+              >
                 {title}
               </h2>
               <button
                 type="button"
                 onClick={onClose}
-                className="font-mono-num text-xs uppercase tracking-widest text-ink/50 hover:text-ink"
+                aria-label="Close dialog"
+                className="pressable inline-flex min-h-10 min-w-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-2.5 text-xs font-semibold text-ink/70 transition hover:border-ink/25 hover:text-ink"
               >
-                Close
+                <svg
+                  viewBox="0 0 16 16"
+                  className="h-3.5 w-3.5"
+                  fill="none"
+                  aria-hidden
+                >
+                  <path
+                    d="M4 4l8 8M12 4l-8 8"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="font-mono-num text-[10px] uppercase tracking-wider">
+                  Close
+                </span>
               </button>
             </div>
           )}
@@ -172,8 +244,7 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
     </div>
   );
 
-  // Sheets can be opened by controls inside sticky/filtered headers. Rendering
-  // at the document root prevents those ancestors from constraining a fixed
-  // overlay to the header's bounds.
-  return typeof document === "undefined" ? null : createPortal(sheet, document.body);
+  return typeof document === "undefined"
+    ? null
+    : createPortal(sheet, document.body);
 }

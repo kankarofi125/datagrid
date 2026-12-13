@@ -38,11 +38,15 @@ type WalletReceipt = {
   planName: string;
 };
 
+const QUICK_FUND = [1000, 2000, 5000, 10000, 20000];
+const QUICK_SEND = [500, 1000, 2000, 5000];
+
 export default function WalletPage() {
   const { runBlocking } = useBlockingLoader();
   const [balance, setBalance] = useState(0);
   const [commission, setCommission] = useState(0);
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
+  const [ledgerFilter, setLedgerFilter] = useState<"ALL" | "CREDIT" | "DEBIT">("ALL");
   const { hidden } = useBalanceHidden();
   const [amount, setAmount] = useState("2000");
   const [open, setOpen] = useState(false);
@@ -82,6 +86,15 @@ export default function WalletPage() {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       void refresh(true);
+      const params = new URLSearchParams(window.location.search);
+      const action = params.get("action");
+      if (action === "fund" || action === "send") {
+        if (action === "fund") setOpen(true);
+        if (action === "send") setXferOpen(true);
+        const url = new URL(window.location.href);
+        url.searchParams.delete("action");
+        window.history.replaceState({}, "", url.pathname + url.search);
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [refresh]);
@@ -253,11 +266,32 @@ export default function WalletPage() {
       <Input
         label="Amount (min ₦100)"
         mono
+        inputMode="numeric"
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {QUICK_FUND.map((preset) => {
+          const active = Number(amount) === preset;
+          return (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => setAmount(String(preset))}
+              className={cn(
+                "pressable font-mono-num rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition",
+                active
+                  ? "border-green bg-green text-white"
+                  : "border-line bg-white text-ink/75 hover:border-green/45"
+              )}
+            >
+              {formatNaira(preset, { compact: true })}
+            </button>
+          );
+        })}
+      </div>
       <Button type="submit" className="mt-4" fullWidth size="lg" disabled={pending}>
-        Pay with Monnify
+        Pay {Number(amount) >= 100 ? formatNaira(Number(amount), { compact: true }) : ""} with Monnify
       </Button>
       <p className="font-mono-num mt-3 text-center text-[10px] text-ink/40">
         CARD OR BANK TRANSFER · ONE PAYMENT AT A TIME
@@ -295,9 +329,30 @@ export default function WalletPage() {
         <Input
           label="Amount"
           mono
+          inputMode="numeric"
           value={xferAmount}
           onChange={(e) => setXferAmount(e.target.value)}
         />
+        <div className="flex flex-wrap gap-1.5">
+          {QUICK_SEND.map((preset) => {
+            const active = Number(xferAmount) === preset;
+            return (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setXferAmount(String(preset))}
+                className={cn(
+                  "pressable font-mono-num rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition",
+                  active
+                    ? "border-green bg-green text-white"
+                    : "border-line bg-white text-ink/75 hover:border-green/45"
+                )}
+              >
+                {formatNaira(preset, { compact: true })}
+              </button>
+            );
+          })}
+        </div>
         <div>
           <p className="mb-2 text-center text-xs font-medium text-ink/55">
             Enter your transaction PIN — transfer starts automatically
@@ -394,37 +449,95 @@ export default function WalletPage() {
     );
   }
 
+  const filteredLedger =
+    ledgerFilter === "ALL"
+      ? ledger
+      : ledger.filter((l) => l.direction === ledgerFilter);
+
   const ledgerList = (
     <section>
-      <h2 className="font-mono-num mb-2 text-[11px] tracking-widest text-ink/45">LEDGER</h2>
-      {ledger.length === 0 ? (
-        <p className="text-sm text-ink/50">No movements yet. Fund to start.</p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55">
+          LEDGER · {filteredLedger.length}
+        </h2>
+        <div
+          className="inline-flex rounded-xl border border-line bg-white p-0.5"
+          role="group"
+          aria-label="Filter ledger movements"
+        >
+          {(["ALL", "CREDIT", "DEBIT"] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setLedgerFilter(tab)}
+              aria-pressed={ledgerFilter === tab}
+              className={cn(
+                "rounded-lg px-2.5 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider transition",
+                ledgerFilter === tab
+                  ? "bg-green-deep text-paper"
+                  : "text-ink/55 hover:text-ink"
+              )}
+            >
+              {tab === "ALL" ? "All" : tab === "CREDIT" ? "Credits" : "Debits"}
+            </button>
+          ))}
+        </div>
+      </div>
+      {filteredLedger.length === 0 ? (
+        <div className="surface px-4 py-8 text-center">
+          <p className="text-sm text-ink/55">
+            {ledger.length === 0
+              ? "No movements yet. Fund your wallet to get started."
+              : `No ${ledgerFilter.toLowerCase()} entries found.`}
+          </p>
+        </div>
       ) : (
         <ul className="surface divide-y divide-line overflow-hidden">
-          {ledger.map((l) => (
-            <li key={l.id} className="flex items-center justify-between px-3 py-3 text-sm lg:px-4">
-              <div>
-                <p className="font-medium">{l.memo || l.direction}</p>
-                <p className="font-mono-num text-[10px] text-ink/45">
-                  {formatNigeriaDateTime(l.createdAt)}
-                </p>
-              </div>
-              <div className="text-right">
-                <p
-                  className={cn(
-                    "font-mono-num font-semibold",
-                    l.direction === "CREDIT" ? "text-green" : "text-ink"
-                  )}
-                >
-                  {l.direction === "CREDIT" ? "+" : "−"}
-                  {formatNaira(l.amount, { compact: true })}
-                </p>
-                <p className="font-mono-num text-[10px] text-ink/40">
-                  {formatNaira(l.balanceAfter, { compact: true })}
-                </p>
-              </div>
-            </li>
-          ))}
+          {filteredLedger.map((l) => {
+            const isCredit = l.direction === "CREDIT";
+            return (
+              <li
+                key={l.id}
+                className="flex items-center justify-between gap-3 px-3.5 py-3 text-sm transition hover:bg-paper/60 lg:px-4"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className={cn(
+                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono-num text-sm font-bold",
+                      isCredit
+                        ? "bg-green/10 text-green"
+                        : "bg-ink/[0.06] text-ink/65"
+                    )}
+                    aria-hidden
+                  >
+                    {isCredit ? "↓" : "↑"}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink">
+                      {l.memo || l.direction}
+                    </p>
+                    <p className="font-mono-num mt-0.5 text-[10px] text-ink/50">
+                      {formatNigeriaDateTime(l.createdAt)}
+                    </p>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <p
+                    className={cn(
+                      "font-mono-num font-semibold tabular-nums",
+                      isCredit ? "text-green" : "text-ink"
+                    )}
+                  >
+                    {isCredit ? "+" : "−"}
+                    {formatNaira(l.amount, { compact: true })}
+                  </p>
+                  <p className="font-mono-num text-[10px] text-ink/45 tabular-nums">
+                    Bal {formatNaira(l.balanceAfter, { compact: true })}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -505,6 +618,35 @@ export default function WalletPage() {
 
           <div className="grid items-start gap-6 xl:grid-cols-12">
             <div className="space-y-6 xl:col-span-4">
+              <Reveal delay={80}>
+                <div className="wallet-card overflow-hidden rounded-[22px] p-6 text-paper">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                        Available balance
+                      </p>
+                      <BalanceAmount
+                        amount={balance}
+                        hidden={hidden}
+                        className="mt-2.5 text-paper"
+                      />
+                    </div>
+                    <BalanceEyeButton className="border-white/15 bg-white/[0.08] text-paper/80 hover:bg-white/[0.14]" />
+                  </div>
+                  <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4">
+                    <Button variant="amber" size="sm" onClick={() => setOpen(true)}>
+                      + Fund wallet
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setXferOpen(true)}
+                      className="pressable flex h-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.08] text-sm font-semibold text-paper transition hover:bg-white/[0.14]"
+                    >
+                      Send money
+                    </button>
+                  </div>
+                </div>
+              </Reveal>
               {commission > 0 && (
                 <Reveal delay={120}>
                   <div className="surface flex items-center justify-between gap-4 p-5">

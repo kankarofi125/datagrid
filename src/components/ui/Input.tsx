@@ -1,7 +1,7 @@
 "use client";
 
+import { useId, type InputHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
-import type { InputHTMLAttributes } from "react";
 
 type Props = InputHTMLAttributes<HTMLInputElement> & {
   label?: string;
@@ -10,7 +10,7 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   mono?: boolean;
 };
 
-/** Branded DataGrid text field */
+/** Branded DataGrid text field with automatic label & description wiring. */
 export function Input({
   className,
   label,
@@ -18,39 +18,53 @@ export function Input({
   error,
   mono,
   id,
+  "aria-describedby": describedByProp,
   ...props
 }: Props) {
-  const inputId = id || props.name;
+  const autoId = useId();
+  const inputId = id || props.name || autoId;
+  const messageId = error || hint ? `${inputId}-msg` : undefined;
+  const describedBy =
+    [describedByProp, messageId].filter(Boolean).join(" ") || undefined;
+
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
         <label
           htmlFor={inputId}
-          className="font-mono-num flex items-center gap-1.5 text-[10px] uppercase tracking-[0.14em] text-ink/70 sm:text-[11px]"
+          className="font-mono-num flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-ink/75 sm:text-[11px]"
         >
-          <span className="inline-block h-3 w-0.5 rounded-full bg-green" aria-hidden />
+          <span
+            className="inline-block h-3 w-0.5 rounded-full bg-green"
+            aria-hidden
+          />
           {label}
         </label>
       )}
       <input
         id={inputId}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={describedBy}
         className={cn(
-          "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink shadow-[0_1px_0_rgba(14,33,26,.02)]",
-          "placeholder:text-ink/30",
+          "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink shadow-[0_1px_0_rgba(14,33,26,.02)] transition-[border-color,box-shadow,background-color] duration-150",
+          "placeholder:text-ink/35 hover:border-ink/25",
           "outline-none ring-0",
-          "focus:border-green focus:outline-none focus:ring-2 focus:ring-green/12",
+          "focus:border-green focus:outline-none focus:ring-2 focus:ring-green/15",
           mono && "font-mono-num tracking-wide",
-          error && "border-danger focus:border-danger",
+          error &&
+            "border-danger hover:border-danger focus:border-danger focus:ring-danger/15",
           className
         )}
         {...props}
       />
       {error ? (
-        <p className="text-sm text-danger" role="alert">
+        <p id={messageId} className="text-sm text-danger" role="alert">
           {error}
         </p>
       ) : hint ? (
-        <p className="font-mono-num text-[11px] text-ink/50">{hint}</p>
+        <p id={messageId} className="font-mono-num text-[11px] text-ink/55">
+          {hint}
+        </p>
       ) : null}
     </div>
   );
