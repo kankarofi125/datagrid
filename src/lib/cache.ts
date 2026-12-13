@@ -274,7 +274,7 @@ export const CacheKeys = {
   adminTransactions: (query: string) =>
     `admin:transactions:v1:${encodeURIComponent(query)}`,
   wallet: (userId: string) => `wallet:v1:${userId}`,
-  appShell: (userId: string) => `app-shell:v1:${userId}`,
+  appShell: (userId: string) => `app-shell:v2:${userId}`,
   dashboard: (userId: string) => `dashboard:v1:${userId}`,
   userAnalytics: (userId: string) => `user-analytics:v1:${userId}`,
   userProfile: (userId: string) => `user-profile:v1:${userId}`,

@@ -1,10 +1,12 @@
 import { customAlphabet } from "nanoid";
 import { verifyOtp } from "@/lib/auth/otp";
-import { getSession, markSessionLogin } from "@/lib/auth/session";
+import { markSessionLogin, openRouteSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
 
 const refCode = customAlphabet("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", 8);
 
@@ -25,7 +27,7 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const phone = String(body.phone || "");
     const code = String(body.code || "");
-    const session = await getSession();
+    const { session, applyCookies } = await openRouteSession(req);
     const pendingGoogle =
       session.pendingGoogle && session.pendingGoogle.expiresAt > Date.now()
         ? session.pendingGoogle
@@ -40,13 +42,15 @@ export async function POST(req: Request) {
       if (!pending2fa) {
         delete session.pendingLogin2fa;
         await session.save();
-        return privateJson(
-          {
-            error: "Your 2FA step expired. Sign in again.",
-            code: "2FA_EXPIRED",
-            recovery: "start",
-          },
-          { status: 401 }
+        return applyCookies(
+          privateJson(
+            {
+              error: "Your 2FA step expired. Sign in again.",
+              code: "2FA_EXPIRED",
+              recovery: "start",
+            },
+            { status: 401 }
+          )
         );
       }
 
@@ -76,12 +80,14 @@ export async function POST(req: Request) {
       if (!user || !user.isActive) {
         delete session.pendingLogin2fa;
         await session.save();
-        return privateJson(
-          {
-            error: "This account is suspended. Contact support.",
-            code: "ACCOUNT_SUSPENDED",
-          },
-          { status: 403 }
+        return applyCookies(
+          privateJson(
+            {
+              error: "This account is suspended. Contact support.",
+              code: "ACCOUNT_SUSPENDED",
+            },
+            { status: 403 }
+          )
         );
       }
 
@@ -103,6 +109,8 @@ export async function POST(req: Request) {
         },
       });
 
+      await invalidate(CacheKeys.appShell(user.id));
+
       const needsPinSetup = !user.pinHash;
       markSessionLogin(session, {
         userId: user.id,
@@ -112,29 +120,33 @@ export async function POST(req: Request) {
       });
       await session.save();
 
-      return privateJson({
-        ok: true,
-        needsPinSetup,
-        login2fa: true,
-        user: {
-          id: user.id,
-          phone: user.phoneLocal,
-          name: user.name,
-          role: user.role,
-        },
-      });
+      return applyCookies(
+        privateJson({
+          ok: true,
+          needsPinSetup,
+          login2fa: true,
+          user: {
+            id: user.id,
+            phone: user.phoneLocal,
+            name: user.name,
+            role: user.role,
+          },
+        })
+      );
     }
 
     if (body.googleLink === true && !pendingGoogle) {
       delete session.pendingGoogle;
       await session.save();
-      return privateJson(
-        {
-          error:
-            "Your Google sign-in expired. Please continue with Google again.",
-          code: "GOOGLE_LINK_EXPIRED",
-        },
-        { status: 401 }
+      return applyCookies(
+        privateJson(
+          {
+            error:
+              "Your Google sign-in expired. Please continue with Google again.",
+            code: "GOOGLE_LINK_EXPIRED",
+          },
+          { status: 401 }
+        )
       );
     }
 
@@ -147,12 +159,14 @@ export async function POST(req: Request) {
       if (!parkedUser || !parkedUser.isActive) {
         delete session.pendingLogin2fa;
         await session.save();
-        return privateJson(
-          {
-            error: "This account is suspended. Contact support.",
-            code: "ACCOUNT_SUSPENDED",
-          },
-          { status: 403 }
+        return applyCookies(
+          privateJson(
+            {
+              error: "This account is suspended. Contact support.",
+              code: "ACCOUNT_SUSPENDED",
+            },
+            { status: 403 }
+          )
         );
       }
 
@@ -184,6 +198,8 @@ export async function POST(req: Request) {
         },
       });
 
+      await invalidate(CacheKeys.appShell(parkedUser.id));
+
       const needsPinSetup = !parkedUser.pinHash;
       markSessionLogin(session, {
         userId: parkedUser.id,
@@ -193,18 +209,20 @@ export async function POST(req: Request) {
       });
       await session.save();
 
-      return privateJson({
-        ok: true,
-        needsPinSetup,
-        isNew: needsPinSetup,
-        user: {
-          id: parkedUser.id,
-          phone: parkedUser.phoneLocal,
-          name: parkedUser.name,
-          role: parkedUser.role,
-          hasPin: Boolean(parkedUser.pinHash),
-        },
-      });
+      return applyCookies(
+        privateJson({
+          ok: true,
+          needsPinSetup,
+          isNew: needsPinSetup,
+          user: {
+            id: parkedUser.id,
+            phone: parkedUser.phoneLocal,
+            name: parkedUser.name,
+            role: parkedUser.role,
+            hasPin: Boolean(parkedUser.pinHash),
+          },
+        })
+      );
     }
 
     // --- Standard login OTP or new Google phone-link ---
@@ -360,6 +378,8 @@ export async function POST(req: Request) {
       });
     }
 
+    await invalidate(CacheKeys.appShell(user.id));
+
     const needsPinSetup = !user.pinHash;
     markSessionLogin(session, {
       userId: user.id,
@@ -369,18 +389,20 @@ export async function POST(req: Request) {
     });
     await session.save();
 
-    return privateJson({
-      ok: true,
-      needsPinSetup,
-      isNew: createdNew || needsPinSetup,
-      user: {
-        id: user.id,
-        phone: user.phoneLocal,
-        name: user.name,
-        role: user.role,
-        hasPin: Boolean(user.pinHash),
-      },
-    });
+    return applyCookies(
+      privateJson({
+        ok: true,
+        needsPinSetup,
+        isNew: createdNew || needsPinSetup,
+        user: {
+          id: user.id,
+          phone: user.phoneLocal,
+          name: user.name,
+          role: user.role,
+          hasPin: Boolean(user.pinHash),
+        },
+      })
+    );
   } catch (err) {
     console.error("[otp/verify]", err);
     return privateJson(

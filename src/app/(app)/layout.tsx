@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { AppShell } from "@/components/layout/AppShell";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   robots: {
     index: false,
@@ -86,7 +88,7 @@ export default async function AppLayout({
   }
 
   // Keep redirects OUTSIDE try/catch — Next.js redirect() throws NEXT_REDIRECT.
-  if (shell && !shell.isActive) {
+  if (shell && shell.isActive === false) {
     redirect("/api/auth/session/expire?next=/login");
   }
   if (shell?.needsPin) {

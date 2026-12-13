@@ -105,7 +105,7 @@ export default function AdminTransactionsPage() {
   );
 
   if (loading) {
-    return <SkeletonPage variant="list" />;
+    return <SkeletonPage variant="adminTable" />;
   }
 
   if (loadError) {

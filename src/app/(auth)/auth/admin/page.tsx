@@ -2,12 +2,11 @@
 
 import { Suspense, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/cn";
 
 function AdminLoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -35,6 +34,8 @@ function AdminLoginForm() {
     try {
       const response = await fetch("/api/auth/admin/login", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: username.trim(),
@@ -52,8 +53,7 @@ function AdminLoginForm() {
         return;
       }
 
-      // Avoid router.refresh() — full RSC reload feels heavy after auth.
-      router.replace("/admin");
+      window.location.replace("/admin");
     } catch {
       setError(
         "Could not reach the secure gateway. Check your connection and retry."

@@ -29,7 +29,7 @@ export function AppTopBar({ balance, phone }: { balance: number; phone: string }
       detail={activeItem?.label || phone || "Control home"}
       trailing={
         <>
-          {showBalancePill ? (
+          {showBalancePill && (
             <Link
               href="/wallet?action=fund"
               aria-label="Wallet balance — tap to fund"
@@ -41,14 +41,6 @@ export function AppTopBar({ balance, phone }: { balance: number; phone: string }
               <span className="flex h-4.5 w-4.5 items-center justify-center rounded-md bg-amber text-[11px] font-bold leading-none text-ink">
                 +
               </span>
-            </Link>
-          ) : (
-            <Link
-              href="/wallet?action=fund"
-              className="pressable inline-flex h-10 items-center gap-1 rounded-xl bg-amber px-3 text-xs font-semibold text-ink shadow-[0_6px_16px_-10px_rgba(242,166,61,.9)]"
-            >
-              <span aria-hidden>+</span>
-              <span>Fund</span>
             </Link>
           )}
           <NotificationBell tone="inverse" />

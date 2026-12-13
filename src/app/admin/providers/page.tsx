@@ -94,7 +94,7 @@ export default function AdminProvidersPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="admin" />;
+    return <SkeletonPage variant="adminTable" />;
   }
 
   if (loadError) {

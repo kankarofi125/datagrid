@@ -44,7 +44,7 @@ export default function AdminServicesPage() {
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
-  if (loading) return <SkeletonPage variant="admin" />;
+  if (loading) return <SkeletonPage variant="adminTable" />;
   if (loadError || !data) {
     return (
       <LoadFailure

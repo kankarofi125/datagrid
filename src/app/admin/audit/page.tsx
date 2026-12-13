@@ -41,7 +41,7 @@ export default function AdminAuditPage() {
   }, [load]);
 
   if (loading) {
-    return <SkeletonPage variant="list" />;
+    return <SkeletonPage variant="adminTable" />;
   }
 
   if (loadError) {

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ADMIN_NAV } from "@/components/admin/admin-nav";
 import { AdminBottomTabBar } from "@/components/admin/AdminBottomTabBar";
@@ -56,17 +56,18 @@ function AdminShellContent({
   name?: string | null;
 }) {
   const path = usePathname();
-  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const { connected } = useRealtimeStatus();
   const identity = name || username || phone || "Administrator";
   const activeItem = ADMIN_NAV.find((item) => isShellNavActive(path, item));
 
   async function logout() {
-    await fetch("/api/auth/admin/logout", { method: "POST" });
+    await fetch("/api/auth/admin/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    });
     await clearClientCaches();
-    router.push("/auth/admin");
-    router.refresh();
+    window.location.replace("/auth/admin");
   }
 
   return (

@@ -4,6 +4,7 @@ import {
 } from "@/lib/auth/security-action";
 import {
   markSessionLogin,
+  openRouteSession,
   requireUser,
   revokeAllUserSessions,
 } from "@/lib/auth/session";
@@ -12,6 +13,8 @@ import { prisma } from "@/lib/db";
 import { hashPin, isValidPin } from "@/lib/auth/pin";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+
+export const runtime = "nodejs";
 
 /** GET — whether user has PIN set */
 export async function GET() {
@@ -96,29 +99,45 @@ export async function POST(req: Request) {
     CacheKeys.appShell(user.id),
   ]);
 
+  const isBearer = /^Bearer\s+dgm_/i.test(
+    req.headers.get("authorization") || ""
+  );
+  let applyCookies: (<T extends Response>(response: T) => T) | null = null;
+
   if (isChange) {
     await consumeSecurityAction(session, "pin_change");
     // Revoke all other web sessions & mobile Bearer tokens after PIN change,
     // then re-issue a fresh session ID for the active browser session.
     await revokeAllUserSessions(user.id);
-    if (typeof session.save === "function" && session.sid) {
-      markSessionLogin(session, {
+    if (!isBearer) {
+      const opened = await openRouteSession(req);
+      applyCookies = opened.applyCookies;
+      markSessionLogin(opened.session, {
         userId: user.id,
         phone: user.phone,
         role: user.role,
         adminUsername: session.adminUsername,
         needsPinSetup: false,
       });
-      await session.save();
+      await opened.session.save();
     }
-  } else if (session.needsPinSetup) {
-    delete session.needsPinSetup;
-    await session.save();
+  } else if (!isBearer) {
+    const opened = await openRouteSession(req);
+    applyCookies = opened.applyCookies;
+    markSessionLogin(opened.session, {
+      userId: user.id,
+      phone: user.phone,
+      role: user.role,
+      adminUsername: session.adminUsername,
+      needsPinSetup: false,
+    });
+    await opened.session.save();
   }
 
-  return privateJson({
+  const res = privateJson({
     ok: true,
     hasPin: true,
     changed: isChange,
   });
+  return applyCookies ? applyCookies(res) : res;
 }

@@ -1,13 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { APP_NAV } from "@/components/layout/app-nav";
 import { ShellSidebar } from "@/components/layout/ShellSidebar";
 import { clearClientCaches } from "@/lib/client-cache";
 
 export function DesktopSidebar() {
-  const router = useRouter();
-
   return (
     <ShellSidebar
       items={APP_NAV}
@@ -25,10 +22,12 @@ export function DesktopSidebar() {
       actionLabel="Log out"
       actionCompactLabel="OUT"
       onAction={async () => {
-        await fetch("/api/auth/logout", { method: "POST" });
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          credentials: "same-origin",
+        });
         await clearClientCaches();
-        router.push("/login");
-        router.refresh();
+        window.location.replace("/login");
       }}
     />
   );

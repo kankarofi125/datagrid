@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import {
   clearLoggedInSession,
-  getSession,
   isLoggedInIdle,
   isSameOriginRequest,
+  openRouteSession,
   safeInternalPath,
 } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { privateJson } from "@/lib/http-cache";
+
+export const runtime = "nodejs";
 
 /**
  * Clear an expired/suspended login cookie and redirect to login.
@@ -15,7 +17,7 @@ import { privateJson } from "@/lib/http-cache";
  * cross-site GET Logout CSRF against active sessions).
  */
 export async function GET(request: Request) {
-  const session = await getSession();
+  const { session, applyCookies } = await openRouteSession(request);
   let shouldDestroy = false;
 
   if (session.isLoggedIn && session.userId) {
@@ -51,7 +53,7 @@ export async function GET(request: Request) {
   await clearLoggedInSession(session);
   session.destroy();
 
-  const res = NextResponse.redirect(new URL(next, request.url), 303);
+  const res = applyCookies(NextResponse.redirect(new URL(next, request.url), 303));
   res.headers.set("Cache-Control", "private, no-store, max-age=0");
   res.headers.set("Clear-Site-Data", '"cache"');
   return res;
@@ -61,10 +63,10 @@ export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
     return privateJson({ error: "Cross-origin request blocked" }, { status: 403 });
   }
-  const session = await getSession();
+  const { session, applyCookies } = await openRouteSession(request);
   await clearLoggedInSession(session);
   session.destroy();
-  const res = privateJson({ ok: true, expired: true });
+  const res = applyCookies(privateJson({ ok: true, expired: true }));
   res.headers.set("Clear-Site-Data", '"cache"');
   return res;
 }

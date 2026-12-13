@@ -92,7 +92,7 @@ export default function ReferralsPage() {
   }
 
   if (!data) {
-    return <SkeletonPage variant="list" />;
+    return <SkeletonPage variant="referrals" />;
   }
 
   const body = (

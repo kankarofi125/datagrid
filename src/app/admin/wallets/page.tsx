@@ -95,7 +95,7 @@ export default function AdminWalletsPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="admin" />;
+    return <SkeletonPage variant="adminTable" />;
   }
 
   if (loadError) {

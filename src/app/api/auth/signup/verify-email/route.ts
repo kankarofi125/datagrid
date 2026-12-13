@@ -1,13 +1,16 @@
-import { NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { verifyOtp } from "@/lib/auth/otp";
 import {
   getLivePendingSignup,
-  getSession,
   markSessionLogin,
+  openRouteSession,
 } from "@/lib/auth/session";
 import { createUserFromSignup } from "@/lib/auth/signup";
 import { issueMobileToken } from "@/lib/auth/mobile-token";
+import { CacheKeys, invalidate } from "@/lib/cache";
+import { privateJson } from "@/lib/http-cache";
+
+export const runtime = "nodejs";
 
 /**
  * Confirm email OTP (or accept already-verified email), create User, open session.
@@ -17,23 +20,25 @@ export async function POST(req: Request) {
     const body = await req.json().catch(() => ({}));
     const code = String(body.code || "");
     const skipEmail = body.skipEmail === true;
-    const session = await getSession();
+    const { session, applyCookies } = await openRouteSession(req);
     const pending = getLivePendingSignup(session);
 
     if (!pending) {
       delete session.pendingSignup;
       await session.save();
-      return NextResponse.json(
-        {
-          error: "Signup session expired. Start again.",
-          code: "SIGNUP_EXPIRED",
-        },
-        { status: 401 }
+      return applyCookies(
+        privateJson(
+          {
+            error: "Signup session expired. Start again.",
+            code: "SIGNUP_EXPIRED",
+          },
+          { status: 401 }
+        )
       );
     }
 
     if (!pending.phoneVerified) {
-      return NextResponse.json(
+      return privateJson(
         {
           error: "Verify your phone first.",
           code: "PHONE_REQUIRED",
@@ -44,7 +49,7 @@ export async function POST(req: Request) {
 
     if (!pending.emailVerified) {
       if (skipEmail) {
-        return NextResponse.json(
+        return privateJson(
           { error: "Email verification is required.", code: "EMAIL_REQUIRED" },
           { status: 400 }
         );
@@ -54,7 +59,7 @@ export async function POST(req: Request) {
         purpose: "signup_email",
       });
       if (!result.ok) {
-        return NextResponse.json({ error: result.error }, { status: 400 });
+        return privateJson({ error: result.error }, { status: 400 });
       }
     }
 
@@ -65,13 +70,14 @@ export async function POST(req: Request) {
     });
 
     if (!created.ok) {
-      return NextResponse.json(
+      return privateJson(
         { error: created.error, code: created.code },
         { status: 409 }
       );
     }
 
     const user = created.user;
+    await invalidate(CacheKeys.appShell(user.id));
     delete session.pendingSignup;
     delete session.pendingGoogle;
     delete session.pendingLogin2fa;
@@ -99,22 +105,24 @@ export async function POST(req: Request) {
       });
     }
 
-    return NextResponse.json({
-      ok: true,
-      needsPinSetup: true,
-      isNew: true,
-      user: {
-        id: user.id,
-        phone: user.phoneLocal,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
-      ...(mobileToken || {}),
-    });
+    return applyCookies(
+      privateJson({
+        ok: true,
+        needsPinSetup: true,
+        isNew: true,
+        user: {
+          id: user.id,
+          phone: user.phoneLocal,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        },
+        ...(mobileToken || {}),
+      })
+    );
   } catch (err) {
     console.error("[auth/signup/verify-email]", err);
-    return NextResponse.json(
+    return privateJson(
       { error: "Could not finish signup. Try again." },
       { status: 500 }
     );

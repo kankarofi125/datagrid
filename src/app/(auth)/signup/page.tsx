@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { DigitField } from "@/components/ui/DigitField";
 import { Input } from "@/components/ui/Input";
@@ -106,7 +106,6 @@ export default function SignupPage() {
 }
 
 function SignupForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const [step, setStep] = useState<Step>("details");
   const [name, setName] = useState(params.get("name") || "");
@@ -124,13 +123,14 @@ function SignupForm() {
   const [otpRemainingSec, setOtpRemainingSec] = useState(0);
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState<Busy>(null);
+  const [navigating, setNavigating] = useState(false);
   const busyRef = useRef<Busy>(null);
 
   const local = toLocalPhone(phone);
   const referral = params.get("ref") || undefined;
   const googlePrefill = params.get("google") === "1";
   const copy = useMemo(() => stepCopy(step), [step]);
-  const anyBusy = busy !== null;
+  const anyBusy = busy !== null || navigating;
   const googleHref = `/api/auth/google/start${
     referral ? `?ref=${encodeURIComponent(referral)}` : ""
   }`;
@@ -223,6 +223,8 @@ function SignupForm() {
     void runBusy("start", async () => {
       const res = await fetch("/api/auth/signup/start", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: n,
@@ -252,6 +254,8 @@ function SignupForm() {
     void runBusy("verifyPhone", async () => {
       const res = await fetch("/api/auth/signup/verify-phone", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code }),
       });
@@ -281,6 +285,8 @@ function SignupForm() {
   async function finishSignup(emailCode?: string) {
     const res = await fetch("/api/auth/signup/verify-email", {
       method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: emailCode || code }),
     });
@@ -336,6 +342,8 @@ function SignupForm() {
     void runBusy("savePin", async () => {
       const res = await fetch("/api/auth/pin", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
       });
@@ -344,7 +352,8 @@ function SignupForm() {
         setError(data.error || "Could not save PIN");
         return;
       }
-      router.replace("/dashboard");
+      setNavigating(true);
+      window.location.replace("/dashboard");
     });
   }
 
@@ -424,7 +433,7 @@ function SignupForm() {
               anyBusy ||
               name.trim().length < 2 ||
               !email.trim() ||
-              phone.length < NG_LOCAL_MAX_DIGITS
+              !local
             }
           >
             {busy === "start" ? "Sending phone code…" : "Continue"}
@@ -580,9 +589,9 @@ function SignupForm() {
             fullWidth
             size="lg"
             disabled={anyBusy || pinConfirm.length < 4}
-            loading={busy === "savePin"}
+            loading={busy === "savePin" || navigating}
           >
-            {busy === "savePin" ? "Saving PIN…" : "Save PIN & enter"}
+            {busy === "savePin" || navigating ? "Saving PIN…" : "Save PIN & enter"}
           </Button>
           <AuthTextAction
             tone="muted"

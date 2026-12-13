@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getIronSession } from "iron-session";
 import { prisma } from "@/lib/db";
+import { CacheKeys, invalidate } from "@/lib/cache";
 import {
   GOOGLE_OAUTH_COOKIES,
   type GoogleLoginReason,
@@ -302,6 +303,7 @@ async function finishReturningGoogleUser(
     },
   });
 
+  await invalidate(CacheKeys.appShell(user.id));
   const needsPin = !user.pinHash;
   const nextPath = needsPin ? "/login?setup=pin" : "/dashboard";
   const response = NextResponse.redirect(

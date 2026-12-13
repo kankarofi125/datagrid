@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 
 type Props = {
   /** Web OAuth client ID (public). */
@@ -110,7 +109,6 @@ export function GoogleOneTap({
   autoPrompt = true,
   onSkipped,
 }: Props) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
@@ -136,15 +134,14 @@ export function GoogleOneTap({
         }
         const dest =
           typeof data.redirectTo === "string" ? data.redirectTo : "/dashboard";
-        router.replace(dest);
-        router.refresh();
+        window.location.replace(dest);
       } catch {
         setError("Network error. Try Continue with Google instead.");
       } finally {
         setBusy(false);
       }
     },
-    [busy, router]
+    [busy]
   );
 
   useEffect(() => {

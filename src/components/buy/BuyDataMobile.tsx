@@ -23,34 +23,15 @@ import { RecipientPicker } from "@/components/services/RecipientPicker";
 export function BuyDataMobile(s: BuyDataState) {
   return (
     <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <HeroEnter delay={0}>
-            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
-              Data bundles
-            </p>
-          </HeroEnter>
-          <HeroEnter delay={50}>
-            <h1 className="font-display mt-0.5 text-[1.75rem] text-ink">BUY DATA.</h1>
-          </HeroEnter>
-        </div>
-        {s.balance != null && (
-          <HeroEnter delay={80}>
-            <Link
-              href="/wallet?action=fund"
-              className="surface surface-interactive inline-flex items-center gap-2 px-3 py-2 text-right"
-            >
-              <div>
-                <p className="font-mono-num text-[9px] uppercase tracking-wider text-ink/50">
-                  Wallet
-                </p>
-                <p className="font-mono-num text-sm font-semibold tabular-nums text-green">
-                  {formatNaira(s.balance)}
-                </p>
-              </div>
-            </Link>
-          </HeroEnter>
-        )}
+      <div>
+        <HeroEnter delay={0}>
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
+            Data bundles
+          </p>
+        </HeroEnter>
+        <HeroEnter delay={50}>
+          <h1 className="font-display mt-0.5 text-[1.75rem] text-ink">BUY DATA.</h1>
+        </HeroEnter>
       </div>
 
       <Reveal delay={100}>

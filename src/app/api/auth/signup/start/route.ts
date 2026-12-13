@@ -3,7 +3,7 @@ import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { requestOtp } from "@/lib/auth/otp";
 import {
   getLivePendingSignup,
-  getSession,
+  openRouteSession,
 } from "@/lib/auth/session";
 import {
   assertSignupIdentifiersFree,
@@ -15,6 +15,8 @@ import {
   getGoogleAudiences,
   verifyGoogleIdToken,
 } from "@/lib/auth/google";
+
+export const runtime = "nodejs";
 
 /**
  * Start create-account: validate name/email/phone, park pendingSignup, send phone OTP.
@@ -55,7 +57,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const session = await getSession();
+    const { session, applyCookies } = await openRouteSession(req);
     // Absorb Google identity if still parked (new Google → signup).
     let pendingGoogle =
       session.pendingGoogle && session.pendingGoogle.expiresAt > Date.now()
@@ -154,16 +156,18 @@ export async function POST(req: Request) {
         ? "WhatsApp"
         : null;
 
-    return privateJson({
-      ok: true,
-      step: "phone-otp",
-      phoneLocal: parsed.fields.phoneLocal,
-      emailHint: maskEmail(parsed.fields.email),
-      emailAlreadyVerified: emailVerifiedByGoogle,
-      channelHint,
-      expiresInSec: "expiresInSec" in otp ? otp.expiresInSec : 120,
-      channels: delivered,
-    });
+    return applyCookies(
+      privateJson({
+        ok: true,
+        step: "phone-otp",
+        phoneLocal: parsed.fields.phoneLocal,
+        emailHint: maskEmail(parsed.fields.email),
+        emailAlreadyVerified: emailVerifiedByGoogle,
+        channelHint,
+        expiresInSec: "expiresInSec" in otp ? otp.expiresInSec : 120,
+        channels: delivered,
+      })
+    );
   } catch (err) {
     console.error("[auth/signup/start]", err);
     return privateJson(
@@ -174,9 +178,9 @@ export async function POST(req: Request) {
 }
 
 /** Resume mid-signup UI state from session. */
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const session = await getSession();
+    const { session } = await openRouteSession(req);
     const pending = getLivePendingSignup(session);
     if (!pending) {
       return privateJson({ ok: false, pending: null });

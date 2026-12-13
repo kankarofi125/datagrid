@@ -5,6 +5,8 @@ import { prisma } from "@/lib/db";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { SessionIdleGuard } from "@/components/auth/SessionIdleGuard";
 
+export const dynamic = "force-dynamic";
+
 export async function generateMetadata(): Promise<Metadata> {
   const session = await getSession();
   const isStaffSession = Boolean(

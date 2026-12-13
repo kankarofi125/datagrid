@@ -1,4 +1,4 @@
-import { getSession, markSessionLogin } from "@/lib/auth/session";
+import { markSessionLogin, openRouteSession } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { isValidPin, verifyPin } from "@/lib/auth/pin";
 import {
@@ -8,8 +8,11 @@ import {
 } from "@/lib/auth/pin-lockout";
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { resolveUserByIdentifier } from "@/lib/auth/resolve-identifier";
+import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
 
 /**
  * Login with phone OR email + PIN.
@@ -106,7 +109,7 @@ export async function POST(req: Request) {
 
     await clearPinFailures(lockKey);
 
-    const session = await getSession();
+    const { session, applyCookies } = await openRouteSession(req);
     delete session.adminUsername;
     delete session.pendingGoogle;
     delete session.pendingSignup;
@@ -125,31 +128,36 @@ export async function POST(req: Request) {
 
       if (!challenge.ok && !challenge.phoneFallback) {
         console.error("[auth/pin/login] 2FA email failed", challenge.error);
-        return privateJson(
-          {
-            error: "Could not send your 2FA email code. Try again shortly.",
-            code: "2FA_SEND_FAILED",
-          },
-          { status: 502 }
+        return applyCookies(
+          privateJson(
+            {
+              error: "Could not send your 2FA email code. Try again shortly.",
+              code: "2FA_SEND_FAILED",
+            },
+            { status: 502 }
+          )
         );
       }
 
-      return privateJson({
-        ok: true,
-        needs2fa: true,
-        emailHint: challenge.emailHint,
-        expiresInSec: challenge.expiresInSec ?? 120,
-        emailFailed: !challenge.ok,
-        message: challenge.ok
-          ? `We sent a verification code to ${challenge.emailHint}`
-          : "Email code could not be sent. Use OTP instead (WhatsApp/SMS).",
-      });
+      return applyCookies(
+        privateJson({
+          ok: true,
+          needs2fa: true,
+          emailHint: challenge.emailHint,
+          expiresInSec: challenge.expiresInSec ?? 120,
+          emailFailed: !challenge.ok,
+          message: challenge.ok
+            ? `We sent a verification code to ${challenge.emailHint}`
+            : "Email code could not be sent. Use OTP instead (WhatsApp/SMS).",
+        })
+      );
     }
 
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
     });
+    await invalidate(CacheKeys.appShell(user.id));
 
     markSessionLogin(session, {
       userId: user.id,
@@ -159,16 +167,18 @@ export async function POST(req: Request) {
     });
     await session.save();
 
-    return privateJson({
-      ok: true,
-      needs2fa: false,
-      user: {
-        id: user.id,
-        phone: user.phoneLocal,
-        name: user.name,
-        role: user.role,
-      },
-    });
+    return applyCookies(
+      privateJson({
+        ok: true,
+        needs2fa: false,
+        user: {
+          id: user.id,
+          phone: user.phoneLocal,
+          name: user.name,
+          role: user.role,
+        },
+      })
+    );
   } catch (err) {
     console.error("[auth/pin/login]", err);
     return privateJson({ error: "Login failed. Try again." }, { status: 500 });

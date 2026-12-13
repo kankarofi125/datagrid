@@ -1,8 +1,8 @@
 import { completeGoogleWebLogin } from "@/lib/auth/google-web-login";
 import {
-  getSession,
   isLoggedInIdle,
   isSameOriginRequest,
+  openRouteSession,
 } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { privateJson } from "@/lib/http-cache";
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       body.credential || body.idToken || body.token || ""
     ).trim();
 
-    const session = await getSession();
+    const { session, applyCookies } = await openRouteSession(request);
 
     // Only short-circuit if session is actively logged in, non-idle, and user is active.
     if (session.isLoggedIn && session.userId && !isLoggedInIdle(session)) {
@@ -66,26 +66,30 @@ export async function POST(request: Request) {
 
     const result = await completeGoogleWebLogin(session, credential);
     if (!result.ok) {
-      return privateJson(
-        { error: result.error, code: result.code },
-        { status: result.statusCode }
+      return applyCookies(
+        privateJson(
+          { error: result.error, code: result.code },
+          { status: result.statusCode }
+        )
       );
     }
 
-    return privateJson({
-      ok: true,
-      status: result.status,
-      redirectTo: result.redirectTo,
-      ...(result.status === "needs_signup"
-        ? { email: result.email, name: result.name }
-        : {}),
-      ...(result.status === "needs_2fa"
-        ? { emailHint: result.emailHint, emailFailed: result.emailFailed }
-        : {}),
-      ...(result.status === "logged_in"
-        ? { needsPinSetup: result.needsPinSetup }
-        : {}),
-    });
+    return applyCookies(
+      privateJson({
+        ok: true,
+        status: result.status,
+        redirectTo: result.redirectTo,
+        ...(result.status === "needs_signup"
+          ? { email: result.email, name: result.name }
+          : {}),
+        ...(result.status === "needs_2fa"
+          ? { emailHint: result.emailHint, emailFailed: result.emailFailed }
+          : {}),
+        ...(result.status === "logged_in"
+          ? { needsPinSetup: result.needsPinSetup }
+          : {}),
+      })
+    );
   } catch (err) {
     console.error(
       "[auth/google/one-tap]",

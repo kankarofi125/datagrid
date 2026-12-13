@@ -1,6 +1,8 @@
 import { revokeMobileToken } from "@/lib/auth/mobile-token";
-import { clearLoggedInSession, getSession } from "@/lib/auth/session";
+import { clearLoggedInSession, openRouteSession } from "@/lib/auth/session";
 import { privateJson } from "@/lib/http-cache";
+
+export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   const auth = req.headers.get("authorization") || "";
@@ -9,11 +11,11 @@ export async function POST(req: Request) {
     await revokeMobileToken(m[1].trim()).catch(() => {});
   }
 
-  const session = await getSession();
+  const { session, applyCookies } = await openRouteSession(req);
   await clearLoggedInSession(session);
   session.destroy();
 
-  const res = privateJson({ ok: true });
+  const res = applyCookies(privateJson({ ok: true }));
   res.headers.set("Clear-Site-Data", '"cache"');
   return res;
 }

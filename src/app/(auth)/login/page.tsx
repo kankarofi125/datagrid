@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { DigitField } from "@/components/ui/DigitField";
 import { Input } from "@/components/ui/Input";
@@ -113,7 +113,6 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
   const googleState = params.get("google");
   const setupPin = params.get("setup") === "pin";
@@ -159,10 +158,11 @@ function LoginForm() {
     () => (login2faParam ? "2fa-fallback" : null)
   );
   const [busy, setBusy] = useState<BusyAction>(null);
+  const [navigating, setNavigating] = useState(false);
   const busyRef = useRef<BusyAction>(null);
 
   async function runBusy(action: BusyAction, fn: () => Promise<void>) {
-    if (busyRef.current) return;
+    if (busyRef.current || navigating) return;
     busyRef.current = action;
     setBusy(action);
     setError(null);
@@ -175,7 +175,8 @@ function LoginForm() {
   }
 
   function goDashboard() {
-    router.replace("/dashboard");
+    setNavigating(true);
+    window.location.replace("/dashboard");
   }
 
   function startOtpCountdown(expiresInSec?: number) {
@@ -269,6 +270,8 @@ function LoginForm() {
 
         const lookupRes = await fetch("/api/auth/lookup", {
           method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
             mode === "email" ? { email: email.trim() } : { phone }
@@ -337,6 +340,8 @@ function LoginForm() {
 
     const otpRes = await fetch("/api/auth/otp/request", {
       method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
@@ -369,6 +374,8 @@ function LoginForm() {
     void runBusy("verifyOtp", async () => {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: mode === "phone" || googleState === "phone" ? phone : undefined,
@@ -405,6 +412,8 @@ function LoginForm() {
     void runBusy("pinLogin", async () => {
       const res = await fetch("/api/auth/pin/login", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           mode === "email"
@@ -416,9 +425,9 @@ function LoginForm() {
       if (!res.ok) {
         setError(data.error || "Incorrect PIN");
         if (data.code === "PIN_REQUIRED") {
-          void runBusy("sendOtp", async () => {
-            await sendOtpRequest({});
-          });
+          setBusy("sendOtp");
+          busyRef.current = "sendOtp";
+          await sendOtpRequest({});
         }
         if (data.retryAfterSec) startCooldown(data.retryAfterSec);
         return;
@@ -449,6 +458,8 @@ function LoginForm() {
     void runBusy("verify2fa", async () => {
       const res = await fetch("/api/auth/otp/verify", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           code: codeValue,
@@ -503,6 +514,8 @@ function LoginForm() {
     void runBusy("savePin", async () => {
       const res = await fetch("/api/auth/pin", {
         method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pin }),
       });
@@ -515,7 +528,7 @@ function LoginForm() {
     });
   }
 
-  const anyBusy = busy !== null;
+  const anyBusy = busy !== null || navigating;
   const otpSendBusy = busy === "sendOtp" || busy === "resendOtp";
   const showNoAccount =
     error &&
@@ -608,7 +621,7 @@ function LoginForm() {
             disabled={
               anyBusy ||
               (mode === "phone" || googleState === "phone"
-                ? phone.length < NG_LOCAL_MAX_DIGITS
+                ? !local
                 : !emailLooksValid)
             }
           >
@@ -805,10 +818,10 @@ function LoginForm() {
             type="submit"
             fullWidth
             size="lg"
-            loading={busy === "pinLogin"}
+            loading={busy === "pinLogin" || navigating}
             disabled={anyBusy || pin.length < 4}
           >
-            {busy === "pinLogin" ? "Signing in…" : "Enter the grid"}
+            {busy === "pinLogin" || navigating ? "Signing in…" : "Enter the grid"}
           </Button>
           {!email2faOn && (
             <AuthTextAction

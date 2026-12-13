@@ -318,25 +318,7 @@ export default function ElectricityService() {
     <>
       <MobileOnly>
         <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader
-            kicker="Power tokens"
-            title="ELECTRICITY."
-            trailing={
-              balance != null ? (
-                <Link
-                  href="/wallet?action=fund"
-                  className="surface px-3 py-1.5 text-right"
-                >
-                  <p className="font-mono-num text-[9px] uppercase tracking-wider text-ink/50">
-                    Wallet
-                  </p>
-                  <p className="font-mono-num text-sm font-semibold tabular-nums text-green">
-                    {formatNaira(balance)}
-                  </p>
-                </Link>
-              ) : null
-            }
-          />
+          <MotionMobileHeader kicker="Power tokens" title="ELECTRICITY." />
           <Reveal delay={100}>
             <Card className="p-4 sm:p-5">{form}</Card>
           </Reveal>

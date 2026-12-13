@@ -178,6 +178,41 @@ export async function getSession() {
   return getIronSession<SessionData>(cookieStore, sessionOptions);
 }
 
+/**
+ * Open an iron-session bound to an explicit response cookie carrier so
+ * Set-Cookie headers are always attached directly to the returned NextResponse
+ * (matching the proven Google OAuth callback/continue pattern across all runtimes).
+ */
+export async function openRouteSession(req: Request) {
+  const carrier = new Response();
+  const session = await getIronSession<SessionData>(
+    req,
+    carrier,
+    sessionOptions
+  );
+
+  function applyCookies<T extends Response>(response: T): T {
+    const rawList =
+      typeof carrier.headers.getSetCookie === "function"
+        ? carrier.headers.getSetCookie()
+        : carrier.headers.get("set-cookie")
+          ? [carrier.headers.get("set-cookie")!]
+          : [];
+    const latestByName = new Map<string, string>();
+    for (const value of rawList) {
+      const eq = value.indexOf("=");
+      const key = eq > 0 ? value.slice(0, eq).trim() : value;
+      latestByName.set(key, value);
+    }
+    for (const value of latestByName.values()) {
+      response.headers.append("set-cookie", value);
+    }
+    return response;
+  }
+
+  return { session, applyCookies };
+}
+
 /** Fail closed: a logged-in session without a valid numeric lastActivityAt is treated as idle. */
 export function isLoggedInIdle(
   session: Pick<SessionData, "isLoggedIn" | "lastActivityAt">

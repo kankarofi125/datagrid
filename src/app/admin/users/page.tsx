@@ -65,7 +65,7 @@ export default function AdminUsersPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="list" />;
+    return <SkeletonPage variant="adminTable" />;
   }
 
   if (loadError) {

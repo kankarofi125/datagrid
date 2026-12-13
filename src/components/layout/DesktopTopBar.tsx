@@ -25,6 +25,7 @@ export function DesktopTopBar({
   const navItem = APP_NAV.find(
     (item) => path === item.href || (item.href !== "/dashboard" && path.startsWith(item.href))
   );
+  const onWalletOrHome = path === "/dashboard" || path === "/wallet";
 
   return (
     <FloatingDesktopHeader
@@ -42,17 +43,21 @@ export function DesktopTopBar({
             {phone}
           </span>
           <NotificationBell />
-          <div className="flex h-9 items-center gap-1 rounded-xl border border-line bg-white pl-3 pr-1 text-ink shadow-sm">
-            <BalanceAmount amount={balance} hidden={hidden} variant="compact" />
-            <BalanceEyeButton className="h-8 w-8 border-0 bg-transparent text-ink/60 hover:bg-ink/[0.05] hover:text-ink" />
-          </div>
-          <Link
-            href="/wallet?action=fund"
-            className="pressable flex h-9 items-center gap-1.5 rounded-xl bg-green px-3.5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,.85)]"
-          >
-            <span aria-hidden>+</span>
-            Fund
-          </Link>
+          {!onWalletOrHome && (
+            <>
+              <div className="flex h-9 items-center gap-1 rounded-xl border border-line bg-white pl-3 pr-1 text-ink shadow-sm">
+                <BalanceAmount amount={balance} hidden={hidden} variant="compact" />
+                <BalanceEyeButton className="h-8 w-8 border-0 bg-transparent text-ink/60 hover:bg-ink/[0.05] hover:text-ink" />
+              </div>
+              <Link
+                href="/wallet?action=fund"
+                className="pressable flex h-9 items-center gap-1.5 rounded-xl bg-green px-3.5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,.85)]"
+              >
+                <span aria-hidden>+</span>
+                Fund
+              </Link>
+            </>
+          )}
         </>
       }
     />

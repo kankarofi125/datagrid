@@ -438,7 +438,7 @@ export default function WalletPage() {
   );
 
   if (loading) {
-    return <SkeletonPage variant="list" />;
+    return <SkeletonPage variant="wallet" />;
   }
 
   if (loadError) {
@@ -551,35 +551,35 @@ export default function WalletPage() {
         <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
           <MotionMobileHeader kicker="Treasury" title="WALLET." />
           <Reveal delay={70}>
-            <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-4 text-paper sm:p-5">
+            <div className="wallet-card overflow-hidden rounded-[18px] border border-white/10 p-3.5 text-paper">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-amber">
+                  <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.15em] text-amber">
                     Available balance
                   </p>
                   <BalanceAmount
                     amount={balance}
                     hidden={hidden}
-                    variant="hero"
-                    className="mt-1.5 text-[1.95rem] text-paper"
+                    variant="card"
+                    className="mt-1 text-[1.5rem] text-paper"
                   />
                 </div>
-                <BalanceEyeButton className="h-10 w-10 border-white/15 bg-white/[0.08] text-paper/85 hover:bg-white/[0.14]" />
+                <BalanceEyeButton className="h-9 w-9 border-white/15 bg-white/[0.08] text-paper/85 hover:bg-white/[0.14]" />
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="mt-3 grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setOpen(true)}
-                  className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-amber px-3.5 text-[13px] font-bold text-[#2c1b02] shadow-[0_12px_24px_-14px_rgba(242,166,61,.95)]"
+                  className="pressable flex h-9 items-center justify-center gap-1.5 rounded-xl bg-amber px-3 text-xs font-bold text-[#2c1b02] shadow-[0_10px_20px_-12px_rgba(242,166,61,.95)]"
                 >
-                  <span className="text-base font-normal leading-none" aria-hidden>+</span>
+                  <span className="text-sm font-normal leading-none" aria-hidden>+</span>
                   Fund wallet
                 </button>
                 <button
                   type="button"
                   onClick={() => setXferOpen(true)}
-                  className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/16 bg-white/[0.09] px-3.5 text-[13px] font-semibold text-paper transition hover:bg-white/[0.15]"
+                  className="pressable flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/16 bg-white/[0.09] px-3 text-xs font-semibold text-paper transition hover:bg-white/[0.15]"
                 >
                   Send money
                   <span aria-hidden>↗</span>
@@ -587,19 +587,19 @@ export default function WalletPage() {
               </div>
 
               {commission > 0 && (
-                <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+                <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-white/10 pt-2.5">
                   <div>
-                    <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/60">
+                    <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/60">
                       Commission ready
                     </p>
-                    <p className="font-mono-num text-sm font-semibold text-amber">
+                    <p className="font-mono-num text-xs font-semibold text-amber">
                       {formatNaira(commission)}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setPayoutOpen(true)}
-                    className="pressable min-h-9 rounded-lg border border-amber/40 bg-amber/15 px-3 text-xs font-semibold text-amber"
+                    className="pressable h-8 rounded-lg border border-amber/40 bg-amber/15 px-2.5 text-xs font-semibold text-amber"
                   >
                     Payout →
                   </button>
@@ -630,27 +630,17 @@ export default function WalletPage() {
       </MobileOnly>
 
       <DesktopOnly>
-        <div className="px-8 py-8">
+        <div className="px-8 py-7">
           <PageHeader
             kicker="TREASURY"
             title="WALLET."
             description="Fund with Monnify. Send money to other DataGrid users."
-            actions={
-              <div className="flex gap-2">
-                <Button size="lg" variant="ghost" onClick={() => setXferOpen(true)}>
-                  Send
-                </Button>
-                <Button size="lg" onClick={() => setOpen(true)}>
-                  Fund wallet
-                </Button>
-              </div>
-            }
           />
 
           <div className="grid items-start gap-6 xl:grid-cols-12">
-            <div className="space-y-6 xl:col-span-4">
+            <div className="space-y-4 xl:col-span-4">
               <Reveal delay={80}>
-                <div className="wallet-card overflow-hidden rounded-[22px] p-6 text-paper">
+                <div className="wallet-card overflow-hidden rounded-[20px] p-4 text-paper">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
@@ -659,19 +649,20 @@ export default function WalletPage() {
                       <BalanceAmount
                         amount={balance}
                         hidden={hidden}
-                        className="mt-2.5 text-paper"
+                        variant="card"
+                        className="mt-1.5 text-[1.75rem] text-paper"
                       />
                     </div>
-                    <BalanceEyeButton className="border-white/15 bg-white/[0.08] text-paper/80 hover:bg-white/[0.14]" />
+                    <BalanceEyeButton className="h-9 w-9 border-white/15 bg-white/[0.08] text-paper/80 hover:bg-white/[0.14]" />
                   </div>
-                  <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4">
+                  <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
                     <Button variant="amber" size="sm" onClick={() => setOpen(true)}>
                       + Fund wallet
                     </Button>
                     <button
                       type="button"
                       onClick={() => setXferOpen(true)}
-                      className="pressable flex h-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.08] text-sm font-semibold text-paper transition hover:bg-white/[0.14]"
+                      className="pressable flex h-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.08] text-xs font-semibold text-paper transition hover:bg-white/[0.14]"
                     >
                       Send money
                     </button>

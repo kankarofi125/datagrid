@@ -10,6 +10,7 @@ import {
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { markSessionLogin, type SessionData } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { CacheKeys, invalidate } from "@/lib/cache";
 import { getRedis } from "@/lib/redis";
 
 const localUsedTokens = new Map<string, number>();
@@ -257,6 +258,7 @@ export async function completeGoogleWebLogin(
     },
   });
 
+  await invalidate(CacheKeys.appShell(byEmail.id));
   const needsPin = !byEmail.pinHash;
   markSessionLogin(session, {
     userId: byEmail.id,

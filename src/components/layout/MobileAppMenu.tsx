@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { APP_NAV } from "@/components/layout/app-nav";
 import {
@@ -19,7 +18,6 @@ export function MobileAppMenu({
   balance?: number;
   phone: string;
 }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const { hidden } = useBalanceHidden();
@@ -27,11 +25,13 @@ export function MobileAppMenu({
   async function signOut() {
     setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "same-origin",
+      });
       await clearClientCaches();
       setOpen(false);
-      router.replace("/login");
-      router.refresh();
+      window.location.replace("/login");
     } finally {
       setSigningOut(false);
     }
@@ -51,30 +51,25 @@ export function MobileAppMenu({
         items={APP_NAV}
         ariaLabel="All app destinations"
         summary={
-          <div className="wallet-card relative overflow-hidden rounded-2xl p-4 text-paper">
-            <div className="flex items-start justify-between gap-3">
+          <div className="wallet-card relative overflow-hidden rounded-xl px-3.5 py-3 text-paper">
+            <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-amber">
-                  Wallet balance
+                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.14em] text-amber">
+                  Wallet{phone ? ` · ${phone}` : ""}
                 </p>
-                <div className="mt-1">
+                <div className="mt-0.5">
                   <BalanceAmount
                     amount={balance}
                     hidden={hidden}
-                    variant="hero"
-                    className="text-[1.45rem] text-paper"
+                    variant="card"
+                    className="text-[1.25rem] text-paper"
                   />
                 </div>
-                {phone && (
-                  <p className="mt-1.5 truncate font-mono-num text-[11px] text-paper/65">
-                    {phone}
-                  </p>
-                )}
               </div>
               <Link
                 href="/wallet?action=fund"
                 onClick={() => setOpen(false)}
-                className="pressable inline-flex h-10 shrink-0 items-center gap-1 rounded-xl bg-amber px-3.5 text-xs font-semibold text-ink shadow-sm"
+                className="pressable inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-amber px-3 text-xs font-bold text-[#2c1b02] shadow-sm"
               >
                 <span aria-hidden>+</span>
                 Fund

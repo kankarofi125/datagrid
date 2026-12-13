@@ -169,6 +169,12 @@ function DigitBoxes({
   const completedRef = useRef("");
 
   useEffect(() => {
+    if (digits.length < length) {
+      completedRef.current = "";
+    }
+  }, [digits, length]);
+
+  useEffect(() => {
     if (!autoFocus || disabled) return;
     const idx = Math.min(digits.length, length - 1);
     const t = window.setTimeout(() => refs.current[idx]?.focus(), 40);

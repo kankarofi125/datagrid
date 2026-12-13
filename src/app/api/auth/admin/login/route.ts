@@ -1,13 +1,16 @@
 import bcrypt from "bcryptjs";
-import { getSession, markSessionLogin } from "@/lib/auth/session";
+import { markSessionLogin, openRouteSession } from "@/lib/auth/session";
 import {
   clearLoginFailures,
   getLoginLockStatus,
   recordLoginFailure,
 } from "@/lib/auth/login-lockout";
 import { prisma } from "@/lib/db";
+import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
 
 // Valid bcrypt hash used to equalize timing when username does not exist.
 const DUMMY_BCRYPT_HASH =
@@ -115,7 +118,9 @@ export async function POST(req: Request) {
       })
       .catch(() => {});
 
-    const session = await getSession();
+    await invalidate(CacheKeys.appShell(user.id));
+
+    const { session, applyCookies } = await openRouteSession(req);
     markSessionLogin(session, {
       userId: user.id,
       phone: user.phone,
@@ -125,15 +130,17 @@ export async function POST(req: Request) {
     });
     await session.save();
 
-    return privateJson({
-      ok: true,
-      user: {
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        role: user.role,
-      },
-    });
+    return applyCookies(
+      privateJson({
+        ok: true,
+        user: {
+          id: user.id,
+          username: user.username,
+          name: user.name,
+          role: user.role,
+        },
+      })
+    );
   } catch (err) {
     console.error("[auth/admin/login]", err);
     return privateJson({ error: "Login failed" }, { status: 500 });
