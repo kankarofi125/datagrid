@@ -4,7 +4,6 @@ import { BottomTabBar } from "@/components/layout/BottomTabBar";
 import { AppTopBar } from "@/components/layout/AppTopBar";
 import { DesktopSidebar } from "@/components/layout/DesktopSidebar";
 import { DesktopTopBar } from "@/components/layout/DesktopTopBar";
-import { WhatsAppFab } from "@/components/layout/WhatsAppFab";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { SessionIdleGuard } from "@/components/auth/SessionIdleGuard";
 
@@ -49,7 +48,6 @@ export function AppShell({
         </div>
 
         <BottomTabBar />
-        <WhatsAppFab hideOnMobile />
       </div>
     </AppProviders>
   );

@@ -24,11 +24,6 @@ export function MobileAppMenu({
   const [signingOut, setSigningOut] = useState(false);
   const { hidden } = useBalanceHidden();
 
-  const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP || "2348000000000";
-  const supportHref = `https://wa.me/${whatsapp}?text=${encodeURIComponent(
-    "Hi DataGrid support"
-  )}`;
-
   async function signOut() {
     setSigningOut(true);
     try {
@@ -90,24 +85,13 @@ export function MobileAppMenu({
         footer={
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
-              <a
-                href={supportHref}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/support"
                 onClick={() => setOpen(false)}
-                className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#25D366]/30 bg-[#25D366]/10 px-3 text-xs font-semibold text-[#137a3a]"
+                className="pressable flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75"
               >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  aria-hidden
-                >
-                  <path d="M12 2C6.48 2 2 6.2 2 11.5c0 1.85.52 3.58 1.43 5.08L2 22l5.64-1.47A10.3 10.3 0 0 0 12 21c5.52 0 10-4.2 10-9.5S17.52 2 12 2Zm0 17.2c-1.54 0-2.97-.4-4.22-1.1l-.3-.17-3.34.87.9-3.2-.2-.33A7.4 7.4 0 0 1 4.5 11.5C4.5 7.63 7.86 4.5 12 4.5s7.5 3.13 7.5 7-3.36 7.7-7.5 7.7Z" />
-                </svg>
-                WhatsApp help
-              </a>
+                Support
+              </Link>
               <Link
                 href="/"
                 onClick={() => setOpen(false)}
