@@ -189,9 +189,9 @@ function AnalyticsContent({ data }: { data: AnalyticsData }) {
   return (
     <div className="mt-4 space-y-3 lg:mt-0 lg:space-y-5">
       <Reveal delay={80}>
-        <section className="overflow-hidden rounded-[20px] bg-green-deep p-4 text-paper lg:p-6">
-          <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.15em] text-amber">
-            Delivered spend
+        <section className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-4 text-paper lg:p-6">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-amber">
+            Delivered spend · 30 days
           </p>
           <p className="font-mono-num mt-2 text-3xl font-semibold tracking-[-0.04em] tabular-nums lg:text-4xl">
             {formatNaira(data.spend)}
@@ -285,8 +285,8 @@ function Insight({
 }) {
   return (
     <div className={bordered ? "border-x border-white/10 px-3" : "px-1 first:pr-3 last:pl-3"}>
-      <p className="font-mono-num text-[8px] uppercase tracking-wide text-paper/40">{label}</p>
-      <p className="font-mono-num mt-1 text-xs font-semibold tabular-nums lg:text-sm">{value}</p>
+      <p className="font-mono-num text-[10px] uppercase tracking-wide text-paper/62">{label}</p>
+      <p className="font-mono-num mt-1 text-sm font-semibold tabular-nums">{value}</p>
     </div>
   );
 }
@@ -294,7 +294,7 @@ function Insight({
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="surface min-w-0 p-3.5 lg:p-5">
-      <p className="font-mono-num text-[8px] uppercase tracking-[0.12em] text-ink/40">{label}</p>
+      <p className="font-mono-num text-[10px] uppercase tracking-[0.12em] text-ink/55">{label}</p>
       <p className="mt-1.5 truncate text-sm font-semibold text-ink lg:text-lg" title={value}>
         {value}
       </p>
@@ -306,7 +306,7 @@ function ChartHeading({ title, detail }: { title: string; detail: string }) {
   return (
     <div className="mb-4">
       <h2 className="text-sm font-semibold text-ink lg:text-base">{title}</h2>
-      <p className="mt-0.5 font-mono-num text-[9px] uppercase tracking-wide text-ink/35">
+      <p className="mt-0.5 font-mono-num text-[10px] uppercase tracking-wide text-ink/50">
         {detail}
       </p>
     </div>

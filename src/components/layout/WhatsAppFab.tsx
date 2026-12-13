@@ -22,7 +22,7 @@ export function WhatsAppFab({
       rel="noopener noreferrer"
       className={cn(
         "fixed bottom-[120px] right-4 z-30 flex h-12 w-12 items-center justify-center rounded-full bg-[#25D366] text-sm font-semibold text-white shadow-[0_14px_28px_-12px_rgba(37,211,102,.75)] pressable lg:bottom-7 lg:right-8 lg:w-auto lg:gap-2 lg:px-4",
-        hideOnMobile && "hidden sm:flex"
+        hideOnMobile && "hidden lg:flex"
       )}
       aria-label="Chat on WhatsApp"
     >

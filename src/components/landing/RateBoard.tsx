@@ -73,17 +73,18 @@ export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
       </div>
 
       {!lockedNetwork && (
-        <div className="flex gap-2 overflow-x-auto border-b border-line px-4 py-3">
+        <div className="no-scrollbar flex gap-2 overflow-x-auto border-b border-line px-4 py-3">
           {NETWORKS.map((n) => (
             <button
               key={n}
               type="button"
+              aria-pressed={network === n}
               onClick={() => setNetwork(n)}
               className={cn(
-                "font-mono-num shrink-0 rounded border px-2 py-1 text-[10px] tracking-wide transition",
+                "pressable font-mono-num min-h-9 shrink-0 rounded-lg border px-3 text-xs font-semibold tracking-wide transition",
                 network === n
-                  ? "border-green bg-green text-white"
-                  : "border-line text-ink/60 hover:border-green/40"
+                  ? "border-green bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.8)]"
+                  : "border-line bg-paper/70 text-ink/68 hover:border-green/40"
               )}
             >
               {n === "NINEMOBILE" ? "9MOBILE" : n}
@@ -92,7 +93,7 @@ export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
         </div>
       )}
 
-      <div className="flex gap-2 overflow-x-auto px-4 pt-3">
+      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-3">
         {CATEGORIES.map((c) => (
           <button
             key={c}
@@ -100,10 +101,10 @@ export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
             onClick={() => setCategory(c)}
             aria-pressed={category === c}
             className={cn(
-              "font-mono-num shrink-0 rounded-full border px-3 py-1 text-[10px] tracking-wide transition",
+              "pressable font-mono-num min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold tracking-wide transition",
               category === c
                 ? "border-green-deep bg-green-deep text-white"
-                : "border-line text-ink/60 hover:border-green/40"
+                : "border-line bg-paper/70 text-ink/68 hover:border-green/40"
             )}
           >
             {c === "ALL" ? "All types" : c}

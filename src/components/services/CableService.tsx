@@ -157,26 +157,34 @@ export default function CableService() {
         else validateIUC();
       }}
     >
-      <div className="flex flex-wrap gap-2">
-        {billers.map((b) => (
-          <button
-            key={b.code}
-            type="button"
-            onClick={() => {
-              setBillerCode(b.code);
-              setPackageCode(b.packages[0]?.code || "");
-              setCustomerName(null);
-            }}
-            className={cn(
-              "rounded-lg border px-4 py-2 text-sm font-semibold",
-              billerCode === b.code
-                ? "border-green bg-green text-white"
-                : "border-line hover:border-green"
-            )}
-          >
-            {b.name}
-          </button>
-        ))}
+      <div
+        className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
+        role="group"
+        aria-label="Cable provider"
+      >
+        {billers.map((b) => {
+          const active = billerCode === b.code;
+          return (
+            <button
+              key={b.code}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setBillerCode(b.code);
+                setPackageCode(b.packages[0]?.code || "");
+                setCustomerName(null);
+              }}
+              className={cn(
+                "pressable min-h-11 rounded-xl border px-4 py-2 text-sm font-semibold transition",
+                active
+                  ? "border-green-deep bg-green-deep text-paper shadow-[0_8px_18px_-12px_rgba(10,46,34,.85)]"
+                  : "border-line bg-paper/80 text-ink/80 hover:border-green"
+              )}
+            >
+              {b.name}
+            </button>
+          );
+        })}
       </div>
 
       <Input
@@ -233,11 +241,30 @@ export default function CableService() {
         hint={pkg ? `${formatNaira(pkg.amount)} charged on confirm` : "Select a package"}
       />
 
+      {balance != null && amount > 0 && (
+        <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
+          <span className="text-ink/60">Balance after</span>
+          <span
+            className={cn(
+              "font-mono-num font-semibold tabular-nums",
+              balance < amount ? "text-danger" : "text-ink/80"
+            )}
+          >
+            {balance < amount
+              ? "Insufficient — fund wallet"
+              : formatNaira(Math.max(0, balance - amount))}
+          </span>
+        </div>
+      )}
+
       {error && !open && (
-        <p className="text-sm text-danger" role="alert">
+        <p
+          className="rounded-xl border border-danger/20 bg-danger/[0.06] px-3.5 py-2.5 text-sm text-danger"
+          role="alert"
+        >
           {error}{" "}
           {error.includes("fund") && (
-            <Link href="/wallet" className="underline">
+            <Link href="/wallet?action=fund" className="font-semibold underline">
               Wallet
             </Link>
           )}
@@ -296,9 +323,29 @@ export default function CableService() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-5 px-4 py-6">
-          <MotionMobileHeader kicker="TV" title="CABLE." />
-          <Reveal delay={120}>{form}</Reveal>
+        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader
+            kicker="TV subscriptions"
+            title="CABLE TV."
+            trailing={
+              balance != null ? (
+                <Link
+                  href="/wallet?action=fund"
+                  className="surface px-3 py-1.5 text-right"
+                >
+                  <p className="font-mono-num text-[9px] uppercase tracking-wider text-ink/50">
+                    Wallet
+                  </p>
+                  <p className="font-mono-num text-sm font-semibold tabular-nums text-green">
+                    {formatNaira(balance)}
+                  </p>
+                </Link>
+              ) : null
+            }
+          />
+          <Reveal delay={100}>
+            <Card className="p-4 sm:p-5">{form}</Card>
+          </Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>

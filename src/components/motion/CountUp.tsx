@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export function CountUp({
   value,
-  duration = 1400,
+  duration = 900,
   prefix = "",
   suffix = "",
   className,
@@ -15,18 +15,16 @@ export function CountUp({
   suffix?: string;
   className?: string;
 }) {
-  const [n, setN] = useState(0);
-  const reduced = useRef(false);
+  // Start at the real value for SSR/first-paint so mobile never flashes "0".
+  const [n, setN] = useState(value);
 
   useEffect(() => {
-    reduced.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced.current) {
-      setN(value);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
     let raf = 0;
     const start = performance.now();
-    const from = 0;
+    const from = Math.round(value * 0.72);
     const tick = (t: number) => {
       const p = Math.min(1, (t - start) / duration);
       const eased = 1 - Math.pow(1 - p, 3);

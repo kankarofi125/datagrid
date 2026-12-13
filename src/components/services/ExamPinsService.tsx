@@ -122,11 +122,31 @@ export default function ExamPinsService() {
         hint={biller ? `${biller.packages[0]?.name || biller.name} · result-checker pin` : "Choose an exam body"}
       />
 
+      {balance != null && amount > 0 && (
+        <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
+          <span className="text-ink/60">Balance after</span>
+          <span
+            className={
+              balance < amount
+                ? "font-mono-num font-semibold text-danger tabular-nums"
+                : "font-mono-num font-semibold text-ink/80 tabular-nums"
+            }
+          >
+            {balance < amount
+              ? "Insufficient — fund wallet"
+              : formatNaira(Math.max(0, balance - amount))}
+          </span>
+        </div>
+      )}
+
       {error && !open && (
-        <p className="text-sm text-danger" role="alert">
+        <p
+          className="rounded-xl border border-danger/20 bg-danger/[0.06] px-3.5 py-2.5 text-sm text-danger"
+          role="alert"
+        >
           {error}{" "}
           {error.includes("fund") && (
-            <Link href="/wallet" className="underline">
+            <Link href="/wallet?action=fund" className="font-semibold underline">
               Wallet
             </Link>
           )}
@@ -182,9 +202,29 @@ export default function ExamPinsService() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-5 px-4 py-6">
-          <MotionMobileHeader kicker="EDU" title="EXAM PINS." />
-          <Reveal delay={120}>{form}</Reveal>
+        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader
+            kicker="Result checkers"
+            title="EXAM PINS."
+            trailing={
+              balance != null ? (
+                <Link
+                  href="/wallet?action=fund"
+                  className="surface px-3 py-1.5 text-right"
+                >
+                  <p className="font-mono-num text-[9px] uppercase tracking-wider text-ink/50">
+                    Wallet
+                  </p>
+                  <p className="font-mono-num text-sm font-semibold tabular-nums text-green">
+                    {formatNaira(balance)}
+                  </p>
+                </Link>
+              ) : null
+            }
+          />
+          <Reveal delay={100}>
+            <Card className="p-4 sm:p-5">{form}</Card>
+          </Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>

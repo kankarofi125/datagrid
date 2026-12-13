@@ -59,6 +59,25 @@ export default function ReferralsPage() {
     }
   }
 
+  async function shareInvite() {
+    if (!data) return;
+    const text = `Join me on DataGrid for fast Nigerian data, airtime, and bill payments: ${data.link}`;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "DataGrid Nigeria", text, url: data.link });
+        return;
+      } catch {
+        // User cancelled or share unavailable — fall through cleanly.
+        return;
+      }
+    }
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(text)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
   if (loadError) {
     return (
       <LoadFailure
@@ -77,101 +96,126 @@ export default function ReferralsPage() {
   }
 
   const body = (
-    <div className="space-y-6">
-      <div className="surface-deep p-5 lg:p-8">
-        <p className="font-mono-num text-[10px] tracking-widest text-amber">YOUR CODE</p>
-        <p className="font-mono-num mt-2 text-3xl lg:text-5xl">{data.referralCode}</p>
-        <p className="mt-3 break-all text-sm text-paper/70">{data.link}</p>
-        <Button className="mt-4" variant="amber" onClick={copyLink}>
-          {copied ? "Copied ✓" : "Copy link"}
-        </Button>
+    <div className="space-y-4 sm:space-y-6">
+      <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-5 text-paper lg:p-8">
+        <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+          Your referral code
+        </p>
+        <p className="font-mono-num mt-2 text-3xl font-semibold tracking-tight lg:text-5xl">
+          {data.referralCode}
+        </p>
+        <p className="mt-2.5 break-all rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 font-mono-num text-xs text-paper/80">
+          {data.link}
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+          <Button variant="amber" onClick={copyLink} className="w-full sm:w-auto">
+            {copied ? "Copied ✓" : "Copy link"}
+          </Button>
+          <button
+            type="button"
+            onClick={shareInvite}
+            className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/[0.09] px-4 text-sm font-semibold text-paper transition hover:bg-white/[0.15]"
+          >
+            Share invite ↗
+          </button>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="surface p-4">
-          <p className="font-mono-num text-[10px] text-ink/45">COMMISSION WALLET</p>
-          <p className="font-mono-num mt-1 text-2xl font-semibold text-green">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
+        <div className="surface col-span-2 p-4 sm:col-span-1">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+            Commission wallet
+          </p>
+          <p className="font-mono-num mt-1.5 text-2xl font-semibold tabular-nums text-green">
             {formatNaira(data.commissionBalance)}
           </p>
         </div>
         <div className="surface p-4">
-          <p className="font-mono-num text-[10px] text-ink/45">TOTAL EARNED</p>
-          <p className="font-mono-num mt-1 text-2xl font-semibold">
-            {formatNaira(data.totalEarned)}
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+            Total earned
+          </p>
+          <p className="font-mono-num mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
+            {formatNaira(data.totalEarned, { compact: true })}
           </p>
         </div>
         <div className="surface p-4">
-          <p className="font-mono-num text-[10px] text-ink/45">REFERRALS</p>
-          <p className="font-mono-num mt-1 text-2xl font-semibold">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+            Referrals
+          </p>
+          <p className="font-mono-num mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
             {data.referrals.length}
           </p>
         </div>
       </div>
 
-      <div className="surface p-5">
-        <div className="flex items-center justify-between">
-          <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-            AGENT TIER
+      <div className="surface p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/55">
+            Agent tier
           </p>
           <span
             className={cn(
-              "font-mono-num rounded-full px-2 py-0.5 text-[10px]",
-              data.isAgent ? "bg-green text-white" : "bg-ink/10 text-ink/60"
+              "font-mono-num rounded-full px-2.5 py-0.5 text-[10px] font-semibold",
+              data.isAgent ? "bg-green text-white" : "bg-ink/10 text-ink/70"
             )}
           >
             {data.isAgent ? "AGENT" : data.role}
           </span>
         </div>
-        <p className="mt-2 text-sm text-ink/65">
+        <p className="mt-2 text-sm text-ink/70">
           Wholesale rates + API keys unlock at{" "}
-          <span className="font-mono-num">{formatNaira(data.agentThreshold, { compact: true })}</span>{" "}
+          <span className="font-mono-num font-semibold text-ink">
+            {formatNaira(data.agentThreshold, { compact: true })}
+          </span>{" "}
           lifetime volume.
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-ink/10">
           <div
-            className="h-full bg-green transition-all"
+            className="h-full rounded-full bg-green transition-all"
             style={{ width: `${data.progressPct}%` }}
           />
         </div>
-        <p className="font-mono-num mt-2 text-xs text-ink/50">
+        <p className="font-mono-num mt-2 text-xs text-ink/58">
           {formatNaira(data.lifetimeVolume, { compact: true })} /{" "}
           {formatNaira(data.agentThreshold, { compact: true })} ({data.progressPct.toFixed(0)}%)
         </p>
         {data.isAgent && (
-          <Link href="/agent" className="mt-3 inline-block text-sm font-semibold text-green">
+          <Link href="/agent" className="mt-3 inline-flex min-h-9 items-center text-sm font-semibold text-green">
             Open agent desk →
           </Link>
         )}
       </div>
 
-      <div className="surface p-5 text-sm text-ink/70">
-        <p className="font-mono-num text-[10px] tracking-widest text-ink/45">RULES</p>
-        <ul className="mt-2 list-disc space-y-1 pl-4">
+      <div className="surface p-4 text-sm text-ink/72 sm:p-5">
+        <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/55">
+          How rewards work
+        </p>
+        <ul className="mt-2.5 list-disc space-y-1.5 pl-4">
           <li>
             ₦{data.signupBonus} when a referred user funds their wallet (once)
           </li>
           <li>
             {data.purchasePct}% of their purchases for 12 months
           </li>
-          <li>Commissions credit the commission wallet (not main)</li>
+          <li>Commissions credit the commission wallet (payout to main anytime)</li>
         </ul>
       </div>
 
       {data.referrals.length > 0 && (
         <section>
-          <h2 className="font-mono-num mb-2 text-[11px] tracking-widest text-ink/45">
-            YOUR REFERRALS
+          <h2 className="font-mono-num mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
+            Your referrals
           </h2>
-          <ul className="divide-y divide-line rounded-lg border border-line">
+          <ul className="surface divide-y divide-line overflow-hidden">
             {data.referrals.map((r) => (
-              <li key={r.id} className="flex justify-between px-3 py-3 text-sm">
+              <li key={r.id} className="flex items-center justify-between px-4 py-3 text-sm">
                 <div>
-                  <p className="font-mono-num font-medium">{r.phone}</p>
-                  <p className="font-mono-num text-[10px] text-ink/40">
+                  <p className="font-mono-num font-semibold text-ink">{r.phone}</p>
+                  <p className="font-mono-num text-[11px] text-ink/50">
                     {formatNigeriaDateTime(r.joinedAt, { dateOnly: true })}
                   </p>
                 </div>
-                <p className="font-mono-num text-green">
+                <p className="font-mono-num font-semibold text-green">
                   {formatNaira(r.volume, { compact: true })}
                 </p>
               </li>
@@ -182,15 +226,15 @@ export default function ReferralsPage() {
 
       {data.commissions.length > 0 && (
         <section>
-          <h2 className="font-mono-num mb-2 text-[11px] tracking-widest text-ink/45">
-            COMMISSION LEDGER
+          <h2 className="font-mono-num mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
+            Commission ledger
           </h2>
-          <ul className="divide-y divide-line rounded-lg border border-line">
+          <ul className="surface divide-y divide-line overflow-hidden">
             {data.commissions.map((c) => (
-              <li key={c.id} className="flex justify-between px-3 py-3 text-sm">
+              <li key={c.id} className="flex items-center justify-between px-4 py-3 text-sm">
                 <div>
-                  <p className="font-medium">{c.kind.replace(/_/g, " ")}</p>
-                  <p className="font-mono-num text-[10px] text-ink/40">
+                  <p className="font-semibold text-ink">{c.kind.replace(/_/g, " ")}</p>
+                  <p className="font-mono-num text-[11px] text-ink/50">
                     {formatNigeriaDateTime(c.createdAt)}
                   </p>
                 </div>
@@ -208,9 +252,9 @@ export default function ReferralsPage() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-5 px-4 py-6">
-          <MotionMobileHeader kicker="GROWTH" title="REFERRALS." />
-          <Reveal delay={100}>{body}</Reveal>
+        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Growth" title="REFERRALS." />
+          <Reveal delay={80}>{body}</Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>

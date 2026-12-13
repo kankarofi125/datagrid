@@ -42,40 +42,49 @@ export function AuthShell({
   return (
     <>
       {/* —— Mobile —— */}
-      <div className="relative mx-auto w-full max-w-lg lg:hidden">
+      <div className="relative mx-auto flex min-h-[calc(100dvh-2.75rem)] w-full max-w-lg flex-col lg:hidden">
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top,rgba(22,134,83,0.09),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top,rgba(22,134,83,0.11),transparent_70%)]"
           aria-hidden
         />
 
-        <div className="relative px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 sm:px-5">
-          <header>
+        <div className="relative flex flex-1 flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5">
+          <header className="flex items-center justify-between gap-3">
             <Link
               href="/"
-              className="inline-flex min-h-11 items-center"
+              className="inline-flex min-h-11 items-center gap-2"
               aria-label="DataGrid home"
             >
-              <BrandLogo priority className="w-[3.25rem]" />
+              <BrandLogo priority className="w-[3rem]" />
+              <span className="font-display text-lg tracking-tight text-ink">
+                DataGrid
+              </span>
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white/75 px-3 font-mono-num text-[11px] font-semibold text-ink/65"
+            >
+              ← Home
             </Link>
           </header>
 
-          <div className="mt-7">
+          <div className="mt-5">
             <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
               {brandKicker}
             </p>
-            <h1 className="font-display mt-2 text-[clamp(1.85rem,7.5vw,2.35rem)] leading-[0.95] tracking-tight text-ink">
+            <h1 className="font-display mt-1.5 text-[clamp(1.85rem,7.5vw,2.35rem)] leading-[0.95] tracking-tight text-ink">
               {title}
             </h1>
-            <p className="mt-2.5 max-w-[22rem] text-[14px] leading-relaxed text-ink/58">
+            <p className="mt-2 max-w-[22rem] text-[14px] leading-relaxed text-ink/62">
               {description}
             </p>
           </div>
 
-          {rail ? <div className="mt-5">{rail}</div> : null}
+          {rail ? <div className="mt-4">{rail}</div> : null}
 
           <div
             className={cn(
-              "mt-5 rounded-[22px] border border-line bg-white p-4 shadow-[0_18px_48px_-28px_rgba(14,33,26,0.35)] sm:p-5",
+              "mt-4 rounded-[22px] border border-line bg-white p-4 shadow-[0_18px_48px_-28px_rgba(14,33,26,0.35)] sm:p-5",
               "ring-1 ring-black/[0.02]"
             )}
           >
@@ -83,7 +92,7 @@ export function AuthShell({
           </div>
 
           {footerNote ? (
-            <div className="mt-4 px-1">{footerNote}</div>
+            <div className="mt-auto px-1 pt-5">{footerNote}</div>
           ) : null}
         </div>
       </div>
@@ -180,7 +189,7 @@ export function AuthLegalFooter({ className }: { className?: string }) {
   return (
     <p
       className={cn(
-        "text-center text-[11px] leading-relaxed text-ink/42",
+        "text-center text-xs leading-relaxed text-ink/55",
         className
       )}
     >

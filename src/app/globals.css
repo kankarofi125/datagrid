@@ -52,6 +52,7 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 5.5rem;
   scroll-padding-bottom: calc(6.75rem + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
 }
 
 body {
@@ -62,6 +63,7 @@ body {
   text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
   overflow-wrap: break-word;
+  overflow-x: clip;
 }
 
 h1,
@@ -136,10 +138,20 @@ a {
 }
 
 .wallet-card {
-  background: linear-gradient(180deg, var(--green-deep-2), var(--green-deep));
+  background:
+    radial-gradient(circle at 92% 10%, rgba(242, 166, 61, 0.16), transparent 44%),
+    radial-gradient(circle at 8% 100%, rgba(22, 134, 83, 0.24), transparent 52%),
+    linear-gradient(155deg, var(--green-deep-2), var(--green-deep));
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.06) inset,
-    0 24px 52px -32px rgba(10, 46, 34, 0.8);
+    0 1px 0 rgba(255, 255, 255, 0.08) inset,
+    0 24px 52px -30px rgba(10, 46, 34, 0.85);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .surface-interactive {

@@ -88,13 +88,11 @@ export function MotionCascade({ children }: { children: React.ReactNode }) {
       const controls = animate(
         element,
         {
-          opacity: 1,
-          transform: "translate3d(0, 0, 0) scale(1)",
-          filter: "blur(0px)",
+          transform: "translate3d(0, 0, 0)",
         },
         {
-          duration: 0.72,
-          delay: Math.min(index % 4, 3) * 0.055,
+          duration: 0.42,
+          delay: Math.min(index % 4, 3) * 0.04,
           ease: PREMIUM_EASE,
         }
       );
@@ -114,8 +112,7 @@ export function MotionCascade({ children }: { children: React.ReactNode }) {
               }
             },
             {
-              threshold: 0.14,
-              rootMargin: "0px 0px -8% 0px",
+              threshold: 0.02,
             }
           )
         : null;
@@ -131,16 +128,19 @@ export function MotionCascade({ children }: { children: React.ReactNode }) {
         managed.delete(element);
       }
 
+      const viewportBottom = window.innerHeight;
       for (const element of collectCandidates(root)) {
         if (managed.has(element)) continue;
         if (isMotionManaged(element)) continue;
+        const rect = element.getBoundingClientRect();
+        // Never flash or shift elements that are already visible on first paint.
+        if (rect.top < viewportBottom) continue;
+
         const index = managed.size;
         managed.add(element);
         element.dataset.motionIndex = String(index);
-        element.style.opacity = "0";
-        element.style.transform = "translate3d(0, 24px, 0) scale(0.988)";
-        element.style.filter = "blur(7px)";
-        element.style.willChange = "transform, opacity, filter";
+        element.style.transform = "translate3d(0, 12px, 0)";
+        element.style.willChange = "transform";
 
         if (observer) {
           observer.observe(element);

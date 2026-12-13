@@ -49,7 +49,7 @@ export function AppShell({
         </div>
 
         <BottomTabBar />
-        <WhatsAppFab />
+        <WhatsAppFab hideOnMobile />
       </div>
     </AppProviders>
   );

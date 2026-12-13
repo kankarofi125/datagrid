@@ -151,10 +151,10 @@ export function HistoryViews({ rows }: { rows: HistoryRow[] }) {
                 onClick={() => setStatusFilter(st)}
                 aria-pressed={active}
                 className={cn(
-                  "pressable inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider transition",
+                  "pressable inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 font-mono-num text-[11px] font-semibold uppercase tracking-wider transition",
                   active
                     ? "border-green bg-green text-white"
-                    : "border-line bg-white text-ink/65 hover:border-green/40"
+                    : "border-line bg-white text-ink/68 hover:border-green/40"
                 )}
               >
                 <span>{st === "ALL" ? "All" : st}</span>
@@ -244,11 +244,11 @@ export function HistoryViews({ rows }: { rows: HistoryRow[] }) {
                         </p>
                         <StatusBadge status={t.status} size="xs" />
                       </div>
-                      <p className="font-mono-num mt-1 truncate text-[10px] text-ink/50">
+                      <p className="font-mono-num mt-1 truncate text-[11px] text-ink/58">
                         {t.phone ? `${t.phone} · ` : ""}
                         {formatNigeriaShort(t.createdAt)}
                       </p>
-                      <p className="font-mono-num mt-0.5 truncate text-[9px] text-ink/38">
+                      <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/46">
                         {t.orderRef}
                       </p>
                     </div>

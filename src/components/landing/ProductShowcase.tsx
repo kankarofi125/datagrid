@@ -58,11 +58,11 @@ export function ProductShowcase({ className }: { className?: string }) {
               <motion.li
                 key={step.n}
                 data-motion-owned
-                initial={reduced ? false : { opacity: 0, x: 12 }}
-                animate={{ opacity: 1, x: 0 }}
+                initial={reduced ? false : { x: 8 }}
+                animate={{ x: 0 }}
                 transition={{
-                  delay: reduced ? 0 : 0.12 + i * 0.07,
-                  duration: 0.45,
+                  delay: reduced ? 0 : 0.08 + i * 0.05,
+                  duration: 0.35,
                   ease: [0.16, 1, 0.3, 1],
                 }}
                 className="flex items-center gap-3 rounded-2xl border border-line/80 bg-paper/60 px-3 py-2.5"
@@ -93,7 +93,7 @@ export function ProductShowcase({ className }: { className?: string }) {
             </Link>
           </div>
 
-          <p className="mt-4 text-center font-mono-num text-[9px] tracking-wide text-ink/35">
+          <p className="mt-4 text-center font-mono-num text-[10px] tracking-wide text-ink/50">
             PIN · OTP · OPTIONAL EMAIL 2FA · GOOGLE LINK
           </p>
         </div>

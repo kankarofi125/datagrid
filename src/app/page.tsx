@@ -135,7 +135,7 @@ export default async function LandingPage() {
             className="pointer-events-none absolute -right-20 top-16 h-80 w-80 rounded-full bg-amber/10 blur-3xl"
             aria-hidden
           />
-          <div className="mx-auto grid max-w-7xl items-start gap-8 px-3 py-10 sm:px-4 sm:py-14 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8 lg:py-16">
+          <div className="mx-auto grid max-w-7xl items-start gap-8 px-4 py-9 sm:py-14 lg:grid-cols-12 lg:items-center lg:gap-12 lg:px-8 lg:py-16">
             <div className="min-w-0 lg:col-span-6 xl:col-span-7">
               <HeroEnter delay={0}>
                 <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.2em] text-green">
@@ -174,11 +174,11 @@ export default async function LandingPage() {
                     </Button>
                   </Link>
                 </div>
-                <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono-num text-[9px] uppercase tracking-wide text-ink/40">
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 font-mono-num text-[10px] uppercase tracking-wide text-ink/55">
                   <span>Wallet checkout</span>
-                  <span className="text-ink/20">·</span>
+                  <span className="text-ink/25">·</span>
                   <span>Receipt on every order</span>
-                  <span className="text-ink/20">·</span>
+                  <span className="text-ink/25">·</span>
                   <span>Auto-refund</span>
                 </div>
               </HeroEnter>
@@ -201,8 +201,8 @@ export default async function LandingPage() {
                       <p
                         className={
                           stat.accent
-                            ? "font-mono-num text-[9px] tracking-widest text-amber"
-                            : "font-mono-num text-[9px] tracking-widest text-ink/45"
+                            ? "font-mono-num text-[10px] tracking-widest text-amber"
+                            : "font-mono-num text-[10px] tracking-widest text-ink/55"
                         }
                       >
                         {stat.label.toUpperCase()}
@@ -246,8 +246,8 @@ export default async function LandingPage() {
         </section>
 
         {/* ── Services ── */}
-        <section id="services" className="bg-paper py-14 sm:py-16 lg:py-20">
-          <div className="mx-auto max-w-7xl px-3 sm:px-4 lg:px-8">
+        <section id="services" className="bg-paper py-12 sm:py-16 lg:py-20">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
             <Reveal>
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
@@ -260,7 +260,7 @@ export default async function LandingPage() {
                     ONE GRID.
                   </h2>
                 </div>
-                <p className="max-w-md text-sm leading-relaxed text-ink/50 sm:text-right">
+                <p className="max-w-md text-sm leading-relaxed text-ink/58 sm:text-right">
                   Everyday digital payments in one clean account — single wallet,
                   receipt trail, provider failover you never see.
                 </p>
@@ -275,19 +275,53 @@ export default async function LandingPage() {
                 ["04", "Cable TV", "DStv · GOtv", "renewals"],
                 ["05", "Exam pins", "WAEC · NECO", "result checks"],
               ].map(([number, title, detail, tag], index) => (
-                <Reveal key={title} delay={index * 55}>
+                <Reveal
+                  key={title}
+                  delay={index * 55}
+                  className={index === 0 ? "col-span-2 sm:col-span-1" : undefined}
+                >
                   <Link
                     href="/signup"
-                    className="group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-line bg-white p-4 shadow-[0_16px_40px_-32px_rgba(14,33,26,.5)] transition duration-300 hover:-translate-y-1 hover:border-green/30 hover:shadow-[0_28px_50px_-28px_rgba(14,33,26,.4)] sm:p-5"
+                    className={
+                      index === 0
+                        ? "wallet-card group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-green-deep p-5 text-paper transition duration-300 hover:-translate-y-1 sm:border-line sm:bg-white sm:bg-none sm:text-ink sm:shadow-[0_16px_40px_-32px_rgba(14,33,26,.5)] sm:hover:border-green/30 sm:hover:shadow-[0_28px_50px_-28px_rgba(14,33,26,.4)]"
+                        : "group relative flex h-full flex-col overflow-hidden rounded-[22px] border border-line bg-white p-4 shadow-[0_16px_40px_-32px_rgba(14,33,26,.5)] transition duration-300 hover:-translate-y-1 hover:border-green/30 hover:shadow-[0_28px_50px_-28px_rgba(14,33,26,.4)] sm:p-5"
+                    }
                   >
-                    <span className="font-mono-num text-[10px] font-semibold text-green/55">
+                    <span
+                      className={
+                        index === 0
+                          ? "font-mono-num text-[10px] font-semibold text-amber sm:text-green/65"
+                          : "font-mono-num text-[10px] font-semibold text-green/65"
+                      }
+                    >
                       {number}
                     </span>
-                    <h3 className="mt-6 text-lg font-semibold text-ink">{title}</h3>
-                    <p className="mt-1 font-mono-num text-[9px] uppercase tracking-wide text-ink/38">
+                    <h3
+                      className={
+                        index === 0
+                          ? "mt-3 text-xl font-semibold text-paper sm:mt-6 sm:text-lg sm:text-ink"
+                          : "mt-5 text-lg font-semibold text-ink sm:mt-6"
+                      }
+                    >
+                      {title}
+                    </h3>
+                    <p
+                      className={
+                        index === 0
+                          ? "mt-1 font-mono-num text-[10px] uppercase tracking-wide text-paper/72 sm:text-ink/52"
+                          : "mt-1 font-mono-num text-[10px] uppercase tracking-wide text-ink/52"
+                      }
+                    >
                       {detail}
                     </p>
-                    <span className="mt-auto pt-5 text-xs font-semibold text-green opacity-0 transition group-hover:opacity-100">
+                    <span
+                      className={
+                        index === 0
+                          ? "mt-auto pt-4 text-xs font-semibold text-amber transition sm:pt-5 sm:text-green sm:opacity-0 sm:group-hover:opacity-100"
+                          : "mt-auto pt-4 text-xs font-semibold text-green transition sm:pt-5 sm:opacity-0 sm:group-hover:opacity-100"
+                      }
+                    >
                       Get started →
                     </span>
                     <span className="pointer-events-none absolute -right-2 -top-2 font-display text-5xl text-green/[0.04] transition group-hover:text-green/[0.08]">
@@ -301,8 +335,8 @@ export default async function LandingPage() {
         </section>
 
         {/* ── Rate desk ── */}
-        <section className="bg-[#efebe1] py-14 sm:py-16 lg:py-20">
-          <div className="mx-auto max-w-7xl px-3 sm:px-4 lg:px-8">
+        <section className="bg-[#efebe1] py-12 sm:py-16 lg:py-20">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
             <Reveal>
               <p className="font-mono-num text-[11px] tracking-[0.2em] text-ink/45">
                 RATE DESK
@@ -329,9 +363,9 @@ export default async function LandingPage() {
         {/* ── Moats ── */}
         <section
           id="why"
-          className="relative overflow-hidden bg-[radial-gradient(circle_at_90%_10%,rgba(242,166,61,.14),transparent_28%),linear-gradient(155deg,#123b2a,#0a2e22)] py-14 text-paper sm:py-16 lg:py-20"
+          className="relative overflow-hidden bg-[radial-gradient(circle_at_90%_10%,rgba(242,166,61,.14),transparent_28%),linear-gradient(155deg,#123b2a,#0a2e22)] py-12 text-paper sm:py-16 lg:py-20"
         >
-          <div className="mx-auto max-w-7xl px-3 sm:px-4 lg:px-8">
+          <div className="mx-auto max-w-7xl px-4 lg:px-8">
             <Reveal>
               <p className="font-mono-num text-[11px] tracking-[0.2em] text-amber">
                 WHY DATAGRID
@@ -377,7 +411,7 @@ export default async function LandingPage() {
 
         {/* ── Trust / OAuth compact ── */}
         <section className="border-b border-line bg-paper py-12 sm:py-14">
-          <div className="mx-auto max-w-4xl px-3 sm:px-4 lg:px-8">
+          <div className="mx-auto max-w-4xl px-4 lg:px-8">
             <Reveal>
               <div className="rounded-[24px] border border-line bg-white p-6 shadow-[0_20px_50px_-36px_rgba(14,33,26,.35)] sm:p-8">
                 <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/40">
@@ -421,7 +455,7 @@ export default async function LandingPage() {
         </section>
 
         {/* ── FAQ ── */}
-        <section className="mx-auto max-w-4xl px-3 py-14 sm:px-4 sm:py-16 lg:px-8 lg:py-20">
+        <section className="mx-auto max-w-4xl px-4 py-12 sm:py-16 lg:px-8 lg:py-20">
           <Reveal>
             <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-green">
               Answers
@@ -463,7 +497,7 @@ export default async function LandingPage() {
       </main>
 
       <footer className="border-t border-line bg-green-deep text-paper">
-        <div className="mx-auto grid max-w-7xl gap-8 px-3 py-10 sm:grid-cols-2 sm:gap-10 sm:px-4 sm:py-14 lg:grid-cols-4 lg:px-8">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 sm:gap-10 sm:py-14 lg:grid-cols-4 lg:px-8">
           <div>
             <div className="flex items-center gap-3">
               <BrandLogo tone="inverse" className="w-14" alt="DataGrid" />

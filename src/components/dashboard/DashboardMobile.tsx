@@ -83,11 +83,32 @@ const QUICK_ACTIONS: {
   href: string;
   label: string;
   icon: DashboardIconName;
+  badgeClass: string;
 }[] = [
-  { href: "/services?service=data", label: "Data", icon: "data" },
-  { href: "/services?service=airtime", label: "Airtime", icon: "airtime" },
-  { href: "/services?service=electricity", label: "Power", icon: "power" },
-  { href: "/history", label: "History", icon: "history" },
+  {
+    href: "/services?service=data",
+    label: "Data",
+    icon: "data",
+    badgeClass: "bg-green/10 text-green",
+  },
+  {
+    href: "/services?service=airtime",
+    label: "Airtime",
+    icon: "airtime",
+    badgeClass: "bg-[#fcebd1] text-[#9a6316]",
+  },
+  {
+    href: "/services?service=electricity",
+    label: "Power",
+    icon: "power",
+    badgeClass: "bg-[#e4eef7] text-[#2f6fae]",
+  },
+  {
+    href: "/history",
+    label: "History",
+    icon: "history",
+    badgeClass: "bg-ink/[0.06] text-ink/75",
+  },
 ];
 
 const ACCOUNT_LINKS: {
@@ -152,13 +173,13 @@ function SectionHeading({
 }) {
   return (
     <div className="mb-2.5 flex items-center justify-between gap-3">
-      <h2 className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/45">
+      <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
         {children}
       </h2>
       {href && (
         <Link
           href={href}
-          className="flex min-h-8 items-center text-xs font-semibold text-green"
+          className="flex min-h-9 items-center text-xs font-semibold text-green"
         >
           {linkLabel} <span aria-hidden className="ml-1">→</span>
         </Link>
@@ -168,6 +189,7 @@ function SectionHeading({
 }
 
 export function DashboardMobile({
+  name,
   balance,
   lastTx,
   networks,
@@ -180,56 +202,77 @@ export function DashboardMobile({
   const networkRows = networks.length ? networks : FALLBACK_NETWORKS;
   const operational = networkRows.filter((n) => n.status === "OPERATIONAL").length;
   const recentSpend = lastTx.reduce((sum, transaction) => sum + transaction.amount, 0);
+  const firstName = name.trim().split(/\s+/)[0] || "";
 
   return (
     <div className="px-3.5 pb-6 pt-3.5 sm:px-5 sm:pt-5">
-      <section className="wallet-card mb-4 overflow-hidden rounded-[18px] text-paper">
-        <div className="p-4">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <p className="font-mono-num text-[9px] font-semibold tracking-[0.15em] text-amber/90">
-                MAIN WALLET
+      <section className="wallet-card mb-4 overflow-hidden rounded-[22px] border border-white/10 text-paper">
+        <div className="p-4 sm:p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-amber">
+                {firstName ? `${firstName} · Main wallet` : "Main wallet"}
               </p>
               <BalanceWithEye
                 amount={balance}
-                variant="card"
-                className="mt-1.5 text-paper"
-                eyeClassName="text-paper/75 hover:bg-white/10 hover:text-paper"
+                variant="hero"
+                className="mt-1.5 text-[1.85rem] text-paper"
+                eyeClassName="text-paper/80 hover:bg-white/10 hover:text-paper"
               />
             </div>
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.07] px-2.5 py-1 font-mono-num text-[10px] font-semibold text-paper/85">
+              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-amber" />
+              {operational}/{networkRows.length} LIVE
+            </span>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2">
             <Link
               href="/wallet?action=fund"
-              className="pressable flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-amber px-3.5 text-[13px] font-bold text-[#2c1b02] shadow-[0_10px_24px_-14px_rgba(242,166,61,.9)]"
+              className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-amber px-3.5 text-[13px] font-bold text-[#2c1b02] shadow-[0_12px_24px_-14px_rgba(242,166,61,.95)]"
             >
               <span className="text-base font-normal leading-none" aria-hidden>+</span>
-              Fund
+              Fund wallet
+            </Link>
+            <Link
+              href="/wallet?action=send"
+              className="pressable flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/16 bg-white/[0.09] px-3.5 text-[13px] font-semibold text-paper transition hover:bg-white/[0.15]"
+            >
+              Send money
+              <span aria-hidden>↗</span>
             </Link>
           </div>
 
-          <div className="mt-3 flex items-center gap-2 border-t border-white/10 pt-2.5 font-mono-num text-[9px] uppercase tracking-[0.08em] text-paper/62">
-            <span>
-              Spent <strong className="ml-1 font-semibold text-paper/90">{formatNaira(recentSpend, { compact: true })}</strong>
-            </span>
-            <span className="h-1 w-1 rounded-full bg-paper/30" />
-            <span>
-              Orders <strong className="ml-1 font-semibold text-paper/90">{lastTx.length}</strong>
-            </span>
-            <span className="h-1 w-1 rounded-full bg-paper/30" />
-            <span>
-              Live <strong className="ml-1 font-semibold text-paper/90">{operational}/{networkRows.length}</strong>
-            </span>
+          <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/10 pt-3 font-mono-num text-[11px] text-paper/72">
+            <div className="flex items-center justify-between rounded-lg bg-white/[0.05] px-2.5 py-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-paper/55">Recent</span>
+              <strong className="font-semibold text-paper">
+                {formatNaira(recentSpend, { compact: true })}
+              </strong>
+            </div>
+            <div className="flex items-center justify-between rounded-lg bg-white/[0.05] px-2.5 py-1.5">
+              <span className="text-[10px] uppercase tracking-wider text-paper/55">Orders</span>
+              <strong className="font-semibold text-paper">{lastTx.length}</strong>
+            </div>
           </div>
         </div>
       </section>
 
-      <nav className="mb-5 grid grid-cols-4 gap-1.5" aria-label="Quick actions">
+      <nav className="mb-5 grid grid-cols-4 gap-2" aria-label="Quick actions">
         {QUICK_ACTIONS.map((action) => (
           <Link
             key={action.href}
             href={action.href}
-            className="pressable flex min-h-[66px] flex-col items-center justify-center gap-1.5 rounded-[14px] border border-line bg-white px-1 text-center shadow-[0_8px_24px_-22px_rgba(14,33,26,.65)]"
+            className="pressable flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl border border-line bg-white px-1.5 py-2.5 text-center shadow-[0_10px_26px_-22px_rgba(14,33,26,.65)]"
           >
-            <DashboardIcon name={action.icon} className="h-[18px] w-[18px] text-green-deep" />
+            <span
+              className={cn(
+                "flex h-9 w-9 items-center justify-center rounded-xl",
+                action.badgeClass
+              )}
+            >
+              <DashboardIcon name={action.icon} className="h-[18px] w-[18px]" />
+            </span>
             <span className="text-[11px] font-semibold text-ink">{action.label}</span>
           </Link>
         ))}
@@ -238,33 +281,37 @@ export function DashboardMobile({
       <section className="mb-5">
         <SectionHeading href="/history">Buy again</SectionHeading>
         {lastTx.length === 0 ? (
-          <div className="rounded-[14px] border border-dashed border-ink/20 bg-white/45 px-4 py-4 text-center">
-            <p className="text-[13px] font-medium text-ink/65">Your quick reorders will appear here.</p>
+          <div className="rounded-2xl border border-dashed border-ink/20 bg-white/70 px-4 py-5 text-center">
+            <p className="text-sm font-medium text-ink/70">
+              Your quick reorders will appear here.
+            </p>
             <Link
               href="/services?service=data"
-              className="mt-2 inline-flex min-h-8 items-center text-xs font-bold text-green"
+              className="mt-2.5 inline-flex min-h-10 items-center rounded-xl bg-green/10 px-4 text-xs font-semibold text-green"
             >
               Make your first purchase <span className="ml-1" aria-hidden>→</span>
             </Link>
           </div>
         ) : (
-          <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="no-scrollbar -mx-3.5 flex snap-x gap-2.5 overflow-x-auto px-3.5 pb-1">
             {lastTx.map((transaction) => (
               <Link
                 key={transaction.id}
                 href={repeatHref(transaction)}
-                className="pressable min-w-[156px] snap-start rounded-2xl border border-line bg-white p-3.5 shadow-[0_10px_28px_-24px_rgba(14,33,26,.75)]"
+                className="pressable min-w-[162px] snap-start rounded-2xl border border-line bg-white p-3.5 shadow-[0_10px_28px_-24px_rgba(14,33,26,.75)]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono-num text-[9px] font-semibold tracking-wider text-green">
+                  <span className="rounded-md bg-green/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider text-green">
                     {transaction.service}
                   </span>
-                  <span className="text-ink/30" aria-hidden>↗</span>
+                  <span className="font-mono-num text-[10px] font-semibold text-ink/45">
+                    Repeat ↗
+                  </span>
                 </div>
-                <p className="font-mono-num mt-2 text-base font-semibold tabular-nums text-ink">
+                <p className="font-mono-num mt-2.5 text-lg font-semibold tabular-nums text-ink">
                   {formatNaira(transaction.amount, { compact: true })}
                 </p>
-                <p className="mt-1 truncate text-xs text-ink/45">
+                <p className="mt-0.5 truncate font-mono-num text-xs text-ink/55">
                   {transaction.phone || "Delivered order"}
                 </p>
               </Link>
@@ -274,17 +321,19 @@ export function DashboardMobile({
       </section>
 
       <section className="mb-5">
-        <SectionHeading>Services</SectionHeading>
+        <SectionHeading href="/services" linkLabel="All services">
+          Services
+        </SectionHeading>
         <div className="grid grid-cols-2 gap-2.5">
           {DASHBOARD_SERVICES.map((service, index) => (
             <Link
               key={service.href}
               href={service.href}
               className={cn(
-                "pressable relative overflow-hidden rounded-[16px] border p-3.5 shadow-[0_12px_30px_-26px_rgba(14,33,26,.8)] transition hover:border-green/35",
+                "pressable relative overflow-hidden rounded-[18px] border p-4 shadow-[0_12px_30px_-26px_rgba(14,33,26,.8)] transition hover:border-green/35",
                 index === 0
-                  ? "col-span-2 flex items-center justify-between gap-3 border-green-deep bg-green-deep py-4 text-paper"
-                  : "min-h-[118px] border-line bg-white text-ink"
+                  ? "wallet-card col-span-2 flex items-center justify-between gap-3 border-green-deep text-paper"
+                  : "min-h-[124px] border-line bg-white text-ink"
               )}
             >
               {index === 0 ? (
@@ -292,44 +341,46 @@ export function DashboardMobile({
                   <div className="flex min-w-0 items-center gap-3">
                     <span
                       className={cn(
-                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                        "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl",
                         service.iconClass
                       )}
                     >
                       <DashboardIcon name={service.icon} className="h-5 w-5" />
                     </span>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <p className="text-[15px] font-bold">{service.label} bundles</p>
-                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[8px] font-bold uppercase tracking-wide text-[#2c1b02]">
+                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#2c1b02]">
                           Most used
                         </span>
                       </div>
-                      <p className="mt-0.5 text-xs text-paper/65">
+                      <p className="mt-0.5 text-xs text-paper/75">
                         {service.blurb} · MTN, Airtel, Glo, 9mobile
                       </p>
                     </div>
                   </div>
-                  <span className="font-mono-num shrink-0 text-sm text-amber" aria-hidden>
+                  <span className="font-mono-num shrink-0 text-base text-amber" aria-hidden>
                     →
                   </span>
                 </>
               ) : (
                 <>
-                  <span
-                    className={cn(
-                      "flex h-8 w-8 items-center justify-center rounded-[10px]",
-                      service.iconClass
-                    )}
-                  >
-                    <DashboardIcon name={service.icon} className="h-4 w-4" />
-                  </span>
-                  <div className="mt-3.5">
-                    <p className="font-mono-num text-[9px] font-semibold tracking-[0.14em] text-ink/45">
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-xl",
+                        service.iconClass
+                      )}
+                    >
+                      <DashboardIcon name={service.icon} className="h-4 w-4" />
+                    </span>
+                    <span className="font-mono-num text-[10px] font-semibold tracking-[0.12em] text-ink/42">
                       {service.mono}
-                    </p>
-                    <p className="mt-0.5 text-[14px] font-bold">{service.label}</p>
-                    <p className="mt-0.5 text-[11px] text-ink/55">{service.blurb}</p>
+                    </span>
+                  </div>
+                  <div className="mt-4">
+                    <p className="text-[15px] font-bold text-ink">{service.label}</p>
+                    <p className="mt-0.5 text-xs text-ink/58">{service.blurb}</p>
                   </div>
                 </>
               )}
@@ -338,25 +389,25 @@ export function DashboardMobile({
         </div>
       </section>
 
-      <section className="mb-5 rounded-[16px] border border-line bg-white p-3.5 shadow-[0_12px_32px_-28px_rgba(14,33,26,.8)]">
-        <div className="mb-2 flex items-center justify-between gap-3">
-          <h2 className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/45">
+      <section className="mb-5 rounded-[18px] border border-line bg-white p-4 shadow-[0_12px_32px_-28px_rgba(14,33,26,.8)]">
+        <div className="mb-2.5 flex items-center justify-between gap-3">
+          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
             Network status
           </h2>
-          <span className="flex items-center gap-2 font-mono-num text-[9px] font-bold tracking-wider text-green">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-green/10 px-2 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider text-green">
             <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
             LIVE
           </span>
         </div>
-        <ul>
+        <ul className="grid grid-cols-2 gap-2">
           {networkRows.map((network) => (
             <li
               key={network.code}
-              className="flex min-h-9 items-center justify-between border-t border-line first:border-t-0"
+              className="flex items-center justify-between rounded-xl border border-line/80 bg-paper/70 px-3 py-2.5"
             >
-              <span className="flex items-center gap-2.5 text-[13px] font-semibold">
+              <span className="flex min-w-0 items-center gap-2 text-[13px] font-semibold text-ink">
                 <span
-                  className="h-2 w-2 rounded-full"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{
                     backgroundColor:
                       network.status === "OPERATIONAL"
@@ -364,9 +415,9 @@ export function DashboardMobile({
                         : "#e5484d",
                   }}
                 />
-                {network.name}
+                <span className="truncate">{network.name}</span>
               </span>
-              <span className="font-mono-num text-[11px] tabular-nums text-ink/45">
+              <span className="font-mono-num shrink-0 text-[11px] font-medium tabular-nums text-ink/60">
                 {Number(network.uptimePct).toFixed(1)}%
               </span>
             </li>
@@ -374,25 +425,25 @@ export function DashboardMobile({
         </ul>
       </section>
 
-      <section className="mb-3.5">
+      <section className="mb-4">
         <SectionHeading>Account</SectionHeading>
-        <div className="overflow-hidden rounded-[16px] border border-line bg-white shadow-[0_12px_32px_-28px_rgba(14,33,26,.8)]">
+        <div className="overflow-hidden rounded-[18px] border border-line bg-white shadow-[0_12px_32px_-28px_rgba(14,33,26,.8)]">
           {ACCOUNT_LINKS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
-              className="flex min-h-[58px] items-center gap-3 border-t border-line px-3.5 first:border-t-0"
+              className="flex min-h-[60px] items-center gap-3 border-t border-line px-4 first:border-t-0 active:bg-paper"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-paper text-green-deep">
-                <DashboardIcon name={item.icon} className="h-[17px] w-[17px]" />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-paper text-green-deep">
+                <DashboardIcon name={item.icon} className="h-[18px] w-[18px]" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold text-ink">{item.label}</span>
-                <span className="block truncate text-[10px] text-ink/40">
+                <span className="block text-sm font-semibold text-ink">{item.label}</span>
+                <span className="block truncate text-xs text-ink/55">
                   {item.description}
                 </span>
               </span>
-              <span className="font-mono-num text-sm text-ink/25" aria-hidden>→</span>
+              <span className="font-mono-num text-sm text-ink/38" aria-hidden>→</span>
             </Link>
           ))}
         </div>
@@ -401,16 +452,16 @@ export function DashboardMobile({
       <div className="grid grid-cols-2 gap-2.5">
         <Link
           href="/agent"
-          className="flex min-h-10 items-center justify-center rounded-xl border border-line bg-white text-[11px] font-semibold text-ink/65"
+          className="pressable flex min-h-12 items-center justify-center rounded-2xl border border-line bg-white text-xs font-semibold text-ink/75 shadow-[0_8px_22px_-18px_rgba(14,33,26,.6)]"
         >
           Agent & API
         </Link>
         <Link
           href="/settings"
-          className="flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white text-[11px] font-semibold text-ink/65"
+          className="pressable flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line bg-white text-xs font-semibold text-ink/75 shadow-[0_8px_22px_-18px_rgba(14,33,26,.6)]"
         >
-          <DashboardIcon name="settings" className="h-4 w-4" />
-          Settings
+          <DashboardIcon name="settings" className="h-4 w-4 text-green-deep" />
+          Profile & security
         </Link>
       </div>
     </div>

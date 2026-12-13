@@ -22,33 +22,41 @@ import { RecipientPicker } from "@/components/services/RecipientPicker";
 
 export function BuyDataMobile(s: BuyDataState) {
   return (
-    <div className="space-y-5 px-4 py-6">
-      <div className="flex items-start justify-between gap-3">
+    <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+      <div className="flex items-end justify-between gap-3">
         <div>
           <HeroEnter delay={0}>
-            <p className="font-mono-num text-[11px] tracking-widest text-ink/45">BUY</p>
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
+              Data bundles
+            </p>
           </HeroEnter>
-          <HeroEnter delay={60}>
-            <h1 className="font-display text-3xl text-ink">DATA.</h1>
+          <HeroEnter delay={50}>
+            <h1 className="font-display mt-0.5 text-[1.75rem] text-ink">BUY DATA.</h1>
           </HeroEnter>
         </div>
         {s.balance != null && (
-          <HeroEnter delay={100}>
+          <HeroEnter delay={80}>
             <Link
-              href="/wallet"
-              className="surface surface-interactive px-3 py-1.5 text-right"
+              href="/wallet?action=fund"
+              className="surface surface-interactive inline-flex items-center gap-2 px-3 py-2 text-right"
             >
-              <p className="font-mono-num text-[9px] tracking-wide text-ink/45">WALLET</p>
-              <p className="font-mono-num text-sm font-semibold text-green tabular-nums">
-                {formatNaira(s.balance)}
-              </p>
+              <div>
+                <p className="font-mono-num text-[9px] uppercase tracking-wider text-ink/50">
+                  Wallet
+                </p>
+                <p className="font-mono-num text-sm font-semibold tabular-nums text-green">
+                  {formatNaira(s.balance)}
+                </p>
+              </div>
             </Link>
           </HeroEnter>
         )}
       </div>
 
-      <Reveal delay={120}>
-        <BuyDataFormBody s={s} compact />
+      <Reveal delay={100}>
+        <div className="surface p-4 sm:p-5">
+          <BuyDataFormBody s={s} compact />
+        </div>
       </Reveal>
     </div>
   );
@@ -62,10 +70,12 @@ export function BuyDataFormBody({
   compact?: boolean;
 }) {
   const visible = s.selected;
+  const insufficient =
+    s.balance != null && visible != null && s.balance < visible.retailPrice;
 
   return (
     <form
-      className="space-y-5"
+      className="space-y-4 sm:space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
         s.openConfirm();
@@ -73,20 +83,19 @@ export function BuyDataFormBody({
     >
       {s.beneficiaries.length > 0 && (
         <div>
-          <p className="font-mono-num mb-2 text-[10px] tracking-widest text-ink/45">
-            BENEFICIARIES
+          <p className="font-mono-num mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
+            Saved lines
           </p>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="no-scrollbar -mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1">
             {s.beneficiaries.map((b) => (
               <button
                 key={b.id}
                 type="button"
                 onClick={() => b.phone && s.setPhone(b.phone)}
-                className="edge-card surface shrink-0 px-3 py-2 text-left pressable"
-                style={{ borderLeftColor: "#008751" }}
+                className="pressable min-h-11 shrink-0 snap-start rounded-xl border border-line bg-paper/75 px-3 py-2 text-left transition hover:border-green/40"
               >
-                <p className="text-xs font-semibold">{b.label}</p>
-                <p className="font-mono-num text-[10px] text-ink/50">{b.phone}</p>
+                <p className="text-xs font-semibold text-ink">{b.label}</p>
+                <p className="font-mono-num text-[11px] text-ink/55">{b.phone}</p>
               </button>
             ))}
           </div>
@@ -100,33 +109,46 @@ export function BuyDataFormBody({
       />
       {s.network && (
         <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
+          className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
           style={networkBadgeStyle(s.network)}
         >
           <span
-            className="pulse-dot h-1.5 w-1.5 rounded-full"
+            className="pulse-dot h-2 w-2 rounded-full"
             style={{ backgroundColor: NETWORK_COLORS[s.network] }}
           />
           {NETWORK_LABELS[s.network]} detected
         </span>
       )}
 
-      <div className="flex gap-2 overflow-x-auto">
-        {(["ALL", "SME", "CG", "SME2", "GIFTING"] as TypeFilter[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => s.setTypeFilter(t)}
-            className={cn(
-              "font-mono-num shrink-0 rounded border px-2 py-1 text-[10px] tracking-wide transition",
-              s.typeFilter === t
-                ? "border-green bg-green text-white"
-                : "border-line text-ink/60 hover:border-green/40"
-            )}
-          >
-            {t}
-          </button>
-        ))}
+      <div>
+        <p className="font-mono-num mb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
+          Plan type
+        </p>
+        <div
+          className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-0.5"
+          role="group"
+          aria-label="Filter plans by type"
+        >
+          {(["ALL", "SME", "CG", "SME2", "GIFTING"] as TypeFilter[]).map((t) => {
+            const active = s.typeFilter === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={active}
+                onClick={() => s.setTypeFilter(t)}
+                className={cn(
+                  "pressable font-mono-num min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold tracking-wide transition",
+                  active
+                    ? "border-green-deep bg-green-deep text-paper shadow-[0_6px_16px_-10px_rgba(10,46,34,.8)]"
+                    : "border-line bg-paper/80 text-ink/68 hover:border-green/40"
+                )}
+              >
+                {t === "ALL" ? "All" : t}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <Picker
@@ -150,23 +172,52 @@ export function BuyDataFormBody({
         }
       />
 
+      {compact && visible && (
+        <div className="rounded-xl border border-line bg-paper/85 px-3.5 py-3">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="text-ink/60">Total to pay</span>
+            <span className="font-mono-num text-base font-bold text-green tabular-nums">
+              {formatNaira(visible.retailPrice)}
+            </span>
+          </div>
+          {s.balance != null && (
+            <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-line/70 pt-1.5 text-xs">
+              <span className="text-ink/55">Balance after</span>
+              <span
+                className={cn(
+                  "font-mono-num font-semibold tabular-nums",
+                  insufficient ? "text-danger" : "text-ink/80"
+                )}
+              >
+                {insufficient
+                  ? "Insufficient — fund wallet"
+                  : formatNaira(Math.max(0, s.balance - visible.retailPrice))}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
       {s.error && !s.open && (
-        <p className="text-sm text-danger" role="alert">
+        <p
+          className="rounded-xl border border-danger/20 bg-danger/[0.06] px-3.5 py-2.5 text-sm text-danger"
+          role="alert"
+        >
           {s.error}{" "}
           {s.error.toLowerCase().includes("fund") && (
-            <Link href="/wallet" className="underline">
+            <Link href="/wallet?action=fund" className="font-semibold underline">
               Open wallet
             </Link>
           )}
           {s.error.toLowerCase().includes("pin") && (
-            <Link href="/settings" className="underline">
+            <Link href="/settings" className="font-semibold underline">
               Settings
             </Link>
           )}
         </p>
       )}
 
-      <div className={cn(compact ? "sticky bottom-20 z-10" : "pt-2")}>
+      <div className="pt-1">
         <Button
           type="submit"
           fullWidth
@@ -176,7 +227,7 @@ export function BuyDataFormBody({
           Continue
           {visible && (
             <span className="font-mono-num">
-              {formatNaira(visible.retailPrice, { compact: true })}
+              · {formatNaira(visible.retailPrice, { compact: true })}
             </span>
           )}
         </Button>

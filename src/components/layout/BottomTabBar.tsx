@@ -65,7 +65,7 @@ export function ShellBottomNav({
                     aria-current={active ? "page" : undefined}
                   >
                     <Icon active />
-                    <span className="font-mono-num mt-0.5 text-[8px] font-semibold tracking-[0.08em] text-amber">
+                    <span className="font-mono-num mt-0.5 text-[9px] font-semibold tracking-[0.06em] text-amber">
                       {tab.label.toUpperCase()}
                     </span>
                     <NavPendingIndicator fab />
@@ -79,18 +79,18 @@ export function ShellBottomNav({
                   href={tab.href}
                   data-haptic="navigation"
                   className={cn(
-                    "relative mx-0.5 my-1.5 flex h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-xl border pt-0.5 text-[9px] font-medium tracking-wide transition-[color,background-color,border-color,box-shadow]",
+                    "relative mx-0.5 my-1.5 flex h-[52px] w-full flex-col items-center justify-center gap-0.5 rounded-xl border pt-0.5 text-[10px] font-semibold tracking-[0.02em] transition-[color,background-color,border-color,box-shadow] active:scale-[0.96]",
                     active
-                      ? "border-green/10 bg-green/[0.075] text-green shadow-[0_1px_0_rgba(255,255,255,.8)_inset]"
-                      : "border-transparent text-ink/58 hover:bg-ink/[0.035]"
+                      ? "border-green/15 bg-green/[0.09] text-green shadow-[0_1px_0_rgba(255,255,255,.85)_inset]"
+                      : "border-transparent text-ink/60 hover:bg-ink/[0.035]"
                   )}
                   aria-current={active ? "page" : undefined}
                 >
                   <Icon active={active} />
-                  <span className="font-mono-num uppercase">{tab.label}</span>
+                  <span className="leading-none">{tab.label}</span>
                   <span
                     className={cn(
-                      "absolute bottom-1.5 h-1 w-1 rounded-full transition",
+                      "absolute bottom-1 h-1 w-4 rounded-full transition",
                       active ? "bg-green" : "bg-transparent"
                     )}
                     aria-hidden
@@ -136,11 +136,14 @@ function NavPendingIndicator({ fab = false }: { fab?: boolean }) {
 
 function HomeIcon({ active }: { active?: boolean }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1v-9.5Z"
-        stroke={active ? "#008751" : "currentColor"}
-        strokeWidth="1.6"
+        fill={active ? "currentColor" : "none"}
+        fillOpacity={active ? 0.14 : 0}
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
+        strokeLinejoin="round"
       />
     </svg>
   );
@@ -148,11 +151,11 @@ function HomeIcon({ active }: { active?: boolean }) {
 
 function DataIcon({ active }: { active?: boolean }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
       <path
         d="M5 19V5m7 14V9m7 10V3"
-        stroke={active ? "#008751" : "currentColor"}
-        strokeWidth="1.8"
+        stroke="currentColor"
+        strokeWidth={active ? "2.1" : "1.75"}
         strokeLinecap="round"
       />
     </svg>
@@ -162,27 +165,39 @@ function DataIcon({ active }: { active?: boolean }) {
 function WalletIcon({ active }: { active?: boolean }) {
   const stroke = active ? "#F2A63D" : "currentColor";
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <rect x="3" y="6" width="18" height="13" rx="2" stroke={stroke} strokeWidth="1.7" />
-      <path d="M15 12.5h4" stroke={stroke} strokeWidth="1.7" strokeLinecap="round" />
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <rect
+        x="3"
+        y="6"
+        width="18"
+        height="13"
+        rx="2.5"
+        fill={active ? "#F2A63D" : "none"}
+        fillOpacity={active ? 0.14 : 0}
+        stroke={stroke}
+        strokeWidth="1.8"
+      />
+      <path d="M15 12.5h4" stroke={stroke} strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
 
 function HistoryIcon({ active }: { active?: boolean }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
       <circle
         cx="12"
         cy="12"
         r="8"
-        stroke={active ? "#008751" : "currentColor"}
-        strokeWidth="1.6"
+        fill={active ? "currentColor" : "none"}
+        fillOpacity={active ? 0.12 : 0}
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
       />
       <path
         d="M12 8v4l2.5 1.5"
-        stroke={active ? "#008751" : "currentColor"}
-        strokeWidth="1.6"
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
         strokeLinecap="round"
       />
     </svg>
@@ -191,18 +206,20 @@ function HistoryIcon({ active }: { active?: boolean }) {
 
 function ProfileIcon({ active }: { active?: boolean }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
       <circle
         cx="12"
         cy="9"
         r="3.5"
-        stroke={active ? "#008751" : "currentColor"}
-        strokeWidth="1.6"
+        fill={active ? "currentColor" : "none"}
+        fillOpacity={active ? 0.14 : 0}
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
       />
       <path
         d="M5 19c1.5-3 4-4.5 7-4.5S17.5 16 19 19"
-        stroke={active ? "#008751" : "currentColor"}
-        strokeWidth="1.6"
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
         strokeLinecap="round"
       />
     </svg>
@@ -210,12 +227,27 @@ function ProfileIcon({ active }: { active?: boolean }) {
 }
 
 function UsersIcon({ active }: { active?: boolean }) {
-  const stroke = active ? "#008751" : "currentColor";
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="9" cy="9" r="3" stroke={stroke} strokeWidth="1.6" />
-      <path d="M3.5 19c1.1-3 3-4.5 5.5-4.5s4.4 1.5 5.5 4.5" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
-      <path d="M15 7.5a2.5 2.5 0 0 1 0 5M17 15c1.7.7 2.8 2 3.5 4" stroke={stroke} strokeWidth="1.5" strokeLinecap="round" />
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle
+        cx="9"
+        cy="9"
+        r="3"
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
+      />
+      <path
+        d="M3.5 19c1.1-3 3-4.5 5.5-4.5s4.4 1.5 5.5 4.5"
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
+        strokeLinecap="round"
+      />
+      <path
+        d="M15 7.5a2.5 2.5 0 0 1 0 5M17 15c1.7.7 2.8 2 3.5 4"
+        stroke="currentColor"
+        strokeWidth={active ? "1.75" : "1.5"}
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
@@ -223,19 +255,39 @@ function UsersIcon({ active }: { active?: boolean }) {
 function LedgerIcon({ active }: { active?: boolean }) {
   const stroke = active ? "#F2A63D" : "currentColor";
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <path d="M5 4h14v16H5z" stroke={stroke} strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M8 8h8M8 12h8M8 16h5" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M5 4h14v16H5z"
+        stroke={stroke}
+        strokeWidth="1.75"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 8h8M8 12h8M8 16h5"
+        stroke={stroke}
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
 
 function SettingsIcon({ active }: { active?: boolean }) {
-  const stroke = active ? "#008751" : "currentColor";
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden>
-      <circle cx="12" cy="12" r="3" stroke={stroke} strokeWidth="1.6" />
-      <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6" stroke={stroke} strokeWidth="1.6" strokeLinecap="round" />
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden>
+      <circle
+        cx="12"
+        cy="12"
+        r="3"
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
+      />
+      <path
+        d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M18.4 5.6l-1.6 1.6M7.2 16.8l-1.6 1.6"
+        stroke="currentColor"
+        strokeWidth={active ? "1.9" : "1.65"}
+        strokeLinecap="round"
+      />
     </svg>
   );
 }

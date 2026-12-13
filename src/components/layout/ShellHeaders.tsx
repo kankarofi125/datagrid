@@ -19,25 +19,27 @@ export function FloatingMobileHeader({
   return (
     <header
       className={cn(
-        "sticky top-2 z-30 mx-2 mt-2 rounded-[18px] border border-white/10 bg-green-deep/[0.98] text-paper shadow-[0_16px_38px_-22px_rgba(10,46,34,.82)] lg:hidden",
+        "sticky top-2 z-30 mx-2.5 mt-2 rounded-[20px] border border-white/12 bg-green-deep/95 text-paper shadow-[0_1px_0_rgba(255,255,255,0.08)_inset,0_18px_38px_-20px_rgba(10,46,34,.85)] backdrop-blur-xl lg:hidden",
         className
       )}
     >
-      <div className="mx-auto flex min-h-[56px] max-w-lg items-center justify-between gap-3 px-2.5 py-2 sm:px-4">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="mx-auto flex min-h-[58px] max-w-lg items-center justify-between gap-2.5 px-2.5 py-2 sm:px-3.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           {menu}
           <div className="min-w-0">
-            <div className="truncate font-mono-num text-[10px] font-semibold tracking-[0.12em] text-amber">
+            <div className="truncate font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-amber">
               {eyebrow}
             </div>
             {detail && (
-              <div className="mt-1 truncate font-mono-num text-[10px] tracking-wide text-paper/50">
+              <div className="mt-0.5 truncate text-[13px] font-semibold leading-tight text-paper/92">
                 {detail}
               </div>
             )}
           </div>
         </div>
-        {trailing && <div className="shrink-0">{trailing}</div>}
+        {trailing && (
+          <div className="flex shrink-0 items-center gap-1.5">{trailing}</div>
+        )}
       </div>
     </header>
   );
@@ -67,10 +69,12 @@ export function FloatingDesktopHeader({
         <div className="flex min-w-0 items-center gap-3">
           {leading}
           <div className="min-w-0">
-            <div className="font-mono-num text-[8px] font-semibold uppercase tracking-[0.18em] text-ink/32">
+            <div className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/48">
               {kicker}
             </div>
-            <div className="mt-1 truncate text-sm font-semibold text-ink/75">{title}</div>
+            <div className="mt-0.5 truncate text-sm font-semibold text-ink/85">
+              {title}
+            </div>
           </div>
         </div>
         {trailing && <div className="flex shrink-0 items-center gap-3">{trailing}</div>}
@@ -81,11 +85,13 @@ export function FloatingDesktopHeader({
 
 export function HeaderIconButton({
   label,
+  expanded,
   onClick,
   children,
   className,
 }: {
   label: string;
+  expanded?: boolean;
   onClick?: () => void;
   children: ReactNode;
   className?: string;
@@ -95,8 +101,9 @@ export function HeaderIconButton({
       type="button"
       onClick={onClick}
       aria-label={label}
+      aria-expanded={expanded}
       className={cn(
-        "flex h-8.5 w-8.5 items-center justify-center rounded-[10px] border border-white/15 bg-black/25 text-paper transition active:scale-95",
+        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/[0.08] text-paper transition hover:bg-white/[0.14] active:scale-95",
         className
       )}
     >

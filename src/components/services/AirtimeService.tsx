@@ -160,7 +160,11 @@ export default function AirtimeService({
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Quick airtime amounts">
+      <div
+        className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap"
+        role="group"
+        aria-label="Quick airtime amounts"
+      >
         {QUICK.map((q) => {
           const active = n === q;
           return (
@@ -170,10 +174,10 @@ export default function AirtimeService({
               aria-pressed={active}
               onClick={() => setAmount(String(q))}
               className={cn(
-                "pressable font-mono-num rounded-xl border px-3.5 py-2 text-sm font-semibold transition",
+                "pressable font-mono-num min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition",
                 active
                   ? "border-green bg-green text-white shadow-[0_6px_16px_-10px_rgba(22,134,83,.8)]"
-                  : "border-line bg-white text-ink/80 hover:border-green/50"
+                  : "border-line bg-paper/80 text-ink/80 hover:border-green/50"
               )}
             >
               {formatNaira(q, { compact: true })}
@@ -181,11 +185,29 @@ export default function AirtimeService({
           );
         })}
       </div>
+      {balance != null && n >= 50 && (
+        <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
+          <span className="text-ink/60">Balance after</span>
+          <span
+            className={cn(
+              "font-mono-num font-semibold tabular-nums",
+              balance < n ? "text-danger" : "text-ink/80"
+            )}
+          >
+            {balance < n
+              ? "Insufficient — fund wallet"
+              : formatNaira(Math.max(0, balance - n))}
+          </span>
+        </div>
+      )}
       {error && !open && (
-        <p className="text-sm text-danger" role="alert">
+        <p
+          className="rounded-xl border border-danger/20 bg-danger/[0.06] px-3.5 py-2.5 text-sm text-danger"
+          role="alert"
+        >
           {error}{" "}
           {error.includes("fund") && (
-            <Link href="/wallet" className="underline">
+            <Link href="/wallet?action=fund" className="font-semibold underline">
               Wallet
             </Link>
           )}
@@ -268,19 +290,29 @@ export default function AirtimeService({
   return (
     <>
       <MobileOnly>
-        <div className="space-y-5 px-4 py-6">
+        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
           <MotionMobileHeader
-            kicker="BUY"
-            title="AIRTIME."
+            kicker="All networks"
+            title="BUY AIRTIME."
             trailing={
               balance != null ? (
-                <p className="font-mono-num text-sm font-semibold text-green tabular-nums">
-                  {formatNaira(balance)}
-                </p>
+                <Link
+                  href="/wallet?action=fund"
+                  className="surface px-3 py-1.5 text-right"
+                >
+                  <p className="font-mono-num text-[9px] uppercase tracking-wider text-ink/50">
+                    Wallet
+                  </p>
+                  <p className="font-mono-num text-sm font-semibold tabular-nums text-green">
+                    {formatNaira(balance)}
+                  </p>
+                </Link>
               ) : null
             }
           />
-          <Reveal delay={120}>{form}</Reveal>
+          <Reveal delay={100}>
+            <Card className="p-4 sm:p-5">{form}</Card>
+          </Reveal>
         </div>
       </MobileOnly>
 

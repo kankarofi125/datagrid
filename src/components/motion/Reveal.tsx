@@ -19,9 +19,8 @@ type Props = {
 };
 
 /**
- * Scroll-triggered reveal. Server and client both start from the same initial
- * motion styles so hydration stays aligned. Marked data-motion-owned so the
- * app MotionCascade does not double-animate.
+ * Scroll-triggered reveal. Never hides SSR content at opacity: 0 or blur so
+ * first paint on slow mobile connections and tall viewports is always legible.
  */
 export function Reveal({
   children,
@@ -30,13 +29,14 @@ export function Reveal({
   once = true,
   as: Tag = "div",
   direction = "up",
-  distance = 28,
+  distance = 14,
 }: Props) {
   const reduced = useReducedMotion() === true;
+  const clamped = Math.min(distance, 16);
   const offset = {
-    up: { x: 0, y: distance },
-    left: { x: -distance, y: 0 },
-    right: { x: distance, y: 0 },
+    up: { x: 0, y: clamped },
+    left: { x: -clamped, y: 0 },
+    right: { x: clamped, y: 0 },
     none: { x: 0, y: 0 },
   }[direction];
 
@@ -60,23 +60,17 @@ export function Reveal({
     <MotionTag
       data-motion-owned
       initial={{
-        opacity: 0,
         x: offset.x,
         y: offset.y,
-        scale: direction === "none" ? 1 : 0.985,
-        filter: "blur(8px)",
       }}
       whileInView={{
-        opacity: 1,
         x: 0,
         y: 0,
-        scale: 1,
-        filter: "blur(0px)",
       }}
-      viewport={{ once, amount: 0.14, margin: "0px 0px -6% 0px" }}
+      viewport={{ once, amount: "some" }}
       transition={{
-        duration: 0.7,
-        delay: delay / 1000,
+        duration: 0.45,
+        delay: Math.min(delay, 240) / 1000,
         ease: PREMIUM_EASE,
       }}
       className={className}
@@ -86,7 +80,7 @@ export function Reveal({
   );
 }
 
-/** Hero load sequence — orchestrated entrance on mount, not scroll */
+/** Hero load sequence — instant visible first paint with a light GPU lift */
 export function HeroEnter({
   children,
   className,
@@ -109,11 +103,11 @@ export function HeroEnter({
   return (
     <motion.div
       data-motion-owned
-      initial={{ opacity: 0, y: 22, scale: 0.99, filter: "blur(6px)" }}
-      animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+      initial={{ y: 10 }}
+      animate={{ y: 0 }}
       transition={{
-        duration: 0.75,
-        delay: delay / 1000,
+        duration: 0.45,
+        delay: Math.min(delay, 180) / 1000,
         ease: PREMIUM_EASE,
       }}
       className={cn(className)}

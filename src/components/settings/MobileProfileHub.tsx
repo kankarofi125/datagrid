@@ -10,6 +10,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -71,6 +72,7 @@ export function MobileProfileHub({
   const reduced = useReducedMotion();
   const dragControls = useDragControls();
   const [activePanel, setActivePanel] = useState<PanelKey | null>(null);
+  const dialogRef = useRef<HTMLElement>(null);
   /** Live viewport height (handles mobile URL bar + keyboard). */
   const [viewportH, setViewportH] = useState(0);
 
@@ -129,14 +131,18 @@ export function MobileProfileHub({
 
   useEffect(() => {
     if (!activePanel) return;
+    const prev = document.activeElement as HTMLElement | null;
     const unlock = lockBodyScroll();
+    const frame = requestAnimationFrame(() => dialogRef.current?.focus());
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") close();
     };
     document.addEventListener("keydown", onKey);
     return () => {
+      cancelAnimationFrame(frame);
       unlock();
       document.removeEventListener("keydown", onKey);
+      prev?.focus?.();
     };
   }, [activePanel, close]);
 
@@ -169,6 +175,8 @@ export function MobileProfileHub({
                 onClick={close}
               />
               <motion.section
+                ref={dialogRef}
+                tabIndex={-1}
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="profile-panel-title"
@@ -209,12 +217,12 @@ export function MobileProfileHub({
                   </button>
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-mono-num text-[8px] font-semibold uppercase tracking-[0.15em] text-green">
+                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
                         {selected.eyebrow}
                       </p>
                       <h2
                         id="profile-panel-title"
-                        className="truncate text-base font-semibold"
+                        className="truncate text-base font-semibold text-ink"
                       >
                         {selected.title}
                       </h2>
@@ -222,7 +230,7 @@ export function MobileProfileHub({
                     <button
                       type="button"
                       onClick={close}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ink/[0.05] text-ink/55 active:bg-ink/10"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-ink/[0.06] text-ink/65 active:bg-ink/12"
                       aria-label="Close profile settings"
                     >
                       <CloseIcon />
@@ -263,32 +271,32 @@ export function MobileProfileHub({
         }}
         className="surface overflow-hidden"
       >
-        <div className="border-b border-line px-3.5 py-3">
-          <p className="font-mono-num text-[8px] font-semibold uppercase tracking-[0.16em] text-green">
+        <div className="border-b border-line px-4 py-3">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
             Manage account
           </p>
-          <h2 className="mt-0.5 text-sm font-semibold">
+          <h2 className="mt-0.5 text-sm font-semibold text-ink">
             Settings, without the clutter
           </h2>
         </div>
 
         <div className="divide-y divide-line">
-          {panels.map((panel, index) => (
+          {panels.map((panel) => (
             <motion.button
               key={panel.key}
               type="button"
               onClick={() => setActivePanel(panel.key)}
               whileTap={reduced ? undefined : { scale: 0.985 }}
-              className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+              className="flex min-h-[64px] w-full items-center gap-3.5 px-4 py-3 text-left transition active:bg-paper"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[11px] bg-green/8 font-mono-num text-[9px] font-semibold text-green">
-                0{index + 1}
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green/10 text-green">
+                <PanelIcon panelKey={panel.key} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold">
+                <span className="block text-sm font-semibold text-ink">
                   {panel.title}
                 </span>
-                <span className="mt-0.5 block truncate text-[10px] text-ink/43">
+                <span className="mt-0.5 block truncate text-xs text-ink/55">
                   {panel.summary}
                 </span>
               </span>
@@ -298,16 +306,16 @@ export function MobileProfileHub({
         </div>
       </motion.section>
 
-      <section className="mt-3" data-motion-static>
+      <section className="mt-4" data-motion-static>
         <div className="mb-2 flex items-center justify-between px-0.5">
-          <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.14em] text-ink/42">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/55">
             Quick access
           </p>
           <Link
             href="/support"
-            className="text-[10px] font-semibold text-green"
+            className="inline-flex min-h-8 items-center text-xs font-semibold text-green"
           >
-            Get help
+            Get help →
           </Link>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -322,6 +330,40 @@ export function MobileProfileHub({
   );
 }
 
+function PanelIcon({ panelKey }: { panelKey: PanelKey }) {
+  switch (panelKey) {
+    case "personal":
+      return (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <circle cx="12" cy="8.5" r="3.5" />
+          <path d="M5 19.5c1.5-3.2 4-4.7 7-4.7s5.5 1.5 7 4.7" strokeLinecap="round" />
+        </svg>
+      );
+    case "security":
+      return (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <path d="M12 3 5 6v5.5c0 4.6 3 8.4 7 9.5 4-1.1 7-4.9 7-9.5V6l-7-3Z" strokeLinejoin="round" />
+          <path d="m9 12 2 2 4-4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "preferences":
+      return (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <path d="M4 7h10M18 7h2M4 17h4M12 17h8" strokeLinecap="round" />
+          <circle cx="16" cy="7" r="2" />
+          <circle cx="10" cy="17" r="2" />
+        </svg>
+      );
+    case "account":
+      return (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <rect x="4" y="5" width="16" height="14" rx="2.5" />
+          <path d="M8 10h8M8 14h5" strokeLinecap="round" />
+        </svg>
+      );
+  }
+}
+
 function CompactLink({
   href,
   label,
@@ -334,10 +376,10 @@ function CompactLink({
   return (
     <Link
       href={href}
-      className="surface flex min-w-0 flex-col px-3 py-2.5 transition-colors active:bg-green/5"
+      className="surface pressable flex min-h-[60px] min-w-0 flex-col justify-center px-3 py-2.5 transition-colors active:bg-green/5"
     >
-      <span className="truncate text-[11px] font-semibold">{label}</span>
-      <span className="mt-0.5 font-mono-num text-[7px] uppercase tracking-wide text-ink/35">
+      <span className="truncate text-xs font-semibold text-ink">{label}</span>
+      <span className="mt-0.5 font-mono-num text-[10px] uppercase tracking-wide text-ink/50">
         {detail}
       </span>
     </Link>
@@ -347,11 +389,11 @@ function CompactLink({
 function ChevronIcon() {
   return (
     <svg
-      className="h-4 w-4 shrink-0 text-ink/28"
+      className="h-4 w-4 shrink-0 text-ink/42"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="1.9"
     >
       <path d="m9 18 6-6-6-6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>

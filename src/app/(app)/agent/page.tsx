@@ -27,6 +27,7 @@ export default function AgentPage() {
   const [name, setName] = useState("Production");
   const [pin, setPin] = useState("");
   const [rawKey, setRawKey] = useState<string | null>(null);
+  const [copiedKey, setCopiedKey] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [volume, setVolume] = useState(0);
@@ -108,17 +109,39 @@ export default function AgentPage() {
   }
 
   if (!allowed) {
+    const pct = Math.min(100, Math.max(0, (volume / Math.max(1, threshold)) * 100));
     return (
-      <div className="px-4 py-8 lg:px-8">
-        <h1 className="font-display text-3xl">AGENT DESK.</h1>
-        <p className="mt-3 max-w-lg text-ink/65">
-          Agent tier unlocks wholesale rates and the public reseller API. Current volume{" "}
-          <span className="font-mono-num">{formatNaira(volume)}</span> / threshold{" "}
-          <span className="font-mono-num">{formatNaira(threshold)}</span>.
-        </p>
-        <Link href="/referrals" className="mt-4 inline-block text-green">
-          View progress →
-        </Link>
+      <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5 lg:px-8 lg:py-8">
+        <MotionMobileHeader kicker="Reseller tier" title="AGENT DESK." />
+        <div className="wallet-card max-w-xl rounded-[22px] border border-white/10 p-5 text-paper lg:p-6">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-amber">
+            Unlock wholesale + API
+          </p>
+          <p className="mt-2.5 text-sm leading-relaxed text-paper/80">
+            Agent tier unlocks wholesale VTU pricing and reseller API keys once your lifetime
+            volume reaches{" "}
+            <strong className="font-mono-num text-paper">
+              {formatNaira(threshold, { compact: true })}
+            </strong>
+            .
+          </p>
+          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
+            <div
+              className="h-full rounded-full bg-amber transition-all"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <div className="mt-2 flex items-center justify-between font-mono-num text-xs text-paper/75">
+            <span>{formatNaira(volume, { compact: true })}</span>
+            <span>{pct.toFixed(0)}% of {formatNaira(threshold, { compact: true })}</span>
+          </div>
+          <Link
+            href="/referrals"
+            className="pressable mt-4 inline-flex min-h-11 items-center rounded-xl bg-amber px-4 text-xs font-bold text-[#2c1b02]"
+          >
+            View referral progress →
+          </Link>
+        </div>
       </div>
     );
   }
@@ -156,11 +179,30 @@ export default function AgentPage() {
             </Button>
           </div>
           {rawKey && (
-            <div className="mt-4 rounded-lg border border-amber bg-amber/10 p-3">
-              <p className="font-mono-num text-[10px] text-ink/60">
-                COPY NOW — SHOWN ONCE
+            <div className="mt-4 rounded-xl border border-amber bg-amber/10 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/65">
+                  Copy now — shown once
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(rawKey);
+                      setCopiedKey(true);
+                      setTimeout(() => setCopiedKey(false), 1500);
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                  className="pressable min-h-8 rounded-lg bg-green-deep px-2.5 font-mono-num text-[10px] font-semibold text-paper"
+                >
+                  {copiedKey ? "Copied ✓" : "Copy key"}
+                </button>
+              </div>
+              <p className="font-mono-num mt-1.5 break-all text-sm font-semibold text-ink">
+                {rawKey}
               </p>
-              <p className="font-mono-num mt-1 break-all text-sm font-semibold">{rawKey}</p>
             </div>
           )}
           {error && <p className="mt-2 text-sm text-danger">{error}</p>}
@@ -209,9 +251,9 @@ Body: { "phone", "planId", "pin" }`}
   return (
     <>
       <MobileOnly>
-        <div className="space-y-5 px-4 py-6">
-          <MotionMobileHeader kicker="RESELLER" title="AGENT." />
-          <Reveal delay={100}>{body}</Reveal>
+        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Reseller" title="AGENT." />
+          <Reveal delay={80}>{body}</Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>

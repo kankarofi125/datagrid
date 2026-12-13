@@ -151,16 +151,16 @@ export function ReceiptCard({
               <p className="font-display text-[20px] leading-none tracking-[0.025em] text-green-deep">
                 DATAGRID
               </p>
-              <p className="mt-1 truncate font-mono-num text-[8px] uppercase tracking-[0.16em] text-ink/40">
+              <p className="mt-1 truncate font-mono-num text-[10px] uppercase tracking-[0.12em] text-ink/55">
                 Secure payment network
               </p>
             </div>
           </div>
           <div className="text-right">
-            <p className="font-mono-num text-[8px] font-semibold uppercase tracking-[0.18em] text-green">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
               Official receipt
             </p>
-            <p className="mt-1 font-mono-num text-[8px] uppercase tracking-[0.12em] text-ink/35">
+            <p className="mt-0.5 font-mono-num text-[10px] tracking-[0.06em] text-ink/50">
               {issuedLabel || "Issued instantly"}
             </p>
           </div>
@@ -243,17 +243,17 @@ export function ReceiptCard({
                       ? "Order submitted · verifying"
                       : "Transaction update"}
                 </p>
-                <p className="mt-0.5 font-mono-num text-[9px] uppercase tracking-[0.16em] text-paper/65">
+                <p className="mt-0.5 font-mono-num text-[10px] uppercase tracking-[0.14em] text-paper/75">
                   {serviceName} · {upperStatus}
                 </p>
               </div>
             </div>
             <span
               className={cn(
-                "rounded-full border px-2.5 py-1 font-mono-num text-[8px] font-semibold uppercase tracking-[0.14em]",
+                "rounded-full border px-2.5 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em]",
                 delivered
-                  ? "border-[#86edb0]/20 bg-[#86edb0]/10 text-[#86edb0]"
-                  : "border-white/15 bg-white/[0.07] text-white/75"
+                  ? "border-[#86edb0]/25 bg-[#86edb0]/12 text-[#86edb0]"
+                  : "border-white/20 bg-white/[0.08] text-white/85"
               )}
             >
               {delivered ? "Verified" : status}
@@ -261,7 +261,7 @@ export function ReceiptCard({
           </div>
 
           <motion.div
-            className="relative mt-7"
+            className="relative mt-6"
             initial={playCelebration ? { opacity: 0, y: 14 } : false}
             animate={playCelebration ? { opacity: 1, y: 0 } : undefined}
             transition={{
@@ -270,7 +270,7 @@ export function ReceiptCard({
               ease: [0.16, 1, 0.3, 1],
             }}
           >
-            <p className="font-mono-num text-[8px] uppercase tracking-[0.2em] text-paper/42">
+            <p className="font-mono-num text-[10px] uppercase tracking-[0.18em] text-paper/65">
               Total paid
             </p>
             <p
@@ -301,7 +301,7 @@ export function ReceiptCard({
         <div className="px-4 pb-4 sm:px-5 sm:pb-5">
           <section className="flex items-center justify-between gap-3 rounded-[14px] border border-dashed border-ink/18 bg-paper/65 px-3.5 py-3">
             <div className="min-w-0">
-              <p className="font-mono-num text-[8px] uppercase tracking-[0.17em] text-ink/38">
+              <p className="font-mono-num text-[10px] uppercase tracking-[0.14em] text-ink/55">
                 Transaction reference
               </p>
               <p className="mt-1 truncate font-mono-num text-[12px] font-semibold tracking-[0.025em] text-ink sm:text-[13px]">
@@ -334,17 +334,17 @@ export function ReceiptCard({
             <section className="mt-3 overflow-hidden rounded-[16px] border border-green-deep bg-green-deep p-4 text-paper shadow-[0_16px_30px_-22px_rgba(7,31,23,.9)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-mono-num text-[8px] font-semibold uppercase tracking-[0.2em] text-amber">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
                     {tokenLabel}
                   </p>
-                  <p className="mt-1 text-[10px] text-paper/45">
+                  <p className="mt-0.5 text-xs text-paper/65">
                     Keep this code private
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={copyToken}
-                  className="pressable min-h-8 rounded-lg border border-white/12 bg-white/[0.07] px-2.5 font-mono-num text-[9px] font-semibold uppercase tracking-[0.1em] text-paper"
+                  className="pressable min-h-9 rounded-lg border border-white/15 bg-white/[0.1] px-3 font-mono-num text-[10px] font-semibold uppercase tracking-[0.08em] text-paper"
                   aria-label={`Copy ${tokenLabel}`}
                 >
                   {tokenCopied ? "Copied ✓" : "Copy code"}
@@ -439,12 +439,12 @@ function ReceiptRow({
 }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-line px-3.5 py-2.5 last:border-0">
-      <dt className="pt-0.5 font-mono-num text-[8px] uppercase tracking-[0.14em] text-ink/38">
+      <dt className="pt-0.5 font-mono-num text-[10px] uppercase tracking-[0.12em] text-ink/55">
         {label}
       </dt>
       <dd
         className={cn(
-          "max-w-[68%] text-right font-mono-num text-[11px] font-medium leading-relaxed text-ink/76 sm:text-[12px]",
+          "max-w-[68%] text-right font-mono-num text-xs font-medium leading-relaxed text-ink/82",
           accent && "font-semibold text-green"
         )}
       >

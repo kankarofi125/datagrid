@@ -113,11 +113,7 @@ function AdminShellContent({
             </span>
           }
           detail={`${activeItem?.label || "Command"} · ${identity}`}
-          trailing={
-            <div className="[&_button]:h-8.5 [&_button]:w-8.5 [&_button]:rounded-[11px] [&_button]:border-white/10 [&_button]:bg-white/[0.05] [&_button]:text-paper">
-              <NotificationBell />
-            </div>
-          }
+          trailing={<NotificationBell tone="inverse" />}
         />
 
         <FloatingDesktopHeader

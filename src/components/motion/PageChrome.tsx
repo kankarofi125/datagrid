@@ -97,22 +97,24 @@ export function MotionMobileHeader({
   return (
     <div
       data-motion-static
-      className={cn("flex items-start justify-between gap-3", className)}
+      className={cn("flex items-end justify-between gap-3", className)}
     >
-      <div>
+      <div className="min-w-0">
         {kicker && (
           <HeroEnter delay={0}>
-            <p className="font-mono-num text-[11px] tracking-[0.16em] text-ink/45">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
               {kicker}
             </p>
           </HeroEnter>
         )}
-        <HeroEnter delay={60}>
-          <h1 className="font-display mt-1 text-[26px] text-ink">{title}</h1>
+        <HeroEnter delay={50}>
+          <h1 className="font-display mt-0.5 text-[1.75rem] leading-none text-ink">
+            {title}
+          </h1>
         </HeroEnter>
       </div>
       {trailing && (
-        <HeroEnter delay={100}>
+        <HeroEnter delay={90}>
           <div className="shrink-0">{trailing}</div>
         </HeroEnter>
       )}

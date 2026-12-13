@@ -24,12 +24,12 @@ export function RatesClient({ children }: { children: ReactNode }) {
         <div className="mt-10">{children}</div>
       </Reveal>
       <Reveal delay={240}>
-        <div className="mt-8 flex flex-wrap gap-3">
+        <div className="mt-8 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">
           {["mtn", "glo", "airtel", "9mobile"].map((n) => (
             <Link
               key={n}
               href={`/rates/${n}`}
-              className="surface surface-interactive font-mono-num px-3 py-2 text-xs uppercase tracking-wide"
+              className="surface surface-interactive font-mono-num flex min-h-11 items-center justify-center whitespace-nowrap px-2.5 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-ink/80 sm:px-3.5 sm:text-xs"
             >
               {n} data Nigeria
             </Link>

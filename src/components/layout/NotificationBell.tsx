@@ -12,7 +12,13 @@ import {
 } from "@/components/layout/NotificationsProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
 
-export function NotificationBell({ className }: { className?: string }) {
+export function NotificationBell({
+  className,
+  tone = "default",
+}: {
+  className?: string;
+  tone?: "default" | "inverse";
+}) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { unread, items, loading, error, reload, markAll, dismissNote } =
@@ -51,7 +57,12 @@ export function NotificationBell({ className }: { className?: string }) {
           setOpen((current) => !current);
           if (!open) void reload();
         }}
-        className="relative rounded-md border border-line bg-paper p-2 text-ink transition hover:border-green"
+        className={cn(
+          "relative flex items-center justify-center transition active:scale-95",
+          tone === "inverse"
+            ? "h-10 w-10 rounded-xl border border-white/15 bg-white/[0.08] text-paper hover:bg-white/[0.14]"
+            : "h-9 w-9 rounded-xl border border-line bg-white text-ink hover:border-green"
+        )}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -80,21 +91,21 @@ export function NotificationBell({ className }: { className?: string }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed right-2 top-[54px] z-[80] w-[min(86vw,310px)] overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_22px_58px_rgba(7,31,23,.2)] sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px] sm:rounded-[18px]"
+            className="fixed right-2.5 top-[74px] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_24px_60px_rgba(7,31,23,.26)] sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px] sm:rounded-[18px]"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-white px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-white px-3.5 py-3 sm:gap-3 sm:px-4">
               <div>
-                <p className="text-[13px] font-semibold text-ink sm:text-sm">Notifications</p>
-                <p className="mt-0.5 font-mono-num text-[9px] uppercase tracking-wider text-ink/42">
+                <p className="text-sm font-semibold text-ink">Notifications</p>
+                <p className="mt-0.5 font-mono-num text-[10px] uppercase tracking-wider text-ink/50">
                   {unread > 0 ? `${unread} unread` : "All caught up"}
                 </p>
               </div>
-              <div className="flex items-center gap-1 sm:gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 {unread > 0 && (
                   <button
                     type="button"
                     onClick={() => void markAll()}
-                    className="min-h-8 rounded-lg px-1.5 text-[9px] font-semibold text-green hover:bg-green/[0.06] sm:min-h-9 sm:px-2 sm:text-[10px]"
+                    className="min-h-9 rounded-lg px-2 text-[11px] font-semibold text-green hover:bg-green/[0.06]"
                   >
                     Mark all read
                   </button>
@@ -102,7 +113,7 @@ export function NotificationBell({ className }: { className?: string }) {
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-ink/[0.045] text-base text-ink/55 sm:h-9 sm:w-9 sm:text-lg"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/[0.05] text-lg text-ink/60 hover:bg-ink/[0.1]"
                   aria-label="Close notifications"
                 >
                   ×
@@ -164,7 +175,7 @@ export function NotificationBell({ className }: { className?: string }) {
                             {note.title}
                           </p>
                           <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-ink/55 sm:mt-1 sm:text-xs">{note.body}</p>
-                          <p className="mt-1.5 font-mono-num text-[9px] text-ink/35">
+                          <p className="mt-1.5 font-mono-num text-[10px] text-ink/45">
                             {formatNigeriaDateTime(note.createdAt)}
                           </p>
                         </div>

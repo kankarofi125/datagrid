@@ -133,19 +133,19 @@ function ProfileContent({
   return (
     <div className="space-y-3 lg:space-y-5">
       <Reveal delay={70}>
-        <section className="overflow-hidden rounded-[20px] bg-green-deep p-4 text-paper lg:p-6">
+        <section className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-4 text-paper lg:p-6">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber font-display text-sm text-[#2c1b02] lg:h-14 lg:w-14 lg:text-base">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber font-display text-sm text-[#2c1b02] shadow-sm lg:h-14 lg:w-14 lg:text-base">
               {initials}
             </span>
             <div className="min-w-0 flex-1">
               <h2 className="truncate text-lg font-semibold lg:text-xl">{displayName}</h2>
-              <p className="font-mono-num mt-0.5 text-[10px] text-paper/50">
+              <p className="font-mono-num mt-0.5 text-xs text-paper/72">
                 {profile.phoneLocal} · {profile.role}
               </p>
             </div>
             <div className="hidden text-right sm:block">
-              <p className="font-mono-num text-[8px] uppercase tracking-wider text-paper/35">
+              <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/55">
                 Member since
               </p>
               <p className="mt-1 text-xs font-semibold">
@@ -155,12 +155,12 @@ function ProfileContent({
           </div>
           <div className="mt-4 border-t border-white/10 pt-3">
             <div className="flex items-center justify-between gap-3">
-              <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/45">
+              <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/68">
                 Profile strength
               </p>
-              <p className="font-mono-num text-[10px] font-semibold text-amber">{completion}%</p>
+              <p className="font-mono-num text-xs font-semibold text-amber">{completion}%</p>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/12">
               <div
                 className="h-full rounded-full bg-amber transition-[width]"
                 style={{ width: `${completion}%` }}
@@ -172,13 +172,13 @@ function ProfileContent({
 
       <MobileOnly>
         <Reveal delay={110}>
-          <div className="-mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="no-scrollbar -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 pb-1">
             <MobileMetric label="Transactions" value={profile._count.transactions} />
             <MobileMetric label="Beneficiaries" value={profile._count.beneficiaries} />
             <MobileMetric label="Schedules" value={profile._count.schedules} />
             <MobileMetric label="Referrals" value={profile._count.referrals} />
             <MobileMetric
-              label="Lifetime volume"
+              label="Lifetime vol"
               value={formatNaira(profile.lifetimeVolume, { compact: true })}
               wide
             />
@@ -393,9 +393,9 @@ function MobileMetric({
   wide?: boolean;
 }) {
   return (
-    <div className={`surface w-[116px] shrink-0 snap-start px-3 py-2.5 ${wide ? "w-[138px]" : ""}`}>
-      <p className="font-mono-num text-[7px] uppercase tracking-wider text-ink/38">{label}</p>
-      <p className="mt-1 truncate text-sm font-semibold">{value}</p>
+    <div className={`surface shrink-0 snap-start px-3.5 py-3 ${wide ? "w-[144px]" : "w-[122px]"}`}>
+      <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/55">{label}</p>
+      <p className="mt-1 truncate text-base font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }
@@ -411,8 +411,8 @@ function AccountMetric({
 }) {
   return (
     <div className={`surface min-w-0 p-3.5 ${wide ? "col-span-2 lg:col-span-1" : ""}`}>
-      <p className="font-mono-num text-[8px] uppercase tracking-wider text-ink/38">{label}</p>
-      <p className="mt-1 truncate text-base font-semibold">{value}</p>
+      <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/55">{label}</p>
+      <p className="mt-1 truncate text-base font-semibold tabular-nums text-ink">{value}</p>
     </div>
   );
 }
@@ -420,7 +420,7 @@ function AccountMetric({
 function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
   return (
     <div>
-      <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.14em] text-green">
+      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
         {kicker}
       </p>
       <h2 className="mt-1 text-base font-semibold">{title}</h2>
@@ -438,9 +438,9 @@ function StatusRow({
   good: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.035] px-3 py-2.5">
-      <span className="text-xs text-ink/55">{label}</span>
-      <span className={`font-mono-num text-[9px] font-semibold ${good ? "text-green" : "text-amber-ink"}`}>
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-3.5 py-2.5">
+      <span className="text-xs font-medium text-ink/65">{label}</span>
+      <span className={`font-mono-num text-[11px] font-semibold ${good ? "text-green" : "text-amber-ink"}`}>
         {value}
       </span>
     </div>
@@ -458,7 +458,7 @@ function DetailRow({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
-      <dt className="text-ink/48">{label}</dt>
+      <dt className="text-ink/58">{label}</dt>
       <dd className={`text-right font-medium ${mono ? "font-mono-num text-green" : ""}`}>{value}</dd>
     </div>
   );
@@ -479,7 +479,7 @@ function QuickLink({
       className="group rounded-xl border border-line bg-paper px-3 py-3 transition hover:border-green/25 hover:bg-white"
     >
       <span className="block text-xs font-semibold group-hover:text-green">{label}</span>
-      <span className="mt-1 block font-mono-num text-[8px] uppercase tracking-wide text-ink/35">
+      <span className="mt-1 block font-mono-num text-[10px] uppercase tracking-wide text-ink/50">
         {detail}
       </span>
     </Link>

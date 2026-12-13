@@ -160,15 +160,18 @@ export default function SchedulesPage() {
         <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
           NEW SCHEDULE · e.g. 1GB every Friday 6pm
         </p>
-        <div className="flex gap-2">
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Schedule service">
           {(["DATA", "AIRTIME"] as const).map((s) => (
             <button
               key={s}
               type="button"
+              aria-pressed={service === s}
               onClick={() => setService(s)}
               className={cn(
-                "font-mono-num flex-1 rounded py-2 text-xs",
-                service === s ? "bg-green text-white" : "border border-line"
+                "pressable font-mono-num min-h-11 rounded-xl text-xs font-semibold tracking-wider transition",
+                service === s
+                  ? "bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.85)]"
+                  : "border border-line bg-paper/75 text-ink/70"
               )}
             >
               {s}
@@ -202,15 +205,18 @@ export default function SchedulesPage() {
             onChange={(e) => setAmount(e.target.value)}
           />
         )}
-        <div className="flex gap-2">
+        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Frequency">
           {(["DAILY", "WEEKLY", "MONTHLY"] as const).map((f) => (
             <button
               key={f}
               type="button"
+              aria-pressed={frequency === f}
               onClick={() => setFrequency(f)}
               className={cn(
-                "font-mono-num flex-1 rounded py-2 text-[10px]",
-                frequency === f ? "bg-green-deep text-paper" : "border border-line"
+                "pressable font-mono-num min-h-11 rounded-xl text-[11px] font-semibold tracking-wider transition",
+                frequency === f
+                  ? "bg-green-deep text-paper"
+                  : "border border-line bg-paper/75 text-ink/70"
               )}
             >
               {f}
@@ -218,15 +224,18 @@ export default function SchedulesPage() {
           ))}
         </div>
         {frequency === "WEEKLY" && (
-          <div className="flex flex-wrap gap-1">
+          <div className="grid grid-cols-7 gap-1" role="group" aria-label="Day of week">
             {DAYS.map((d, i) => (
               <button
                 key={d}
                 type="button"
+                aria-pressed={dayOfWeek === i}
                 onClick={() => setDayOfWeek(i)}
                 className={cn(
-                  "font-mono-num rounded px-2 py-1 text-xs",
-                  dayOfWeek === i ? "bg-amber text-ink" : "border border-line"
+                  "pressable font-mono-num min-h-10 rounded-lg text-[11px] font-semibold transition",
+                  dayOfWeek === i
+                    ? "bg-amber text-ink shadow-sm"
+                    : "border border-line bg-paper/75 text-ink/70"
                 )}
               >
                 {d}
@@ -293,17 +302,17 @@ export default function SchedulesPage() {
                     {!s.isActive && " · PAUSED"}
                   </p>
                 </div>
-                <div className="flex flex-col gap-1">
+                <div className="flex shrink-0 flex-col gap-1.5">
                   <button
                     type="button"
-                    className="font-mono-num text-[10px] text-green"
+                    className="pressable min-h-9 rounded-lg border border-green/25 bg-green/[0.07] px-2.5 font-mono-num text-[10px] font-semibold text-green"
                     onClick={() => toggle(s.id, s.isActive)}
                   >
                     {s.isActive ? "PAUSE" : "RESUME"}
                   </button>
                   <button
                     type="button"
-                    className="font-mono-num text-[10px] text-danger"
+                    className="pressable min-h-9 rounded-lg border border-danger/25 bg-danger/[0.06] px-2.5 font-mono-num text-[10px] font-semibold text-danger"
                     onClick={() => remove(s.id)}
                   >
                     DELETE
@@ -324,10 +333,10 @@ export default function SchedulesPage() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-6 px-4 py-6">
-          <MotionMobileHeader kicker="AUTOMATION" title="SCHEDULES." />
-          <Reveal delay={100}>{form}</Reveal>
-          <Reveal delay={180}>{list}</Reveal>
+        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Automation" title="SCHEDULES." />
+          <Reveal delay={80}>{form}</Reveal>
+          <Reveal delay={140}>{list}</Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>
