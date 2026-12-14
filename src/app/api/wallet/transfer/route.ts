@@ -99,6 +99,7 @@ export async function POST(req: Request) {
         orderRef: existing.orderRef,
         balance,
         recipient: existing.phone || local,
+        recipientName: recipient.name?.trim() || null,
       });
     }
     return privateJson(
@@ -109,6 +110,14 @@ export async function POST(req: Request) {
 
   const orderRef = makeOrderRef();
   const now = new Date();
+  const recipientDisplayName = recipient.name?.trim() || null;
+  const senderDisplayName = sender.name?.trim() || null;
+  const toLabel = recipientDisplayName
+    ? `${recipientDisplayName} (${local})`
+    : local;
+  const fromLabel = senderDisplayName
+    ? `${senderDisplayName} (${sender.phoneLocal})`
+    : sender.phoneLocal;
 
   try {
     const { balanceAfter } = await runWalletTransaction(
@@ -123,9 +132,13 @@ export async function POST(req: Request) {
             idempotencyKey: idem,
             orderRef,
             deliveredAt: now,
-            meta: JSON.stringify({ toUserId: recipient.id, direction: "OUT" }),
+            meta: JSON.stringify({
+              toUserId: recipient.id,
+              toName: recipientDisplayName,
+              direction: "OUT",
+            }),
             statusTrail: JSON.stringify([
-              { at: now.toISOString(), status: "DELIVERED", note: `To ${local}` },
+              { at: now.toISOString(), status: "DELIVERED", note: `To ${toLabel}` },
             ]),
           },
         });
@@ -134,14 +147,14 @@ export async function POST(req: Request) {
           userId: sender.id,
           amount,
           transactionId: txOut.id,
-          memo: `Transfer to ${local}`,
+          memo: `Transfer to ${toLabel}`,
         });
 
         await creditWalletInTx(tx, {
           userId: recipient.id,
           amount,
           transactionId: txOut.id,
-          memo: `Transfer from ${sender.phoneLocal}`,
+          memo: `Transfer from ${fromLabel}`,
         });
 
         await tx.transaction.create({
@@ -156,11 +169,12 @@ export async function POST(req: Request) {
             deliveredAt: now,
             meta: JSON.stringify({
               fromUserId: sender.id,
+              fromName: senderDisplayName,
               direction: "IN",
               pair: orderRef,
             }),
             statusTrail: JSON.stringify([
-              { at: now.toISOString(), status: "DELIVERED", note: "Transfer in" },
+              { at: now.toISOString(), status: "DELIVERED", note: `From ${fromLabel}` },
             ]),
           },
         });
@@ -175,7 +189,7 @@ export async function POST(req: Request) {
         data: {
           userId: recipient.id,
           title: "Wallet transfer received",
-          body: `₦${amount.toLocaleString("en-NG")} from ${sender.phoneLocal}`,
+          body: `₦${amount.toLocaleString("en-NG")} from ${fromLabel}`,
           channel: "IN_APP",
         },
       })
@@ -187,6 +201,7 @@ export async function POST(req: Request) {
       orderRef,
       balance: balanceAfter,
       recipient: local,
+      recipientName: recipientDisplayName,
     });
   } catch (e) {
     if (
@@ -204,6 +219,7 @@ export async function POST(req: Request) {
           orderRef: replay.orderRef,
           balance,
           recipient: local,
+          recipientName: recipientDisplayName,
         });
       }
       return privateJson({ error: "Duplicate transfer request" }, { status: 409 });

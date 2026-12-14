@@ -2,7 +2,7 @@
 
 import { formatNigeriaDateTime } from "@/lib/time";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -38,6 +38,26 @@ type WalletReceipt = {
   planName: string;
 };
 
+type RecipientLookupState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "found"; name: string; hasName: boolean; phone: string }
+  | { status: "error"; error: string };
+
+function recipientInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "DG";
+  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
+}
+
+function makeClientTransferKey(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `xfer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 const QUICK_FUND = [1000, 2000, 5000, 10000, 20000];
 const QUICK_SEND = [500, 1000, 2000, 5000];
 
@@ -51,9 +71,16 @@ export default function WalletPage() {
   const [amount, setAmount] = useState("2000");
   const [open, setOpen] = useState(false);
   const [xferOpen, setXferOpen] = useState(false);
+  const [xferStep, setXferStep] = useState<"details" | "confirm">("details");
   const [xferPhone, setXferPhone] = useState("");
   const [xferAmount, setXferAmount] = useState("500");
   const [xferPin, setXferPin] = useState("");
+  const [xferIdemKey, setXferIdemKey] = useState("");
+  const [xferFormError, setXferFormError] = useState<string | null>(null);
+  const [lookupCache, setLookupCache] = useState<{
+    phone: string;
+    state: Exclude<RecipientLookupState, { status: "idle" | "loading" }>;
+  } | null>(null);
   const [payoutPin, setPayoutPin] = useState("");
   const [payoutOpen, setPayoutOpen] = useState(false);
   const [xferError, setXferError] = useState<string | null>(null);
@@ -65,6 +92,8 @@ export default function WalletPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
+  const xferConfirmHeadingRef = useRef<HTMLDivElement>(null);
+  const xferSubmittingRef = useRef(false);
 
   const refresh = useCallback((isInitial = false) => {
     if (isInitial) setLoading(true);
@@ -164,41 +193,191 @@ export default function WalletPage() {
     });
   }
 
-  function transfer(pinCode?: string) {
-    const code = pinCode ?? xferPin;
-    if (code.length < 4) return;
-    if (pinCode) setXferPin(pinCode);
-    start(async () => {
-      await runBlocking(async () => {
-        setMsg(null);
-        setXferError(null);
-        setTransferReceipt(null);
-        const res = await fetch("/api/wallet/transfer", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            phone: xferPhone,
-            amount: Number(xferAmount),
-            pin: code,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setXferError(data.error || "Transfer failed");
+  const xferDigits = xferPhone.replace(/\D/g, "");
+  const recipientLookup: RecipientLookupState =
+    xferDigits.length < 11
+      ? { status: "idle" }
+      : lookupCache?.phone === xferDigits
+        ? lookupCache.state
+        : { status: "loading" };
+
+  // Auto-lookup recipient name once an 11-digit Nigerian number is entered.
+  useEffect(() => {
+    if (!xferOpen || xferDigits.length < 11) return;
+    if (lookupCache?.phone === xferDigits) return;
+
+    const ctrl = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/wallet/transfer/lookup?phone=${encodeURIComponent(xferDigits)}`,
+          { signal: ctrl.signal }
+        );
+        const data = await res.json().catch(() => ({}));
+        if (ctrl.signal.aborted) return;
+        if (!res.ok || !data.recipient) {
+          setLookupCache({
+            phone: xferDigits,
+            state: {
+              status: "error",
+              error: data.error || "Could not find DataGrid account.",
+            },
+          });
           return;
         }
-        setBalance(data.balance);
-        setMsg(`Sent ${formatNaira(Number(xferAmount))} to ${data.recipient}`);
-        setTransferReceipt({
-          orderRef: data.orderRef,
-          service: "WALLET_TRANSFER",
-          amount: Number(xferAmount),
-          phone: data.recipient,
-          planName: `Transfer to ${data.recipient}`,
+        setLookupCache({
+          phone: xferDigits,
+          state: {
+            status: "found",
+            name: String(data.recipient.name || "DataGrid User"),
+            hasName: Boolean(data.recipient.hasName),
+            phone: String(data.recipient.phone || xferDigits),
+          },
         });
-        setXferPin("");
-        await refresh();
-      });
+      } catch {
+        if (ctrl.signal.aborted) return;
+        setLookupCache({
+          phone: xferDigits,
+          state: {
+            status: "error",
+            error: "Could not verify recipient. Check your connection.",
+          },
+        });
+      }
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [xferOpen, xferDigits, lookupCache?.phone]);
+
+  const closeTransferSheet = useCallback(() => {
+    setXferOpen(false);
+    setTransferReceipt(null);
+    setXferStep("details");
+    setXferPin("");
+    setXferError(null);
+    setXferFormError(null);
+    setXferIdemKey("");
+  }, []);
+
+  const closeFundSheet = useCallback(() => {
+    setOpen(false);
+    setFundReceipt(null);
+  }, []);
+
+  const closePayoutSheet = useCallback(() => {
+    setPayoutOpen(false);
+    setPayoutReceipt(null);
+    setPayoutPin("");
+    setPayoutError(null);
+  }, []);
+
+  function proceedToTransferConfirm(e: React.FormEvent) {
+    e.preventDefault();
+    setXferFormError(null);
+    setXferError(null);
+
+    const digits = xferPhone.replace(/\D/g, "");
+    if (digits.length !== 11) {
+      setXferFormError("Enter a valid 11-digit recipient phone number.");
+      return;
+    }
+    if (recipientLookup.status === "loading") {
+      setXferFormError("Verifying recipient account — wait a moment.");
+      return;
+    }
+    if (recipientLookup.status === "error") {
+      setXferFormError(recipientLookup.error);
+      return;
+    }
+    if (recipientLookup.status !== "found") {
+      setXferFormError("Confirm recipient account before continuing.");
+      return;
+    }
+
+    const amt = Number(xferAmount);
+    if (!Number.isFinite(amt) || amt < 50) {
+      setXferFormError("Enter a transfer amount of at least ₦50.");
+      return;
+    }
+    if (amt > balance) {
+      setXferFormError(
+        `Insufficient wallet balance (${formatNaira(balance, { compact: true })} available).`
+      );
+      return;
+    }
+
+    // Dismiss the mobile OS keyboard before switching to the on-screen PIN pad.
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+    setXferPin("");
+    setXferIdemKey(makeClientTransferKey());
+    setXferStep("confirm");
+    window.requestAnimationFrame(() => {
+      xferConfirmHeadingRef.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function transfer(pinCode?: string) {
+    const code = pinCode ?? xferPin;
+    if (code.length < 4 || xferSubmittingRef.current || pending) return;
+    xferSubmittingRef.current = true;
+    if (pinCode) setXferPin(pinCode);
+    start(async () => {
+      try {
+        await runBlocking(async () => {
+          setMsg(null);
+          setXferError(null);
+          setTransferReceipt(null);
+          const res = await fetch("/api/wallet/transfer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              phone: xferPhone,
+              amount: Number(xferAmount),
+              pin: code,
+              idempotencyKey: xferIdemKey || undefined,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setXferError(data.error || "Transfer failed");
+            return;
+          }
+          const verifiedName =
+            data.recipientName ||
+            (recipientLookup.status === "found" && recipientLookup.hasName
+              ? recipientLookup.name
+              : null);
+          const recipientLabel = verifiedName
+            ? `${verifiedName} (${data.recipient})`
+            : data.recipient;
+          setBalance(data.balance);
+          setMsg(`Sent ${formatNaira(Number(xferAmount))} to ${recipientLabel}`);
+          setTransferReceipt({
+            orderRef: data.orderRef,
+            service: "WALLET_TRANSFER",
+            amount: Number(xferAmount),
+            phone: data.recipient,
+            planName: verifiedName
+              ? `Transfer to ${verifiedName}`
+              : `Transfer to ${data.recipient}`,
+          });
+          setXferPin("");
+          setXferPhone("");
+          setXferAmount("500");
+          setXferStep("details");
+          setLookupCache(null);
+          await refresh();
+        });
+      } finally {
+        window.setTimeout(() => {
+          xferSubmittingRef.current = false;
+        }, 600);
+      }
     });
   }
 
@@ -241,20 +420,14 @@ export default function WalletPage() {
   const fundSheet = (
     <Sheet
       open={open}
-      onClose={() => {
-        setOpen(false);
-        setFundReceipt(null);
-      }}
+      onClose={closeFundSheet}
       title={fundReceipt ? "RECEIPT" : "FUND WALLET"}
     >
       {fundReceipt ? (
         <ReceiptCard
           {...fundReceipt}
           celebrate
-          onClose={() => {
-            setOpen(false);
-            setFundReceipt(null);
-          }}
+          onClose={closeFundSheet}
         />
       ) : (
       <form
@@ -264,11 +437,14 @@ export default function WalletPage() {
         }}
       >
       <Input
+        name="fundAmount"
         label="Amount (min ₦100)"
         mono
+        type="text"
         inputMode="numeric"
+        enterKeyHint="done"
         value={amount}
-        onChange={(e) => setAmount(e.target.value)}
+        onChange={(e) => setAmount(e.target.value.replace(/\D/g, ""))}
       />
       <div className="mt-3 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
         {QUICK_FUND.map((preset) => {
@@ -302,84 +478,238 @@ export default function WalletPage() {
     </Sheet>
   );
 
+  const parsedXferAmount = Number(xferAmount) || 0;
+  const xferBalanceAfter = Math.max(0, balance - parsedXferAmount);
+
   const xferSheet = (
     <Sheet
       open={xferOpen}
-      onClose={() => {
-        setXferOpen(false);
-        setTransferReceipt(null);
-      }}
-      title={transferReceipt ? "RECEIPT" : "SEND MONEY"}
+      onClose={closeTransferSheet}
+      title={
+        transferReceipt
+          ? "RECEIPT"
+          : xferStep === "confirm"
+            ? "CONFIRM TRANSFER"
+            : "SEND MONEY"
+      }
     >
       {transferReceipt ? (
         <ReceiptCard
           {...transferReceipt}
           celebrate
-          onClose={() => {
-            setXferOpen(false);
-            setTransferReceipt(null);
-          }}
+          onClose={closeTransferSheet}
         />
-      ) : (
-      <div className="space-y-3">
-        <PhoneInput
-          label="Recipient phone"
-          value={xferPhone}
-          onChange={setXferPhone}
-        />
-        <Input
-          label="Amount"
-          mono
-          inputMode="numeric"
-          value={xferAmount}
-          onChange={(e) => setXferAmount(e.target.value)}
-        />
-        <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
-          {QUICK_SEND.map((preset) => {
-            const active = Number(xferAmount) === preset;
-            return (
-              <button
-                key={preset}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setXferAmount(String(preset))}
-                className={cn(
-                  "pressable font-mono-num min-h-10 rounded-xl border px-2.5 py-2 text-xs font-semibold transition",
-                  active
-                    ? "border-green bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.85)]"
-                    : "border-line bg-white text-ink/78 hover:border-green/45"
-                )}
-              >
-                {formatNaira(preset, { compact: true })}
-              </button>
-            );
-          })}
-        </div>
-        <div>
-          <p className="mb-2 text-center text-xs font-medium text-ink/55">
-            Enter your transaction PIN — transfer starts automatically
-          </p>
-          <PinPad
-            value={xferPin}
-            onChange={setXferPin}
-            onDeniedReset={() => setXferError(null)}
-            onComplete={(full) => {
-              if (!xferPhone.trim() || Number(xferAmount) < 1) {
-                setXferError("Enter recipient and amount first");
-                return;
-              }
-              transfer(full);
-            }}
-            disabled={pending}
-            denied={transferPinDenied}
-          />
-          {xferError && !transferPinDenied && (
-            <p className="mt-2 text-center text-xs font-medium text-danger" role="alert">
-              {xferError}
+      ) : xferStep === "details" ? (
+        <form onSubmit={proceedToTransferConfirm} className="space-y-4" noValidate>
+          <div className="flex items-center justify-between text-[11px]">
+            <span
+              aria-current="step"
+              className="font-mono-num font-semibold uppercase tracking-widest text-green"
+            >
+              Step 1 of 2 · Recipient &amp; amount
+            </span>
+            <span className="font-mono-num text-ink/50">
+              Bal {formatNaira(balance, { compact: true })}
+            </span>
+          </div>
+
+          <div className="space-y-2">
+            <PhoneInput
+              name="recipientPhone"
+              label="Recipient phone"
+              placeholder="0803 123 4567"
+              enterKeyHint="next"
+              value={xferPhone}
+              onChange={(val) => {
+                setXferPhone(val);
+                if (xferFormError) setXferFormError(null);
+              }}
+            />
+
+            <div aria-live="polite" className="min-h-6">
+              {recipientLookup.status === "loading" && (
+                <div className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-2.5 text-xs text-ink/65">
+                  <span
+                    className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-green/25 border-t-green"
+                    aria-hidden
+                  />
+                  <span>Checking DataGrid account…</span>
+                </div>
+              )}
+
+              {recipientLookup.status === "found" && (
+                <div className="flex items-center gap-3 rounded-xl border border-green/30 bg-green/[0.07] px-3 py-2.5">
+                  <span
+                    aria-hidden
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green text-xs font-bold text-white"
+                  >
+                    {recipientInitials(recipientLookup.name)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-ink">
+                      {recipientLookup.name}
+                    </p>
+                    <p className="font-mono-num text-[11px] text-green-deep/80">
+                      Verified DataGrid account · {recipientLookup.phone}
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-green/15 text-xs font-bold text-green"
+                  >
+                    ✓
+                  </span>
+                </div>
+              )}
+
+              {recipientLookup.status === "error" && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-danger/25 bg-danger/[0.06] px-3 py-2 text-xs font-medium text-danger"
+                >
+                  {recipientLookup.error}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <Input
+              name="transferAmount"
+              label="Amount (min ₦50)"
+              mono
+              type="text"
+              inputMode="numeric"
+              enterKeyHint="done"
+              placeholder="500"
+              value={xferAmount}
+              onChange={(e) => {
+                setXferAmount(e.target.value.replace(/\D/g, ""));
+                if (xferFormError) setXferFormError(null);
+              }}
+            />
+            <div className="mt-2.5 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+              {QUICK_SEND.map((preset) => {
+                const active = parsedXferAmount === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setXferAmount(String(preset));
+                      if (xferFormError) setXferFormError(null);
+                    }}
+                    className={cn(
+                      "pressable font-mono-num min-h-10 rounded-xl border px-2.5 py-2 text-xs font-semibold transition",
+                      active
+                        ? "border-green bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.85)]"
+                        : "border-line bg-white text-ink/78 hover:border-green/45"
+                    )}
+                  >
+                    {formatNaira(preset, { compact: true })}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {xferFormError && (
+            <p role="alert" className="text-xs font-medium text-danger">
+              {xferFormError}
             </p>
           )}
+
+          <Button
+            type="submit"
+            fullWidth
+            size="lg"
+            disabled={pending || recipientLookup.status === "loading"}
+          >
+            {recipientLookup.status === "found" && parsedXferAmount >= 50
+              ? `Continue · Send ${formatNaira(parsedXferAmount, { compact: true })}`
+              : "Continue to confirm"}
+          </Button>
+        </form>
+      ) : (
+        <div className="space-y-4">
+          <div
+            ref={xferConfirmHeadingRef}
+            tabIndex={-1}
+            className="flex items-center justify-between gap-2 focus:outline-none"
+          >
+            <span
+              aria-current="step"
+              className="font-mono-num text-[11px] font-semibold uppercase tracking-widest text-green"
+            >
+              Step 2 of 2 · Confirm &amp; PIN
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setXferStep("details");
+                setXferPin("");
+                setXferError(null);
+              }}
+              disabled={pending}
+              className="pressable inline-flex min-h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 text-xs font-semibold text-ink/75 transition hover:border-ink/25 hover:text-ink disabled:opacity-50"
+            >
+              ← Edit details
+            </button>
+          </div>
+
+          <dl className="rounded-2xl border border-line bg-white px-3.5 py-1 text-sm">
+            <div className="flex items-center justify-between gap-3 border-b border-line/70 py-2.5">
+              <dt className="text-ink/55">Recipient</dt>
+              <dd className="text-right">
+                <span className="block font-semibold text-ink">
+                  {recipientLookup.status === "found"
+                    ? recipientLookup.name
+                    : "DataGrid User"}
+                </span>
+                <span className="font-mono-num text-xs text-ink/55">
+                  {recipientLookup.status === "found"
+                    ? recipientLookup.phone
+                    : xferPhone}
+                </span>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 border-b border-line/70 py-2.5">
+              <dt className="text-ink/55">Amount</dt>
+              <dd className="font-mono-num text-lg font-bold text-green">
+                {formatNaira(parsedXferAmount)}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <dt className="text-ink/55">Balance after</dt>
+              <dd className="font-mono-num font-medium text-ink">
+                {formatNaira(xferBalanceAfter)}
+              </dd>
+            </div>
+          </dl>
+
+          <div>
+            <p className="mb-2 text-center text-xs font-medium text-ink/55">
+              Enter your 4-digit PIN — transfer starts automatically
+            </p>
+            <PinPad
+              value={xferPin}
+              onChange={setXferPin}
+              onDeniedReset={() => setXferError(null)}
+              onComplete={(full) => transfer(full)}
+              disabled={pending}
+              denied={transferPinDenied}
+            />
+            {xferError && !transferPinDenied && (
+              <p
+                className="mt-2 text-center text-xs font-medium text-danger"
+                role="alert"
+              >
+                {xferError}
+              </p>
+            )}
+          </div>
         </div>
-      </div>
       )}
     </Sheet>
   );
@@ -387,20 +717,14 @@ export default function WalletPage() {
   const payoutSheet = (
     <Sheet
       open={payoutOpen}
-      onClose={() => {
-        setPayoutOpen(false);
-        setPayoutReceipt(null);
-      }}
+      onClose={closePayoutSheet}
       title={payoutReceipt ? "RECEIPT" : "COMMISSION → MAIN"}
     >
       {payoutReceipt ? (
         <ReceiptCard
           {...payoutReceipt}
           celebrate
-          onClose={() => {
-            setPayoutOpen(false);
-            setPayoutReceipt(null);
-          }}
+          onClose={closePayoutSheet}
         />
       ) : (
       <>

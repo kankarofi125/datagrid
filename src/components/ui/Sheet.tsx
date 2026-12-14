@@ -32,12 +32,17 @@ const FOCUSABLE_SELECTOR =
 export function Sheet({ open, onClose, title, children, className }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const startY = useRef(0);
   const startT = useRef(0);
   const dragging = useRef(false);
   const [offset, setOffset] = useState(0);
   const [draggingUi, setDraggingUi] = useState(false);
   const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) {
@@ -65,7 +70,7 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === "Tab" && panelRef.current) {
@@ -105,25 +110,22 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
         prev.focus({ preventScroll: true });
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
-  const endDrag = useCallback(
-    (clientY: number) => {
-      if (!dragging.current) return;
-      dragging.current = false;
-      setDraggingUi(false);
-      const dy = Math.max(0, clientY - startY.current);
-      const dt = Math.max(1, Date.now() - startT.current);
-      const velocity = dy / dt;
-      if (dy > DISMISS_PX || velocity > DISMISS_VELOCITY) {
-        setOffset(0);
-        onClose();
-      } else {
-        setOffset(0);
-      }
-    },
-    [onClose]
-  );
+  const endDrag = useCallback((clientY: number) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setDraggingUi(false);
+    const dy = Math.max(0, clientY - startY.current);
+    const dt = Math.max(1, Date.now() - startT.current);
+    const velocity = dy / dt;
+    if (dy > DISMISS_PX || velocity > DISMISS_VELOCITY) {
+      setOffset(0);
+      onCloseRef.current();
+    } else {
+      setOffset(0);
+    }
+  }, []);
 
   function onTouchStart(e: TouchEvent) {
     const target = e.target as HTMLElement;
@@ -201,7 +203,7 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
           </p>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-2 sm:p-6 [-webkit-overflow-scrolling:touch]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-8 px-4 pb-5 pt-2 sm:p-6 [-webkit-overflow-scrolling:touch]">
           {title && (
             <div
               data-drag-handle
