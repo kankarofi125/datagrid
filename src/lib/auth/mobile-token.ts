@@ -27,6 +27,18 @@ export async function issueMobileToken(input: {
   userAgent?: string | null;
   ip?: string | null;
 }) {
+  const actor = await prisma.user.findUnique({
+    where: { id: input.userId },
+    select: { role: true, isActive: true },
+  });
+  if (
+    !actor ||
+    !actor.isActive ||
+    actor.role === "ADMIN" ||
+    actor.role === "SUPER_ADMIN"
+  ) {
+    throw new Error("Admin accounts cannot use customer mobile tokens");
+  }
   const raw = `dgm_${randomBytes(32).toString("base64url")}`;
   const tokenHash = hashToken(raw);
   const expiresAt = new Date(Date.now() + MOBILE_TOKEN_TTL_MS);
@@ -96,7 +108,9 @@ export async function resolveBearerAuth(opts?: {
   }
 
   const user = row.user;
-  if (!user.isActive) return null;
+  if (!user.isActive || user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
+    return null;
+  }
 
   const needsPin = !user.pinHash;
   if (needsPin && !opts?.allowWithoutPin) {

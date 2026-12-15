@@ -1,4 +1,8 @@
-import { markSessionLogin, openRouteSession } from "@/lib/auth/session";
+import {
+  isStaffRole,
+  markSessionLogin,
+  openRouteSession,
+} from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { isValidPin, verifyPin } from "@/lib/auth/pin";
 import {
@@ -58,6 +62,16 @@ export async function POST(req: Request) {
     }
 
     const user = resolved.user;
+    if (isStaffRole(user.role)) {
+      return privateJson(
+        {
+          error:
+            "Administrator accounts cannot sign in to the customer app. Use the Admin portal.",
+          code: "ADMIN_ACCOUNT_ISOLATED",
+        },
+        { status: 403 }
+      );
+    }
     if (!user.isActive) {
       return privateJson(
         { error: "This account is suspended. Contact support." },

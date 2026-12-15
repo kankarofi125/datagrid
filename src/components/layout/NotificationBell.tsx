@@ -15,9 +15,11 @@ import { Skeleton } from "@/components/ui/Skeleton";
 export function NotificationBell({
   className,
   tone = "default",
+  historyHref = "/history",
 }: {
   className?: string;
   tone?: "default" | "inverse";
+  historyHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -189,7 +191,7 @@ export function NotificationBell({
             <div className="flex items-center justify-between border-t border-line bg-white px-3 py-2 sm:px-4 sm:py-2.5">
               <span className="hidden text-[9px] text-ink/35 sm:inline">Swipe an alert to dismiss</span>
               <Link
-                href="/history"
+                href={historyHref}
                 className="ml-auto text-[11px] font-semibold text-green sm:text-xs"
                 onClick={() => setOpen(false)}
               >

@@ -172,7 +172,7 @@ export default function AdminCommandPage() {
                   className={cn(i > 0 && "border-t border-line")}
                 >
                   <Link
-                    href={`/history/${t.orderRef}`}
+                    href={`/admin/transactions/${t.orderRef}`}
                     className="flex min-h-[58px] items-center justify-between gap-2 px-3.5 py-2.5 transition hover:bg-paper/60"
                   >
                     <div className="min-w-0">
@@ -359,7 +359,7 @@ export default function AdminCommandPage() {
                       <tr key={t.orderRef} className="border-b border-line last:border-0 hover:bg-paper/65">
                         <td className="py-2.5 font-semibold text-ink">
                           <Link
-                            href={`/history/${t.orderRef}`}
+                            href={`/admin/transactions/${t.orderRef}`}
                             className="hover:text-green hover:underline"
                           >
                             {formatServiceLabel(t.service)}

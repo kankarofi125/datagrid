@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { TxService, TxStatus } from "@prisma/client";
-import { getSession } from "@/lib/auth/session";
+import {
+  getRequestHostFromHeaders,
+  getSession,
+} from "@/lib/auth/session";
+import { resolveAuthDestination } from "@/lib/domains";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { formatNaira } from "@/lib/money";
@@ -133,8 +137,11 @@ async function loadAnalytics(userId: string) {
 }
 
 export default async function AnalyticsPage() {
-  const session = await getSession();
-  if (!session.userId) redirect("/login");
+  const [session, host] = await Promise.all([
+    getSession(),
+    getRequestHostFromHeaders(),
+  ]);
+  if (!session.userId) redirect(resolveAuthDestination("/login", host));
   const userId = session.userId;
   const analytics = await cached(
     CacheKeys.userAnalytics(userId),

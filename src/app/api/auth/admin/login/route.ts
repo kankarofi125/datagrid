@@ -1,5 +1,9 @@
 import bcrypt from "bcryptjs";
-import { markSessionLogin, openRouteSession } from "@/lib/auth/session";
+import {
+  isSameOriginRequest,
+  markSessionLogin,
+  openAdminRouteSession,
+} from "@/lib/auth/session";
 import {
   clearLoginFailures,
   getLoginLockStatus,
@@ -23,6 +27,9 @@ const DUMMY_BCRYPT_HASH =
  */
 export async function POST(req: Request) {
   try {
+    if (!isSameOriginRequest(req, { allowTrustedCustomerSubdomains: false })) {
+      return privateJson({ error: "Forbidden" }, { status: 403 });
+    }
     const ip = getClientIp(req);
     const rl = await checkRateLimit(`admin-login:${ip}`, {
       limit: 15,
@@ -123,7 +130,7 @@ export async function POST(req: Request) {
 
     await invalidate(CacheKeys.appShell(user.id));
 
-    const { session, applyCookies } = await openRouteSession(req);
+    const { session, applyCookies } = await openAdminRouteSession(req);
     markSessionLogin(session, {
       userId: user.id,
       phone: user.phone,

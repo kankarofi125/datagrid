@@ -16,18 +16,7 @@ export default async function ReceiptPage({
   if (!tx) notFound();
 
   const isOwner = tx.userId === session.userId;
-  let isStaff = false;
-  if (!isOwner && session.adminUsername) {
-    const actor = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { role: true, isActive: true },
-    });
-    isStaff = Boolean(
-      actor?.isActive &&
-        (actor.role === "ADMIN" || actor.role === "SUPER_ADMIN")
-    );
-  }
-  if (!isOwner && !isStaff) notFound();
+  if (!isOwner) notFound();
 
   let trail: { at: string; status: string; note?: string }[] = [];
   let planName: string | null = null;

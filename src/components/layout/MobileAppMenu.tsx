@@ -10,6 +10,7 @@ import {
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { performClientLogout } from "@/lib/auth/client-logout";
+import { resolveAuthDestination } from "@/lib/domains";
 
 export function MobileAppMenu({
   balance = 0,
@@ -26,7 +27,10 @@ export function MobileAppMenu({
     if (signingOut) return;
     setSigningOut(true);
     setOpen(false);
-    await performClientLogout("/api/auth/logout", "/login");
+    await performClientLogout(
+      "/api/auth/logout",
+      resolveAuthDestination("/login")
+    );
   }
 
   return (

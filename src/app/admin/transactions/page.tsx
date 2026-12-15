@@ -156,7 +156,7 @@ export default function AdminTransactionsPage() {
               className={cn(i > 0 && "border-t border-line")}
             >
               <Link
-                href={`/history/${t.orderRef}`}
+                href={`/admin/transactions/${t.orderRef}`}
                 className="flex min-h-[60px] items-center justify-between gap-2 px-3.5 py-3 transition hover:bg-paper/65"
               >
                 <div className="min-w-0">
@@ -237,7 +237,7 @@ export default function AdminTransactionsPage() {
                 <tr key={t.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
                   <th scope="row" className="px-3 py-2.5 font-normal">
                     <Link
-                      href={`/history/${t.orderRef}`}
+                      href={`/admin/transactions/${t.orderRef}`}
                       className="font-mono-num text-xs font-semibold text-green hover:underline"
                     >
                       {t.orderRef}

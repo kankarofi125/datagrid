@@ -1,10 +1,10 @@
 "use client";
 
 import { Suspense, useRef, useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/cn";
+import { APP_ORIGIN, resolveAdminHomePath } from "@/lib/domains";
 
 function AdminLoginForm() {
   const params = useSearchParams();
@@ -53,7 +53,7 @@ function AdminLoginForm() {
         return;
       }
 
-      window.location.replace("/admin");
+      window.location.replace(resolveAdminHomePath());
     } catch {
       setError(
         "Could not reach the secure gateway. Check your connection and retry."
@@ -278,17 +278,14 @@ function AdminLoginForm() {
 
             <div className="mt-6 flex flex-col items-center justify-between gap-3 text-xs sm:flex-row">
               <p className="text-ink/42">
-                Need staff access?{" "}
-                <Link href="/support" className="font-semibold text-green hover:underline">
-                  Contact support
-                </Link>
+                Staff-only portal · Isolated from customer accounts
               </p>
-              <Link
-                href="/login"
+              <a
+                href={APP_ORIGIN}
                 className="font-mono-num font-semibold uppercase tracking-[0.1em] text-ink/42 transition hover:text-green"
               >
-                Operator login →
-              </Link>
+                Main site →
+              </a>
             </div>
 
             <div className="mt-7 rounded-2xl border border-line bg-white/55 p-3.5 lg:hidden">
@@ -329,29 +326,23 @@ function AdminAccessHeader() {
   return (
     <header className="relative z-10 border-b border-line bg-paper/94 backdrop-blur-xl">
       <div className="flex min-h-16 w-full items-center justify-between gap-4 px-4 sm:px-6 lg:px-10">
-        <Link href="/" className="flex items-center gap-3" aria-label="DataGrid home">
+        <div className="flex items-center gap-3" aria-label="DataGrid Admin">
           <BrandLogo priority className="w-9" />
           <span>
             <span className="font-display block text-lg leading-none tracking-tight text-ink">
               DataGrid
             </span>
             <span className="mt-0.5 block font-mono-num text-[9px] uppercase tracking-[0.16em] text-ink/50">
-              Staff access
+              Admin control room
             </span>
           </span>
-        </Link>
+        </div>
 
         <div className="flex items-center gap-3">
           <span className="hidden items-center gap-2 font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-green" />
-            Secure gateway
+            Isolated gateway
           </span>
-          <Link
-            href="/login"
-            className="flex min-h-10 items-center rounded-xl border border-line bg-white px-3.5 text-xs font-semibold text-ink/70 shadow-sm transition hover:border-green/35 hover:text-green"
-          >
-            Customer sign in
-          </Link>
         </div>
       </div>
     </header>

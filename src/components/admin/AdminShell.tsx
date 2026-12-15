@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ADMIN_NAV } from "@/components/admin/admin-nav";
@@ -23,6 +22,7 @@ import {
 } from "@/components/realtime/RealtimeProvider";
 import { Button } from "@/components/ui/Button";
 import { performClientLogout } from "@/lib/auth/client-logout";
+import { resolveAdminLoginPath } from "@/lib/domains";
 
 export function AdminShell({
   children,
@@ -76,7 +76,7 @@ function AdminShellContent({
     if (signingOut) return;
     setSigningOut(true);
     setMenuOpen(false);
-    await performClientLogout("/api/auth/admin/logout", "/auth/admin");
+    await performClientLogout("/api/auth/admin/logout", resolveAdminLoginPath());
   }
 
   return (
@@ -91,19 +91,6 @@ function AdminShellContent({
           ariaLabel="Admin ERP"
           actionLabel="Sign out"
           onAction={logout}
-          footerLinks={[
-            {
-              href: "/dashboard",
-              label: "OPERATOR",
-              compactLabel: "OP",
-              accent: true,
-            },
-            {
-              href: "/",
-              label: "WEBSITE",
-              compactLabel: "WEB",
-            },
-          ]}
         />
       </div>
 
@@ -123,7 +110,9 @@ function AdminShellContent({
             </span>
           }
           detail={`${activeItem?.label || "Command"} · ${identity}`}
-          trailing={<NotificationBell tone="inverse" />}
+          trailing={
+            <NotificationBell tone="inverse" historyHref="/admin/transactions" />
+          }
         />
 
         <FloatingDesktopHeader
@@ -139,12 +128,6 @@ function AdminShellContent({
               <span className="hidden max-w-52 truncate font-mono-num text-[9px] text-ink/42 xl:block">
                 {identity} · {roleLabel}
               </span>
-              <Link
-                href="/dashboard"
-                className="hidden h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/60 transition hover:text-green xl:flex"
-              >
-                Operator app
-              </Link>
               <Button
                 size="sm"
                 variant="secondary"
@@ -186,13 +169,6 @@ function AdminShellContent({
               >
                 {signingOut ? "Signing out…" : "Sign out"}
               </Button>
-              <Link
-                href="/dashboard"
-                onClick={() => setMenuOpen(false)}
-                className="flex h-10 items-center justify-center rounded-xl border border-line text-xs font-semibold text-ink/55"
-              >
-                Return to operator app
-              </Link>
             </div>
           }
         />

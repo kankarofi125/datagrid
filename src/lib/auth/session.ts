@@ -4,8 +4,12 @@ import {
   type IronSession,
   type SessionOptions,
 } from "iron-session";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/db";
+import {
+  getUserCookieDomain,
+  isTrustedCustomerOrigin,
+} from "@/lib/domains";
 import { getRedis } from "@/lib/redis";
 import { revokeAllMobileTokens } from "@/lib/auth/mobile-token";
 
@@ -14,8 +18,24 @@ export const SESSION_IDLE_MS = 10 * 60 * 1000;
 export const SESSION_IDLE_SEC = 10 * 60;
 const REVOCATION_TTL_SEC = SESSION_IDLE_SEC + 120;
 
+/**
+ * Strictly separated session cookies:
+ * - Customer cookie (`dg_user_session`): scoped to `.datagrid-ng.com` in production
+ *   so `auth.datagrid-ng.com`, `www.datagrid-ng.com`, and `api.datagrid-ng.com` share
+ *   seamless customer authentication.
+ * - Admin cookie (`dg_admin_session`): ALWAYS host-only (never sets `Domain=`) so it
+ *   is bound exclusively to `admin.datagrid-ng.com` and never exposed to customer/API hosts.
+ */
+export const USER_SESSION_COOKIE = "dg_user_session";
+export const ADMIN_SESSION_COOKIE = "dg_admin_session";
+export const LEGACY_SESSION_COOKIE = "datagrid_session";
+
 const localRevokedSids = new Map<string, number>();
 const localUserRevokedBefore = new Map<string, number>();
+
+export function isStaffRole(role: string | null | undefined): boolean {
+  return role === "ADMIN" || role === "SUPER_ADMIN";
+}
 
 function pruneMap(map: Map<string, number>, now: number) {
   if (map.size < 2000) return;
@@ -31,7 +51,9 @@ export async function revokeSessionId(sid: string | undefined) {
   localRevokedSids.set(sid, exp);
   const redis = getRedis();
   if (redis) {
-    await redis.set(`revoked-sid:${sid}`, "1", { ex: REVOCATION_TTL_SEC }).catch(() => {});
+    await redis
+      .set(`revoked-sid:${sid}`, "1", { ex: REVOCATION_TTL_SEC })
+      .catch(() => {});
   }
 }
 
@@ -160,12 +182,54 @@ export type SessionData = {
 /** How long a multi-step signup may sit idle in session. */
 export const PENDING_SIGNUP_MS = 20 * 60 * 1000;
 
-export const sessionOptions: SessionOptions = {
-  password: resolveSessionPassword(),
-  cookieName: "datagrid_session",
+const SESSION_PASSWORD = resolveSessionPassword();
+const IS_PROD = process.env.NODE_ENV === "production";
+
+export function getRequestHostFromRequest(req: Request): string {
+  const forwarded = req.headers.get("x-forwarded-host");
+  if (forwarded) return forwarded;
+  const host = req.headers.get("host");
+  if (host) return host;
+  try {
+    return new URL(req.url).host;
+  } catch {
+    return "";
+  }
+}
+
+export async function getRequestHostFromHeaders(): Promise<string> {
+  try {
+    const h = await headers();
+    return h.get("x-forwarded-host") || h.get("host") || "";
+  } catch {
+    return "";
+  }
+}
+
+export function getUserSessionOptions(host?: string | null): SessionOptions {
+  const domain = getUserCookieDomain(host);
+  return {
+    password: SESSION_PASSWORD,
+    cookieName: USER_SESSION_COOKIE,
+    ttl: SESSION_IDLE_SEC,
+    cookieOptions: {
+      secure: IS_PROD,
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      maxAge: SESSION_IDLE_SEC,
+      ...(domain ? { domain } : {}),
+    },
+  };
+}
+
+/** Host-only admin session cookie options — NEVER sets `Domain`. */
+export const adminSessionOptions: SessionOptions = {
+  password: SESSION_PASSWORD,
+  cookieName: ADMIN_SESSION_COOKIE,
   ttl: SESSION_IDLE_SEC,
   cookieOptions: {
-    secure: process.env.NODE_ENV === "production",
+    secure: IS_PROD,
     httpOnly: true,
     sameSite: "lax",
     path: "/",
@@ -173,23 +237,80 @@ export const sessionOptions: SessionOptions = {
   },
 };
 
-export async function getSession() {
-  const cookieStore = await cookies();
-  return getIronSession<SessionData>(cookieStore, sessionOptions);
+/** Default fallback user session options (host-only). Prefer getUserSessionOptions(host). */
+export const sessionOptions: SessionOptions = getUserSessionOptions(null);
+
+function formatExpiredCookie(name: string, domain?: string): string {
+  const parts = [
+    `${name}=`,
+    "Path=/",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
+    "Max-Age=0",
+    "HttpOnly",
+    "SameSite=Lax",
+  ];
+  if (domain) parts.push(`Domain=${domain}`);
+  if (IS_PROD) parts.push("Secure");
+  return parts.join("; ");
 }
 
-/**
- * Open an iron-session bound to an explicit response cookie carrier so
- * Set-Cookie headers are always attached directly to the returned NextResponse
- * (matching the proven Google OAuth callback/continue pattern across all runtimes).
- */
-export async function openRouteSession(req: Request) {
-  const carrier = new Response();
-  const session = await getIronSession<SessionData>(
-    req,
-    carrier,
-    sessionOptions
+/** Append explicit expired Set-Cookie headers for customer logout/expiry. */
+export function appendClearUserSessionCookies(
+  response: Response,
+  host?: string | null
+) {
+  const domain = getUserCookieDomain(host);
+  response.headers.append("set-cookie", formatExpiredCookie(USER_SESSION_COOKIE));
+  if (domain) {
+    response.headers.append(
+      "set-cookie",
+      formatExpiredCookie(USER_SESSION_COOKIE, domain)
+    );
+  }
+  // Clean up any pre-migration cookie without touching dg_admin_session.
+  response.headers.append(
+    "set-cookie",
+    formatExpiredCookie(LEGACY_SESSION_COOKIE)
   );
+  if (domain) {
+    response.headers.append(
+      "set-cookie",
+      formatExpiredCookie(LEGACY_SESSION_COOKIE, domain)
+    );
+  }
+}
+
+/** Append explicit expired Set-Cookie headers for admin logout/expiry only. */
+export function appendClearAdminSessionCookies(response: Response) {
+  response.headers.append(
+    "set-cookie",
+    formatExpiredCookie(ADMIN_SESSION_COOKIE)
+  );
+  // Also clear legacy cookie host-only on admin host so no stale pre-split cookie lingers.
+  response.headers.append(
+    "set-cookie",
+    formatExpiredCookie(LEGACY_SESSION_COOKIE)
+  );
+}
+
+/** Read/write customer session (`dg_user_session`) in RSC or Route Handlers. */
+export async function getSession() {
+  const [cookieStore, host] = await Promise.all([
+    cookies(),
+    getRequestHostFromHeaders(),
+  ]);
+  return getIronSession<SessionData>(cookieStore, getUserSessionOptions(host));
+}
+
+/** Read/write isolated admin session (`dg_admin_session`) in RSC or Route Handlers. */
+export async function getAdminSession() {
+  const cookieStore = await cookies();
+  return getIronSession<SessionData>(cookieStore, adminSessionOptions);
+}
+
+async function openCarrierSession(req: Request, options: SessionOptions) {
+  const carrier = new Response();
+  const session = await getIronSession<SessionData>(req, carrier, options);
 
   function applyCookies<T extends Response>(response: T): T {
     const rawList =
@@ -211,6 +332,23 @@ export async function openRouteSession(req: Request) {
   }
 
   return { session, applyCookies };
+}
+
+/**
+ * Open customer `dg_user_session` bound to an explicit response cookie carrier so
+ * Set-Cookie headers are always attached directly to the returned NextResponse.
+ */
+export async function openRouteSession(req: Request) {
+  const host = getRequestHostFromRequest(req);
+  return openCarrierSession(req, getUserSessionOptions(host));
+}
+
+/**
+ * Open isolated host-only `dg_admin_session` bound to an explicit response carrier.
+ * Never reads or mutates `dg_user_session`.
+ */
+export async function openAdminRouteSession(req: Request) {
+  return openCarrierSession(req, adminSessionOptions);
 }
 
 /** Fail closed: a logged-in session without a valid numeric lastActivityAt is treated as idle. */
@@ -270,13 +408,14 @@ export type RequireUserOpts = {
 };
 
 /**
- * Require active logged-in user. Re-checks revocation + isActive from DB.
- * Enforces PIN setup unless allowWithoutPin.
+ * Require active logged-in CUSTOMER/AGENT user.
+ * Strictly isolated from admin: rejects ADMIN/SUPER_ADMIN accounts and ignores `dg_admin_session`.
  */
 export async function requireUser(opts: RequireUserOpts = {}) {
   const { resolveBearerAuth } = await import("@/lib/auth/mobile-token");
   const bearer = await resolveBearerAuth(opts);
   if (bearer) {
+    if (isStaffRole(bearer.role)) return null;
     if (bearer.needsPinSetup && !opts.allowWithoutPin) return null;
     return {
       userId: bearer.userId,
@@ -291,6 +430,10 @@ export async function requireUser(opts: RequireUserOpts = {}) {
 
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) return null;
+  if (session.adminUsername || isStaffRole(session.role)) {
+    await clearLoggedInSession(session);
+    return null;
+  }
   if (isLoggedInIdle(session) || (await isWebSessionRevoked(session))) {
     await clearLoggedInSession(session);
     return null;
@@ -307,7 +450,7 @@ export async function requireUser(opts: RequireUserOpts = {}) {
     },
   });
 
-  if (!user || !user.isActive) {
+  if (!user || !user.isActive || isStaffRole(user.role)) {
     await clearLoggedInSession(session);
     return null;
   }
@@ -334,11 +477,47 @@ export async function requireUser(opts: RequireUserOpts = {}) {
   return session;
 }
 
+/**
+ * Require active logged-in ADMIN / SUPER_ADMIN via the isolated host-only
+ * `dg_admin_session` cookie. Never accepts customer sessions or mobile tokens.
+ */
 export async function requireAdmin() {
-  const session = await requireUser({ allowWithoutPin: true });
-  if (!session) return null;
-  if (!session.adminUsername) return null;
-  if (session.role !== "ADMIN" && session.role !== "SUPER_ADMIN") return null;
+  const session = await getAdminSession();
+  if (!session.isLoggedIn || !session.userId || !session.adminUsername) {
+    return null;
+  }
+  if (!isStaffRole(session.role)) {
+    return null;
+  }
+  if (isLoggedInIdle(session) || (await isWebSessionRevoked(session))) {
+    await clearLoggedInSession(session);
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      id: true,
+      isActive: true,
+      role: true,
+      phone: true,
+      username: true,
+    },
+  });
+
+  if (!user || !user.isActive || !isStaffRole(user.role)) {
+    await clearLoggedInSession(session);
+    return null;
+  }
+
+  if (session.role !== user.role) {
+    session.role = user.role;
+  }
+  if (user.username && session.adminUsername !== user.username) {
+    session.adminUsername = user.username;
+  }
+
+  await touchSessionActivity(session);
   return session;
 }
 
@@ -370,10 +549,23 @@ export function markSessionLogin(
   else delete session.needsPinSetup;
 }
 
-/** Verify same-origin browser request for CSRF-sensitive endpoints (e.g. One Tap / JSON auth). */
-export function isSameOriginRequest(req: Request): boolean {
+/**
+ * Verify same-origin (or trusted DataGrid customer subdomain) browser request
+ * for CSRF-sensitive JSON endpoints.
+ * Admin endpoints pass `allowTrustedCustomerSubdomains: false` for strict single-origin lock.
+ */
+export function isSameOriginRequest(
+  req: Request,
+  opts: { allowTrustedCustomerSubdomains?: boolean } = {}
+): boolean {
+  const allowTrusted = opts.allowTrustedCustomerSubdomains ?? true;
   const secFetchSite = (req.headers.get("sec-fetch-site") || "").toLowerCase();
-  if (secFetchSite && secFetchSite !== "same-origin" && secFetchSite !== "same-site" && secFetchSite !== "none") {
+  if (
+    secFetchSite &&
+    secFetchSite !== "same-origin" &&
+    secFetchSite !== "same-site" &&
+    secFetchSite !== "none"
+  ) {
     return false;
   }
   const origin = req.headers.get("origin");
@@ -382,8 +574,24 @@ export function isSameOriginRequest(req: Request): boolean {
     const reqUrl = new URL(req.url);
     const originUrl = new URL(origin);
     if (originUrl.origin === reqUrl.origin) return true;
+
+    const fwdHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
+    const fwdProto =
+      req.headers.get("x-forwarded-proto") || reqUrl.protocol.replace(":", "");
+    if (fwdHost && `${fwdProto}://${fwdHost.split(",")[0]?.trim()}` === originUrl.origin) {
+      return true;
+    }
+
+    if (allowTrusted && isTrustedCustomerOrigin(originUrl.origin)) {
+      return true;
+    }
+
     const configured = process.env.NEXT_PUBLIC_APP_URL?.trim();
-    if (configured && new URL(configured).origin === originUrl.origin) {
+    if (
+      allowTrusted &&
+      configured &&
+      new URL(configured).origin === originUrl.origin
+    ) {
       return true;
     }
     return false;

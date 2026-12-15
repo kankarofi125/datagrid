@@ -150,8 +150,11 @@ export async function PATCH(req: Request) {
     },
   });
 
-  // Immediately revoke all web + mobile sessions if user was suspended.
-  if (before.isActive && after.isActive === false) {
+  // Immediately revoke all web + mobile sessions if user was suspended or changed role.
+  if (
+    (before.isActive && after.isActive === false) ||
+    before.role !== after.role
+  ) {
     await revokeAllUserSessions(id);
   }
 

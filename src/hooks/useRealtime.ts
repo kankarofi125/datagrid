@@ -5,6 +5,7 @@ import {
   RealtimeCtx,
   type RealtimeMessage,
 } from "@/components/realtime/context";
+import { resolveClientApiUrl } from "@/lib/api-client";
 
 export type { RealtimeMessage };
 
@@ -66,8 +67,9 @@ export function useRealtime(
 
     const startSse = () => {
       if (cleaned || es) return;
-      const url = `/api/realtime/stream?channel=${encodeURIComponent(channel)}`;
-      es = new EventSource(url);
+      const rawUrl = `/api/realtime/stream?channel=${encodeURIComponent(channel)}`;
+      const { url, crossOrigin } = resolveClientApiUrl(rawUrl);
+      es = new EventSource(url, crossOrigin ? { withCredentials: true } : undefined);
 
       es.onopen = () => setConnected(true);
       es.onerror = () => setConnected(false);
@@ -102,7 +104,7 @@ export function useRealtime(
           const res = await fetch("/api/realtime/ticket", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            credentials: "same-origin",
+            credentials: "include",
             body: JSON.stringify({ channel }),
           });
           if (cleaned) return;

@@ -651,7 +651,7 @@ export default function AdminAnalyticsPage() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <Link
-                        href={`/history/${tx.orderRef}`}
+                        href={`/admin/transactions/${tx.orderRef}`}
                         className="block truncate text-sm font-semibold text-ink hover:text-green"
                       >
                         {tx.planLabel}
@@ -745,7 +745,7 @@ export default function AdminAnalyticsPage() {
                         className="whitespace-nowrap py-2.5 pr-3 font-normal"
                       >
                         <Link
-                          href={`/history/${tx.orderRef}`}
+                          href={`/admin/transactions/${tx.orderRef}`}
                           className="font-mono-num font-semibold text-ink hover:text-green hover:underline"
                         >
                           {tx.orderRef}

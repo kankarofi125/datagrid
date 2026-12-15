@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getSession } from "@/lib/auth/session";
+import {
+  getRequestHostFromHeaders,
+  getSession,
+} from "@/lib/auth/session";
+import { resolveAuthDestination } from "@/lib/domains";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys } from "@/lib/cache";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -58,8 +62,12 @@ async function loadProfile(userId: string) {
 }
 
 export default async function SettingsPage() {
-  const session = await getSession();
-  if (!session.userId) redirect("/login");
+  const [session, host] = await Promise.all([
+    getSession(),
+    getRequestHostFromHeaders(),
+  ]);
+  const loginDest = resolveAuthDestination("/login", host);
+  if (!session.userId) redirect(loginDest);
 
   // Short TTL + low stale so email/2FA changes show immediately after save.
   // Long stale-if-error was keeping empty email for ~15 minutes after updates.
@@ -68,7 +76,7 @@ export default async function SettingsPage() {
     () => loadProfile(session.userId!),
     { ttl: 15, staleTtl: 30 }
   );
-  if (!profile) redirect("/login");
+  if (!profile) redirect(loginDest);
 
   const completionParts = [
     Boolean(profile.name),

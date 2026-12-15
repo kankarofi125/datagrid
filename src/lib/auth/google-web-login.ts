@@ -8,7 +8,11 @@ import {
   verifyGoogleIdToken,
 } from "@/lib/auth/google";
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
-import { markSessionLogin, type SessionData } from "@/lib/auth/session";
+import {
+  isStaffRole,
+  markSessionLogin,
+  type SessionData,
+} from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import { getRedis } from "@/lib/redis";
@@ -172,6 +176,16 @@ export async function completeGoogleWebLogin(
       email: identity.email,
       name: identity.name || null,
       redirectTo: `/signup?${qs.toString()}`,
+    };
+  }
+
+  if (isStaffRole(byEmail.role)) {
+    return {
+      ok: false,
+      error:
+        "Administrator accounts cannot sign in to the customer app. Use the Admin portal.",
+      code: "SUSPENDED",
+      statusCode: 403,
     };
   }
 

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/auth/session";
+import { requireAdmin, requireUser } from "@/lib/auth/session";
 import { privateJson } from "@/lib/http-cache";
 import { receiptHtml, receiptPlainText } from "@/lib/receipt";
 
@@ -9,8 +9,12 @@ export async function GET(
   { params }: { params: Promise<{ orderRef: string }> }
 ) {
   // Authenticate BEFORE querying DB so unauthenticated callers cannot enumerate orderRefs.
-  const session = await requireUser({ allowWithoutPin: true });
-  if (!session?.userId) {
+  // Accept either an isolated admin session (`dg_admin_session`) or the owning customer session.
+  const [adminSession, userSession] = await Promise.all([
+    requireAdmin(),
+    requireUser({ allowWithoutPin: true }),
+  ]);
+  if (!adminSession?.userId && !userSession?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -25,18 +29,8 @@ export async function GET(
     return privateJson({ error: "Not found" }, { status: 404 });
   }
 
-  let isStaff = false;
-  if (session.adminUsername) {
-    const dbUser = await prisma.user.findUnique({
-      where: { id: session.userId },
-      select: { role: true, isActive: true },
-    });
-    isStaff = Boolean(
-      dbUser?.isActive &&
-        (dbUser.role === "ADMIN" || dbUser.role === "SUPER_ADMIN")
-    );
-  }
-  const isOwner = tx.userId === session.userId;
+  const isStaff = Boolean(adminSession?.userId);
+  const isOwner = Boolean(userSession?.userId && tx.userId === userSession.userId);
   if (!isStaff && !isOwner) {
     return privateJson({ error: "Not found" }, { status: 404 });
   }

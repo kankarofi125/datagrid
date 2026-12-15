@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { resolveAppDestination } from "@/lib/domains";
 
 type Props = {
   /** Web OAuth client ID (public). */
@@ -134,7 +135,9 @@ export function GoogleOneTap({
         }
         const dest =
           typeof data.redirectTo === "string" ? data.redirectTo : "/dashboard";
-        window.location.replace(dest);
+        const isAuthPath =
+          dest.startsWith("/login") || dest.startsWith("/signup");
+        window.location.replace(isAuthPath ? dest : resolveAppDestination(dest));
       } catch {
         setError("Network error. Try Continue with Google instead.");
       } finally {

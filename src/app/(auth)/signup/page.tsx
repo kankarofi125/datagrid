@@ -26,6 +26,7 @@ import {
   NG_LOCAL_MAX_DIGITS,
 } from "@/lib/phone";
 import { OTP_LENGTH, OTP_TTL_SECONDS } from "@/lib/auth/otp-constants";
+import { resolveAppDestination } from "@/lib/domains";
 
 const DEFAULT_OTP_TTL_SEC = OTP_TTL_SECONDS;
 
@@ -353,7 +354,7 @@ function SignupForm() {
         return;
       }
       setNavigating(true);
-      window.location.replace("/dashboard");
+      window.location.replace(resolveAppDestination("/dashboard"));
     });
   }
 

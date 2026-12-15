@@ -30,12 +30,22 @@ const nextConfig: NextConfig = {
       "https://apis.google.com",
     ].join(" ");
 
+    const rootDomain = (
+      process.env.NEXT_PUBLIC_ROOT_DOMAIN || "datagrid-ng.com"
+    )
+      .trim()
+      .toLowerCase();
+
     const connectSrc = [
       "'self'",
+      `https://api.${rootDomain}`,
+      `https://auth.${rootDomain}`,
+      `https://www.${rootDomain}`,
+      `https://${rootDomain}`,
       "https://accounts.google.com",
       "https://apis.google.com",
       ...realtimeConnectOrigins(),
-      ...(isProd ? [] : ["ws:", "http://localhost:*"]),
+      ...(isProd ? [] : ["ws:", "http://localhost:*", "http://*.localhost:*"]),
     ].join(" ");
 
     const securityHeaders = [
@@ -60,7 +70,7 @@ const nextConfig: NextConfig = {
           "frame-src 'self' https://accounts.google.com https://apis.google.com",
           "frame-ancestors 'none'",
           "base-uri 'self'",
-          "form-action 'self'",
+          `form-action 'self' https://auth.${rootDomain}`,
           "object-src 'none'",
         ].join("; "),
       },

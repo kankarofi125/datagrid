@@ -55,6 +55,9 @@ export async function POST(req: Request) {
     }
     resolvedChannel = userChannel(session.userId);
   } else if (requestedChannel === adminChannel()) {
+    if (!isSameOriginRequest(req, { allowTrustedCustomerSubdomains: false })) {
+      return privateJson({ error: "Forbidden" }, { status: 403 });
+    }
     const { error } = await adminGate();
     if (error) return error;
     resolvedChannel = adminChannel();

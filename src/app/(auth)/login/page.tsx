@@ -24,6 +24,7 @@ import {
 } from "@/components/auth/GoogleAuthButton";
 import { AuthStepTransition } from "@/components/auth/AuthStepTransition";
 import { AuthPageSkeleton } from "@/components/auth/AuthPageSkeleton";
+import { resolveAppDestination } from "@/lib/domains";
 import {
   sanitizeNgPhoneInput,
   toLocalPhone,
@@ -176,7 +177,7 @@ function LoginForm() {
 
   function goDashboard() {
     setNavigating(true);
-    window.location.replace("/dashboard");
+    window.location.replace(resolveAppDestination("/dashboard"));
   }
 
   function startOtpCountdown(expiresInSec?: number) {

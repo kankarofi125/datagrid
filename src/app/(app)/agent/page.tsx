@@ -11,6 +11,7 @@ import { Reveal } from "@/components/motion/Reveal";
 import { formatNaira } from "@/lib/money";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Card, CardHeading } from "@/components/ui/Card";
+import { API_ORIGIN } from "@/lib/domains";
 
 type KeyRow = {
   id: string;
@@ -237,9 +238,9 @@ export default function AgentPage() {
           PUBLIC API · v1
         </p>
         <pre className="mt-3 overflow-x-auto font-mono-num text-[11px] leading-relaxed text-paper/80">
-{`POST /api/public/v1/data
-POST /api/public/v1/airtime
-GET  /api/public/v1/status
+{`POST ${API_ORIGIN}/v1/data
+POST ${API_ORIGIN}/v1/airtime
+GET  ${API_ORIGIN}/v1/status
 
 Authorization: Bearer dg_live_…
 Body: { "phone", "planId", "pin" }`}

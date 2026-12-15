@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getSession, isLoggedInIdle } from "@/lib/auth/session";
+import {
+  getRequestHostFromHeaders,
+  getSession,
+  isLoggedInIdle,
+  isStaffRole,
+} from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { resolveAuthDestination } from "@/lib/domains";
 import { AppShell } from "@/components/layout/AppShell";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 
@@ -20,6 +26,7 @@ type ShellData = {
   balance: number;
   needsPin: boolean;
   isActive: boolean;
+  isStaff: boolean;
 };
 
 export default async function AppLayout({
@@ -27,9 +34,20 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSession();
+  const [session, host] = await Promise.all([
+    getSession(),
+    getRequestHostFromHeaders(),
+  ]);
+  const loginDest = resolveAuthDestination("/login", host);
+  const setupPinDest = resolveAuthDestination("/login?setup=pin", host);
+
   if (!session.isLoggedIn || !session.userId) {
-    redirect("/login");
+    redirect(loginDest);
+  }
+
+  // Strictly isolate staff accounts from the customer app.
+  if (session.adminUsername || isStaffRole(session.role)) {
+    redirect("/api/auth/session/expire?next=/login");
   }
 
   // Idle check is read-only here. Cookie writes are forbidden in RSC layouts
@@ -41,7 +59,7 @@ export default async function AppLayout({
 
   // Force PIN setup before the main app (no session.save in layout).
   if (session.needsPinSetup) {
-    redirect("/login?setup=pin");
+    redirect(setupPinDest);
   }
 
   let shell: ShellData | null = null;
@@ -59,6 +77,16 @@ export default async function AppLayout({
             balance: 0,
             needsPin: false,
             isActive: false,
+            isStaff: false,
+          };
+        }
+        if (isStaffRole(user.role)) {
+          return {
+            phoneLocal: "",
+            balance: 0,
+            needsPin: false,
+            isActive: true,
+            isStaff: true,
           };
         }
         if (!user.pinHash) {
@@ -67,6 +95,7 @@ export default async function AppLayout({
             balance: 0,
             needsPin: true,
             isActive: true,
+            isStaff: false,
           };
         }
         return {
@@ -76,6 +105,7 @@ export default async function AppLayout({
           ),
           needsPin: false,
           isActive: true,
+          isStaff: false,
         };
       },
       {
@@ -88,11 +118,11 @@ export default async function AppLayout({
   }
 
   // Keep redirects OUTSIDE try/catch — Next.js redirect() throws NEXT_REDIRECT.
-  if (shell && shell.isActive === false) {
+  if (shell && (shell.isActive === false || shell.isStaff)) {
     redirect("/api/auth/session/expire?next=/login");
   }
   if (shell?.needsPin) {
-    redirect("/login?setup=pin");
+    redirect(setupPinDest);
   }
 
   return (

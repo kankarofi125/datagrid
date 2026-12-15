@@ -1,4 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  APP_ORIGIN,
+  AUTH_ORIGIN,
+  classifyHost,
+  isSubdomainRoutingActive,
+  isTrustedCustomerOrigin,
+  normalizeHostname,
+} from "@/lib/domains";
 
 /**
  * Site-wide pause. When HOSTING_PAUSED is "1" / "true" / "on",
@@ -34,36 +42,327 @@ const PAUSED_HTML = `<!DOCTYPE html>
 </body>
 </html>`;
 
-export function proxy(request: NextRequest) {
-  if (!hostingPaused()) {
-    return NextResponse.next();
-  }
+const ADMIN_SHORTHAND_PREFIXES = [
+  "/analytics",
+  "/transactions",
+  "/users",
+  "/wallets",
+  "/providers",
+  "/gateways",
+  "/services",
+  "/rates",
+  "/disputes",
+  "/integrations",
+  "/audit",
+  "/settings",
+];
 
-  if (request.nextUrl.pathname.startsWith("/api/")) {
-    return NextResponse.json(
-      { error: "Service temporarily paused" },
-      {
-        status: 503,
-        headers: {
-          "cache-control": "no-store, no-cache, must-revalidate",
-          "retry-after": "3600",
-        },
-      }
-    );
-  }
+function matchesPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
 
-  return new NextResponse(PAUSED_HTML, {
-    status: 503,
+function isAdminAllowedApi(pathname: string): boolean {
+  return (
+    matchesPrefix(pathname, "/api/admin") ||
+    matchesPrefix(pathname, "/api/auth/admin") ||
+    matchesPrefix(pathname, "/api/realtime") ||
+    matchesPrefix(pathname, "/api/receipts") ||
+    pathname === "/api/health"
+  );
+}
+
+function isAdminRoutePath(pathname: string): boolean {
+  return (
+    matchesPrefix(pathname, "/admin") ||
+    matchesPrefix(pathname, "/auth/admin") ||
+    matchesPrefix(pathname, "/api/admin") ||
+    matchesPrefix(pathname, "/api/auth/admin")
+  );
+}
+
+function jsonNotFound() {
+  return NextResponse.json(
+    { error: "Not found" },
+    {
+      status: 404,
+      headers: {
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+      },
+    }
+  );
+}
+
+function disallowRobotsTxt() {
+  return new NextResponse("User-agent: *\nDisallow: /\n", {
+    status: 200,
     headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store, no-cache, must-revalidate",
-      "retry-after": "3600",
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "public, max-age=3600",
     },
   });
 }
 
+function attachCustomerCors(
+  res: NextResponse,
+  origin: string | null
+): NextResponse {
+  res.headers.append("vary", "Origin");
+  if (origin && isTrustedCustomerOrigin(origin)) {
+    res.headers.set("access-control-allow-origin", origin);
+    res.headers.set("access-control-allow-credentials", "true");
+    res.headers.set(
+      "access-control-allow-methods",
+      "GET, POST, PUT, PATCH, DELETE, OPTIONS"
+    );
+    res.headers.set(
+      "access-control-allow-headers",
+      "Content-Type, Authorization, X-API-Key, Idempotency-Key"
+    );
+    res.headers.set("access-control-max-age", "86400");
+  }
+  return res;
+}
+
+function resolveMainOriginForHost(rawHost: string): string {
+  const hostname = normalizeHostname(rawHost);
+  if (hostname.endsWith(".localhost")) {
+    const port = rawHost.includes(":") ? `:${rawHost.split(":")[1]}` : "";
+    return `http://localhost${port}`;
+  }
+  return APP_ORIGIN;
+}
+
+export function proxy(request: NextRequest) {
+  const { pathname, search } = request.nextUrl;
+
+  if (hostingPaused()) {
+    if (pathname.startsWith("/api/") || pathname.startsWith("/v1/")) {
+      return NextResponse.json(
+        { error: "Service temporarily paused" },
+        {
+          status: 503,
+          headers: {
+            "cache-control": "no-store, no-cache, must-revalidate",
+            "retry-after": "3600",
+          },
+        }
+      );
+    }
+
+    return new NextResponse(PAUSED_HTML, {
+      status: 503,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store, no-cache, must-revalidate",
+        "retry-after": "3600",
+      },
+    });
+  }
+
+  const rawHost =
+    request.headers.get("x-forwarded-host") ||
+    request.headers.get("host") ||
+    request.nextUrl.host;
+  const zone = classifyHost(rawHost);
+  const origin = request.headers.get("origin");
+
+  // -------------------------------------------------------------------------
+  // 1. ISOLATED ADMIN SUBDOMAIN (`admin.datagrid-ng.com`)
+  // -------------------------------------------------------------------------
+  if (zone === "admin") {
+    if (pathname === "/robots.txt") return disallowRobotsTxt();
+
+    if (pathname.startsWith("/api/")) {
+      if (!isAdminAllowedApi(pathname)) {
+        return jsonNotFound();
+      }
+      const res = NextResponse.next();
+      res.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+      return res;
+    }
+
+    if (pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+      return res;
+    }
+
+    if (pathname === "/login") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/auth/admin";
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+      return res;
+    }
+
+    if (matchesPrefix(pathname, "/admin") || matchesPrefix(pathname, "/auth/admin")) {
+      const res = NextResponse.next();
+      res.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+      return res;
+    }
+
+    if (ADMIN_SHORTHAND_PREFIXES.some((p) => matchesPrefix(pathname, p))) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/admin${pathname}`;
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
+      return res;
+    }
+
+    // Any consumer/marketing path on admin host redirects cleanly back to admin home.
+    return NextResponse.redirect(new URL("/", request.url), 307);
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. DEDICATED AUTH SUBDOMAIN (`auth.datagrid-ng.com`)
+  // -------------------------------------------------------------------------
+  if (zone === "auth") {
+    if (pathname === "/robots.txt") return disallowRobotsTxt();
+
+    // Never expose admin routes on auth subdomain.
+    if (isAdminRoutePath(pathname)) {
+      return pathname.startsWith("/api/")
+        ? jsonNotFound()
+        : new NextResponse(null, { status: 404 });
+    }
+
+    if (pathname.startsWith("/api/")) {
+      if (request.method === "OPTIONS") {
+        return attachCustomerCors(new NextResponse(null, { status: 204 }), origin);
+      }
+      if (
+        !matchesPrefix(pathname, "/api/auth") &&
+        pathname !== "/api/health"
+      ) {
+        return jsonNotFound();
+      }
+      const res = NextResponse.next();
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return attachCustomerCors(res, origin);
+    }
+
+    if (pathname === "/") {
+      const dest = new URL(`/login${search}`, request.url);
+      return NextResponse.redirect(dest, 307);
+    }
+
+    if (
+      matchesPrefix(pathname, "/login") ||
+      matchesPrefix(pathname, "/signup") ||
+      matchesPrefix(pathname, "/legal") ||
+      pathname === "/privacy" ||
+      pathname === "/terms"
+    ) {
+      const res = NextResponse.next();
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return res;
+    }
+
+    // Forward app/marketing paths to main customer site.
+    const mainOrigin = resolveMainOriginForHost(rawHost);
+    return NextResponse.redirect(new URL(`${pathname}${search}`, mainOrigin), 307);
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. DEDICATED API SUBDOMAIN (`api.datagrid-ng.com`)
+  // -------------------------------------------------------------------------
+  if (zone === "api") {
+    if (pathname === "/robots.txt") return disallowRobotsTxt();
+
+    // Admin APIs and pages stay strictly isolated on admin.datagrid-ng.com.
+    if (isAdminRoutePath(pathname)) {
+      return jsonNotFound();
+    }
+
+    if (request.method === "OPTIONS") {
+      return attachCustomerCors(new NextResponse(null, { status: 204 }), origin);
+    }
+
+    if (pathname === "/") {
+      const res = NextResponse.json(
+        {
+          service: "DataGrid API",
+          status: "operational",
+          version: "v1",
+          endpoints: {
+            health: "/health",
+            data: "/v1/data",
+            airtime: "/v1/airtime",
+            status: "/v1/status",
+          },
+        },
+        {
+          status: 200,
+          headers: {
+            "cache-control": "no-store",
+            "x-robots-tag": "noindex, nofollow",
+          },
+        }
+      );
+      return attachCustomerCors(res, origin);
+    }
+
+    if (pathname === "/health") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/api/health";
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return attachCustomerCors(res, origin);
+    }
+
+    if (matchesPrefix(pathname, "/v1")) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/api/public${pathname}`;
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return attachCustomerCors(res, origin);
+    }
+
+    if (matchesPrefix(pathname, "/webhooks")) {
+      const url = request.nextUrl.clone();
+      url.pathname = `/api${pathname}`;
+      const res = NextResponse.rewrite(url);
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return res;
+    }
+
+    if (pathname.startsWith("/api/")) {
+      const res = NextResponse.next();
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return attachCustomerCors(res, origin);
+    }
+
+    return jsonNotFound();
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. MAIN CUSTOMER SITE (`www.datagrid-ng.com` / `datagrid-ng.com`)
+  // -------------------------------------------------------------------------
+  if (zone === "main" && isSubdomainRoutingActive()) {
+    // Once subdomains are active, hide admin completely from the main domain.
+    if (isAdminRoutePath(pathname)) {
+      return pathname.startsWith("/api/")
+        ? jsonNotFound()
+        : new NextResponse(null, { status: 404 });
+    }
+
+    // Redirect customer login/signup pages to auth.datagrid-ng.com.
+    if (matchesPrefix(pathname, "/login") || matchesPrefix(pathname, "/signup")) {
+      return NextResponse.redirect(
+        new URL(`${pathname}${search}`, AUTH_ORIGIN),
+        307
+      );
+    }
+  }
+
+  return NextResponse.next();
+}
+
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icons/|media/|manifest.webmanifest|sw.js).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon|apple-touch-icon.png|opengraph-image|icons/|media/|brand/|manifest.webmanifest|sw.js).*)",
   ],
 };

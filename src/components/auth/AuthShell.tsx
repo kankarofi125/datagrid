@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
+import { resolveAppDestination } from "@/lib/domains";
 
 type Props = {
   title: string;
@@ -39,6 +40,15 @@ export function AuthShell({
   children,
   footerNote,
 }: Props) {
+  const [homeHref, setHomeHref] = useState("/");
+  useEffect(() => {
+    const resolved = resolveAppDestination("/");
+    if (resolved !== "/") {
+      const frame = requestAnimationFrame(() => setHomeHref(resolved));
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
+
   return (
     <>
       {/* —— Mobile —— */}
@@ -50,8 +60,8 @@ export function AuthShell({
 
         <div className="relative flex flex-1 flex-col px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 sm:px-5">
           <header className="flex items-center justify-between gap-3">
-            <Link
-              href="/"
+            <a
+              href={homeHref}
               className="inline-flex min-h-11 items-center gap-2"
               aria-label="DataGrid home"
             >
@@ -59,13 +69,13 @@ export function AuthShell({
               <span className="font-display text-lg tracking-tight text-ink">
                 DataGrid
               </span>
-            </Link>
-            <Link
-              href="/"
+            </a>
+            <a
+              href={homeHref}
               className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white/75 px-3 font-mono-num text-[11px] font-semibold text-ink/65"
             >
               ← Home
-            </Link>
+            </a>
           </header>
 
           <div className="mt-5">
@@ -113,8 +123,8 @@ export function AuthShell({
             aria-hidden
           />
 
-          <Link
-            href="/"
+          <a
+            href={homeHref}
             className="relative inline-flex items-center gap-3"
             aria-label="DataGrid home"
           >
@@ -131,7 +141,7 @@ export function AuthShell({
                 Nigeria VTU Grid
               </span>
             </div>
-          </Link>
+          </a>
 
           <div className="relative my-auto max-w-md py-10">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-amber">
@@ -183,12 +193,12 @@ export function AuthShell({
 
         <div className="relative flex flex-col justify-between bg-[radial-gradient(circle_at_88%_12%,rgba(242,166,61,.1),transparent_34%),linear-gradient(180deg,#f9f7f2_0%,#f1ede3_100%)] px-10 py-8 lg:col-span-7 xl:px-16">
           <div className="flex items-center justify-end">
-            <Link
-              href="/"
+            <a
+              href={homeHref}
               className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white/85 px-3.5 font-mono-num text-[11px] font-semibold text-ink/65 shadow-sm transition hover:border-green/35 hover:text-green"
             >
               ← Back to DataGrid
-            </Link>
+            </a>
           </div>
 
           <div className="mx-auto my-auto w-full max-w-[430px] py-6">

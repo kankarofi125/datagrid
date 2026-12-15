@@ -18,8 +18,10 @@ import {
 import { PENDING_2FA_SESSION_MS } from "@/lib/auth/resolve-account-phone";
 import { createOAuthHandoff } from "@/lib/auth/oauth-handoff";
 import {
+  getRequestHostFromRequest,
+  getUserSessionOptions,
+  isStaffRole,
   markSessionLogin,
-  sessionOptions,
   type SessionData,
 } from "@/lib/auth/session";
 
@@ -31,6 +33,8 @@ export const runtime = "nodejs";
  */
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
+  const host = getRequestHostFromRequest(request);
+  const userSessionOpts = getUserSessionOptions(host);
   const config = getGoogleConfig(request.url);
   if (!config) return loginRedirect(request, "config");
 
@@ -119,6 +123,7 @@ export async function GET(request: Request) {
       }));
 
     if (byEmail) {
+      if (isStaffRole(byEmail.role)) return loginRedirect(request, "unavailable");
       if (!byEmail.isActive) return loginRedirect(request, "suspended");
 
       if (byEmail.googleSub && byEmail.googleSub !== identity.sub) {
@@ -145,7 +150,7 @@ export async function GET(request: Request) {
     const session = await getIronSession<SessionData>(
       request,
       response,
-      sessionOptions
+      userSessionOpts
     );
     session.pendingGoogle = {
       sub: identity.sub,
@@ -200,6 +205,8 @@ async function finishReturningGoogleUser(
   },
   identity: GoogleIdentity
 ) {
+  const host = getRequestHostFromRequest(request);
+  const userSessionOpts = getUserSessionOptions(host);
   const email = (user.email || identity.email).trim().toLowerCase();
 
   // --- Email 2FA required: defer linking googleSub/profile until 2FA succeeds ---
@@ -211,7 +218,7 @@ async function finishReturningGoogleUser(
     const session = await getIronSession<SessionData>(
       request,
       provisional,
-      sessionOptions
+      userSessionOpts
     );
 
     const challenge = await startEmail2faChallenge(
@@ -259,7 +266,7 @@ async function finishReturningGoogleUser(
     const session2 = await getIronSession<SessionData>(
       request,
       response,
-      sessionOptions
+      userSessionOpts
     );
     session2.isLoggedIn = false;
     delete session2.sid;
@@ -318,7 +325,7 @@ async function finishReturningGoogleUser(
   const session = await getIronSession<SessionData>(
     request,
     response,
-    sessionOptions
+    userSessionOpts
   );
   markSessionLogin(session, {
     userId: user.id,

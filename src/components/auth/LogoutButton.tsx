@@ -3,6 +3,7 @@
 import { Button } from "@/components/ui/Button";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { performClientLogout } from "@/lib/auth/client-logout";
+import { resolveAuthDestination } from "@/lib/domains";
 
 export function LogoutButton() {
   const { pending, run } = usePendingAction<"logout">();
@@ -14,7 +15,10 @@ export function LogoutButton() {
       loading={pending}
       onClick={() =>
         void run("logout", () =>
-          performClientLogout("/api/auth/logout", "/login")
+          performClientLogout(
+            "/api/auth/logout",
+            resolveAuthDestination("/login")
+          )
         )
       }
     >

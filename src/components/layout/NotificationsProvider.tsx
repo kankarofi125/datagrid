@@ -38,8 +38,12 @@ const REFRESH_EVENTS = ["tx:delivered", "notifications:read", "invalidate"];
  */
 export function NotificationsProvider({
   children,
+  endpoint = "/api/notifications",
+  channel = "me",
 }: {
   children: React.ReactNode;
+  endpoint?: string;
+  channel?: string;
 }) {
   const [unread, setUnread] = useState(0);
   const [items, setItems] = useState<NotificationNote[]>([]);
@@ -49,7 +53,7 @@ export function NotificationsProvider({
   const reload = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
-      const response = await fetch("/api/notifications", { cache: "no-store" });
+      const response = await fetch(endpoint, { cache: "no-store" });
       if (!response.ok) throw new Error("Unable to load notifications");
       const data = await response.json();
       setUnread(data.unread || 0);
@@ -60,7 +64,7 @@ export function NotificationsProvider({
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [endpoint]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(() => void reload());
@@ -71,7 +75,7 @@ export function NotificationsProvider({
     };
   }, [reload]);
 
-  useRealtimeRefresh("me", reload, REFRESH_EVENTS);
+  useRealtimeRefresh(channel, reload, REFRESH_EVENTS);
 
   const markAll = useCallback(async () => {
     let previousItems: NotificationNote[] = [];
@@ -85,7 +89,7 @@ export function NotificationsProvider({
       return 0;
     });
     try {
-      const response = await fetch("/api/notifications", {
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ all: true }),
@@ -96,14 +100,14 @@ export function NotificationsProvider({
       setUnread(previousUnread);
       setError(true);
     }
-  }, []);
+  }, [endpoint]);
 
   const dismissNote = useCallback(async (note: NotificationNote) => {
     setItems((current) => current.filter((item) => item.id !== note.id));
     if (note.status === "UNREAD") setUnread((count) => Math.max(0, count - 1));
 
     try {
-      const response = await fetch("/api/notifications", {
+      const response = await fetch(endpoint, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: note.id }),
@@ -118,7 +122,7 @@ export function NotificationsProvider({
       if (note.status === "UNREAD") setUnread((count) => count + 1);
       setError(true);
     }
-  }, []);
+  }, [endpoint]);
 
   const value = useMemo(
     () => ({

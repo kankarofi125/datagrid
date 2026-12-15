@@ -1,24 +1,30 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ensureSuperAdminBootstrap } from "@/lib/admin";
-import { getSession, isLoggedInIdle } from "@/lib/auth/session";
+import {
+  getAdminSession,
+  getRequestHostFromHeaders,
+  isLoggedInIdle,
+  isStaffRole,
+} from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
+import { classifyHost, resolveAdminLoginPath } from "@/lib/domains";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { SessionIdleGuard } from "@/components/auth/SessionIdleGuard";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const session = await getSession();
+  const session = await getAdminSession();
   const isStaffSession = Boolean(
     session.isLoggedIn &&
       session.userId &&
       session.adminUsername &&
-      (session.role === "ADMIN" || session.role === "SUPER_ADMIN")
+      isStaffRole(session.role)
   );
 
   return {
-    title: isStaffSession ? "Operations" : "Page not found",
+    title: isStaffSession ? "Operations · DataGrid Admin" : "DataGrid Admin",
     robots: {
       index: false,
       follow: false,
@@ -32,14 +38,26 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSession();
+  const [session, host] = await Promise.all([
+    getAdminSession(),
+    getRequestHostFromHeaders(),
+  ]);
+  const isAdminHost = classifyHost(host) === "admin";
+  const loginPath = resolveAdminLoginPath(host);
+  const expiredLoginPath = resolveAdminLoginPath(host, "session=expired");
+
   if (!session.isLoggedIn || !session.userId || !session.adminUsername) {
+    if (isAdminHost) {
+      redirect(loginPath);
+    }
     notFound();
   }
 
   // Read-only idle check — no cookie writes in RSC.
   if (isLoggedInIdle(session)) {
-    redirect("/api/auth/session/expire?next=/auth/admin?session=expired");
+    redirect(
+      `/api/auth/admin/session/expire?next=${encodeURIComponent(expiredLoginPath)}`
+    );
   }
 
   const user = await prisma.user.findUnique({
@@ -53,21 +71,32 @@ export default async function AdminLayout({
     },
   });
 
-  if (!user || (user.role !== "ADMIN" && user.role !== "SUPER_ADMIN")) {
+  if (!user || !isStaffRole(user.role)) {
+    if (isAdminHost) {
+      redirect(
+        `/api/auth/admin/session/expire?next=${encodeURIComponent(loginPath)}`
+      );
+    }
     notFound();
   }
 
   if (!user.isActive) {
-    redirect("/api/auth/session/expire?next=/auth/admin");
+    redirect(
+      `/api/auth/admin/session/expire?next=${encodeURIComponent(loginPath)}`
+    );
   }
 
-  const effectiveRole = await ensureSuperAdminBootstrap(session.userId, user.role);
-
-  // Role drift: do not save session in layout (cookie mutation). Rely on next API touch.
+  const effectiveRole = await ensureSuperAdminBootstrap(
+    session.userId,
+    user.role
+  );
 
   return (
     <>
-      <SessionIdleGuard loginPath="/auth/admin?session=expired" />
+      <SessionIdleGuard
+        expireEndpoint="/api/auth/admin/session/expire"
+        loginPath={expiredLoginPath}
+      />
       <AdminShell
         phone={user.phoneLocal}
         username={user.username}

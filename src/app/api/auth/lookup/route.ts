@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db";
+import { isStaffRole } from "@/lib/auth/session";
 import { privateJson } from "@/lib/http-cache";
 import { toE164, toLocalPhone } from "@/lib/phone";
 import {
@@ -35,6 +36,7 @@ export async function POST(req: Request) {
         where: { email: { equals: email, mode: "insensitive" } },
         select: {
           id: true,
+          role: true,
           pinHash: true,
           isActive: true,
           email: true,
@@ -42,6 +44,17 @@ export async function POST(req: Request) {
           totpEnabled: true,
         },
       });
+
+      if (user && isStaffRole(user.role)) {
+        return privateJson(
+          {
+            error:
+              "Administrator accounts cannot sign in here. Use the Admin portal.",
+            code: "ADMIN_ACCOUNT_ISOLATED",
+          },
+          { status: 403 }
+        );
+      }
 
       if (user && !user.isActive) {
         return privateJson(
@@ -77,12 +90,24 @@ export async function POST(req: Request) {
       where: { phone: e164 },
       select: {
         id: true,
+        role: true,
         pinHash: true,
         isActive: true,
         email: true,
         totpEnabled: true,
       },
     });
+
+    if (user && isStaffRole(user.role)) {
+      return privateJson(
+        {
+          error:
+            "Administrator accounts cannot sign in here. Use the Admin portal.",
+          code: "ADMIN_ACCOUNT_ISOLATED",
+        },
+        { status: 403 }
+      );
+    }
 
     if (user && !user.isActive) {
       return privateJson(

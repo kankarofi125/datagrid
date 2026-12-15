@@ -1,6 +1,10 @@
 import { customAlphabet } from "nanoid";
 import { verifyOtp } from "@/lib/auth/otp";
-import { markSessionLogin, openRouteSession } from "@/lib/auth/session";
+import {
+  isStaffRole,
+  markSessionLogin,
+  openRouteSession,
+} from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
@@ -77,14 +81,19 @@ export async function POST(req: Request) {
           email: true,
         },
       });
-      if (!user || !user.isActive) {
+      if (!user || !user.isActive || isStaffRole(user.role)) {
         delete session.pendingLogin2fa;
         await session.save();
         return applyCookies(
           privateJson(
             {
-              error: "This account is suspended. Contact support.",
-              code: "ACCOUNT_SUSPENDED",
+              error: user && isStaffRole(user.role)
+                ? "Administrator accounts must sign in on the Admin portal."
+                : "This account is suspended. Contact support.",
+              code:
+                user && isStaffRole(user.role)
+                  ? "ADMIN_ACCOUNT_ISOLATED"
+                  : "ACCOUNT_SUSPENDED",
             },
             { status: 403 }
           )
@@ -156,14 +165,19 @@ export async function POST(req: Request) {
       const parkedUser = await prisma.user.findUnique({
         where: { id: pending2fa.userId },
       });
-      if (!parkedUser || !parkedUser.isActive) {
+      if (!parkedUser || !parkedUser.isActive || isStaffRole(parkedUser.role)) {
         delete session.pendingLogin2fa;
         await session.save();
         return applyCookies(
           privateJson(
             {
-              error: "This account is suspended. Contact support.",
-              code: "ACCOUNT_SUSPENDED",
+              error: parkedUser && isStaffRole(parkedUser.role)
+                ? "Administrator accounts must sign in on the Admin portal."
+                : "This account is suspended. Contact support.",
+              code:
+                parkedUser && isStaffRole(parkedUser.role)
+                  ? "ADMIN_ACCOUNT_ISOLATED"
+                  : "ACCOUNT_SUSPENDED",
             },
             { status: 403 }
           )
@@ -246,6 +260,17 @@ export async function POST(req: Request) {
       user = await prisma.user.findFirst({
         where: { email: { equals: result.email, mode: "insensitive" } },
       });
+    }
+
+    if (user && isStaffRole(user.role)) {
+      return privateJson(
+        {
+          error:
+            "Administrator accounts cannot sign in to the customer app. Use the Admin portal.",
+          code: "ADMIN_ACCOUNT_ISOLATED",
+        },
+        { status: 403 }
+      );
     }
 
     if (user && !user.isActive) {

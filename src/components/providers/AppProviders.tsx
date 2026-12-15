@@ -18,7 +18,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 export function AdminProviders({ children }: { children: React.ReactNode }) {
   return (
     <RealtimeProvider channel="admin:ops">
-      <NotificationsProvider>{children}</NotificationsProvider>
+      <NotificationsProvider
+        endpoint="/api/admin/notifications"
+        channel="admin:ops"
+      >
+        {children}
+      </NotificationsProvider>
     </RealtimeProvider>
   );
 }
