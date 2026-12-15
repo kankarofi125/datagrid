@@ -6,6 +6,7 @@ import {
   recordLoginFailure,
 } from "@/lib/auth/login-lockout";
 import { prisma } from "@/lib/db";
+import { ensureSuperAdminBootstrap } from "@/lib/admin";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -100,6 +101,8 @@ export async function POST(req: Request) {
 
     await clearLoginFailures("admin", lockKey);
 
+    const effectiveRole = await ensureSuperAdminBootstrap(user.id, user.role);
+
     await prisma.user.update({
       where: { id: user.id },
       data: { lastLoginAt: new Date() },
@@ -124,7 +127,7 @@ export async function POST(req: Request) {
     markSessionLogin(session, {
       userId: user.id,
       phone: user.phone,
-      role: user.role,
+      role: effectiveRole,
       adminUsername: user.username || username,
       needsPinSetup: false,
     });
@@ -137,7 +140,7 @@ export async function POST(req: Request) {
           id: user.id,
           username: user.username,
           name: user.name,
-          role: user.role,
+          role: effectiveRole,
         },
       })
     );

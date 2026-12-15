@@ -22,22 +22,29 @@ import {
   useRealtimeStatus,
 } from "@/components/realtime/RealtimeProvider";
 import { Button } from "@/components/ui/Button";
-import { clearClientCaches } from "@/lib/client-cache";
+import { performClientLogout } from "@/lib/auth/client-logout";
 
 export function AdminShell({
   children,
   phone,
   username,
   name,
+  role,
 }: {
   children: React.ReactNode;
   phone: string;
   username?: string | null;
   name?: string | null;
+  role?: string | null;
 }) {
   return (
     <AdminProviders>
-      <AdminShellContent phone={phone} username={username} name={name}>
+      <AdminShellContent
+        phone={phone}
+        username={username}
+        name={name}
+        role={role}
+      >
         {children}
       </AdminShellContent>
     </AdminProviders>
@@ -49,25 +56,27 @@ function AdminShellContent({
   phone,
   username,
   name,
+  role,
 }: {
   children: React.ReactNode;
   phone: string;
   username?: string | null;
   name?: string | null;
+  role?: string | null;
 }) {
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const { connected } = useRealtimeStatus();
   const identity = name || username || phone || "Administrator";
+  const roleLabel = role === "SUPER_ADMIN" ? "SUPER ADMIN" : "ADMIN";
   const activeItem = ADMIN_NAV.find((item) => isShellNavActive(path, item));
 
   async function logout() {
-    await fetch("/api/auth/admin/logout", {
-      method: "POST",
-      credentials: "same-origin",
-    });
-    await clearClientCaches();
-    window.location.replace("/auth/admin");
+    if (signingOut) return;
+    setSigningOut(true);
+    setMenuOpen(false);
+    await performClientLogout("/api/auth/admin/logout", "/auth/admin");
   }
 
   return (
@@ -128,7 +137,7 @@ function AdminShellContent({
           trailing={
             <>
               <span className="hidden max-w-52 truncate font-mono-num text-[9px] text-ink/42 xl:block">
-                {identity}
+                {identity} · {roleLabel}
               </span>
               <Link
                 href="/dashboard"
@@ -136,8 +145,14 @@ function AdminShellContent({
               >
                 Operator app
               </Link>
-              <Button size="sm" variant="secondary" onClick={logout}>
-                Sign out
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={logout}
+                disabled={signingOut}
+                loading={signingOut}
+              >
+                {signingOut ? "Signing out…" : "Sign out"}
               </Button>
             </>
           }
@@ -155,13 +170,21 @@ function AdminShellContent({
                 <RealtimeDot />
                 CONTROL ROOM · {connected ? "LIVE" : "CONNECTING"}
               </p>
-              <p className="mt-2 truncate text-xs text-paper/58">{identity}</p>
+              <p className="mt-2 truncate text-xs text-paper/58">
+                {identity} · {roleLabel}
+              </p>
             </div>
           }
           footer={
             <div className="space-y-2">
-              <Button fullWidth variant="amber" onClick={logout}>
-                Sign out
+              <Button
+                fullWidth
+                variant="amber"
+                onClick={logout}
+                disabled={signingOut}
+                loading={signingOut}
+              >
+                {signingOut ? "Signing out…" : "Sign out"}
               </Button>
               <Link
                 href="/dashboard"

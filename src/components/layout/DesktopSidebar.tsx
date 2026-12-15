@@ -2,7 +2,7 @@
 
 import { APP_NAV } from "@/components/layout/app-nav";
 import { ShellSidebar } from "@/components/layout/ShellSidebar";
-import { clearClientCaches } from "@/lib/client-cache";
+import { performClientLogout } from "@/lib/auth/client-logout";
 
 export function DesktopSidebar() {
   return (
@@ -21,14 +21,7 @@ export function DesktopSidebar() {
       ]}
       actionLabel="Log out"
       actionCompactLabel="OUT"
-      onAction={async () => {
-        await fetch("/api/auth/logout", {
-          method: "POST",
-          credentials: "same-origin",
-        });
-        await clearClientCaches();
-        window.location.replace("/login");
-      }}
+      onAction={() => performClientLogout("/api/auth/logout", "/login")}
     />
   );
 }

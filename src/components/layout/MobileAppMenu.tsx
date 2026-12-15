@@ -9,7 +9,7 @@ import {
 } from "@/components/layout/ShellMobileMenu";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
-import { clearClientCaches } from "@/lib/client-cache";
+import { performClientLogout } from "@/lib/auth/client-logout";
 
 export function MobileAppMenu({
   balance = 0,
@@ -23,18 +23,10 @@ export function MobileAppMenu({
   const { hidden } = useBalanceHidden();
 
   async function signOut() {
+    if (signingOut) return;
     setSigningOut(true);
-    try {
-      await fetch("/api/auth/logout", {
-        method: "POST",
-        credentials: "same-origin",
-      });
-      await clearClientCaches();
-      setOpen(false);
-      window.location.replace("/login");
-    } finally {
-      setSigningOut(false);
-    }
+    setOpen(false);
+    await performClientLogout("/api/auth/logout", "/login");
   }
 
   return (

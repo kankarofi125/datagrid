@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/Button";
 import { usePendingAction } from "@/hooks/usePendingAction";
-import { clearClientCaches } from "@/lib/client-cache";
+import { performClientLogout } from "@/lib/auth/client-logout";
 
 export function LogoutButton() {
   const { pending, run } = usePendingAction<"logout">();
@@ -13,14 +13,9 @@ export function LogoutButton() {
       fullWidth
       loading={pending}
       onClick={() =>
-        void run("logout", async () => {
-          await fetch("/api/auth/logout", {
-            method: "POST",
-            credentials: "same-origin",
-          });
-          await clearClientCaches();
-          window.location.replace("/login");
-        })
+        void run("logout", () =>
+          performClientLogout("/api/auth/logout", "/login")
+        )
       }
     >
       {pending ? "Signing out…" : "Log out"}

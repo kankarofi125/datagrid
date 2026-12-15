@@ -15,12 +15,20 @@ import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 type Analytics = {
   gmv: number;
   revenue: number;
+  netProfit?: number;
+  cost: number;
+  marginPct?: number;
+  todayProfit?: number;
+  todayOrders?: number;
   orders: number;
   failed: number;
   successRate: number;
   users: number;
   agents: number;
-  byService: Record<string, { count: number; gmv: number }>;
+  byService: Record<
+    string,
+    { count: number; gmv: number; cost?: number; profit?: number; marginPct?: number }
+  >;
   networks: { code: string; status: string; uptimePct: number }[];
   providers: { code: string; isActive: boolean; successRate: number; role: string }[];
   recent: {
@@ -28,6 +36,8 @@ type Analytics = {
     service: string;
     status: string;
     amount: number;
+    cost?: number | null;
+    profit?: number | null;
     phone: string | null;
     createdAt: string;
   }[];
@@ -100,27 +110,21 @@ export default function AdminCommandPage() {
           <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 text-paper">
             <div className="grid grid-cols-2 gap-px bg-white/10">
               {[
-                ["GMV 30D", data.gmv],
-                ["ORDERS", data.orders],
-                ["SUCCESS", `${data.successRate.toFixed(1)}%`],
-                ["USERS", data.users],
+                ["NET PROFIT 30D", data.netProfit ?? data.revenue],
+                ["SALES (GMV)", data.gmv],
+                ["PROVIDER COST", data.cost],
+                ["TODAY PROFIT", data.todayProfit ?? 0],
               ].map(([k, v]) => (
-                <div key={k} className="min-w-0 bg-green-deep/85 px-3.5 py-3.5">
+                <div key={String(k)} className="min-w-0 bg-green-deep/85 px-3.5 py-3.5">
                   <p className="font-mono-num text-[10px] font-semibold tracking-wider text-amber">
                     {k}
                   </p>
-                  {k === "GMV 30D" ? (
-                    <BalanceAmount
-                      amount={v}
-                      compact
-                      variant="card"
-                      className="mt-1 text-paper"
-                    />
-                  ) : (
-                    <p className="mt-1 truncate font-mono-num text-lg font-bold tabular-nums">
-                      {v}
-                    </p>
-                  )}
+                  <BalanceAmount
+                    amount={Number(v)}
+                    compact
+                    variant="card"
+                    className="mt-1 text-paper"
+                  />
                 </div>
               ))}
             </div>
@@ -182,9 +186,22 @@ export default function AdminCommandPage() {
                         {t.orderRef}
                       </p>
                     </div>
-                    <p className="font-mono-num shrink-0 text-[13px] font-semibold text-green tabular-nums">
-                      {formatNaira(t.amount, { compact: true })}
-                    </p>
+                    <div className="shrink-0 text-right">
+                      <p className="font-mono-num text-[13px] font-semibold text-ink tabular-nums">
+                        {formatNaira(t.amount, { compact: true })}
+                      </p>
+                      {t.profit != null && (
+                        <p
+                          className={cn(
+                            "font-mono-num text-[10px] font-bold tabular-nums",
+                            t.profit >= 0 ? "text-green" : "text-danger"
+                          )}
+                        >
+                          {t.profit >= 0 ? "+" : "−"}
+                          {formatNaira(Math.abs(t.profit), { compact: true })}
+                        </p>
+                      )}
+                    </div>
                   </Link>
                 </li>
               ))}
@@ -197,29 +214,40 @@ export default function AdminCommandPage() {
         <div className="space-y-6">
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-6 text-paper lg:col-span-5">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-                30-day GMV
-              </p>
-              <BalanceAmount amount={data.gmv} className="mt-3 text-paper" />
-              <p className="mt-2.5 text-sm text-paper/72">
-                Revenue est. {formatNaira(data.revenue, { compact: true })} ·{" "}
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                  30-day net profit (spread)
+                </p>
+                {data.marginPct != null && (
+                  <span className="font-mono-num rounded-full border border-amber/30 bg-amber/15 px-2.5 py-0.5 text-[10px] font-bold text-amber">
+                    {data.marginPct.toFixed(1)}% margin
+                  </span>
+                )}
+              </div>
+              <BalanceAmount
+                amount={data.netProfit ?? data.revenue}
+                className="mt-3 text-paper"
+              />
+              <p className="mt-2.5 text-sm text-paper/75">
+                Sales {formatNaira(data.gmv, { compact: true })} − Cost{" "}
+                {formatNaira(data.cost, { compact: true })} ·{" "}
                 {data.successRate.toFixed(1)}% success
               </p>
               <Link
                 href="/admin/analytics"
                 className="mt-5 inline-flex font-mono-num text-[11px] font-semibold tracking-wide text-amber hover:underline"
               >
-                OPEN ANALYTICS →
+                VIEW PER-TRANSACTION PROFIT →
               </Link>
             </div>
             <div className="grid grid-cols-2 gap-3 lg:col-span-7 sm:grid-cols-3">
               {[
-                ["ORDERS", data.orders.toLocaleString("en-NG"), "paper"],
-                ["USERS", String(data.users), "paper"],
-                ["AGENTS", String(data.agents), "amber"],
+                ["CUSTOMER SALES", formatNaira(data.gmv, { compact: true }), "paper"],
+                ["PROVIDER COST", formatNaira(data.cost, { compact: true }), "paper"],
+                ["TODAY PROFIT", formatNaira(data.todayProfit ?? 0, { compact: true }), "amber"],
+                ["DELIVERED TX", data.orders.toLocaleString("en-NG"), "paper"],
+                ["USERS", `${data.users} (${data.agents} agents)`, "paper"],
                 ["FAILED", String(data.failed), "danger"],
-                ["SUCCESS", `${data.successRate.toFixed(1)}%`, "paper"],
-                ["REVENUE", formatNaira(data.revenue, { compact: true }), "deep"],
               ].map(([k, v, tone]) => (
                 <div
                   key={k}
@@ -227,35 +255,20 @@ export default function AdminCommandPage() {
                     "min-w-0 overflow-hidden rounded-2xl border p-4 shadow-[0_12px_30px_-24px_rgba(14,33,26,.35)]",
                     tone === "paper" && "border-line bg-white",
                     tone === "amber" && "border-amber/35 bg-amber/18",
-                    tone === "danger" && "border-danger/25 bg-danger/[0.06]",
-                    tone === "deep" && "wallet-card border-white/10 text-paper"
+                    tone === "danger" && "border-danger/25 bg-danger/[0.06]"
                   )}
                 >
-                  <p
-                    className={cn(
-                      "font-mono-num text-[10px] font-semibold tracking-widest",
-                      tone === "deep" ? "text-amber" : "text-ink/55"
-                    )}
-                  >
+                  <p className="font-mono-num text-[10px] font-semibold tracking-widest text-ink/55">
                     {k}
                   </p>
-                  {k === "REVENUE" ? (
-                    <BalanceAmount
-                      amount={data.revenue}
-                      compact
-                      variant="compact"
-                      className="mt-2 text-paper"
-                    />
-                  ) : (
-                    <p
-                      className={cn(
-                        "mt-1.5 truncate font-mono-num text-xl font-bold tabular-nums",
-                        tone === "danger" && "text-danger"
-                      )}
-                    >
-                      {v}
-                    </p>
-                  )}
+                  <p
+                    className={cn(
+                      "mt-1.5 truncate font-mono-num text-xl font-bold tabular-nums",
+                      tone === "danger" && "text-danger"
+                    )}
+                  >
+                    {v}
+                  </p>
                 </div>
               ))}
             </div>
@@ -315,8 +328,13 @@ export default function AdminCommandPage() {
                     <span className="min-w-0 truncate font-semibold text-ink">
                       {formatServiceLabel(k)}
                     </span>
-                    <span className="shrink-0 font-mono-num text-xs font-medium text-ink/65">
+                    <span className="shrink-0 font-mono-num text-xs font-medium text-ink/65 tabular-nums">
                       {v.count} · {formatNaira(v.gmv, { compact: true })}
+                      {v.profit != null && (
+                        <strong className="ml-2 text-green">
+                          +{formatNaira(v.profit, { compact: true })}
+                        </strong>
+                      )}
                     </span>
                   </li>
                 ))}
@@ -350,8 +368,21 @@ export default function AdminCommandPage() {
                         <td className="py-2.5">
                           <StatusBadge status={t.status} size="xs" />
                         </td>
-                        <td className="font-mono-num py-2.5 text-right font-semibold text-green tabular-nums">
-                          {formatNaira(t.amount, { compact: true })}
+                        <td className="font-mono-num py-2.5 text-right tabular-nums">
+                          <span className="font-semibold text-ink">
+                            {formatNaira(t.amount, { compact: true })}
+                          </span>
+                          {t.profit != null && (
+                            <span
+                              className={cn(
+                                "ml-2 text-[11px] font-bold",
+                                t.profit >= 0 ? "text-green" : "text-danger"
+                              )}
+                            >
+                              {t.profit >= 0 ? "+" : "−"}
+                              {formatNaira(Math.abs(t.profit), { compact: true })}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))}

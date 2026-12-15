@@ -200,14 +200,14 @@ async function main() {
     update: {
       username: "admin",
       passwordHash: adminPasswordHash,
-      role: UserRole.ADMIN,
+      role: UserRole.SUPER_ADMIN,
       name: "DataGrid Admin",
     },
     create: {
       phone: adminPhone,
       phoneLocal: "08000000001",
       name: "DataGrid Admin",
-      role: UserRole.ADMIN,
+      role: UserRole.SUPER_ADMIN,
       username: "admin",
       passwordHash: adminPasswordHash,
       referralCode: "DGADMIN",

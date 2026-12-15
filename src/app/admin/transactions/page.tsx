@@ -21,9 +21,12 @@ type Tx = {
   service: string;
   status: string;
   amount: number;
+  cost: number | null;
+  profit: number | null;
   phone: string | null;
   networkCode: string | null;
   providerCode: string | null;
+  wholesaler: string | null;
   createdAt: string;
 };
 
@@ -166,11 +169,29 @@ export default function AdminTransactionsPage() {
                   <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/55">
                     {t.orderRef}
                     {t.phone ? ` · ${t.phone}` : ""}
+                    {t.wholesaler ? ` · ${t.wholesaler}` : ""}
                   </p>
                 </div>
-                <p className="font-mono-num shrink-0 text-[13px] font-semibold text-green tabular-nums">
-                  {formatNaira(t.amount, { compact: true })}
-                </p>
+                <div className="shrink-0 text-right">
+                  <p className="font-mono-num text-[13px] font-semibold text-ink tabular-nums">
+                    {formatNaira(t.amount, { compact: true })}
+                  </p>
+                  {t.profit !== null ? (
+                    <p
+                      className={cn(
+                        "font-mono-num mt-0.5 text-[10px] font-semibold tabular-nums",
+                        t.profit > 0
+                          ? "text-green"
+                          : t.profit < 0
+                            ? "text-danger"
+                            : "text-ink/45"
+                      )}
+                    >
+                      {t.profit >= 0 ? "+" : ""}
+                      {formatNaira(t.profit, { compact: true })} net
+                    </p>
+                  ) : null}
+                </div>
               </Link>
             </li>
           ))}
@@ -187,43 +208,80 @@ export default function AdminTransactionsPage() {
           tabIndex={0}
           className="overflow-x-auto"
         >
-          <table className="w-full min-w-[760px] text-left text-sm">
+          <table className="w-full min-w-[920px] text-left text-sm">
             <thead>
               <tr className="border-b border-line bg-ink/[0.03]">
-                {["REF", "SERVICE", "STATUS", "AMOUNT", "PHONE", "NET", "PROVIDER", "WHEN"].map(
-                  (h) => (
-                    <th
-                      key={h}
-                      scope="col"
-                      className="font-mono-num px-3 py-2.5 text-[10px] tracking-wider text-ink/50"
-                    >
-                      {h}
-                    </th>
-                  )
-                )}
+                {[
+                  "REF",
+                  "SERVICE",
+                  "STATUS",
+                  "PAID",
+                  "COST",
+                  "PROFIT",
+                  "PHONE",
+                  "PROVIDER",
+                  "WHEN",
+                ].map((h) => (
+                  <th
+                    key={h}
+                    scope="col"
+                    className="font-mono-num px-3 py-2.5 text-[10px] tracking-wider text-ink/50"
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
-                  <td className="px-3 py-2.5">
+                  <th scope="row" className="px-3 py-2.5 font-normal">
                     <Link
                       href={`/history/${t.orderRef}`}
                       className="font-mono-num text-xs font-semibold text-green hover:underline"
                     >
                       {t.orderRef}
                     </Link>
+                  </th>
+                  <td className="px-3 py-2.5 font-medium">
+                    <span>{formatServiceLabel(t.service)}</span>
+                    {t.networkCode ? (
+                      <span className="font-mono-num ml-1.5 text-[10px] text-ink/45">
+                        {t.networkCode}
+                      </span>
+                    ) : null}
                   </td>
-                  <td className="px-3 py-2.5 font-medium">{formatServiceLabel(t.service)}</td>
                   <td className="px-3 py-2.5">
                     <StatusBadge status={t.status} size="xs" />
                   </td>
                   <td className="font-mono-num px-3 py-2.5 font-semibold tabular-nums">
                     {formatNaira(t.amount, { compact: true })}
                   </td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs text-ink/65 tabular-nums">
+                    {t.cost !== null ? formatNaira(t.cost, { compact: true }) : "—"}
+                  </td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs font-semibold tabular-nums">
+                    {t.profit !== null ? (
+                      <span
+                        className={cn(
+                          t.profit > 0
+                            ? "text-green"
+                            : t.profit < 0
+                              ? "text-danger"
+                              : "text-ink/45"
+                        )}
+                      >
+                        {t.profit >= 0 ? "+" : ""}
+                        {formatNaira(t.profit, { compact: true })}
+                      </span>
+                    ) : (
+                      <span className="text-ink/35">—</span>
+                    )}
+                  </td>
                   <td className="font-mono-num px-3 py-2.5 text-xs">{t.phone || "—"}</td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs">{t.networkCode || "—"}</td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs">{t.providerCode || "—"}</td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs">
+                    {t.wholesaler || t.providerCode || "—"}
+                  </td>
                   <td className="font-mono-num px-3 py-2.5 text-xs text-ink/50">
                     {formatNigeriaDateTime(t.createdAt)}
                   </td>

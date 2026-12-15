@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { ensureSuperAdminBootstrap } from "@/lib/admin";
 import { getSession, isLoggedInIdle } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -60,6 +61,8 @@ export default async function AdminLayout({
     redirect("/api/auth/session/expire?next=/auth/admin");
   }
 
+  const effectiveRole = await ensureSuperAdminBootstrap(session.userId, user.role);
+
   // Role drift: do not save session in layout (cookie mutation). Rely on next API touch.
 
   return (
@@ -69,6 +72,7 @@ export default async function AdminLayout({
         phone={user.phoneLocal}
         username={user.username}
         name={user.name}
+        role={effectiveRole}
       >
         {children}
       </AdminShell>
