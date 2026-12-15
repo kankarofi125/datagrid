@@ -88,7 +88,7 @@ export default function AdminGatewaysPage() {
     <div className="space-y-5">
       <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
       <AdminPageHeader
-        description="Monnify, Paystack, and Flutterwave toggles (secrets remain encrypted in environment variables)."
+        description="Payrant, Monnify, Paystack, and Flutterwave toggles (secrets remain encrypted in environment variables)."
       />
 
       <div className="rounded-xl border border-line bg-paper px-3 py-2.5">

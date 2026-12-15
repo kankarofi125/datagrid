@@ -59,6 +59,20 @@ export async function GET() {
             detail: process.env.BREVO_TRANSPORT || "auto",
           },
           {
+            id: "payrant",
+            name: "Payrant (Dedicated VA & Checkout)",
+            category: "Payments",
+            status: process.env.PAYRANT_API_KEY?.trim() ? "LIVE" : "OFF",
+            detail: `PalmPay dedicated NUBAN + instant checkout · ${process.env.PAYRANT_CREDIT_MODE === "gross" ? "gross credit" : "net credit"}`,
+          },
+          {
+            id: "webhook-payrant",
+            name: "Payrant Payment Webhook",
+            category: "Payment Webhook",
+            status: process.env.PAYRANT_API_KEY?.trim() ? "ACTIVE" : "OFF",
+            detail: `https://api.datagrid-ng.com/webhooks/payrant${process.env.PAYRANT_WEBHOOK_SECRET?.trim() ? " · HMAC webhook secret" : " · HMAC API key"}`,
+          },
+          {
             id: "paystack",
             name: "Paystack",
             category: "Payments",

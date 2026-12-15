@@ -109,6 +109,7 @@ enum FundingProvider {
   PAYSTACK
   FLUTTERWAVE
   MONNIFY
+  PAYRANT
 }
 
 model User {

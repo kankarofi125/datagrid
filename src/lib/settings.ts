@@ -62,7 +62,7 @@ export async function getSettingJson<T>(key: string, fallback: T): Promise<T> {
 }
 
 export async function isGatewayEnabled(
-  gateway: "paystack" | "flutterwave" | "monnify",
+  gateway: "payrant" | "paystack" | "flutterwave" | "monnify",
   fallback = true
 ): Promise<boolean> {
   const cfg = await getSettingJson<{ enabled?: boolean }>(

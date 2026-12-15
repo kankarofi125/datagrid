@@ -6,12 +6,23 @@ import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { getClientIp } from "@/lib/rate-limit";
 
 const GATEWAY_KEYS = [
+  "gateway.payrant",
+  "gateway.monnify",
   "gateway.paystack",
   "gateway.flutterwave",
-  "gateway.monnify",
 ] as const;
 
 const DEFAULTS: Record<string, object> = {
+  "gateway.payrant": {
+    name: "Payrant",
+    enabled: true,
+    mode: "live",
+  },
+  "gateway.monnify": {
+    name: "Monnify",
+    enabled: false,
+    mode: "live",
+  },
   "gateway.paystack": {
     name: "Paystack",
     enabled: false,
@@ -20,11 +31,6 @@ const DEFAULTS: Record<string, object> = {
   "gateway.flutterwave": {
     name: "Flutterwave",
     enabled: false,
-    mode: "live",
-  },
-  "gateway.monnify": {
-    name: "Monnify",
-    enabled: true,
     mode: "live",
   },
 };
@@ -44,6 +50,10 @@ export async function GET() {
       const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
 
       const envHints = {
+        payrant: Boolean(
+          process.env.PAYRANT_API_KEY?.trim() ||
+            process.env.PAYRANT_SECRET_KEY?.trim()
+        ),
         paystack: Boolean(process.env.PAYSTACK_SECRET_KEY?.trim()),
         flutterwave: Boolean(process.env.FLUTTERWAVE_SECRET_KEY?.trim()),
         monnify: Boolean(process.env.MONNIFY_API_KEY?.trim()),

@@ -16,7 +16,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-type PanelKey = "personal" | "security" | "preferences" | "account";
+type PanelKey = "personal" | "banking" | "security" | "preferences" | "account";
 
 type Panel = {
   key: PanelKey;
@@ -60,11 +60,13 @@ function lockBodyScroll() {
 
 export function MobileProfileHub({
   personal,
+  banking,
   security,
   preferences,
   account,
 }: {
   personal: ReactNode;
+  banking: ReactNode;
   security: ReactNode;
   preferences: ReactNode;
   account: ReactNode;
@@ -83,6 +85,13 @@ export function MobileProfileHub({
       title: "Personal details",
       summary: "Name, email and receipts",
       content: personal,
+    },
+    {
+      key: "banking",
+      eyebrow: "Dedicated NUBAN",
+      title: "Bank account & NIN",
+      summary: "Permanent PalmPay account in your name",
+      content: banking,
     },
     {
       key: "security",
@@ -337,6 +346,12 @@ function PanelIcon({ panelKey }: { panelKey: PanelKey }) {
         <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
           <circle cx="12" cy="8.5" r="3.5" />
           <path d="M5 19.5c1.5-3.2 4-4.7 7-4.7s5.5 1.5 7 4.7" strokeLinecap="round" />
+        </svg>
+      );
+    case "banking":
+      return (
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+          <path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M2 18h20M12 3 3 8h18l-9-5Z" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case "security":

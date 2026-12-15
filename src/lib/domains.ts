@@ -193,6 +193,18 @@ export function appAbsoluteUrl(relativePath = "/dashboard"): string {
 }
 
 /**
+ * Absolute API host URL for server-registered webhooks (e.g. https://api.datagrid-ng.com/webhooks/payrant).
+ */
+export function apiAbsoluteUrl(relativePath = "/health"): string {
+  const path = relativePath.startsWith("/") ? relativePath : `/${relativePath}`;
+  if (isSubdomainRoutingActive()) {
+    return `${API_ORIGIN}${path}`;
+  }
+  const apiPath = path.startsWith("/api/") ? path : `/api${path}`;
+  return appAbsoluteUrl(apiPath);
+}
+
+/**
  * Resolve the Auth portal URL for a relative auth path (e.g. "/login", "/signup").
  */
 export function resolveAuthDestination(

@@ -14,20 +14,51 @@ export async function GET() {
   const data = await cached(
     CacheKeys.wallet(userId),
     async () => {
-      const wallet = await getMainWallet(userId);
-      const commission = await prisma.wallet.findUnique({
-        where: { userId_kind: { userId, kind: "COMMISSION" } },
-      });
+      const [wallet, commission, userMeta] = await Promise.all([
+        getMainWallet(userId),
+        prisma.wallet.findUnique({
+          where: { userId_kind: { userId, kind: "COMMISSION" } },
+        }),
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: {
+            name: true,
+            email: true,
+            kycTier: true,
+            kycStatus: true,
+            virtualAccounts: {
+              where: { provider: "PAYRANT", isActive: true },
+              orderBy: { createdAt: "desc" },
+              take: 1,
+            },
+          },
+        }),
+      ]);
       const ledger = await prisma.walletLedger.findMany({
         where: { walletId: wallet.id },
         orderBy: { createdAt: "desc" },
         take: 20,
       });
+      const va = userMeta?.virtualAccounts[0] ?? null;
 
       return {
         balance: Number(wallet.balance),
         commissionBalance: Number(commission?.balance ?? 0),
         currency: "NGN",
+        profile: {
+          name: userMeta?.name || "",
+          email: userMeta?.email || "",
+          kycTier: userMeta?.kycTier || "T0",
+          kycStatus: userMeta?.kycStatus || "NONE",
+        },
+        virtualAccount: va
+          ? {
+              accountNumber: va.accountNumber,
+              bankName: va.bankName,
+              accountName: va.accountName,
+              provider: va.provider,
+            }
+          : null,
         ledger: ledger.map((l) => ({
           id: l.id,
           direction: l.direction,

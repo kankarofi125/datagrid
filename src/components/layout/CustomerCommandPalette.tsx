@@ -30,7 +30,7 @@ const COMMAND_ACTIONS: CommandAction[] = [
     subtitle: "Fund instantly via Monnify card or bank transfer",
     group: "Quick Actions",
     href: "/wallet?action=fund",
-    keywords: "fund deposit add money wallet topup bank transfer monnify",
+    keywords: "fund deposit add money wallet topup bank transfer payrant palmpay nin dedicated account",
     accent: "#168653",
   },
   {

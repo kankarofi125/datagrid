@@ -10,6 +10,7 @@ import { cached, CacheKeys } from "@/lib/cache";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { PinSettings } from "@/components/auth/PinSettings";
 import { Email2faSettings } from "@/components/auth/Email2faSettings";
+import { DedicatedAccountCard } from "@/components/settings/DedicatedAccountCard";
 import { LowDataToggle } from "@/components/settings/LowDataToggle";
 import { MobileProfileHub } from "@/components/settings/MobileProfileHub";
 import { ProfileEditor } from "@/components/settings/ProfileEditor";
@@ -36,6 +37,17 @@ async function loadProfile(userId: string) {
         isActive: true,
         lastLoginAt: true,
         createdAt: true,
+        virtualAccounts: {
+          where: { provider: "PAYRANT", isActive: true },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: {
+            accountNumber: true,
+            bankName: true,
+            accountName: true,
+            provider: true,
+          },
+        },
         _count: {
           select: {
             transactions: true,
@@ -51,8 +63,10 @@ async function loadProfile(userId: string) {
   ]);
 
   if (!user) return null;
+  const va = user.virtualAccounts[0] ?? null;
   return {
     ...user,
+    virtualAccount: va,
     lifetimeVolume: Number(user.lifetimeVolume),
     pinHash: Boolean(user.pinHash),
     lastLoginAt: user.lastLoginAt?.toISOString() || null,
@@ -203,6 +217,14 @@ function ProfileContent({
               embedded
             />
           }
+          banking={
+            <DedicatedAccountCard
+              initialAccount={profile.virtualAccount}
+              initialName={profile.name || ""}
+              initialEmail={profile.email || ""}
+              embedded
+            />
+          }
           security={
             <div className="space-y-3">
               <section className="surface p-4">
@@ -298,6 +320,13 @@ function ProfileContent({
 
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-7">
+            <Reveal delay={110}>
+              <DedicatedAccountCard
+                initialAccount={profile.virtualAccount}
+                initialName={profile.name || ""}
+                initialEmail={profile.email || ""}
+              />
+            </Reveal>
             <Reveal delay={130}>
               <ProfileEditor
                 initialName={profile.name || ""}
