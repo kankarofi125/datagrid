@@ -69,40 +69,39 @@ export function ShellMobileMenuPanel({
             <p className="mb-1.5 px-1 font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/48">
               {group.label}
             </p>
-            <ul className="overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_0_rgba(14,33,26,0.02)]">
+            <ul className="overflow-hidden rounded-[20px] border border-ink/[0.08] bg-white shadow-[0_1px_2px_rgba(6,28,20,0.03)]">
               {group.items.map((item) => {
                 const active = isShellNavActive(path, item);
                 return (
                   <li
                     key={item.href}
-                    className="border-t border-line first:border-t-0"
+                    className="border-t border-ink/[0.07] first:border-t-0"
                   >
                     <Link
                       href={item.href}
                       onClick={onClose}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex min-h-12 items-center gap-3 px-3.5 py-2.5 text-[14px] transition active:bg-green/[0.08]",
+                        "flex min-h-[48px] items-center gap-3 px-4 py-2.5 text-[14px] transition active:bg-green/[0.08]",
                         active
-                          ? "bg-green/[0.09] font-semibold text-green"
-                          : "text-ink hover:bg-ink/[0.025]"
+                          ? "bg-green/[0.08] font-semibold text-green"
+                          : "font-medium text-ink hover:bg-[#f5f4ef]/70"
                       )}
                     >
                       <span
                         className={cn(
-                          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono-num text-[10px] font-semibold",
-                          active
-                            ? "bg-green text-white"
-                            : "bg-paper text-ink/55"
+                          "h-2 w-2 shrink-0 rounded-full",
+                          active ? "bg-green" : "bg-ink/20"
                         )}
-                      >
-                        {item.mono}
-                      </span>
+                        aria-hidden
+                      />
                       <span className="min-w-0 flex-1 truncate">{item.label}</span>
                       {active ? (
-                        <span className="h-2 w-2 rounded-full bg-green" aria-hidden />
+                        <span className="rounded-full bg-green/12 px-2 py-0.5 text-[10px] font-semibold text-green">
+                          Here
+                        </span>
                       ) : (
-                        <span className="font-mono-num text-xs text-ink/35" aria-hidden>
+                        <span className="text-xs text-ink/32" aria-hidden>
                           →
                         </span>
                       )}

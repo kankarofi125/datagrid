@@ -30,7 +30,27 @@ export function PageShell({
   );
 }
 
-/** Premium page header — hero entrance on mount */
+/** Format legacy UPPERCASE. titles into clean modern fintech headings while preserving mixed-case & refs */
+function cleanHeading(raw: string): string {
+  const trimmed = raw.trim();
+  // Preserve order references like DG-123456 or alphanumeric codes
+  if (/^[A-Z0-9_-]{6,}$/.test(trimmed) && /\d/.test(trimmed)) return trimmed;
+  if (trimmed === trimmed.toUpperCase() && /[A-Z]{3}/.test(trimmed)) {
+    const stripped = trimmed.replace(/\.$/, "");
+    return stripped
+      .toLowerCase()
+      .replace(/(^|\s|\/|-)([a-z])/g, (_, sep: string, ch: string) => `${sep}${ch.toUpperCase()}`)
+      .replace(/\bTv\b/g, "TV")
+      .replace(/\bApi\b/g, "API")
+      .replace(/\bPin\b/g, "PIN")
+      .replace(/\bPins\b/g, "PINs")
+      .replace(/\bVtu\b/g, "VTU")
+      .replace(/\bKyc\b/g, "KYC");
+  }
+  return trimmed;
+}
+
+/** Premium page header — Option A / Desktop v2 typography */
 export function MotionPageHeader({
   kicker,
   title,
@@ -48,33 +68,33 @@ export function MotionPageHeader({
     <div
       data-motion-static
       className={cn(
-        "mb-5 flex flex-col gap-3 lg:mb-8 lg:flex-row lg:items-end lg:justify-between lg:gap-4",
+        "mb-5 flex flex-col gap-3 lg:mb-6 lg:flex-row lg:items-end lg:justify-between lg:gap-4",
         className
       )}
     >
       <div className="min-w-0">
         {kicker && (
           <HeroEnter delay={0}>
-            <p className="font-mono-num text-[11px] tracking-[0.18em] text-green">
+            <p className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.15em] text-green">
               {kicker}
             </p>
           </HeroEnter>
         )}
-        <HeroEnter delay={70}>
-          <h1 className="font-display mt-1.5 text-[28px] text-ink lg:text-4xl xl:text-5xl">
-            {title}
+        <HeroEnter delay={50}>
+          <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink lg:text-[32px]">
+            {cleanHeading(title)}
           </h1>
         </HeroEnter>
         {description && (
-          <HeroEnter delay={140}>
-            <p className="mt-2 max-w-xl text-[13px] leading-relaxed text-ink/60 lg:mt-3 lg:text-base">
+          <HeroEnter delay={100}>
+            <p className="mt-1.5 max-w-xl text-[13.5px] leading-relaxed text-ink/55 lg:text-sm">
               {description}
             </p>
           </HeroEnter>
         )}
       </div>
       {actions && (
-        <HeroEnter delay={180}>
+        <HeroEnter delay={130}>
           <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
         </HeroEnter>
       )}
@@ -82,7 +102,7 @@ export function MotionPageHeader({
   );
 }
 
-/** Mobile-style compact header (same motion language) */
+/** Mobile-style compact header — modern fintech typography */
 export function MotionMobileHeader({
   kicker,
   title,
@@ -107,14 +127,14 @@ export function MotionMobileHeader({
             </p>
           </HeroEnter>
         )}
-        <HeroEnter delay={50}>
-          <h1 className="font-display mt-0.5 text-[1.75rem] leading-none text-ink">
-            {title}
+        <HeroEnter delay={40}>
+          <h1 className="mt-0.5 text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
+            {cleanHeading(title)}
           </h1>
         </HeroEnter>
       </div>
       {trailing && (
-        <HeroEnter delay={90}>
+        <HeroEnter delay={70}>
           <div className="shrink-0">{trailing}</div>
         </HeroEnter>
       )}

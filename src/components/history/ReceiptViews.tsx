@@ -125,37 +125,37 @@ export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
         </div>
       </MobileOnly>
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
+        <div className="px-7 py-6 xl:px-9">
           <MotionPageHeader
-            kicker="RECEIPT"
+            kicker="Verified Receipt"
             title={tx.orderRef}
-            description="Full verified receipt and audit trail for this order."
+            description="Official verified receipt and delivery audit trail for this order."
             actions={
               <Link href="/history" className="link-draw text-sm font-medium text-green">
-                ← Back to history
+                ← Back to activity
               </Link>
             }
           />
-          <div className="grid max-w-4xl gap-8 lg:grid-cols-5">
-            <Reveal delay={120} className="lg:col-span-3">
+          <div className="grid max-w-4xl gap-6 lg:grid-cols-5">
+            <Reveal delay={100} className="lg:col-span-3">
               {body}
             </Reveal>
-            <Reveal delay={200} className="space-y-4 lg:col-span-2">
-              <div className="surface-deep p-5">
-                <p className="font-mono-num text-[10px] font-semibold tracking-widest text-amber">
-                  SUPPORT
+            <Reveal delay={160} className="space-y-4 lg:col-span-2">
+              <div className="wallet-card rounded-[22px] p-5 text-white">
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+                  Order Support
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-paper/75">
-                  Quote this order reference on WhatsApp or open a dispute below for faster resolution.
+                <p className="mt-2 text-sm leading-relaxed text-white/75">
+                  Quote this order reference or open a dispute below for instant support review.
                 </p>
-                <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5">
-                  <p className="font-mono-num truncate text-sm font-semibold text-paper">
+                <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/[0.08] px-3 py-2.5">
+                  <p className="font-mono-num truncate text-sm font-semibold text-white">
                     {tx.orderRef}
                   </p>
                   <button
                     type="button"
                     onClick={() => void copyOrderRef()}
-                    className="pressable shrink-0 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-amber hover:bg-white/15"
+                    className="pressable shrink-0 rounded-lg bg-[#f9f8f3] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#052318]"
                   >
                     {copiedRef ? "Copied ✓" : "Copy"}
                   </button>

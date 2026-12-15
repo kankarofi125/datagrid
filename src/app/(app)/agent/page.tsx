@@ -112,33 +112,37 @@ export default function AgentPage() {
   if (!allowed) {
     const pct = Math.min(100, Math.max(0, (volume / Math.max(1, threshold)) * 100));
     return (
-      <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5 lg:px-8 lg:py-8">
-        <MotionMobileHeader kicker="Reseller tier" title="AGENT DESK." />
-        <div className="wallet-card max-w-xl rounded-[22px] border border-white/10 p-5 text-paper lg:p-6">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-amber">
-            Unlock wholesale + API
-          </p>
-          <p className="mt-2.5 text-sm leading-relaxed text-paper/80">
-            Agent tier unlocks wholesale VTU pricing and reseller API keys once your lifetime
-            volume reaches{" "}
-            <strong className="font-mono-num text-paper">
+      <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+        <MotionMobileHeader kicker="Reseller tier" title="Agent & API" />
+        <div className="wallet-card max-w-xl rounded-[24px] p-6 text-white lg:p-7">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+              Unlock Wholesale + API
+            </p>
+            <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+              {pct.toFixed(0)}% complete
+            </span>
+          </div>
+          <p className="mt-3 text-sm leading-relaxed text-white/78">
+            Agent tier unlocks wholesale VTU pricing and reseller API keys automatically once your lifetime volume reaches{" "}
+            <strong className="font-num text-white">
               {formatNaira(threshold, { compact: true })}
             </strong>
             .
           </p>
-          <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/15">
+          <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/14">
             <div
-              className="h-full rounded-full bg-amber transition-all"
+              className="h-full rounded-full bg-[#4ade80] transition-all"
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="mt-2 flex items-center justify-between font-mono-num text-xs text-paper/75">
+          <div className="mt-2 flex items-center justify-between font-mono-num text-xs text-white/70">
             <span>{formatNaira(volume, { compact: true })}</span>
-            <span>{pct.toFixed(0)}% of {formatNaira(threshold, { compact: true })}</span>
+            <span>Goal {formatNaira(threshold, { compact: true })}</span>
           </div>
           <Link
             href="/referrals"
-            className="pressable mt-4 inline-flex min-h-11 items-center rounded-xl bg-amber px-4 text-xs font-bold text-[#2c1b02]"
+            className="pressable mt-5 inline-flex h-[42px] items-center rounded-[13px] bg-[#f9f8f3] px-5 text-[13px] font-bold text-[#052318] shadow-sm transition hover:bg-white"
           >
             View referral progress →
           </Link>
@@ -252,19 +256,19 @@ Body: { "phone", "planId", "pin" }`}
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Reseller" title="AGENT." />
-          <Reveal delay={80}>{body}</Reveal>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Reseller" title="Agent & API" />
+          <Reveal delay={60}>{body}</Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
+        <div className="px-7 py-6 xl:px-9">
           <PageHeader
-            kicker="RESELLER CONSOLE"
-            title="AGENT DESK."
-            description="API keys, wholesale pricing, automation endpoints."
+            kicker="Reseller Console"
+            title="Agent & Developer API"
+            description="Wholesale VTU rates, live API keys, and programmatic endpoints."
           />
-          <Reveal delay={140}>
+          <Reveal delay={100}>
             <div className="max-w-2xl">{body}</div>
           </Reveal>
         </div>

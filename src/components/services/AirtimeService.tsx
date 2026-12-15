@@ -9,7 +9,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { PinPad } from "@/components/buy/PinPad";
 import { StatusTrail } from "@/components/buy/StatusTrail";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
-import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
+import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { MotionMobileHeader } from "@/components/motion/PageChrome";
 import { Reveal } from "@/components/motion/Reveal";
 import {
@@ -290,51 +290,59 @@ export default function AirtimeService({
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="All networks" title="BUY AIRTIME." />
-          <Reveal delay={100}>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="All networks" title="Buy Airtime" />
+          <Reveal delay={80}>
             <Card className="p-4 sm:p-5">{form}</Card>
           </Reveal>
         </div>
       </MobileOnly>
 
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
-          <PageHeader
-            kicker="VTU DESK · AIRTIME"
-            title="BUY AIRTIME."
-            description="Self or others · all networks · ₦50–₦100,000 · prefix auto-detect."
-          />
-          <div className="grid max-w-4xl gap-8 lg:grid-cols-2">
-            <Reveal delay={120}>
-              <Card className="p-6">{form}</Card>
+        <div className="px-7 py-6 xl:px-9">
+          <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-12">
+            <Reveal delay={60} className="xl:col-span-7">
+              <Card className="p-6 xl:p-7">
+                <div className="mb-5 border-b border-ink/[0.07] pb-4">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
+                    Airtime VTU · All Networks
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
+                    Instant recharge (₦50–₦100,000)
+                  </h2>
+                </div>
+                {form}
+              </Card>
             </Reveal>
-            <Reveal delay={140}>
-              <aside className="wallet-card rounded-[24px] border border-white/10 p-6 text-paper">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-                  Live order preview
-                </p>
-                <p className="font-mono-num mt-4 text-4xl font-bold tabular-nums text-amber">
+            <Reveal delay={120} className="xl:col-span-5">
+              <aside className="wallet-card sticky top-20 rounded-[24px] p-6 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f2a63d]">
+                    Live Order Preview
+                  </p>
+                  <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+                    Instant VTU
+                  </span>
+                </div>
+                <p className="font-num mt-4 text-[40px] font-bold leading-none tracking-[-0.04em] text-white">
                   {formatNaira(n || 0)}
                 </p>
-                <p className="mt-2 text-sm text-paper/80">
+                <p className="mt-2.5 text-sm text-white/75">
                   {local ? formatPhoneDisplay(local) : "Enter phone number"}
                   {network ? ` · ${NETWORK_LABELS[network]}` : ""}
                 </p>
                 {balance != null && (
                   <div className="mt-5 flex items-center justify-between border-y border-white/12 py-3 text-xs">
-                    <span className="text-paper/62">Balance after</span>
-                    <span className="font-mono-num font-semibold tabular-nums text-[#86edb0]">
+                    <span className="text-white/60">Balance after</span>
+                    <span className="font-num font-semibold text-[#86efac]">
                       {balance < n
                         ? "Insufficient funds"
                         : formatNaira(Math.max(0, balance - n))}
                     </span>
                   </div>
                 )}
-                <p className="font-mono-num mt-5 text-[11px] leading-relaxed text-paper/65">
-                  Instant delivery via provider failover.
-                  <br />
-                  Enter your 4-digit PIN on the next step — payment starts automatically.
+                <p className="mt-5 text-xs leading-relaxed text-white/62">
+                  Delivered automatically across all Nigerian carriers with auto-refund failover protection.
                 </p>
               </aside>
             </Reveal>

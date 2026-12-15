@@ -170,7 +170,7 @@ export function ReceiptCard({
           className={cn(
             "relative overflow-hidden px-4 py-5 text-paper sm:px-5 sm:py-6",
             delivered
-              ? "bg-green-deep"
+              ? "wallet-card border-0"
               : inProgress
                 ? "bg-[#5a3b08]"
                 : "bg-[#702b2e]"
@@ -275,14 +275,14 @@ export function ReceiptCard({
             </p>
             <p
               className={cn(
-                "mt-1.5 whitespace-nowrap font-mono-num font-semibold leading-none tracking-[-0.055em]",
+                "font-num mt-1.5 whitespace-nowrap font-bold leading-none tracking-[-0.045em]",
                 formattedAmount.length > 23
-                  ? "text-[17px] sm:text-[20px]"
+                  ? "text-[20px] sm:text-[24px]"
                   : formattedAmount.length > 18
-                    ? "text-[21px] sm:text-[25px]"
+                    ? "text-[24px] sm:text-[28px]"
                     : formattedAmount.length > 14
-                      ? "text-[27px] sm:text-[31px]"
-                      : "text-[36px] sm:text-[42px]"
+                      ? "text-[30px] sm:text-[34px]"
+                      : "text-[38px] sm:text-[44px]"
               )}
             >
               {formattedAmount}

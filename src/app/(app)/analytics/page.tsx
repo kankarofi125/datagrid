@@ -154,32 +154,32 @@ export default async function AnalyticsPage() {
   );
 
   return (
-    <div className="px-3.5 pb-7 pt-4 lg:px-8 lg:py-8 xl:px-10">
+    <div className="px-4 pb-7 pt-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
       <MobileOnly>
-          <MotionMobileHeader
-            kicker="YOUR MONEY"
-            title="ANALYTICS."
-            trailing={
-              <span className="rounded-full bg-green/8 px-2.5 py-1 font-mono-num text-[9px] font-semibold text-green">
-                30 DAYS
-              </span>
-            }
-          />
+        <MotionMobileHeader
+          kicker="Personal insights"
+          title="Analytics"
+          trailing={
+            <span className="rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-semibold text-green">
+              30 Days
+            </span>
+          }
+        />
       </MobileOnly>
       <DesktopOnly>
-          <PageHeader
-            kicker="PERSONAL INSIGHTS · 30 DAYS"
-            title="MY ANALYTICS."
-            description="Understand where your money goes, how reliably orders deliver, and which services you use most."
-            actions={
-              <Link
-                href="/services"
-                className="flex min-h-11 items-center rounded-xl bg-green-deep px-5 text-sm font-semibold text-paper shadow-sm"
-              >
-                Buy a service
-              </Link>
-            }
-          />
+        <PageHeader
+          kicker="Personal Insights · 30 Days"
+          title="Spending & Analytics"
+          description="Track where your wallet goes, delivery reliability, and your top services."
+          actions={
+            <Link
+              href="/services"
+              className="pressable inline-flex h-10 items-center rounded-[13px] bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(22,134,83,0.85)]"
+            >
+              + Buy a service
+            </Link>
+          }
+        />
       </DesktopOnly>
       <AnalyticsContent data={analytics} />
     </div>
@@ -195,15 +195,20 @@ function AnalyticsContent({ data }: { data: AnalyticsData }) {
 
   return (
     <div className="mt-4 space-y-3 lg:mt-0 lg:space-y-5">
-      <Reveal delay={80}>
-        <section className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-4 text-paper lg:p-6">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-amber">
-            Delivered spend · 30 days
-          </p>
-          <p className="font-mono-num mt-2 text-3xl font-semibold tracking-[-0.04em] tabular-nums lg:text-4xl">
+      <Reveal delay={60}>
+        <section className="wallet-card overflow-hidden rounded-[24px] p-5 text-white lg:p-7">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+              Delivered Spend · Last 30 Days
+            </p>
+            <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+              {data.successRate.toFixed(1)}% success
+            </span>
+          </div>
+          <p className="font-num mt-2.5 text-[36px] font-bold leading-none tracking-[-0.045em] text-white lg:text-[46px]">
             {formatNaira(data.spend)}
           </p>
-          <div className="mt-4 grid grid-cols-3 border-t border-white/10 pt-3">
+          <div className="mt-5 grid grid-cols-3 border-t border-white/12 pt-3.5">
             <Insight label="Orders" value={String(data.deliveredOrders)} />
             <Insight label="Success" value={`${data.successRate.toFixed(1)}%`} bordered />
             <Insight label="Average" value={formatNaira(data.averageOrder, { compact: true })} />
@@ -291,18 +296,18 @@ function Insight({
   bordered?: boolean;
 }) {
   return (
-    <div className={bordered ? "border-x border-white/10 px-3" : "px-1 first:pr-3 last:pl-3"}>
-      <p className="font-mono-num text-[10px] uppercase tracking-wide text-paper/62">{label}</p>
-      <p className="font-mono-num mt-1 text-sm font-semibold tabular-nums">{value}</p>
+    <div className={bordered ? "border-x border-white/12 px-3" : "px-1 first:pr-3 last:pl-3"}>
+      <p className="font-mono-num text-[10px] uppercase tracking-wide text-white/55">{label}</p>
+      <p className="font-num mt-1 text-base font-bold text-white">{value}</p>
     </div>
   );
 }
 
 function MetricCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="surface min-w-0 p-3.5 lg:p-5">
-      <p className="font-mono-num text-[10px] uppercase tracking-[0.12em] text-ink/55">{label}</p>
-      <p className="mt-1.5 truncate text-sm font-semibold text-ink lg:text-lg" title={value}>
+    <div className="app-card min-w-0 p-4 lg:p-5">
+      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">{label}</p>
+      <p className="font-num mt-1.5 truncate text-base font-bold tracking-[-0.02em] text-ink lg:text-xl" title={value}>
         {value}
       </p>
     </div>

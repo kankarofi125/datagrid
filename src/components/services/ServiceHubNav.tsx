@@ -4,7 +4,10 @@ import { useEffect, useRef } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { DashboardIcon } from "@/components/dashboard/DashboardIcon";
 import { cn } from "@/lib/cn";
-import { SERVICE_OPTIONS, type ServiceKey } from "@/components/services/service-options";
+import {
+  SERVICE_OPTIONS,
+  type ServiceKey,
+} from "@/components/services/service-options";
 
 export function ServiceHubNav({ active }: { active: ServiceKey }) {
   const activeRef = useRef<HTMLAnchorElement | null>(null);
@@ -18,22 +21,22 @@ export function ServiceHubNav({ active }: { active: ServiceKey }) {
   }, [active]);
 
   return (
-    <section className="sticky top-[68px] z-20 border-b border-line bg-paper/92 px-3.5 py-2.5 backdrop-blur-md lg:static lg:bg-white/75 lg:px-8 lg:py-5 xl:px-10">
+    <section className="sticky top-[56px] z-20 border-b border-ink/[0.07] bg-[#f5f4ef]/92 px-3.5 py-2.5 backdrop-blur-xl lg:static lg:border-b-0 lg:bg-transparent lg:px-7 lg:pb-0 lg:pt-6 xl:px-9">
       <div className="mb-4 hidden items-end justify-between gap-4 lg:flex">
         <div>
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-            One checkout desk
+          <p className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.15em] text-green">
+            Instant Checkout
           </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.02em] text-ink">
-            Services
+          <h1 className="mt-1 text-[26px] font-bold leading-tight tracking-[-0.03em] text-ink">
+            Services &amp; Bills
           </h1>
         </div>
-        <p className="max-w-sm text-right text-xs leading-relaxed text-ink/50">
-          Switch services without leaving your purchase workspace.
+        <p className="max-w-sm text-right text-xs leading-relaxed text-ink/52">
+          Instant VTU delivery with automatic refund protection if any provider fails.
         </p>
       </div>
 
-      <div className="no-scrollbar -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0">
+      <div className="no-scrollbar -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-2.5 lg:overflow-visible lg:px-0">
         {SERVICE_OPTIONS.map((service) => (
           <ServiceNavLink
             key={service.key}
@@ -63,26 +66,28 @@ function ServiceNavLink({
       prefetch
       aria-current={active ? "page" : undefined}
       className={cn(
-        "pressable relative flex min-h-11 shrink-0 snap-center items-center gap-2 rounded-xl border px-3 py-2 transition lg:min-w-0 lg:gap-2.5 lg:px-3.5 lg:py-3",
+        "pressable relative flex min-h-[42px] shrink-0 snap-center items-center gap-2 rounded-full border px-3.5 py-2 transition lg:min-h-[54px] lg:min-w-0 lg:gap-2.5 lg:rounded-[16px] lg:px-3.5 lg:py-2.5",
         active
-          ? "border-green-deep bg-green-deep text-paper shadow-[0_12px_25px_-16px_rgba(10,46,34,.85)]"
-          : "border-line bg-white text-ink hover:border-green/25"
+          ? "border-[#0b3e2b] bg-gradient-to-br from-[#104833] to-[#072d20] text-white shadow-[0_10px_22px_-14px_rgba(7,45,32,0.8)]"
+          : "border-ink/[0.08] bg-white text-ink hover:border-green/35 hover:bg-white"
       )}
     >
       <span
         className={cn(
-          "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg lg:h-8 lg:w-8",
-          active ? "bg-white/12 text-amber" : "bg-green/10 text-green"
+          "grid h-7 w-7 shrink-0 place-items-center rounded-full lg:h-8 lg:w-8 lg:rounded-[10px]",
+          active ? "bg-white/14 text-[#86efac]" : "bg-[#f5f4ef] text-[#0b4a33]"
         )}
       >
         <DashboardIcon name={service.icon} className="h-4 w-4" />
       </span>
       <span className="min-w-0">
-        <span className="block whitespace-nowrap text-xs font-semibold">{service.label}</span>
+        <span className="block whitespace-nowrap text-xs font-semibold">
+          {service.label}
+        </span>
         <span
           className={cn(
-            "hidden truncate font-mono-num text-[9px] uppercase tracking-wide lg:block",
-            active ? "text-paper/60" : "text-ink/45"
+            "hidden truncate text-[10.5px] lg:block",
+            active ? "text-white/62" : "text-ink/48"
           )}
         >
           {service.detail}
@@ -100,8 +105,10 @@ function PendingIndicator({ active }: { active: boolean }) {
   return (
     <span
       className={cn(
-        "absolute right-1.5 top-1.5 h-2.5 w-2.5 animate-spin rounded-full border-2",
-        active ? "border-paper/25 border-t-amber" : "border-green/20 border-t-green"
+        "absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
+        active
+          ? "border-white/25 border-t-[#86efac]"
+          : "border-green/20 border-t-green"
       )}
       aria-hidden
     />

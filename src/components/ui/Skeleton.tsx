@@ -251,13 +251,13 @@ export function SkeletonPage({
         </div>
 
         {/* Desktop wallet */}
-        <div className="hidden px-8 py-7 lg:block">
+        <div className="hidden px-7 py-6 lg:block xl:px-9">
           <Skeleton className="h-2.5 w-20" />
-          <Skeleton className="mt-2 h-9 w-36" />
+          <Skeleton className="mt-2 h-8 w-44" />
           <Skeleton className="mt-2 h-3.5 w-72" />
           <div className="mt-6 grid items-start gap-6 xl:grid-cols-12">
-            <div className="space-y-4 xl:col-span-4">
-              <div className="rounded-[20px] bg-green-deep/15 p-4">
+            <div className="space-y-4 xl:col-span-5">
+              <div className="rounded-[24px] bg-green-deep/15 p-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <Skeleton className="h-2.5 w-24 bg-green-deep/20" />
@@ -276,7 +276,7 @@ export function SkeletonPage({
                 <Skeleton className="mt-2 h-3 w-52" />
               </div>
             </div>
-            <div className="space-y-3 xl:col-span-8">
+            <div className="space-y-3 xl:col-span-7">
               <div className="flex items-center justify-between">
                 <Skeleton className="h-3 w-24" />
                 <Skeleton className="h-9 w-48 rounded-xl" />
@@ -577,147 +577,171 @@ export function SkeletonPage({
     );
   }
 
-  // dashboard (matches compact mobile & desktop 12-col console layouts)
+  // dashboard (matches Option A mobile hero + rising sheet & Desktop v2 7/5 Mercury split)
   return (
     <div aria-busy="true" aria-label="Loading dashboard">
       <span className="sr-only">Loading dashboard</span>
 
-      {/* Mobile dashboard */}
-      <div className="space-y-5 px-3.5 pb-6 pt-3 sm:px-5 sm:pt-4 lg:hidden">
-        <div className="rounded-[18px] bg-green-deep/15 p-3.5">
-          <div className="flex items-start justify-between gap-2.5">
-            <div>
-              <Skeleton className="h-2.5 w-28 bg-green-deep/20" />
-              <Skeleton className="mt-2 h-7 w-36 bg-green-deep/25" />
+      {/* Mobile Option A dashboard skeleton */}
+      <div className="min-h-screen bg-[#f5f4ef] lg:hidden">
+        <div className="app-hero-radiant px-4 pb-9 pt-4 sm:px-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <Skeleton className="h-9 w-9 rounded-full bg-white/15" />
+              <Skeleton className="h-9 w-28 rounded-full bg-white/12" />
             </div>
-            <Skeleton className="h-5 w-16 rounded-full bg-green-deep/20" />
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-9 w-9 rounded-full bg-white/12" />
+              <Skeleton className="h-9 w-9 rounded-full bg-white/12" />
+            </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <Skeleton className="h-9 rounded-xl bg-amber/30" />
-            <Skeleton className="h-9 rounded-xl bg-green-deep/20" />
+
+          <div className="mt-5 flex flex-col items-center">
+            <Skeleton className="h-6 w-40 rounded-full bg-white/12" />
+            <Skeleton className="mt-3 h-10 w-48 rounded-xl bg-white/18" />
+            <Skeleton className="mt-3 h-5 w-36 rounded-full bg-emerald-400/20" />
+          </div>
+
+          <div className="mt-6 grid grid-cols-4 gap-2">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <div key={i} className="flex flex-col items-center gap-2">
+                <Skeleton className="h-[52px] w-[52px] rounded-full bg-white/15" />
+                <Skeleton className="h-2.5 w-12 rounded bg-white/15" />
+              </div>
+            ))}
           </div>
         </div>
 
-        <div>
-          <div className="mb-2.5 flex items-center justify-between">
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-3 w-14" />
-          </div>
+        <div className="-mt-5 space-y-3 rounded-t-[28px] bg-[#f5f4ef] px-4 pb-6 pt-4 sm:px-5">
           <div className="flex gap-2.5 overflow-hidden">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <Skeleton key={i} className="h-[104px] w-[162px] shrink-0 rounded-2xl" />
-            ))}
+            <Skeleton className="h-[58px] w-[210px] shrink-0 rounded-[16px] bg-white" />
+            <Skeleton className="h-[58px] w-[170px] shrink-0 rounded-[16px] bg-white" />
           </div>
-        </div>
 
-        <div>
-          <div className="mb-2.5 flex items-center justify-between">
-            <Skeleton className="h-3 w-16" />
-            <Skeleton className="h-3 w-20" />
+          <div className="grid grid-cols-[1.18fr_0.82fr] gap-2.5">
+            <div className="app-card p-3.5">
+              <Skeleton className="h-2.5 w-16" />
+              <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <Skeleton key={i} className="h-9 rounded-[12px]" />
+                ))}
+              </div>
+            </div>
+            <div className="app-card flex flex-col justify-between p-3.5">
+              <div>
+                <Skeleton className="h-2.5 w-16" />
+                <Skeleton className="mt-2 h-6 w-20" />
+                <Skeleton className="mt-1.5 h-2.5 w-14" />
+              </div>
+              <Skeleton className="mt-3 h-8 w-full rounded-lg" />
+            </div>
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <Skeleton className="col-span-2 h-[76px] rounded-[18px] bg-green-deep/15" />
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-[124px] rounded-[18px]" />
-            ))}
-          </div>
-        </div>
 
-        <div className="rounded-[18px] border border-line bg-white p-4">
-          <div className="mb-2.5 flex items-center justify-between">
-            <Skeleton className="h-3 w-28" />
-            <Skeleton className="h-5 w-12 rounded-full" />
-          </div>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="app-card space-y-3 p-3.5">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3 w-12" />
+            </div>
             {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-10 rounded-xl" />
+              <div key={i} className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5">
+                  <Skeleton className="h-9 w-9 rounded-full" />
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-3 w-28" />
+                    <Skeleton className="h-2.5 w-32" />
+                  </div>
+                </div>
+                <Skeleton className="h-3.5 w-16" />
+              </div>
             ))}
           </div>
         </div>
       </div>
 
-      {/* Desktop dashboard (12-column grid) */}
-      <div className="hidden px-7 py-6 lg:block xl:px-10 xl:py-7">
-        <div className="mb-5 flex items-end justify-between gap-6">
-          <div>
-            <Skeleton className="h-2.5 w-24" />
-            <Skeleton className="mt-2 h-9 w-64" />
-            <Skeleton className="mt-2 h-3.5 w-80" />
+      {/* Desktop v2 dashboard skeleton (7/5 + 7/5 split) */}
+      <div className="hidden space-y-5 px-7 py-6 lg:block xl:px-9">
+        <div className="grid grid-cols-12 gap-5">
+          <div className="col-span-7 rounded-[24px] bg-green-deep/15 p-6 xl:p-7">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-3 w-28 bg-green-deep/20" />
+              <div className="flex gap-2">
+                <Skeleton className="h-6 w-36 rounded-full bg-green-deep/15" />
+                <Skeleton className="h-6 w-28 rounded-full bg-green-deep/15" />
+              </div>
+            </div>
+            <Skeleton className="mt-6 h-12 w-56 bg-green-deep/25" />
+            <Skeleton className="mt-3 h-3 w-64 bg-green-deep/15" />
+            <div className="mt-6 flex gap-2.5">
+              <Skeleton className="h-[42px] w-32 rounded-[13px] bg-green-deep/25" />
+              <Skeleton className="h-[42px] w-32 rounded-[13px] bg-green-deep/18" />
+              <Skeleton className="h-[42px] w-36 rounded-[13px] bg-green-deep/18" />
+            </div>
           </div>
-          <Skeleton className="h-10 w-36 rounded-xl" />
+
+          <div className="app-card col-span-5 space-y-3.5 p-5 xl:p-6">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-7 w-44 rounded-[11px]" />
+            </div>
+            <div className="grid grid-cols-4 gap-1.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-9 rounded-[11px]" />
+              ))}
+            </div>
+            <Skeleton className="h-[42px] w-full rounded-[13px]" />
+            <div className="grid grid-cols-3 gap-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-14 rounded-[12px]" />
+              ))}
+            </div>
+            <Skeleton className="h-[44px] w-full rounded-[13px] bg-green/20" />
+          </div>
         </div>
 
         <div className="grid grid-cols-12 items-start gap-5">
-          <div className="col-span-5 rounded-[20px] bg-green-deep/15 p-5">
-            <div className="flex items-start justify-between">
-              <div>
-                <Skeleton className="h-2.5 w-20 bg-green-deep/20" />
-                <Skeleton className="mt-2 h-8 w-40 bg-green-deep/25" />
-              </div>
-              <Skeleton className="h-6 w-14 rounded-full bg-green-deep/20" />
-            </div>
-            <div className="mt-3.5 grid grid-cols-3 gap-3 border-y border-ink/10 py-2.5">
-              <Skeleton className="h-7 bg-green-deep/15" />
-              <Skeleton className="h-7 bg-green-deep/15" />
-              <Skeleton className="h-7 bg-green-deep/15" />
-            </div>
-            <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-              <Skeleton className="h-10 rounded-xl bg-amber/30" />
-              <Skeleton className="h-10 rounded-xl bg-green-deep/20" />
-            </div>
-          </div>
-
-          <div className="col-span-7 rounded-[20px] border border-line bg-white p-5">
-            <div className="mb-3.5 flex items-center justify-between">
-              <div>
-                <Skeleton className="h-2.5 w-32" />
-                <Skeleton className="mt-1.5 h-3 w-44" />
-              </div>
-              <Skeleton className="h-3 w-20" />
-            </div>
-            <div className="grid grid-cols-3 gap-2.5">
-              <Skeleton className="col-span-2 h-[82px] rounded-2xl bg-green-deep/15" />
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-[82px] rounded-2xl" />
-              ))}
-            </div>
-          </div>
-
-          <div className="col-span-8 rounded-[24px] border border-line bg-white p-6">
+          <div className="app-card col-span-7 p-6">
             <div className="mb-4 flex items-center justify-between">
-              <div>
-                <Skeleton className="h-2.5 w-20" />
-                <Skeleton className="mt-1.5 h-3 w-52" />
-              </div>
-              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-7 w-56 rounded-[11px]" />
             </div>
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Skeleton key={i} className="h-[108px] rounded-2xl" />
+            <div className="space-y-3.5">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <Skeleton className="h-9 w-9 rounded-full" />
+                    <div className="space-y-1.5">
+                      <Skeleton className="h-3.5 w-32" />
+                      <Skeleton className="h-2.5 w-24" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-5 w-20 rounded-full" />
+                  <Skeleton className="h-3.5 w-20" />
+                </div>
               ))}
             </div>
           </div>
 
-          <div className="col-span-4 rounded-[24px] border border-line bg-white p-6">
-            <div className="mb-3.5 flex items-center justify-between">
-              <div>
-                <Skeleton className="h-2.5 w-24" />
-                <Skeleton className="mt-1.5 h-4 w-28" />
+          <div className="col-span-5 space-y-5">
+            <div className="app-card space-y-2.5 p-5 xl:p-6">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-16" />
               </div>
-              <Skeleton className="h-5 w-12 rounded-full" />
+              <Skeleton className="h-14 w-full rounded-[14px]" />
+              <Skeleton className="h-14 w-full rounded-[14px]" />
             </div>
-            <div className="space-y-2.5">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-12 rounded-xl" />
-              ))}
+            <div className="app-card space-y-3 p-5 xl:p-6">
+              <div className="flex items-start justify-between">
+                <div>
+                  <Skeleton className="h-2.5 w-24" />
+                  <Skeleton className="mt-2 h-8 w-32" />
+                </div>
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+              <Skeleton className="h-1.5 w-full rounded-full" />
+              <Skeleton className="h-14 w-full rounded-xl" />
             </div>
           </div>
-        </div>
-
-        <div className="mt-5 grid grid-cols-4 gap-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-[72px] rounded-2xl" />
-          ))}
         </div>
       </div>
     </div>

@@ -1,378 +1,455 @@
+"use client";
+
 import Link from "next/link";
-import { DashboardIcon } from "./DashboardIcon";
-import { DASHBOARD_SERVICES } from "./DashboardMobile";
+import { useMemo, useState } from "react";
 import { formatNaira } from "@/lib/money";
-import type { NetworkCode } from "@/lib/phone";
-import { NETWORK_COLORS } from "@/lib/phone";
+import { formatPhoneDisplay, NETWORK_COLORS } from "@/lib/phone";
 import { cn } from "@/lib/cn";
-import { BalanceWithEye } from "@/components/ui/BalanceEyeToggle";
+import { BalanceAmount } from "@/components/ui/BalanceAmount";
+import { useBalanceHidden } from "@/hooks/useBalanceHidden";
+import { InstantTopUpCard } from "./InstantTopUpCard";
+import {
+  buildSparklineSvg,
+  FALLBACK_NETWORKS,
+  formatShortTxTime,
+  isCreditService,
+  repeatHref,
+  txBadge,
+  txDotColor,
+  txSubtitle,
+  txTitle,
+  type DashboardProps,
+} from "./types";
 
-type Tx = {
-  id: string;
-  service: string;
-  amount: number;
-  phone: string | null;
-  planId: string | null;
-  orderRef?: string;
-  status?: string;
-};
-
-type Net = {
-  code: NetworkCode;
-  name: string;
-  status: string;
-  uptimePct: number;
-};
-
-const FALLBACK_NETWORKS: Net[] = [
-  { code: "MTN", name: "MTN", status: "OPERATIONAL", uptimePct: 99.7 },
-  { code: "GLO", name: "Glo", status: "OPERATIONAL", uptimePct: 99.4 },
-  { code: "AIRTEL", name: "Airtel", status: "OPERATIONAL", uptimePct: 99.6 },
-  { code: "NINEMOBILE", name: "9mobile", status: "OPERATIONAL", uptimePct: 99.2 },
-];
-
-function repeatHref(transaction: Tx) {
-  if (transaction.service === "DATA") {
-    return `/services?service=data&phone=${encodeURIComponent(transaction.phone || "")}&planId=${transaction.planId || ""}`;
-  }
-  return `/services?service=airtime&phone=${encodeURIComponent(transaction.phone || "")}&amount=${transaction.amount}`;
-}
+type ActivityTab = "all" | "purchases" | "deposits" | "transfers";
 
 export function DashboardDesktop({
-  name,
+  phone,
   balance,
-  lastTx,
+  recentTx,
+  repeatTx,
   networks,
-}: {
-  name: string;
-  balance: number;
-  lastTx: Tx[];
-  networks: Net[];
-}) {
-  const first = name.split(" ")[0] || "Operator";
+  quickPlans,
+  beneficiaries,
+  spend,
+}: DashboardProps) {
+  const { hidden } = useBalanceHidden();
+  const [activityTab, setActivityTab] = useState<ActivityTab>("all");
+  const [copiedId, setCopiedId] = useState(false);
+
   const networkRows = networks.length ? networks : FALLBACK_NETWORKS;
-  const operational = networkRows.filter((network) => network.status === "OPERATIONAL").length;
-  const recentSpend = lastTx.reduce((sum, transaction) => sum + transaction.amount, 0);
+  const operational = networkRows.filter((n) => n.status === "OPERATIONAL").length;
+  const formattedPhone = phone ? formatPhoneDisplay(phone) : "";
+  const spark = buildSparklineSvg(spend.sparkline, 360, 56);
+
+  const filteredTx = useMemo(() => {
+    return recentTx
+      .filter((tx) => {
+        if (activityTab === "all") return true;
+        if (activityTab === "deposits") {
+          return tx.service === "WALLET_FUND" || tx.service === "COMMISSION_PAYOUT";
+        }
+        if (activityTab === "transfers") {
+          return tx.service === "WALLET_TRANSFER";
+        }
+        return (
+          tx.service !== "WALLET_FUND" &&
+          tx.service !== "WALLET_TRANSFER" &&
+          tx.service !== "COMMISSION_PAYOUT"
+        );
+      })
+      .slice(0, 5);
+  }, [recentTx, activityTab]);
+
+  async function copyAccountId() {
+    if (!phone) return;
+    try {
+      await navigator.clipboard.writeText(phone);
+      setCopiedId(true);
+      window.setTimeout(() => setCopiedId(false), 1600);
+    } catch {
+      /* ignore */
+    }
+  }
 
   return (
-    <div className="px-7 py-6 xl:px-10 xl:py-7">
-      <header className="mb-5 flex items-end justify-between gap-6">
-        <div>
-          <p className="font-mono-num flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-green">
-            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
-            Operator desk
-          </p>
-          <h1 className="mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.035em] text-ink xl:text-[36px]">
-            Welcome back, {first}.
-          </h1>
-          <p className="mt-1.5 text-sm text-ink/50">
-            Your wallet, services and delivery network—at a glance.
-          </p>
-        </div>
-        <Link
-          href="/history"
-          className="flex h-10 items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold text-ink/70 shadow-sm transition hover:border-green/35 hover:text-green"
-        >
-          View transactions
-        </Link>
-      </header>
+    <div className="space-y-5 px-7 py-6 xl:px-9">
+      {/* ── Top Row: Radiant Forest-Green Hero Wallet (7) + Live Instant Top-Up (5) ── */}
+      <div className="grid grid-cols-12 items-stretch gap-5">
+        <section className="wallet-card col-span-7 flex flex-col justify-between overflow-hidden rounded-[24px] p-6 text-white xl:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+              Main Wallet · NGN
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {formattedPhone && (
+                <button
+                  type="button"
+                  onClick={copyAccountId}
+                  className="pressable font-mono-num inline-flex items-center gap-1.5 rounded-full border border-white/16 bg-white/10 px-3 py-1 text-[11px] text-white/90 transition hover:bg-white/16"
+                >
+                  <span>{copiedId ? "Copied ✓" : `ID · ${formattedPhone}`}</span>
+                </button>
+              )}
+              {spend.commissionBalance > 0 ? (
+                <Link
+                  href="/referrals"
+                  className="font-mono-num rounded-full border border-emerald-400/28 bg-emerald-400/16 px-3 py-1 text-[11px] font-semibold text-[#86efac] transition hover:bg-emerald-400/24"
+                >
+                  +{formatNaira(spend.commissionBalance, { compact: true })} cashback
+                </Link>
+              ) : (
+                <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-emerald-400/28 bg-emerald-400/16 px-3 py-1 text-[11px] font-semibold text-[#86efac]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
+                  {operational}/{networkRows.length} rails live
+                </span>
+              )}
+            </div>
+          </div>
 
-      <div className="grid grid-cols-12 items-start gap-5">
-        <section className="wallet-card col-span-5 overflow-hidden rounded-[20px] border border-white/10 text-paper">
-          <div className="flex flex-col p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-                  Main wallet
-                </p>
-                <BalanceWithEye
-                  amount={balance}
-                  variant="card"
-                  className="mt-1.5 text-[1.9rem] text-paper"
-                  eyeClassName="h-8 w-8 text-paper/80 hover:bg-white/12 hover:text-paper"
-                />
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/14 bg-white/[0.08] px-2.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider text-paper/85">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#58d68d]" />
-                LIVE
+          <div className="my-5">
+            <BalanceAmount
+              amount={balance}
+              hidden={hidden}
+              variant="hero"
+              className="text-[46px] text-white xl:text-[52px]"
+            />
+            <p className="mt-2.5 flex items-center gap-2 text-xs text-white/62">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80] shadow-[0_0_0_4px_rgba(74,222,128,0.18)]" />
+              <span>
+                Available balance · Instant Monnify funding &amp; auto-refund protection
               </span>
-            </div>
+            </p>
+          </div>
 
-            <div className="mt-3.5 grid grid-cols-3 border-y border-white/12 py-2.5">
-              <div>
-                <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/55">
-                  Recent
-                </p>
-                <p className="font-mono-num mt-0.5 text-xs font-semibold tabular-nums text-paper">
-                  {formatNaira(recentSpend, { compact: true })}
-                </p>
-              </div>
-              <div className="border-x border-white/12 px-3">
-                <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/55">
-                  Orders
-                </p>
-                <p className="font-mono-num mt-0.5 text-xs font-semibold tabular-nums text-paper">
-                  {lastTx.length}
-                </p>
-              </div>
-              <div className="pl-3">
-                <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/55">
-                  Networks
-                </p>
-                <p className="font-mono-num mt-0.5 text-xs font-semibold tabular-nums text-paper">
-                  {operational}/{networkRows.length} live
-                </p>
-              </div>
-            </div>
-            <div className="mt-3.5 flex items-center gap-2.5">
-              <Link
-                href="/wallet?action=fund"
-                className="pressable flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber text-xs font-bold text-[#241602] shadow-[0_10px_20px_-12px_rgba(242,166,61,.95)]"
-              >
-                <span aria-hidden>+</span>
-                Fund wallet
-              </Link>
-              <Link
-                href="/wallet?action=send"
-                className="pressable flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-white/16 bg-white/[0.09] text-xs font-semibold text-paper transition hover:bg-white/[0.15]"
-              >
-                Send money
-                <span aria-hidden>↗</span>
-              </Link>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/wallet?action=fund"
+              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] bg-[#f9f8f3] px-5 text-[13px] font-bold text-[#052318] shadow-sm transition hover:bg-white"
+            >
+              <span aria-hidden>+</span>
+              Add Money
+            </Link>
+            <Link
+              href="/wallet?action=send"
+              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-4 text-[13px] font-semibold text-white transition hover:bg-white/18"
+            >
+              <span aria-hidden>↗</span>
+              Send Money
+            </Link>
+            <Link
+              href="/wallet"
+              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-4 text-[13px] font-semibold text-white transition hover:bg-white/18"
+            >
+              <span aria-hidden>⇄</span>
+              Wallet &amp; Ledger
+            </Link>
           </div>
         </section>
 
-        <section className="surface col-span-7 rounded-[20px] p-5">
-          <div className="mb-3.5 flex items-center justify-between">
-            <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-                Start a transaction
-              </p>
-              <p className="mt-0.5 text-xs text-ink/60">Choose a service to continue.</p>
-            </div>
-            <Link href="/services" className="text-xs font-semibold text-green hover:underline">
-              All services →
-            </Link>
-          </div>
-          <div className="grid grid-cols-3 gap-2.5">
-            {DASHBOARD_SERVICES.map((service, index) => (
-              <Link
-                key={service.href}
-                href={service.href}
-                className={cn(
-                  "group relative flex min-h-[82px] items-center gap-3 rounded-2xl border p-3.5 transition duration-200 hover:-translate-y-0.5",
-                  index === 0
-                    ? "wallet-card col-span-2 justify-between border-green-deep px-4 text-paper"
-                    : "border-line bg-[#faf9f5] text-ink hover:border-green/35 hover:bg-white hover:shadow-[0_14px_28px_-22px_rgba(14,33,26,.45)]"
-                )}
+        <div className="col-span-5">
+          <InstantTopUpCard
+            selfPhone={phone}
+            quickPlans={quickPlans}
+            beneficiaries={beneficiaries}
+          />
+        </div>
+      </div>
+
+      {/* ── Bottom Row: Recent Activity (7) + One-Tap Repeat & Monthly Spend (5) ── */}
+      <div className="grid grid-cols-12 items-start gap-5">
+        <section className="app-card col-span-7 p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
+              Recent Activity
+            </h2>
+            <div className="flex items-center gap-3">
+              <div
+                className="inline-flex rounded-[11px] border border-ink/[0.07] bg-[#f5f4ef] p-[3px]"
+                role="tablist"
+                aria-label="Filter recent activity"
               >
-                <span className="flex min-w-0 items-center gap-3">
-                  <span
+                {(
+                  [
+                    ["all", "All"],
+                    ["purchases", "Purchases"],
+                    ["deposits", "Deposits"],
+                    ["transfers", "Transfers"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activityTab === key}
+                    onClick={() => setActivityTab(key)}
                     className={cn(
-                      "flex shrink-0 items-center justify-center rounded-xl",
-                      index === 0 ? "h-11 w-11" : "h-10 w-10",
-                      service.iconClass
+                      "rounded-[8px] px-2.5 py-1 text-[11px] font-semibold transition",
+                      activityTab === key
+                        ? "bg-[#07291d] text-white"
+                        : "text-ink/52 hover:text-ink"
                     )}
                   >
-                    <DashboardIcon
-                      name={service.icon}
-                      className={index === 0 ? "h-5 w-5" : "h-[18px] w-[18px]"}
-                    />
-                  </span>
-                  <span className="min-w-0">
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm font-bold">
-                        {index === 0 ? `${service.label} bundles` : service.label}
-                      </span>
-                      {index === 0 && (
-                        <span className="rounded-md bg-amber px-1.5 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wide text-[#241602]">
-                          Most used
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      className={cn(
-                        "mt-0.5 block truncate text-xs",
-                        index === 0 ? "text-paper/75" : "text-ink/58"
-                      )}
-                    >
-                      {index === 0
-                        ? `${service.blurb} · MTN, Airtel, Glo, 9mobile`
-                        : service.blurb}
-                    </span>
-                  </span>
-                </span>
-                {index === 0 && (
-                  <span
-                    className="font-mono-num shrink-0 text-base text-amber transition group-hover:translate-x-0.5"
-                    aria-hidden
-                  >
-                    →
-                  </span>
-                )}
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <Link
+                href="/history"
+                className="text-xs font-semibold text-green hover:underline"
+              >
+                View all →
               </Link>
-            ))}
-          </div>
-        </section>
-
-        <section className="surface col-span-8 rounded-[24px] p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-                Buy again
-              </p>
-              <p className="mt-0.5 text-sm text-ink/60">Repeat a successful purchase in one click.</p>
             </div>
-            <Link href="/history" className="text-xs font-semibold text-green hover:underline">
-              Full history →
-            </Link>
           </div>
-          {lastTx.length === 0 ? (
-            <div className="flex min-h-[140px] flex-col items-center justify-center rounded-2xl border border-dashed border-ink/18 bg-paper/65 text-center">
-              <p className="text-sm font-medium text-ink/68">No delivered orders yet.</p>
+
+          {filteredTx.length === 0 ? (
+            <div className="mt-5 flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-ink/12 bg-[#f5f4ef]/60 px-6 text-center">
+              <p className="text-sm font-semibold text-ink/75">
+                {recentTx.length === 0
+                  ? "No transactions yet"
+                  : `No ${activityTab} transactions yet`}
+              </p>
+              <p className="mt-1 text-xs text-ink/50">
+                Your instant receipts, deposits, and bill tokens appear here automatically.
+              </p>
               <Link
                 href="/services?service=data"
-                className="mt-2.5 inline-flex min-h-9 items-center rounded-xl bg-green/10 px-4 text-xs font-bold text-green hover:bg-green/15"
+                className="pressable mt-4 inline-flex h-9 items-center rounded-xl bg-[#07291d] px-4 text-xs font-semibold text-white"
               >
-                Buy your first data plan →
+                Buy your first bundle →
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
-              {lastTx.map((transaction) => (
-                <Link
-                  key={transaction.id}
-                  href={repeatHref(transaction)}
-                  className="group rounded-2xl border border-line bg-[#faf9f5] p-4 transition duration-200 hover:-translate-y-0.5 hover:border-green/35 hover:bg-white hover:shadow-[0_14px_30px_-24px_rgba(14,33,26,.45)]"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="rounded-md bg-green/10 px-1.5 py-0.5 font-mono-num text-[10px] font-semibold tracking-wider text-green">
-                      {transaction.service}
+            <div className="mt-4 divide-y divide-ink/[0.07]">
+              {filteredTx.map((tx) => {
+                const badge = txBadge(tx);
+                const credit = isCreditService(tx.service);
+                const delivered = tx.status === "DELIVERED";
+                const failed = tx.status === "FAILED" || tx.status === "CANCELLED";
+                return (
+                  <Link
+                    key={tx.id}
+                    href={`/history/${tx.orderRef}`}
+                    className="grid grid-cols-[2.2fr_1.15fr_1fr_1fr] items-center gap-3 py-3 text-[13px] transition hover:bg-[#f5f4ef]/55"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[10.5px] font-bold"
+                        style={{ backgroundColor: badge.bg, color: badge.color }}
+                      >
+                        {badge.label}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-ink">{txTitle(tx)}</p>
+                        <p className="font-mono-num truncate text-[11px] text-ink/46">
+                          {txSubtitle(tx)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="font-mono-num truncate text-[11.5px] text-ink/50">
+                      {formatShortTxTime(tx.createdAt)}
                     </span>
-                    <span className="font-mono-num text-[10px] font-semibold text-ink/45 transition group-hover:text-green">
-                      Repeat ↗
+
+                    <div>
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                          delivered
+                            ? "bg-green/[0.09] text-green"
+                            : failed
+                              ? "bg-danger/[0.09] text-danger"
+                              : "bg-amber/15 text-amber-ink"
+                        )}
+                      >
+                        <span className="text-[8px]" aria-hidden>●</span>
+                        {delivered
+                          ? credit
+                            ? "Settled"
+                            : "Delivered"
+                          : tx.status.charAt(0) + tx.status.slice(1).toLowerCase()}
+                      </span>
+                    </div>
+
+                    <span
+                      className={cn(
+                        "font-num text-right text-[13.5px] font-semibold tracking-[-0.02em]",
+                        credit ? "text-green" : "text-ink"
+                      )}
+                    >
+                      {credit ? "+" : "-"}
+                      {formatNaira(tx.amount)}
                     </span>
-                  </div>
-                  <p className="font-mono-num mt-2.5 text-lg font-bold tabular-nums text-ink">
-                    {formatNaira(transaction.amount, { compact: true })}
-                  </p>
-                  <p className="mt-0.5 truncate font-mono-num text-xs text-ink/55">
-                    {transaction.phone || "Delivered order"}
-                  </p>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </div>
           )}
         </section>
 
-        <aside className="surface col-span-4 rounded-[24px] p-6">
-          <div className="mb-3.5 flex items-start justify-between gap-3">
-            <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-                Network health
-              </p>
-              <p className="mt-0.5 text-sm font-bold text-ink">
-                {operational}/{networkRows.length} operational
-              </p>
+        <div className="col-span-5 flex flex-col gap-5">
+          {/* One-Tap Repeat Card */}
+          <section className="app-card p-5 xl:p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
+                One-Tap Repeat
+              </h2>
+              <span className="font-mono-num text-[10.5px] text-ink/45">
+                Saved &amp; recent
+              </span>
             </div>
-            <span className="flex items-center gap-1.5 rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-bold text-green">
-              <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
-              LIVE
-            </span>
-          </div>
-          <ul className="space-y-2.5">
-            {networkRows.map((network) => {
-              const ok = network.status === "OPERATIONAL";
-              const pct = Math.min(100, Math.max(0, Number(network.uptimePct) || 99));
-              return (
-                <li
-                  key={network.code}
-                  className="rounded-xl border border-line/85 bg-paper/65 px-3.5 py-2.5"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-sm font-semibold text-ink">
+
+            <div className="mt-3 space-y-2.5">
+              {repeatTx.length > 0 ? (
+                repeatTx.slice(0, 2).map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between gap-3 rounded-[14px] border border-ink/[0.06] bg-[#f7f6f1] px-3 py-2.5"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{
-                          backgroundColor: ok ? NETWORK_COLORS[network.code] : "#e5484d",
-                        }}
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: txDotColor(tx) }}
                       />
-                      {network.name}
-                    </span>
-                    <span className="font-mono-num text-xs font-semibold tabular-nums text-ink/70">
-                      {pct.toFixed(1)}%
-                    </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-semibold text-ink">
+                          {txTitle(tx)} · {formatNaira(tx.amount, { compact: true })}
+                        </p>
+                        <p className="font-mono-num truncate text-[10.5px] text-ink/48">
+                          {txSubtitle(tx)}
+                        </p>
+                      </div>
+                    </div>
+                    <Link
+                      href={repeatHref(tx)}
+                      className="pressable shrink-0 rounded-full bg-[#07291d] px-3 py-1.5 text-[11.5px] font-semibold text-white transition hover:bg-[#104833]"
+                    >
+                      Repeat
+                    </Link>
                   </div>
-                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-ink/[0.08]">
-                    <div
-                      className="h-full rounded-full"
+                ))
+              ) : (
+                <div className="rounded-[14px] border border-dashed border-ink/12 bg-[#f7f6f1]/70 px-4 py-4 text-center">
+                  <p className="text-xs font-medium text-ink/60">
+                    Your recent data &amp; bill purchases will appear here for 1-click reorders.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Monthly Spend Breakdown & Sparkline Card */}
+          <Link
+            href="/analytics"
+            className="app-card pressable flex flex-col justify-between gap-3 p-5 transition hover:border-green/30 xl:p-6"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.1em] text-ink/45">
+                  Monthly Spend
+                </p>
+                <p className="font-num mt-1 text-[28px] font-bold leading-none tracking-[-0.04em] text-ink">
+                  {formatNaira(spend.monthlyTotal, { compact: true })}
+                </p>
+              </div>
+              <span className="font-num inline-flex items-center rounded-full bg-green/[0.09] px-2.5 py-1 text-[11px] font-semibold text-green">
+                {spend.commissionBalance > 0
+                  ? `Saved ${formatNaira(spend.commissionBalance, { compact: true })}`
+                  : "Analytics →"}
+              </span>
+            </div>
+
+            <div>
+              <div className="flex h-[5px] gap-[2px] overflow-hidden rounded-full bg-[#e8ebe9]">
+                {spend.monthlyTotal > 0 ? (
+                  <>
+                    {spend.dataPct > 0 && (
+                      <div
+                        className="rounded-full bg-green"
+                        style={{ width: `${spend.dataPct}%` }}
+                      />
+                    )}
+                    {spend.powerPct > 0 && (
+                      <div
+                        className="rounded-full bg-[#0d3e2b]"
+                        style={{ width: `${spend.powerPct}%` }}
+                      />
+                    )}
+                    {spend.otherPct > 0 && (
+                      <div
+                        className="rounded-full bg-[#c9d3ce]"
+                        style={{ width: `${spend.otherPct}%` }}
+                      />
+                    )}
+                  </>
+                ) : (
+                  <div className="w-full rounded-full bg-ink/[0.08]" />
+                )}
+              </div>
+              <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink/52">
+                <span>
+                  Data <strong className="text-ink">{spend.dataPct}%</strong>
+                </span>
+                <span>
+                  Power <strong className="text-ink">{spend.powerPct}%</strong>
+                </span>
+                <span>
+                  Other <strong className="text-ink">{spend.otherPct}%</strong>
+                </span>
+              </div>
+            </div>
+
+            <svg viewBox="0 0 360 56" className="h-[56px] w-full" aria-hidden>
+              <defs>
+                <linearGradient id="deskSpendGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#168653" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#168653" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+              <path d={spark.area} fill="url(#deskSpendGrad)" />
+              <path
+                d={spark.line}
+                fill="none"
+                stroke="#168653"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              <circle
+                cx={spark.lastX}
+                cy={spark.lastY}
+                r="4"
+                fill="#168653"
+                stroke="#ffffff"
+                strokeWidth="2"
+              />
+            </svg>
+
+            {/* Subtle Network Rail Health Footer */}
+            <div className="flex items-center justify-between border-t border-ink/[0.06] pt-2.5 text-[11px] text-ink/52">
+              <span className="font-mono-num text-[10px] uppercase tracking-wider">
+                Live rails
+              </span>
+              <div className="flex items-center gap-3">
+                {networkRows.map((net) => (
+                  <span key={net.code} className="inline-flex items-center gap-1 font-medium text-ink/70">
+                    <span
+                      className="h-1.5 w-1.5 rounded-full"
                       style={{
-                        width: `${pct}%`,
-                        backgroundColor: ok ? "#168653" : "#e5484d",
+                        backgroundColor:
+                          net.status === "OPERATIONAL"
+                            ? NETWORK_COLORS[net.code]
+                            : "#e5484d",
                       }}
                     />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </aside>
-      </div>
-
-      <nav className="mt-5 grid grid-cols-4 gap-3" aria-label="Account shortcuts">
-        {[
-          {
-            href: "/analytics",
-            label: "Analytics",
-            sub: "30-day spend",
-            icon: "history" as const,
-            badge: "bg-green/10 text-green",
-          },
-          {
-            href: "/schedules",
-            label: "Schedules",
-            sub: "Auto top-ups",
-            icon: "calendar" as const,
-            badge: "bg-[#fcebd1] text-[#9a6316]",
-          },
-          {
-            href: "/referrals",
-            label: "Referrals",
-            sub: "Invite & earn",
-            icon: "referrals" as const,
-            badge: "bg-[#efe9fa] text-[#6e4fb0]",
-          },
-          {
-            href: "/agent",
-            label: "Agent & API",
-            sub: "Wholesale keys",
-            icon: "data" as const,
-            badge: "bg-[#e4eef7] text-[#2f6fae]",
-          },
-        ].map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="surface surface-interactive group flex min-h-[72px] items-center gap-3 px-4 py-3"
-          >
-            <span
-              className={cn(
-                "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
-                item.badge
-              )}
-            >
-              <DashboardIcon name={item.icon} className="h-[18px] w-[18px]" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold text-ink group-hover:text-green">
-                {item.label}
-              </span>
-              <span className="block truncate text-xs text-ink/55">{item.sub}</span>
-            </span>
+                    {net.name}
+                  </span>
+                ))}
+              </div>
+            </div>
           </Link>
-        ))}
-      </nav>
+        </div>
+      </div>
     </div>
   );
 }

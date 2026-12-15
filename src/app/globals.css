@@ -127,34 +127,91 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Surface system (desktop cards) ───────────── */
+.font-num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Surface system (Option A + Desktop v2) ───── */
 .surface {
   background: var(--card);
-  border: 1px solid rgba(14, 33, 26, 0.095);
-  border-radius: 1.125rem;
-  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(13, 31, 24, 0.075);
+  border-radius: 1.375rem;
+  box-shadow:
+    0 1px 2px rgba(6, 28, 20, 0.03),
+    0 12px 28px -18px rgba(6, 28, 20, 0.14);
 }
 
 .surface-deep {
   background:
-    radial-gradient(circle at 92% 8%, rgba(242, 166, 61, 0.12), transparent 44%),
-    linear-gradient(155deg, var(--green-deep-2), var(--green-deep));
-  border: 1px solid rgba(245, 243, 236, 0.1);
-  border-radius: 1.125rem;
+    radial-gradient(circle at 86% 14%, rgba(28, 178, 110, 0.32), transparent 48%),
+    radial-gradient(circle at 12% 94%, rgba(242, 166, 61, 0.12), transparent 44%),
+    linear-gradient(152deg, #104632 0%, #072f21 55%, #052016 100%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 1.375rem;
   color: var(--paper);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.07) inset,
-    0 22px 48px -30px rgba(10, 46, 34, 0.8);
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 24px 52px -28px rgba(4, 28, 19, 0.75);
 }
 
 .wallet-card {
   background:
-    radial-gradient(circle at 92% 10%, rgba(242, 166, 61, 0.16), transparent 44%),
-    radial-gradient(circle at 8% 100%, rgba(22, 134, 83, 0.24), transparent 52%),
-    linear-gradient(155deg, var(--green-deep-2), var(--green-deep));
+    radial-gradient(circle at 86% 14%, rgba(28, 178, 110, 0.42), transparent 48%),
+    radial-gradient(circle at 10% 96%, rgba(242, 166, 61, 0.14), transparent 45%),
+    linear-gradient(148deg, #104632 0%, #072f21 55%, #052016 100%);
+  border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.08) inset,
-    0 24px 52px -30px rgba(10, 46, 34, 0.85);
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 26px 56px -30px rgba(4, 28, 19, 0.78);
+}
+
+/* ── Customer App 2026 Option A Surface System ── */
+.app-canvas {
+  background: #f5f4ef;
+}
+
+.app-hero-radiant {
+  background:
+    radial-gradient(circle at 84% 12%, rgba(28, 178, 110, 0.44), transparent 46%),
+    radial-gradient(circle at 14% 78%, rgba(242, 166, 61, 0.16), transparent 44%),
+    linear-gradient(160deg, #104833 0%, #073021 52%, #041e15 100%);
+}
+
+.app-sidebar {
+  background:
+    radial-gradient(circle at 20% 0%, rgba(22, 134, 83, 0.22), transparent 44%),
+    linear-gradient(180deg, #062117 0%, #041710 100%);
+}
+
+.app-card {
+  background: #ffffff;
+  border: 1px solid rgba(13, 31, 24, 0.075);
+  border-radius: 1.375rem;
+  box-shadow:
+    0 1px 2px rgba(6, 28, 20, 0.03),
+    0 12px 26px -18px rgba(6, 28, 20, 0.14);
+}
+
+.app-liquid-dock {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.92) inset,
+    0 14px 36px -10px rgba(7, 36, 25, 0.24),
+    0 0 0 1px rgba(13, 31, 24, 0.06);
+}
+
+.app-liquid-dock-active {
+  background: linear-gradient(145deg, #104833, #072d20);
+  color: #ffffff;
+  box-shadow: 0 6px 14px -6px rgba(7, 45, 32, 0.6);
+}
+
+.scroll-fade-x {
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
 /* ── Executive Admin ERP 2026 Surface System ─── */

@@ -781,13 +781,18 @@ export default function WalletPage() {
       : ledger.filter((l) => l.direction === ledgerFilter);
 
   const ledgerList = (
-    <section>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55">
-          LEDGER · {filteredLedger.length}
-        </h2>
+    <section className="app-card p-4 sm:p-5 lg:p-6">
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div>
+          <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
+            Wallet Ledger
+          </h2>
+          <p className="font-mono-num mt-0.5 text-[10.5px] text-ink/45">
+            {filteredLedger.length} {filteredLedger.length === 1 ? "entry" : "entries"}
+          </p>
+        </div>
         <div
-          className="inline-flex rounded-xl border border-line bg-white p-0.5"
+          className="inline-flex rounded-[11px] border border-ink/[0.07] bg-[#f5f4ef] p-[3px]"
           role="group"
           aria-label="Filter ledger movements"
         >
@@ -798,10 +803,10 @@ export default function WalletPage() {
               onClick={() => setLedgerFilter(tab)}
               aria-pressed={ledgerFilter === tab}
               className={cn(
-                "min-h-8 rounded-lg px-3 py-1 font-mono-num text-[11px] font-semibold uppercase tracking-wider transition",
+                "min-h-8 rounded-[8px] px-3 py-1 text-[11px] font-semibold transition",
                 ledgerFilter === tab
-                  ? "bg-green-deep text-paper"
-                  : "text-ink/60 hover:text-ink"
+                  ? "bg-[#07291d] text-white"
+                  : "text-ink/55 hover:text-ink"
               )}
             >
               {tab === "ALL" ? "All" : tab === "CREDIT" ? "Credits" : "Debits"}
@@ -810,39 +815,39 @@ export default function WalletPage() {
         </div>
       </div>
       {filteredLedger.length === 0 ? (
-        <div className="surface px-4 py-8 text-center">
-          <p className="text-sm text-ink/55">
+        <div className="rounded-2xl border border-dashed border-ink/12 bg-[#f5f4ef]/60 px-4 py-8 text-center">
+          <p className="text-sm font-medium text-ink/60">
             {ledger.length === 0
-              ? "No movements yet. Fund your wallet to get started."
+              ? "No movements yet. Add money to get started."
               : `No ${ledgerFilter.toLowerCase()} entries found.`}
           </p>
         </div>
       ) : (
-        <ul className="surface divide-y divide-line overflow-hidden">
+        <ul className="divide-y divide-ink/[0.07]">
           {filteredLedger.map((l) => {
             const isCredit = l.direction === "CREDIT";
             return (
               <li
                 key={l.id}
-                className="flex items-center justify-between gap-3 px-3.5 py-3 text-sm transition hover:bg-paper/60 lg:px-4"
+                className="flex items-center justify-between gap-3 py-3 text-sm transition hover:bg-[#f5f4ef]/50"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span
                     className={cn(
-                      "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl font-mono-num text-sm font-bold",
+                      "grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold",
                       isCredit
-                        ? "bg-green/10 text-green"
-                        : "bg-ink/[0.06] text-ink/65"
+                        ? "bg-[#e6f6ee] text-green"
+                        : "bg-[#f4f3ee] text-ink/70"
                     )}
                     aria-hidden
                   >
-                    {isCredit ? "↓" : "↑"}
+                    {isCredit ? "↙" : "↗"}
                   </span>
                   <div className="min-w-0">
-                    <p className="truncate font-medium text-ink">
+                    <p className="truncate text-[13.5px] font-semibold text-ink">
                       {l.memo || l.direction}
                     </p>
-                    <p className="font-mono-num mt-0.5 text-[10px] text-ink/50">
+                    <p className="font-mono-num mt-0.5 text-[10.5px] text-ink/48">
                       {formatNigeriaDateTime(l.createdAt)}
                     </p>
                   </div>
@@ -850,14 +855,14 @@ export default function WalletPage() {
                 <div className="shrink-0 text-right">
                   <p
                     className={cn(
-                      "font-mono-num font-semibold tabular-nums",
+                      "font-num text-[13.5px] font-semibold tracking-[-0.02em]",
                       isCredit ? "text-green" : "text-ink"
                     )}
                   >
-                    {isCredit ? "+" : "−"}
-                    {formatNaira(l.amount, { compact: true })}
+                    {isCredit ? "+" : "-"}
+                    {formatNaira(l.amount)}
                   </p>
-                  <p className="font-mono-num text-[10px] text-ink/45 tabular-nums">
+                  <p className="font-mono-num text-[10px] text-ink/45">
                     Bal {formatNaira(l.balanceAfter, { compact: true })}
                   </p>
                 </div>
@@ -872,60 +877,60 @@ export default function WalletPage() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Treasury" title="WALLET." />
-          <Reveal delay={70}>
-            <div className="wallet-card overflow-hidden rounded-[18px] border border-white/10 p-3.5 text-paper">
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Treasury" title="Wallet & Transfers" />
+          <Reveal delay={60}>
+            <div className="wallet-card overflow-hidden rounded-[22px] p-5 text-white">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.15em] text-amber">
-                    Available balance
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+                    Main Wallet · NGN
                   </p>
                   <BalanceAmount
                     amount={balance}
                     hidden={hidden}
                     variant="card"
-                    className="mt-1 text-[1.5rem] text-paper"
+                    className="mt-2 text-[34px] text-white"
                   />
                 </div>
-                <BalanceEyeButton className="h-9 w-9 border-white/15 bg-white/[0.08] text-paper/85 hover:bg-white/[0.14]" />
+                <BalanceEyeButton className="h-9 w-9 rounded-full border border-white/16 bg-white/10 text-white hover:bg-white/16 hover:text-white" />
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2">
+              <div className="mt-4 grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => setOpen(true)}
-                  className="pressable flex h-9 items-center justify-center gap-1.5 rounded-xl bg-amber px-3 text-xs font-bold text-[#2c1b02] shadow-[0_10px_20px_-12px_rgba(242,166,61,.95)]"
+                  className="pressable flex h-10 items-center justify-center gap-1.5 rounded-[13px] bg-[#f9f8f3] px-3 text-xs font-bold text-[#052318] shadow-sm"
                 >
-                  <span className="text-sm font-normal leading-none" aria-hidden>+</span>
-                  Fund wallet
+                  <span className="text-sm leading-none" aria-hidden>+</span>
+                  Add money
                 </button>
                 <button
                   type="button"
                   onClick={() => setXferOpen(true)}
-                  className="pressable flex h-9 items-center justify-center gap-1.5 rounded-xl border border-white/16 bg-white/[0.09] px-3 text-xs font-semibold text-paper transition hover:bg-white/[0.15]"
+                  className="pressable flex h-10 items-center justify-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-3 text-xs font-semibold text-white transition hover:bg-white/18"
                 >
-                  Send money
                   <span aria-hidden>↗</span>
+                  Send money
                 </button>
               </div>
 
               {commission > 0 && (
-                <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-white/10 pt-2.5">
+                <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-white/12 pt-3">
                   <div>
-                    <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/60">
-                      Commission ready
+                    <p className="font-mono-num text-[9.5px] uppercase tracking-wider text-white/60">
+                      Cashback ready
                     </p>
-                    <p className="font-mono-num text-xs font-semibold text-amber">
+                    <p className="font-num text-sm font-bold text-[#86efac]">
                       {formatNaira(commission)}
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setPayoutOpen(true)}
-                    className="pressable h-8 rounded-lg border border-amber/40 bg-amber/15 px-2.5 text-xs font-semibold text-amber"
+                    className="pressable h-8 rounded-full border border-emerald-400/30 bg-emerald-400/18 px-3 text-[11px] font-semibold text-[#86efac]"
                   >
-                    Payout →
+                    Move to Main →
                   </button>
                 </div>
               )}
@@ -934,97 +939,111 @@ export default function WalletPage() {
 
           {msg && (
             <p
-              className="rounded-xl border border-green/20 bg-green/[0.07] px-3.5 py-2.5 text-sm font-medium text-green"
+              className="rounded-2xl border border-green/20 bg-green/[0.08] px-3.5 py-2.5 text-sm font-medium text-green"
               role="status"
             >
               {msg}
             </p>
           )}
 
-          <Reveal delay={140}>
-            <div className="surface p-4">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/55">
-                Airtime → Cash
+          <Reveal delay={120}>
+            <div className="app-card p-4">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/48">
+                Airtime → Cash Preview
               </p>
               <AirtimeToCashPreview />
             </div>
           </Reveal>
-          <Reveal delay={200}>{ledgerList}</Reveal>
+          <Reveal delay={160}>{ledgerList}</Reveal>
         </div>
       </MobileOnly>
 
       <DesktopOnly>
-        <div className="px-8 py-7">
+        <div className="px-7 py-6 xl:px-9">
           <PageHeader
-            kicker="TREASURY"
-            title="WALLET."
-            description="Fund with Monnify. Send money to other DataGrid users."
+            kicker="Treasury"
+            title="Wallet & Transfers"
+            description="Fund instantly via Monnify or send zero-fee transfers to any DataGrid user."
           />
 
           <div className="grid items-start gap-6 xl:grid-cols-12">
-            <div className="space-y-4 xl:col-span-4">
-              <Reveal delay={80}>
-                <div className="wallet-card overflow-hidden rounded-[20px] p-4 text-paper">
+            <div className="space-y-4 xl:col-span-5">
+              <Reveal delay={60}>
+                <div className="wallet-card overflow-hidden rounded-[24px] p-6 text-white">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-                        Available balance
+                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+                        Main Wallet · NGN
                       </p>
                       <BalanceAmount
                         amount={balance}
                         hidden={hidden}
-                        variant="card"
-                        className="mt-1.5 text-[1.75rem] text-paper"
+                        variant="hero"
+                        className="mt-2.5 text-[40px] text-white"
                       />
                     </div>
-                    <BalanceEyeButton className="h-9 w-9 border-white/15 bg-white/[0.08] text-paper/80 hover:bg-white/[0.14]" />
+                    <BalanceEyeButton className="h-9 w-9 rounded-full border border-white/16 bg-white/10 text-white hover:bg-white/16 hover:text-white" />
                   </div>
-                  <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-white/10 pt-3">
-                    <Button variant="amber" size="sm" onClick={() => setOpen(true)}>
-                      + Fund wallet
-                    </Button>
+                  <p className="mt-2.5 flex items-center gap-2 text-xs text-white/62">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
+                    Instant Monnify settlement &amp; zero-fee P2P transfers
+                  </p>
+                  <div className="mt-5 grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setOpen(true)}
+                      className="pressable flex h-[42px] items-center justify-center gap-1.5 rounded-[13px] bg-[#f9f8f3] px-4 text-[13px] font-bold text-[#052318] shadow-sm transition hover:bg-white"
+                    >
+                      <span aria-hidden>+</span>
+                      Add Money
+                    </button>
                     <button
                       type="button"
                       onClick={() => setXferOpen(true)}
-                      className="pressable flex h-9 items-center justify-center rounded-lg border border-white/15 bg-white/[0.08] text-xs font-semibold text-paper transition hover:bg-white/[0.14]"
+                      className="pressable flex h-[42px] items-center justify-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-4 text-[13px] font-semibold text-white transition hover:bg-white/18"
                     >
-                      Send money
+                      <span aria-hidden>↗</span>
+                      Send Money
                     </button>
                   </div>
                 </div>
               </Reveal>
               {commission > 0 && (
-                <Reveal delay={120}>
-                  <div className="surface flex items-center justify-between gap-4 p-5">
+                <Reveal delay={100}>
+                  <div className="app-card flex items-center justify-between gap-4 p-5">
                     <div>
-                      <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-                        COMMISSION READY
+                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">
+                        Cashback &amp; Commission
                       </p>
-                      <p className="font-mono-num mt-1 text-lg font-semibold text-green">
+                      <p className="font-num mt-1 text-2xl font-bold tracking-[-0.03em] text-green">
                         {formatNaira(commission)}
                       </p>
                     </div>
-                    <Button size="sm" variant="amber" onClick={() => setPayoutOpen(true)}>
-                      Payout
-                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setPayoutOpen(true)}
+                      className="pressable rounded-full bg-[#07291d] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#104833]"
+                    >
+                      Move to Main →
+                    </button>
                   </div>
                 </Reveal>
               )}
-              <Reveal delay={commission > 0 ? 180 : 120}>
-              <div className="surface p-6">
-                <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-                  AIRTIME → CASH
-                </p>
-                <AirtimeToCashPreview />
-              </div>
+              <Reveal delay={commission > 0 ? 150 : 100}>
+                <div className="app-card p-5">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">
+                    Airtime → Cash Calculator
+                  </p>
+                  <AirtimeToCashPreview />
+                </div>
               </Reveal>
               {msg && (
-                <p className="text-sm text-green" role="status">
+                <p className="rounded-2xl border border-green/20 bg-green/[0.08] px-4 py-2.5 text-sm font-medium text-green" role="status">
                   {msg}
                 </p>
               )}
             </div>
-            <Reveal delay={160} className="xl:col-span-8">{ledgerList}</Reveal>
+            <Reveal delay={140} className="xl:col-span-7">{ledgerList}</Reveal>
           </div>
         </div>
       </DesktopOnly>

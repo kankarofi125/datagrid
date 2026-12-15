@@ -3,63 +3,96 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { useLocalClock } from "@/hooks/useLocalClock";
 import { APP_NAV } from "@/components/layout/app-nav";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
-import { FloatingDesktopHeader } from "@/components/layout/ShellHeaders";
+import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
+
+function greetingByNigeriaHour(): string {
+  try {
+    const hourStr = new Intl.DateTimeFormat("en-NG", {
+      timeZone: "Africa/Lagos",
+      hour: "numeric",
+      hour12: false,
+    }).format(new Date());
+    const hour = Number(hourStr);
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+    return "Good evening";
+  } catch {
+    return "Welcome back";
+  }
+}
 
 export function DesktopTopBar({
+  name,
   balance,
-  phone,
-  title,
 }: {
+  name?: string;
   balance: number;
-  phone: string;
+  phone?: string;
   title?: string;
 }) {
-  const clock = useLocalClock();
   const path = usePathname();
   const { hidden } = useBalanceHidden();
   const navItem = APP_NAV.find(
-    (item) => path === item.href || (item.href !== "/dashboard" && path.startsWith(item.href))
+    (item) =>
+      path === item.href ||
+      (item.href !== "/dashboard" && path.startsWith(item.href))
   );
-  const onWalletOrHome = path === "/dashboard" || path === "/wallet";
+  const isHome = path === "/dashboard";
+  const onWalletOrHome = isHome || path === "/wallet";
+  const firstName = name?.trim().split(/\s+/)[0] || "";
+  const heading = isHome
+    ? firstName
+      ? `${greetingByNigeriaHour()}, ${firstName}`
+      : greetingByNigeriaHour()
+    : path.startsWith("/buy")
+      ? "Services"
+      : navItem?.label || "DataGrid";
 
   return (
-    <FloatingDesktopHeader
-      kicker={title || "Operator console"}
-      title={navItem?.label || "DataGrid"}
-      trailing={
-        <>
-          <div className="hidden items-center gap-2 rounded-xl border border-line bg-white/80 px-2.5 py-1.5 font-mono-num text-[11px] font-medium tracking-wide text-ink/60 xl:flex">
-            <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
-            <span className="tabular-nums text-green" title="Nigeria time">
-              {clock.time || "—"}
-            </span>
+    <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-ink/[0.075] bg-white/82 px-7 backdrop-blur-xl lg:flex xl:px-9">
+      <div className="min-w-0">
+        <p className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">
+          {heading}
+        </p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2.5">
+        <button
+          type="button"
+          onClick={openCustomerCommandPalette}
+          className="flex h-9 w-[264px] items-center justify-between gap-2 rounded-xl border border-ink/[0.09] bg-[#f5f4ef] px-3 text-xs text-ink/48 transition hover:border-green/35 hover:bg-white hover:text-ink/75 xl:w-[290px]"
+        >
+          <span className="truncate">Buy data, send money, find receipt…</span>
+          <kbd className="font-mono-num shrink-0 rounded-md border border-ink/10 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-ink/55">
+            ⌘K
+          </kbd>
+        </button>
+
+        {!onWalletOrHome && (
+          <div className="flex h-9 items-center gap-1.5 rounded-xl border border-ink/[0.09] bg-white pl-3 pr-1.5 shadow-[0_1px_2px_rgba(6,28,20,0.04)]">
+            <BalanceAmount
+              amount={balance}
+              hidden={hidden}
+              variant="compact"
+              className="text-xs text-ink"
+            />
+            <Link
+              href="/wallet?action=fund"
+              className="pressable ml-1 inline-flex h-7 items-center gap-1 rounded-lg bg-[#072d20] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#104833]"
+            >
+              <span aria-hidden>+</span>
+              Add
+            </Link>
           </div>
-          <span className="hidden font-mono-num text-[11px] text-ink/50 2xl:inline">
-            {phone}
-          </span>
-          <NotificationBell />
-          {!onWalletOrHome && (
-            <>
-              <div className="flex h-9 items-center gap-1 rounded-xl border border-line bg-white pl-3 pr-1 text-ink shadow-sm">
-                <BalanceAmount amount={balance} hidden={hidden} variant="compact" />
-                <BalanceEyeButton className="h-8 w-8 border-0 bg-transparent text-ink/60 hover:bg-ink/[0.05] hover:text-ink" />
-              </div>
-              <Link
-                href="/wallet?action=fund"
-                className="pressable flex h-9 items-center gap-1.5 rounded-xl bg-green px-3.5 text-sm font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,.85)]"
-              >
-                <span aria-hidden>+</span>
-                Fund
-              </Link>
-            </>
-          )}
-        </>
-      }
-    />
+        )}
+
+        <BalanceEyeButton className="h-9 w-9 rounded-xl border border-ink/[0.09] bg-white text-ink/70 hover:border-ink/20 hover:text-ink" />
+        <NotificationBell />
+      </div>
+    </header>
   );
 }

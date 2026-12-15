@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Picker } from "@/components/ui/Picker";
-import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
+import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { MotionMobileHeader } from "@/components/motion/PageChrome";
 import { Reveal } from "@/components/motion/Reveal";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
@@ -317,42 +317,62 @@ export default function ElectricityService() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Power tokens" title="ELECTRICITY." />
-          <Reveal delay={100}>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Power tokens" title="Electricity" />
+          <Reveal delay={80}>
             <Card className="p-4 sm:p-5">{form}</Card>
           </Reveal>
         </div>
       </MobileOnly>
 
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
-          <PageHeader
-            kicker="BILLS · POWER"
-            title="ELECTRICITY."
-            description="All major DisCos. Validate meter, pay, get a huge copyable token."
-          />
-          <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-5">
-            <Reveal delay={120} className="lg:col-span-3">
-              <Card className="p-6">{form}</Card>
-            </Reveal>
-            <Reveal delay={200} className="lg:col-span-2">
-            <aside className="surface-deep h-full p-6">
-              <p className="font-mono-num text-[10px] tracking-widest text-amber">
-                TOKEN PREVIEW
-              </p>
-              <p className="font-display mt-4 text-3xl">LIGHT IN TWENTY.</p>
-              <p className="mt-3 text-sm text-paper/65">
-                On success the token prints huge in mono — copy once, load forever.
-              </p>
-              {customerName && (
-                <div className="mt-6 border-t border-white/10 pt-4">
-                  <p className="font-mono-num text-[10px] text-paper/40">VALIDATED</p>
-                  <p className="mt-1 font-semibold">{customerName}</p>
-                  <p className="font-mono-num mt-1 text-sm text-paper/50">{meterClean}</p>
+        <div className="px-7 py-6 xl:px-9">
+          <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-12">
+            <Reveal delay={60} className="xl:col-span-7">
+              <Card className="p-6 xl:p-7">
+                <div className="mb-5 border-b border-ink/[0.07] pb-4">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
+                    Electricity · All Major DisCos
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
+                    Validate meter &amp; get instant token
+                  </h2>
                 </div>
-              )}
-            </aside>
+                {form}
+              </Card>
+            </Reveal>
+            <Reveal delay={120} className="xl:col-span-5">
+              <aside className="wallet-card sticky top-20 rounded-[24px] p-6 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f2a63d]">
+                    Power Token Preview
+                  </p>
+                  <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+                    Instant Token
+                  </span>
+                </div>
+                <p className="mt-4 text-xl font-bold tracking-[-0.02em] text-white">
+                  {disco || "Select DisCo"}
+                </p>
+                <p className="font-num mt-2 text-[38px] font-bold leading-none tracking-[-0.04em] text-white">
+                  {formatNaira(n || 0)}
+                </p>
+                {customerName ? (
+                  <div className="mt-5 border-t border-white/12 pt-4">
+                    <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#86efac]">
+                      Verified Meter Holder
+                    </p>
+                    <p className="mt-1 font-semibold text-white">{customerName}</p>
+                    <p className="font-mono-num mt-0.5 text-xs text-white/65">
+                      Meter · {meterClean}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-5 border-t border-white/12 pt-4 text-xs leading-relaxed text-white/62">
+                    Validate your meter to verify the account holder before paying. Your token prints large and stays saved in Activity.
+                  </p>
+                )}
+              </aside>
             </Reveal>
           </div>
         </div>

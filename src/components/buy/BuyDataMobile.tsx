@@ -22,20 +22,22 @@ import { RecipientPicker } from "@/components/services/RecipientPicker";
 
 export function BuyDataMobile(s: BuyDataState) {
   return (
-    <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
+    <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
       <div>
         <HeroEnter delay={0}>
           <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
             Data bundles
           </p>
         </HeroEnter>
-        <HeroEnter delay={50}>
-          <h1 className="font-display mt-0.5 text-[1.75rem] text-ink">BUY DATA.</h1>
+        <HeroEnter delay={40}>
+          <h1 className="mt-0.5 text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
+            Buy Data
+          </h1>
         </HeroEnter>
       </div>
 
-      <Reveal delay={100}>
-        <div className="surface p-4 sm:p-5">
+      <Reveal delay={80}>
+        <div className="app-card p-4 sm:p-5">
           <BuyDataFormBody s={s} compact />
         </div>
       </Reveal>

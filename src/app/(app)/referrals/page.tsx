@@ -4,7 +4,6 @@ import { formatNigeriaDateTime } from "@/lib/time";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/Button";
 import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
 import { MotionMobileHeader } from "@/components/motion/PageChrome";
 import { Reveal } from "@/components/motion/Reveal";
@@ -97,24 +96,33 @@ export default function ReferralsPage() {
 
   const body = (
     <div className="space-y-4 sm:space-y-6">
-      <div className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-5 text-paper lg:p-8">
-        <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-          Your referral code
-        </p>
-        <p className="font-mono-num mt-2 text-3xl font-semibold tracking-tight lg:text-5xl">
+      <div className="wallet-card overflow-hidden rounded-[24px] p-5 text-white lg:p-7">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+            Your Referral Code
+          </p>
+          <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+            {data.purchasePct}% Cashback
+          </span>
+        </div>
+        <p className="font-num mt-2.5 text-3xl font-bold tracking-[-0.03em] text-white lg:text-[42px]">
           {data.referralCode}
         </p>
-        <p className="mt-2.5 break-all rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2 font-mono-num text-xs text-paper/80">
+        <p className="mt-3 break-all rounded-xl border border-white/12 bg-white/[0.08] px-3.5 py-2.5 font-mono-num text-xs text-white/80">
           {data.link}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
-          <Button variant="amber" onClick={copyLink} className="w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={copyLink}
+            className="pressable inline-flex h-[42px] items-center justify-center rounded-[13px] bg-[#f9f8f3] px-5 text-[13px] font-bold text-[#052318] shadow-sm transition hover:bg-white"
+          >
             {copied ? "Copied ✓" : "Copy link"}
-          </Button>
+          </button>
           <button
             type="button"
             onClick={shareInvite}
-            className="pressable inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-white/18 bg-white/[0.09] px-4 text-sm font-semibold text-paper transition hover:bg-white/[0.15]"
+            className="pressable inline-flex h-[42px] items-center justify-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-5 text-[13px] font-semibold text-white transition hover:bg-white/18"
           >
             Share invite ↗
           </button>
@@ -122,27 +130,27 @@ export default function ReferralsPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4">
-        <div className="surface col-span-2 p-4 sm:col-span-1">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+        <div className="app-card col-span-2 p-4 sm:col-span-1 lg:p-5">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48">
             Commission wallet
           </p>
-          <p className="font-mono-num mt-1.5 text-2xl font-semibold tabular-nums text-green">
+          <p className="font-num mt-1.5 text-2xl font-bold tracking-[-0.03em] text-green">
             {formatNaira(data.commissionBalance)}
           </p>
         </div>
-        <div className="surface p-4">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+        <div className="app-card p-4 lg:p-5">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48">
             Total earned
           </p>
-          <p className="font-mono-num mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
+          <p className="font-num mt-1.5 text-xl font-bold tracking-[-0.03em] text-ink sm:text-2xl">
             {formatNaira(data.totalEarned, { compact: true })}
           </p>
         </div>
-        <div className="surface p-4">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/55">
+        <div className="app-card p-4 lg:p-5">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48">
             Referrals
           </p>
-          <p className="font-mono-num mt-1.5 text-xl font-semibold tabular-nums sm:text-2xl">
+          <p className="font-num mt-1.5 text-xl font-bold tracking-[-0.03em] text-ink sm:text-2xl">
             {data.referrals.length}
           </p>
         </div>
@@ -252,19 +260,19 @@ export default function ReferralsPage() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Growth" title="REFERRALS." />
-          <Reveal delay={80}>{body}</Reveal>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Rewards" title="Referrals & Cashback" />
+          <Reveal delay={60}>{body}</Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
+        <div className="px-7 py-6 xl:px-9">
           <PageHeader
-            kicker="GROWTH DESK"
-            title="REFERRALS."
-            description="Earn on signups and purchases. Unlock agent wholesale + API at volume threshold."
+            kicker="Rewards & Growth"
+            title="Referrals & Cashback"
+            description="Earn instant bonuses and ongoing purchase commissions. Unlock Agent wholesale + API automatically."
           />
-          <Reveal delay={140}>
+          <Reveal delay={100}>
             <div className="max-w-3xl">{body}</div>
           </Reveal>
         </div>

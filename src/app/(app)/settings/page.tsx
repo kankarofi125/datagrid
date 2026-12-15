@@ -90,31 +90,31 @@ export default async function SettingsPage() {
   );
 
   return (
-    <div className="space-y-3 px-3.5 pb-7 pt-4 lg:px-8 lg:py-8 xl:px-10">
+    <div className="space-y-3.5 px-4 pb-7 pt-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
       <MobileOnly>
-          <MotionMobileHeader
-            kicker="ACCOUNT"
-            title="PROFILE."
-            trailing={
-              <span className="rounded-full bg-green/8 px-2.5 py-1 font-mono-num text-[9px] font-semibold text-green">
-                {profile.isActive ? "ACTIVE" : "RESTRICTED"}
-              </span>
-            }
-          />
+        <MotionMobileHeader
+          kicker="Account"
+          title="Profile & Security"
+          trailing={
+            <span className="rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-semibold text-green">
+              {profile.isActive ? "Active" : "Restricted"}
+            </span>
+          }
+        />
       </MobileOnly>
 
       <DesktopOnly>
-          <PageHeader
-            kicker="IDENTITY · SECURITY · PREFERENCES"
-            title="PROFILE."
-            description="Manage your identity, security posture, preferences, and account tools."
-            actions={
-              <span className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-green/15 bg-green/5 px-4 font-mono-num text-[10px] font-semibold text-green">
-                <span className="h-1.5 w-1.5 rounded-full bg-green" />
-                {profile.isActive ? "ACCOUNT ACTIVE" : "ACCOUNT RESTRICTED"}
-              </span>
-            }
-          />
+        <PageHeader
+          kicker="Identity · Security · Preferences"
+          title="Profile & Security"
+          description="Manage your personal details, transaction PIN, email 2FA, and account controls."
+          actions={
+            <span className="inline-flex h-9 items-center gap-2 rounded-full border border-green/20 bg-green/[0.08] px-3.5 font-mono-num text-[10.5px] font-semibold text-green">
+              <span className="h-1.5 w-1.5 rounded-full bg-green" />
+              {profile.isActive ? "Account Active" : "Restricted"}
+            </span>
+          }
+        />
       </DesktopOnly>
       <ProfileContent profile={profile} completion={completion} />
     </div>
@@ -140,37 +140,39 @@ function ProfileContent({
 
   return (
     <div className="space-y-3 lg:space-y-5">
-      <Reveal delay={70}>
-        <section className="wallet-card overflow-hidden rounded-[22px] border border-white/10 p-4 text-paper lg:p-6">
+      <Reveal delay={60}>
+        <section className="wallet-card overflow-hidden rounded-[24px] p-5 text-white lg:p-6">
           <div className="flex items-center gap-3.5">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber font-display text-sm text-[#2c1b02] shadow-sm lg:h-14 lg:w-14 lg:text-base">
+            <span className="font-mono-num grid h-12 w-12 shrink-0 place-items-center rounded-full border border-emerald-300/30 bg-emerald-400/20 text-sm font-bold text-[#86efac] lg:h-14 lg:w-14 lg:text-base">
               {initials}
             </span>
             <div className="min-w-0 flex-1">
-              <h2 className="truncate text-lg font-semibold lg:text-xl">{displayName}</h2>
-              <p className="font-mono-num mt-0.5 text-xs text-paper/72">
-                {profile.phoneLocal} · {profile.role}
+              <h2 className="truncate text-lg font-bold tracking-[-0.02em] text-white lg:text-xl">
+                {displayName}
+              </h2>
+              <p className="font-mono-num mt-0.5 text-xs text-white/68">
+                {profile.phoneLocal} · {profile.kycTier} · {profile.role}
               </p>
             </div>
             <div className="hidden text-right sm:block">
-              <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/55">
+              <p className="font-mono-num text-[10px] uppercase tracking-wider text-white/50">
                 Member since
               </p>
-              <p className="mt-1 text-xs font-semibold">
+              <p className="mt-1 text-xs font-semibold text-white">
                 {formatDate(profile.createdAt)}
               </p>
             </div>
           </div>
-          <div className="mt-4 border-t border-white/10 pt-3">
+          <div className="mt-4 border-t border-white/12 pt-3.5">
             <div className="flex items-center justify-between gap-3">
-              <p className="font-mono-num text-[10px] uppercase tracking-wider text-paper/68">
+              <p className="font-mono-num text-[10px] uppercase tracking-wider text-white/62">
                 Profile strength
               </p>
-              <p className="font-mono-num text-xs font-semibold text-amber">{completion}%</p>
+              <p className="font-num text-xs font-bold text-[#86efac]">{completion}%</p>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/12">
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/14">
               <div
-                className="h-full rounded-full bg-amber transition-[width]"
+                className="h-full rounded-full bg-[#4ade80] transition-[width]"
                 style={{ width: `${completion}%` }}
               />
             </div>

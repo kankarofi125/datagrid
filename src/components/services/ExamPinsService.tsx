@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Picker } from "@/components/ui/Picker";
-import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
+import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { MotionMobileHeader } from "@/components/motion/PageChrome";
 import { Reveal } from "@/components/motion/Reveal";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
@@ -202,41 +202,50 @@ export default function ExamPinsService() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Result checkers" title="EXAM PINS." />
-          <Reveal delay={100}>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Result checkers" title="Exam PINs" />
+          <Reveal delay={80}>
             <Card className="p-4 sm:p-5">{form}</Card>
           </Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
-          <PageHeader
-            kicker="EDU · RESULT CHECKERS"
-            title="EXAM PINS."
-            description="WAEC, NECO, NABTEB — delivered instantly with a copyable pin."
-          />
-          <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-5">
-            <Reveal delay={100} className="lg:col-span-3">
-              <Card className="p-6">{form}</Card>
+        <div className="px-7 py-6 xl:px-9">
+          <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-12">
+            <Reveal delay={60} className="xl:col-span-7">
+              <Card className="p-6 xl:p-7">
+                <div className="mb-5 border-b border-ink/[0.07] pb-4">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
+                    Education · WAEC, NECO &amp; NABTEB
+                  </p>
+                  <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
+                    Instant exam checker PINs
+                  </h2>
+                </div>
+                {form}
+              </Card>
             </Reveal>
-            <Reveal delay={160} className="lg:col-span-2">
-              <aside className="wallet-card rounded-[24px] border border-white/10 p-6 text-paper">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-                  Instant pin preview
-                </p>
-                <p className="mt-3 text-xl font-bold text-paper">
+            <Reveal delay={120} className="xl:col-span-5">
+              <aside className="wallet-card sticky top-20 rounded-[24px] p-6 text-white">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f2a63d]">
+                    Instant PIN Preview
+                  </p>
+                  <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+                    Permanent Receipt
+                  </span>
+                </div>
+                <p className="mt-4 text-xl font-bold tracking-[-0.02em] text-white">
                   {biller?.code || "Select exam body"}
                 </p>
-                <p className="mt-1 text-sm text-paper/72">
+                <p className="mt-1 text-sm text-white/70">
                   {biller?.packages[0]?.name || "Result checker PIN"}
                 </p>
-                <p className="font-mono-num mt-4 text-3xl font-bold tabular-nums text-amber">
+                <p className="font-num mt-3 text-[38px] font-bold leading-none tracking-[-0.04em] text-white">
                   {formatNaira(amount)}
                 </p>
-                <p className="mt-5 border-t border-white/12 pt-4 font-mono-num text-[11px] leading-relaxed text-paper/68">
-                  Your PIN prints large on your receipt and remains permanently
-                  available in History.
+                <p className="mt-5 border-t border-white/12 pt-4 text-xs leading-relaxed text-white/62">
+                  Your PIN prints large on your receipt and stays permanently accessible anytime inside Activity.
                 </p>
               </aside>
             </Reveal>

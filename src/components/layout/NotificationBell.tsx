@@ -18,7 +18,7 @@ export function NotificationBell({
   historyHref = "/history",
 }: {
   className?: string;
-  tone?: "default" | "inverse";
+  tone?: "default" | "inverse" | "glass";
   historyHref?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,9 +61,11 @@ export function NotificationBell({
         }}
         className={cn(
           "relative flex items-center justify-center transition active:scale-95",
-          tone === "inverse"
-            ? "h-10 w-10 rounded-xl border border-white/15 bg-white/[0.08] text-paper hover:bg-white/[0.14]"
-            : "h-9 w-9 rounded-xl border border-line bg-white text-ink hover:border-green"
+          tone === "glass"
+            ? "h-9 w-9 rounded-full border border-white/18 bg-white/11 text-white backdrop-blur-md hover:bg-white/18"
+            : tone === "inverse"
+              ? "h-10 w-10 rounded-xl border border-white/15 bg-white/[0.08] text-paper hover:bg-white/[0.14]"
+              : "h-9 w-9 rounded-xl border border-ink/[0.09] bg-white text-ink hover:border-ink/20"
         )}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-haspopup="dialog"

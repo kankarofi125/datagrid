@@ -7,50 +7,60 @@ export function BalanceAmount({
   compact = false,
   variant = "hero",
   className,
+  koboClassName,
 }: {
   amount: number | string;
   hidden?: boolean;
   compact?: boolean;
   variant?: "hero" | "card" | "compact";
   className?: string;
+  koboClassName?: string;
 }) {
   const formatted = hidden ? "₦••••••" : formatNaira(amount, { compact });
   const length = formatted.length;
   const size =
     variant === "compact"
-      ? length > 22
-        ? "text-[8px] sm:text-[9px]"
-        : length > 18
-          ? "text-[10px]"
-          : length > 14
-            ? "text-[11px]"
-            : "text-xs"
+      ? length > 20
+        ? "text-[10px]"
+        : length > 14
+          ? "text-[11px]"
+          : "text-xs"
       : variant === "card"
-        ? length > 23
-          ? "text-[16px] sm:text-[18px]"
-          : length > 18
-            ? "text-[19px] sm:text-[22px]"
-            : length > 15
-              ? "text-[22px] sm:text-[26px]"
-              : "text-[29px] sm:text-[34px]"
-        : length > 23
-          ? "text-[18px] sm:text-[20px]"
-          : length > 18
-            ? "text-[21px] sm:text-[24px]"
-            : length > 15
-              ? "text-[25px] sm:text-[30px]"
-              : "text-[34px] sm:text-[40px]";
+        ? length > 21
+          ? "text-[22px] sm:text-[26px]"
+          : length > 16
+            ? "text-[26px] sm:text-[32px]"
+            : "text-[34px] sm:text-[40px]"
+        : length > 21
+          ? "text-[26px] sm:text-[32px]"
+          : length > 16
+            ? "text-[32px] sm:text-[40px]"
+            : "text-[42px] sm:text-[50px]";
+
+  const dotIdx = !hidden && !compact ? formatted.lastIndexOf(".") : -1;
+  const whole = dotIdx > 0 ? formatted.slice(0, dotIdx) : formatted;
+  const frac = dotIdx > 0 ? formatted.slice(dotIdx) : "";
 
   return (
     <span
       className={cn(
-        "inline-block max-w-full whitespace-nowrap font-mono-num font-semibold leading-none tracking-[-0.045em] tabular-nums",
+        "font-num inline-block max-w-full whitespace-nowrap font-bold leading-none tracking-[-0.045em]",
         size,
         className
       )}
       title={hidden ? "Balance hidden" : formatted}
     >
-      {formatted}
+      {whole}
+      {frac && (
+        <span
+          className={cn(
+            "text-[0.64em] font-semibold tracking-[-0.02em] opacity-48",
+            koboClassName
+          )}
+        >
+          {frac}
+        </span>
+      )}
     </span>
   );
 }

@@ -160,7 +160,11 @@ export default function SchedulesPage() {
         <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
           NEW SCHEDULE · e.g. 1GB every Friday 6pm
         </p>
-        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Schedule service">
+        <div
+          className="grid grid-cols-2 gap-1.5 rounded-[14px] border border-ink/[0.07] bg-[#f5f4ef] p-1"
+          role="group"
+          aria-label="Schedule service"
+        >
           {(["DATA", "AIRTIME"] as const).map((s) => (
             <button
               key={s}
@@ -168,13 +172,13 @@ export default function SchedulesPage() {
               aria-pressed={service === s}
               onClick={() => setService(s)}
               className={cn(
-                "pressable font-mono-num min-h-11 rounded-xl text-xs font-semibold tracking-wider transition",
+                "pressable min-h-10 rounded-[10px] text-xs font-semibold transition",
                 service === s
-                  ? "bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.85)]"
-                  : "border border-line bg-paper/75 text-ink/70"
+                  ? "bg-[#07291d] text-white shadow-xs"
+                  : "text-ink/60 hover:text-ink"
               )}
             >
-              {s}
+              {s === "DATA" ? "Data Bundle" : "Airtime"}
             </button>
           ))}
         </div>
@@ -205,7 +209,11 @@ export default function SchedulesPage() {
             onChange={(e) => setAmount(e.target.value)}
           />
         )}
-        <div className="grid grid-cols-3 gap-2" role="group" aria-label="Frequency">
+        <div
+          className="grid grid-cols-3 gap-1.5 rounded-[14px] border border-ink/[0.07] bg-[#f5f4ef] p-1"
+          role="group"
+          aria-label="Frequency"
+        >
           {(["DAILY", "WEEKLY", "MONTHLY"] as const).map((f) => (
             <button
               key={f}
@@ -213,13 +221,13 @@ export default function SchedulesPage() {
               aria-pressed={frequency === f}
               onClick={() => setFrequency(f)}
               className={cn(
-                "pressable font-mono-num min-h-11 rounded-xl text-[11px] font-semibold tracking-wider transition",
+                "pressable min-h-10 rounded-[10px] text-xs font-semibold transition",
                 frequency === f
-                  ? "bg-green-deep text-paper"
-                  : "border border-line bg-paper/75 text-ink/70"
+                  ? "bg-[#07291d] text-white"
+                  : "text-ink/60 hover:text-ink"
               )}
             >
-              {f}
+              {f.charAt(0) + f.slice(1).toLowerCase()}
             </button>
           ))}
         </div>
@@ -232,10 +240,10 @@ export default function SchedulesPage() {
                 aria-pressed={dayOfWeek === i}
                 onClick={() => setDayOfWeek(i)}
                 className={cn(
-                  "pressable font-mono-num min-h-10 rounded-lg text-[11px] font-semibold transition",
+                  "pressable min-h-10 rounded-xl text-[11px] font-semibold transition",
                   dayOfWeek === i
-                    ? "bg-amber text-ink shadow-sm"
-                    : "border border-line bg-paper/75 text-ink/70"
+                    ? "bg-green text-white shadow-xs"
+                    : "border border-ink/[0.08] bg-[#f5f4ef] text-ink/65 hover:border-green/35"
                 )}
               >
                 {d}
@@ -333,22 +341,22 @@ export default function SchedulesPage() {
   return (
     <>
       <MobileOnly>
-        <div className="space-y-4 px-3.5 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Automation" title="SCHEDULES." />
-          <Reveal delay={80}>{form}</Reveal>
-          <Reveal delay={140}>{list}</Reveal>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Automation" title="Auto-Pay Schedules" />
+          <Reveal delay={60}>{form}</Reveal>
+          <Reveal delay={120}>{list}</Reveal>
         </div>
       </MobileOnly>
       <DesktopOnly>
-        <div className="px-8 py-8 xl:px-10">
+        <div className="px-7 py-6 xl:px-9">
           <PageHeader
-            kicker="AUTOMATION"
-            title="SCHEDULED TOP-UPS."
-            description="1GB every Friday at 6pm WAT — wallet debit when the runner fires."
+            kicker="Automation"
+            title="Auto-Pay Schedules"
+            description="Automate recurring data or airtime top-ups — wallet debits only when each schedule runs."
           />
-          <div className="grid max-w-5xl items-start gap-8 lg:grid-cols-2">
-            <Reveal delay={120}>{form}</Reveal>
-            <Reveal delay={200}>{list}</Reveal>
+          <div className="grid max-w-5xl items-start gap-6 lg:grid-cols-2">
+            <Reveal delay={80}>{form}</Reveal>
+            <Reveal delay={140}>{list}</Reveal>
           </div>
         </div>
       </DesktopOnly>

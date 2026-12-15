@@ -12,6 +12,7 @@ export default async function HistoryPage() {
     status: string;
     amount: number;
     phone: string | null;
+    networkCode: string | null;
     createdAt: string;
   }[] = [];
 
@@ -33,6 +34,7 @@ export default async function HistoryPage() {
             status: transaction.status,
             amount: Number(transaction.amount),
             phone: transaction.phone,
+            networkCode: transaction.networkCode,
             createdAt: transaction.createdAt.toISOString(),
           }));
         },

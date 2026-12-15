@@ -22,6 +22,8 @@ export const metadata: Metadata = {
 };
 
 type ShellData = {
+  name: string;
+  kycTier: string;
   phoneLocal: string;
   balance: number;
   needsPin: boolean;
@@ -73,6 +75,8 @@ export default async function AppLayout({
         });
         if (!user || !user.isActive) {
           return {
+            name: "",
+            kycTier: "T0",
             phoneLocal: "",
             balance: 0,
             needsPin: false,
@@ -82,6 +86,8 @@ export default async function AppLayout({
         }
         if (isStaffRole(user.role)) {
           return {
+            name: "",
+            kycTier: "T0",
             phoneLocal: "",
             balance: 0,
             needsPin: false,
@@ -91,6 +97,8 @@ export default async function AppLayout({
         }
         if (!user.pinHash) {
           return {
+            name: user.name || "",
+            kycTier: user.kycTier || "T0",
             phoneLocal: user.phoneLocal || "",
             balance: 0,
             needsPin: true,
@@ -99,6 +107,8 @@ export default async function AppLayout({
           };
         }
         return {
+          name: user.name || "",
+          kycTier: user.kycTier || "T0",
           phoneLocal: user.phoneLocal || "",
           balance: Number(
             user.wallets.find((w) => w.kind === "MAIN")?.balance ?? 0
@@ -126,7 +136,12 @@ export default async function AppLayout({
   }
 
   return (
-    <AppShell balance={shell?.balance ?? 0} phone={shell?.phoneLocal ?? ""}>
+    <AppShell
+      name={shell?.name ?? ""}
+      kycTier={shell?.kycTier ?? "T0"}
+      balance={shell?.balance ?? 0}
+      phone={shell?.phoneLocal ?? ""}
+    >
       {children}
     </AppShell>
   );
