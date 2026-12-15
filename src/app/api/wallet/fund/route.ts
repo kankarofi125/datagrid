@@ -11,7 +11,7 @@ import {
 } from "@/lib/payments/monnify";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { isGatewayEnabled } from "@/lib/settings";
-import { absoluteUrl } from "@/lib/site";
+import { appAbsoluteUrl } from "@/lib/domains";
 import { creditWalletInTx, runWalletTransaction } from "@/lib/wallet/service";
 
 export async function POST(req: Request) {
@@ -71,7 +71,7 @@ export async function POST(req: Request) {
         amountNaira: amount,
         email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
         userId: user.id,
-        callbackUrl: absoluteUrl("/wallet"),
+        callbackUrl: appAbsoluteUrl("/wallet"),
         reference: idem,
       });
     } catch (e) {
@@ -186,7 +186,7 @@ export async function POST(req: Request) {
       email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
       userId: user.id,
       phone: user.phoneLocal,
-      callbackUrl: absoluteUrl("/wallet"),
+      callbackUrl: appAbsoluteUrl("/wallet"),
     });
 
     const { balance } = await runWalletTransaction(
@@ -254,7 +254,7 @@ export async function POST(req: Request) {
   if (method === "monnify_checkout") {
     const orderRef = makeOrderRef();
     const paymentReference = makeIdempotencyKey("mny");
-    const callbackUrl = absoluteUrl(
+    const callbackUrl = appAbsoluteUrl(
       `/wallet?monnifyRef=${encodeURIComponent(paymentReference)}`
     );
     try {

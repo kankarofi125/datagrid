@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   APP_ORIGIN,
   AUTH_ORIGIN,
+  MARKETING_ORIGIN,
   classifyHost,
   isSubdomainRoutingActive,
   isTrustedCustomerOrigin,
@@ -57,8 +58,38 @@ const ADMIN_SHORTHAND_PREFIXES = [
   "/settings",
 ];
 
+const CLIENT_APP_PREFIXES = [
+  "/dashboard",
+  "/wallet",
+  "/buy",
+  "/history",
+  "/schedules",
+  "/referrals",
+  "/agent",
+  "/settings",
+  "/analytics",
+  "/services",
+];
+
+const MARKETING_ONLY_PREFIXES = [
+  "/about",
+  "/support",
+  "/rates",
+  "/legal",
+  "/privacy",
+  "/terms",
+];
+
 function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+function isClientAppPath(pathname: string): boolean {
+  return CLIENT_APP_PREFIXES.some((p) => matchesPrefix(pathname, p));
+}
+
+function isMarketingOnlyPath(pathname: string): boolean {
+  return MARKETING_ONLY_PREFIXES.some((p) => matchesPrefix(pathname, p));
 }
 
 function isAdminAllowedApi(pathname: string): boolean {
@@ -124,13 +155,19 @@ function attachCustomerCors(
   return res;
 }
 
-function resolveMainOriginForHost(rawHost: string): string {
+function resolveOriginForLocalSubdomain(
+  rawHost: string,
+  subdomain: "app" | "auth" | "main",
+  prodFallback: string
+): string {
   const hostname = normalizeHostname(rawHost);
   if (hostname.endsWith(".localhost")) {
     const port = rawHost.includes(":") ? `:${rawHost.split(":")[1]}` : "";
-    return `http://localhost${port}`;
+    return subdomain === "main"
+      ? `http://localhost${port}`
+      : `http://${subdomain}.localhost${port}`;
   }
-  return APP_ORIGIN;
+  return prodFallback;
 }
 
 export function proxy(request: NextRequest) {
@@ -198,7 +235,10 @@ export function proxy(request: NextRequest) {
       return res;
     }
 
-    if (matchesPrefix(pathname, "/admin") || matchesPrefix(pathname, "/auth/admin")) {
+    if (
+      matchesPrefix(pathname, "/admin") ||
+      matchesPrefix(pathname, "/auth/admin")
+    ) {
       const res = NextResponse.next();
       res.headers.set("x-robots-tag", "noindex, nofollow, noarchive");
       return res;
@@ -245,8 +285,10 @@ export function proxy(request: NextRequest) {
     }
 
     if (pathname === "/") {
-      const dest = new URL(`/login${search}`, request.url);
-      return NextResponse.redirect(dest, 307);
+      return NextResponse.redirect(
+        new URL(`/login${search}`, request.url),
+        307
+      );
     }
 
     if (
@@ -261,9 +303,27 @@ export function proxy(request: NextRequest) {
       return res;
     }
 
-    // Forward app/marketing paths to main customer site.
-    const mainOrigin = resolveMainOriginForHost(rawHost);
-    return NextResponse.redirect(new URL(`${pathname}${search}`, mainOrigin), 307);
+    if (isClientAppPath(pathname)) {
+      const appOrigin = resolveOriginForLocalSubdomain(
+        rawHost,
+        "app",
+        APP_ORIGIN
+      );
+      return NextResponse.redirect(
+        new URL(`${pathname}${search}`, appOrigin),
+        307
+      );
+    }
+
+    const marketingOrigin = resolveOriginForLocalSubdomain(
+      rawHost,
+      "main",
+      MARKETING_ORIGIN
+    );
+    return NextResponse.redirect(
+      new URL(`${pathname}${search}`, marketingOrigin),
+      307
+    );
   }
 
   // -------------------------------------------------------------------------
@@ -339,20 +399,89 @@ export function proxy(request: NextRequest) {
   }
 
   // -------------------------------------------------------------------------
-  // 4. MAIN CUSTOMER SITE (`www.datagrid-ng.com` / `datagrid-ng.com`)
+  // 4. DEDICATED CLIENT APP SUBDOMAIN (`app.datagrid-ng.com`)
   // -------------------------------------------------------------------------
-  if (zone === "main" && isSubdomainRoutingActive()) {
-    // Once subdomains are active, hide admin completely from the main domain.
+  if (zone === "app") {
+    if (pathname === "/robots.txt") return disallowRobotsTxt();
+
+    // Never expose admin on client app subdomain.
     if (isAdminRoutePath(pathname)) {
       return pathname.startsWith("/api/")
         ? jsonNotFound()
         : new NextResponse(null, { status: 404 });
     }
 
-    // Redirect customer login/signup pages to auth.datagrid-ng.com.
-    if (matchesPrefix(pathname, "/login") || matchesPrefix(pathname, "/signup")) {
+    if (pathname.startsWith("/api/")) {
+      const res = NextResponse.next();
+      res.headers.set("x-robots-tag", "noindex, nofollow");
+      return res;
+    }
+
+    if (pathname === "/") {
+      return NextResponse.redirect(
+        new URL(`/dashboard${search}`, request.url),
+        307
+      );
+    }
+
+    if (
+      matchesPrefix(pathname, "/login") ||
+      matchesPrefix(pathname, "/signup")
+    ) {
+      const authOrigin = resolveOriginForLocalSubdomain(
+        rawHost,
+        "auth",
+        AUTH_ORIGIN
+      );
+      return NextResponse.redirect(
+        new URL(`${pathname}${search}`, authOrigin),
+        307
+      );
+    }
+
+    if (isMarketingOnlyPath(pathname)) {
+      const marketingOrigin = resolveOriginForLocalSubdomain(
+        rawHost,
+        "main",
+        MARKETING_ORIGIN
+      );
+      return NextResponse.redirect(
+        new URL(`${pathname}${search}`, marketingOrigin),
+        307
+      );
+    }
+
+    const res = NextResponse.next();
+    res.headers.set("x-robots-tag", "noindex, nofollow");
+    return res;
+  }
+
+  // -------------------------------------------------------------------------
+  // 5. PUBLIC MARKETING SITE (`www.datagrid-ng.com` / `datagrid-ng.com`)
+  // -------------------------------------------------------------------------
+  if (zone === "main" && isSubdomainRoutingActive()) {
+    // Hide admin completely from the marketing domain.
+    if (isAdminRoutePath(pathname)) {
+      return pathname.startsWith("/api/")
+        ? jsonNotFound()
+        : new NextResponse(null, { status: 404 });
+    }
+
+    // Redirect login/signup to auth.datagrid-ng.com.
+    if (
+      matchesPrefix(pathname, "/login") ||
+      matchesPrefix(pathname, "/signup")
+    ) {
       return NextResponse.redirect(
         new URL(`${pathname}${search}`, AUTH_ORIGIN),
+        307
+      );
+    }
+
+    // Redirect authenticated client app routes to app.datagrid-ng.com.
+    if (isClientAppPath(pathname)) {
+      return NextResponse.redirect(
+        new URL(`${pathname}${search}`, APP_ORIGIN),
         307
       );
     }

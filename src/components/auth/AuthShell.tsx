@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
-import { resolveAppDestination } from "@/lib/domains";
+import { resolveMarketingDestination } from "@/lib/domains";
 
 type Props = {
   title: string;
@@ -42,7 +42,7 @@ export function AuthShell({
 }: Props) {
   const [homeHref, setHomeHref] = useState("/");
   useEffect(() => {
-    const resolved = resolveAppDestination("/");
+    const resolved = resolveMarketingDestination("/");
     if (resolved !== "/") {
       const frame = requestAnimationFrame(() => setHomeHref(resolved));
       return () => cancelAnimationFrame(frame);

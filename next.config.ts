@@ -39,6 +39,7 @@ const nextConfig: NextConfig = {
     const connectSrc = [
       "'self'",
       `https://api.${rootDomain}`,
+      `https://app.${rootDomain}`,
       `https://auth.${rootDomain}`,
       `https://www.${rootDomain}`,
       `https://${rootDomain}`,

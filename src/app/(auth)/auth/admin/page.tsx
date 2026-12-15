@@ -4,7 +4,7 @@ import { Suspense, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/cn";
-import { APP_ORIGIN, resolveAdminHomePath } from "@/lib/domains";
+import { MARKETING_ORIGIN, resolveAdminHomePath } from "@/lib/domains";
 
 function AdminLoginForm() {
   const params = useSearchParams();
@@ -281,7 +281,7 @@ function AdminLoginForm() {
                 Staff-only portal · Isolated from customer accounts
               </p>
               <a
-                href={APP_ORIGIN}
+                href={MARKETING_ORIGIN}
                 className="font-mono-num font-semibold uppercase tracking-[0.1em] text-ink/42 transition hover:text-green"
               >
                 Main site →

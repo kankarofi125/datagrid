@@ -10,7 +10,7 @@ import {
   safeInternalPath,
 } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { resolveAuthDestination } from "@/lib/domains";
+import { resolveAppDestination, resolveAuthDestination } from "@/lib/domains";
 import { privateJson } from "@/lib/http-cache";
 
 export const runtime = "nodejs";
@@ -49,7 +49,11 @@ export async function GET(request: Request) {
   );
 
   if (!shouldDestroy) {
-    const res = NextResponse.redirect(new URL("/dashboard", request.url), 303);
+    const appTarget = resolveAppDestination("/dashboard", host);
+    const appUrl = appTarget.startsWith("http")
+      ? appTarget
+      : new URL(appTarget, request.url);
+    const res = NextResponse.redirect(appUrl, 303);
     res.headers.set("Cache-Control", "private, no-store, max-age=0");
     return res;
   }

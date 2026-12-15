@@ -1,4 +1,5 @@
-import { absoluteUrl, SITE_NAME } from "@/lib/site";
+import { appAbsoluteUrl } from "@/lib/domains";
+import { SITE_NAME } from "@/lib/site";
 import { formatNaira } from "@/lib/money";
 import {
   brandedEmailShell,
@@ -22,7 +23,7 @@ export function buildFundEmailSubject(amount: number): string {
 export function buildFundEmailHtml(input: FundEmailInput): string {
   const name = (input.firstName || "there").trim() || "there";
   const B = EMAIL_BRAND;
-  const walletUrl = absoluteUrl("/wallet");
+  const walletUrl = appAbsoluteUrl("/wallet");
 
   const bodyHtml = `
     <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${B.ink};">
@@ -70,7 +71,7 @@ export function buildFundEmailText(input: FundEmailInput): string {
     input.method ? `Method: ${input.method}.` : "",
     `Reference: ${input.orderRef}`,
     "",
-    absoluteUrl("/wallet"),
+    appAbsoluteUrl("/wallet"),
   ]
     .filter(Boolean)
     .join("\n");

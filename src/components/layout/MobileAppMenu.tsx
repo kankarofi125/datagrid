@@ -10,7 +10,11 @@ import {
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { performClientLogout } from "@/lib/auth/client-logout";
-import { resolveAuthDestination } from "@/lib/domains";
+import {
+  MARKETING_ORIGIN,
+  isSubdomainRoutingActive,
+  resolveAuthDestination,
+} from "@/lib/domains";
 
 export function MobileAppMenu({
   balance = 0,
@@ -76,20 +80,24 @@ export function MobileAppMenu({
         footer={
           <div className="space-y-2.5">
             <div className="grid grid-cols-2 gap-2">
-              <Link
-                href="/support"
+              <a
+                href={
+                  isSubdomainRoutingActive()
+                    ? `${MARKETING_ORIGIN}/support`
+                    : "/support"
+                }
                 onClick={() => setOpen(false)}
                 className="pressable flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75"
               >
                 Support
-              </Link>
-              <Link
-                href="/"
+              </a>
+              <a
+                href={isSubdomainRoutingActive() ? MARKETING_ORIGIN : "/"}
                 onClick={() => setOpen(false)}
                 className="pressable flex min-h-11 items-center justify-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/70"
               >
                 Marketing site
-              </Link>
+              </a>
             </div>
             <button
               type="button"

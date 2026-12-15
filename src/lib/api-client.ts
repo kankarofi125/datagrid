@@ -40,7 +40,7 @@ export function resolveClientApiUrl(path: string): {
     return { url: path, crossOrigin: false };
   }
   const zone = classifyHost(window.location.host);
-  if (zone !== "main" && zone !== "auth") {
+  if (zone !== "main" && zone !== "app" && zone !== "auth") {
     return { url: path, crossOrigin: false };
   }
   const pathname = path.split("?")[0] || path;

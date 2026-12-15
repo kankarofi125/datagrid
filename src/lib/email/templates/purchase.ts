@@ -1,4 +1,5 @@
-import { absoluteUrl, SITE_NAME } from "@/lib/site";
+import { appAbsoluteUrl } from "@/lib/domains";
+import { SITE_NAME } from "@/lib/site";
 import { formatNaira } from "@/lib/money";
 import {
   brandedEmailShell,
@@ -38,7 +39,9 @@ export function buildPurchaseEmailSubject(input: PurchaseEmailInput): string {
 export function buildPurchaseEmailHtml(input: PurchaseEmailInput): string {
   const name = (input.firstName || "there").trim() || "there";
   const B = EMAIL_BRAND;
-  const receiptUrl = absoluteUrl(`/history/${encodeURIComponent(input.orderRef)}`);
+  const receiptUrl = appAbsoluteUrl(
+    `/history/${encodeURIComponent(input.orderRef)}`
+  );
   const label = serviceLabel(input.service);
 
   const bodyHtml = `
@@ -100,7 +103,7 @@ export function buildPurchaseEmailText(input: PurchaseEmailInput): string {
     input.token ? `Token/PIN: ${input.token}` : "",
     `Order: ${input.orderRef}`,
     "",
-    absoluteUrl(`/history/${input.orderRef}`),
+    appAbsoluteUrl(`/history/${input.orderRef}`),
   ]
     .filter(Boolean)
     .join("\n");
