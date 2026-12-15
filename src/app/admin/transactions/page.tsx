@@ -40,6 +40,18 @@ export default function AdminTransactionsPage() {
   const [status, setStatus] = useState("");
   const [service, setService] = useState("");
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const urlQ = new URLSearchParams(window.location.search).get("q")?.trim();
+    if (urlQ) {
+      const frame = requestAnimationFrame(() => {
+        setQueryInput(urlQ);
+        setQ(urlQ);
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, []);
+
   const load = useCallback((isInitial = false) => {
     if (isInitial) setLoading(true);
     setLoadError(false);
@@ -124,9 +136,7 @@ export default function AdminTransactionsPage() {
   return (
     <div className="space-y-4">
       <AdminPageHeader
-        kicker="COMMERCE"
-        title="TRANSACTIONS."
-        description="Search, filter, and audit every order on the grid."
+        description="Search, filter, and audit every order, provider cost, and net profit spread."
       />
 
       <div className="flex flex-wrap gap-1.5">

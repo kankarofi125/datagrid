@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, GOVERNANCE_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -93,8 +94,9 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader kicker="PLATFORM" title="SETTINGS." />
+    <div className="space-y-5">
+      <AdminSubTabs tabs={GOVERNANCE_TABS} ariaLabel="Settings and audit sections" />
+      <AdminPageHeader description="Referral economics, agent qualification thresholds, and brand metadata." />
       <Card className="max-w-md p-5">
         <form
           className="space-y-3"

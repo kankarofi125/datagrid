@@ -2,11 +2,13 @@
 
 import { formatNigeriaDateTime } from "@/lib/time";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, INFRA_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Reveal } from "@/components/motion/Reveal";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { formatNaira } from "@/lib/money";
 
 type Provider = {
   id: string;
@@ -280,10 +282,10 @@ export default function AdminProvidersPage() {
   const networkTabs = ["ALL", "MTN", "AIRTEL", "GLO", "9MOBILE"];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
       <AdminPageHeader
-        kicker="VTU ROUTER"
-        title="PROVIDERS."
+        description="Live wholesaler wallet balances, data/bills health probes, and cheapest-route simulator."
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -329,60 +331,81 @@ export default function AdminProvidersPage() {
 
       {engine && (
         <Reveal delay={60}>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Card className="p-3.5">
-              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-                DATA WHOLESALERS
-              </p>
-              <p className="font-mono-num mt-1 text-xl font-bold">
-                {engine.summary.dataHealthy}
-                <span className="text-sm font-normal text-ink/45">
-                  /{engine.summary.dataEnabled}
-                </span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink/50">
-                Loaded & ready
-              </p>
-            </Card>
-            <Card className="p-3.5">
-              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-                CACHED SKUS
-              </p>
-              <p className="font-mono-num mt-1 text-xl font-bold">
-                {engine.summary.totalPlansCached.toLocaleString()}
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink/50">
-                Live normalized plans
-              </p>
-            </Card>
-            <Card className="p-3.5">
-              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-                BILLS & AIRTIME
-              </p>
-              <p className="font-mono-num mt-1 text-xl font-bold">
-                {engine.summary.billsHealthy}
-                <span className="text-sm font-normal text-ink/45">
-                  /{engine.summary.billsEnabled}
-                </span>
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink/50">
-                Alrahuz → VTpass → CK
-              </p>
-            </Card>
-            <Card className="p-3.5">
-              <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-                CATALOG CACHE
-              </p>
-              <p className="font-mono-num mt-1 text-xl font-bold">
-                {engine.redisCatalogCache ? "Redis" : "Memory"}
-              </p>
-              <p className="mt-0.5 text-[11px] text-ink/50">
-                {engine.redisCatalogCache
-                  ? "Shared across serverless"
-                  : "Per-instance TTL"}
-              </p>
-            </Card>
-          </div>
+          {(() => {
+            const balanceMap = new Map<string, number>();
+            for (const d of engine.data) {
+              if (d.enabled && d.balanceNgn != null) balanceMap.set(d.providerId, d.balanceNgn);
+            }
+            for (const b of engine.bills) {
+              if (b.enabled && b.balanceNgn != null && !balanceMap.has(b.providerId)) {
+                balanceMap.set(b.providerId, b.balanceNgn);
+              }
+            }
+            const totalFloat = [...balanceMap.values()].reduce((s, v) => s + v, 0);
+            return (
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
+                <div className="erp-hero-card rounded-2xl p-4 text-paper sm:p-5 lg:col-span-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                      Total Provider Float
+                    </p>
+                    <span className="font-mono-num rounded-full border border-[#34d399]/30 bg-[#168653]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#6ee7b7]">
+                      Alrahuz #1 Primary
+                    </span>
+                  </div>
+                  <p className="font-mono-num mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums sm:text-[1.85rem]">
+                    {formatNaira(totalFloat)}
+                  </p>
+                  <p className="mt-1.5 text-xs text-paper/70">
+                    <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
+                    Data {engine.summary.dataHealthy}/{engine.summary.dataEnabled} · Bills{" "}
+                    {engine.summary.billsHealthy}/{engine.summary.billsEnabled} healthy · Auto-cheapest routing ON
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7">
+                  <div className="erp-card flex flex-col justify-between p-4">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
+                      Active Catalog
+                    </p>
+                    <p className="font-mono-num mt-1.5 text-xl font-semibold text-ink tabular-nums">
+                      {engine.summary.totalPlansCached.toLocaleString()} plans
+                    </p>
+                    <p className="mt-1 text-[11px] text-ink/50">
+                      Live normalized SKUs
+                    </p>
+                  </div>
+                  <div className="erp-card flex flex-col justify-between p-4">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
+                      Bills &amp; Airtime
+                    </p>
+                    <p className="font-mono-num mt-1.5 text-xl font-semibold text-ink tabular-nums">
+                      {engine.summary.billsHealthy}
+                      <span className="text-sm font-normal text-ink/45">
+                        /{engine.summary.billsEnabled}
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] text-ink/50">
+                      Alrahuz → VTpass → CK
+                    </p>
+                  </div>
+                  <div className="erp-card col-span-2 flex flex-col justify-between p-4 sm:col-span-1">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
+                      Catalog Cache
+                    </p>
+                    <p className="font-mono-num mt-1.5 text-xl font-semibold text-ink">
+                      {engine.redisCatalogCache ? "Redis" : "Memory"}
+                    </p>
+                    <p className="mt-1 text-[11px] text-ink/50">
+                      {engine.redisCatalogCache
+                        ? "Shared across serverless"
+                        : "Per-instance TTL"}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </Reveal>
       )}
 

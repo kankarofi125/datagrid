@@ -3,6 +3,7 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, CUSTOMERS_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -112,11 +113,10 @@ export default function AdminWalletsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <AdminSubTabs tabs={CUSTOMERS_TABS} ariaLabel="Customers and wallets sections" />
       <AdminPageHeader
-        kicker="DUAL APPROVAL"
-        title="WALLET CREDITS."
-        description="Manual credits require two admins: one requests, another approves."
+        description="Manual wallet credits require dual approval: one admin requests, another approves."
       />
 
       <Card className="max-w-md p-5">

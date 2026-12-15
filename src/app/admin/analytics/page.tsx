@@ -240,9 +240,7 @@ export default function AdminAnalyticsPage() {
   return (
     <div className="space-y-5 lg:space-y-6">
       <AdminPageHeader
-        kicker="REVENUE & MARGINS"
-        title="ANALYTICS."
-        description={`${data.windowDays}-day VTU revenue, provider cost spread, and per-transaction profit.`}
+        description={`${data.windowDays}-day VTU revenue, provider cost spread, and per-transaction profit ledger.`}
         actions={
           <div className="flex gap-1 rounded-xl border border-line bg-white p-0.5">
             {[7, 14, 30, 90].map((d) => (
@@ -253,7 +251,9 @@ export default function AdminAnalyticsPage() {
                 variant={days === d ? "secondary" : "ghost"}
                 className={cn(
                   "h-8 rounded-lg border-0 px-2.5 font-mono-num text-[10px] shadow-none",
-                  days !== d && "text-ink/55 hover:text-ink"
+                  days === d
+                    ? "bg-[#062419] text-white hover:bg-[#062419]"
+                    : "text-ink/55 hover:text-ink"
                 )}
               >
                 {d}D
@@ -266,7 +266,7 @@ export default function AdminAnalyticsPage() {
       {/* Primary 4 Revenue & Spread Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: Net Profit (Your Spread) */}
-        <div className="wallet-card relative overflow-hidden rounded-2xl border border-white/10 p-4 text-paper sm:p-5">
+        <div className="erp-hero-card relative overflow-hidden rounded-2xl p-4 text-paper sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, PLANS_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { formatNaira } from "@/lib/money";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
@@ -59,17 +60,16 @@ export default function AdminServicesPage() {
   }
 
   return (
-    <div className="space-y-4 lg:space-y-6">
+    <div className="space-y-5">
+      <AdminSubTabs tabs={PLANS_TABS} ariaLabel="Plans and catalog sections" />
       <AdminPageHeader
-        kicker="COMMERCE"
-        title="SERVICES."
-        description="Networks, data plans, billers, and VTU rails — catalog control."
+        description="Live network uptime, active catalog plans, and configured billers."
         actions={
           <Link
             href="/admin/rates"
-            className="font-mono-num text-[10px] tracking-wide text-green"
+            className="font-mono-num text-[11px] font-semibold tracking-wide text-green hover:underline"
           >
-            EDIT RATES →
+            Edit pricing →
           </Link>
         }
       />

@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, PLANS_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -80,8 +81,9 @@ export default function AdminRatesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader kicker="CATALOG" title="RATES." description="Bulk-friendly plan editor. Retail + reseller margin control." />
+    <div className="space-y-5">
+      <AdminSubTabs tabs={PLANS_TABS} ariaLabel="Plans and catalog sections" />
+      <AdminPageHeader description="Bulk-friendly plan editor for retail & reseller margin control." />
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
       {msg && <p className="text-sm text-green" role="status">{msg}</p>}
 

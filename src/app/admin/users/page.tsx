@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, CUSTOMERS_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -43,7 +44,14 @@ export default function AdminUsersPage() {
   }, []);
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => load(""));
+    const initialQ =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("q")?.trim() || ""
+        : "";
+    const frame = requestAnimationFrame(() => {
+      if (initialQ) setQ(initialQ);
+      load(initialQ);
+    });
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
@@ -82,8 +90,9 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader kicker="IDENTITY" title="USERS." />
+    <div className="space-y-5">
+      <AdminSubTabs tabs={CUSTOMERS_TABS} ariaLabel="Customers and wallets sections" />
+      <AdminPageHeader description="Search accounts, review KYC tiers, and manage roles or suspensions." />
       <SearchField
         value={q}
         onChange={setQ}

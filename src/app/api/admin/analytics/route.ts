@@ -1,5 +1,6 @@
 import { TxService } from "@prisma/client";
 import { adminGate } from "@/lib/admin";
+import { getAdminRailTelemetry } from "@/lib/admin-telemetry";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
@@ -102,6 +103,8 @@ export async function GET(req: Request) {
         providers,
         recent,
         newUsers,
+        openDisputes,
+        railSummary,
       ] = await Promise.all([
         prisma.transaction.findMany({
           where: { createdAt: { gte: since } },
@@ -139,20 +142,29 @@ export async function GET(req: Request) {
         prisma.provider.findMany({ orderBy: { priority: "asc" } }),
         prisma.transaction.findMany({
           orderBy: { createdAt: "desc" },
-          take: 12,
+          take: 25,
           select: {
             orderRef: true,
             service: true,
             status: true,
             amount: true,
             cost: true,
+            networkCode: true,
+            packageCode: true,
             phone: true,
+            meterNumber: true,
+            smartCardNumber: true,
+            meta: true,
             providerMeta: true,
             provider: { select: { code: true } },
             createdAt: true,
           },
         }),
         prisma.user.count({ where: { createdAt: { gte: since } } }),
+        prisma.dispute.count({
+          where: { status: { in: ["OPEN", "INVESTIGATING"] } },
+        }),
+        getAdminRailTelemetry(),
       ]);
 
       const vtuTx = allTx.filter((t) => VTU_SERVICES.has(t.service));
@@ -370,6 +382,8 @@ export async function GET(req: Request) {
         users,
         agents,
         newUsers,
+        openDisputes,
+        railSummary,
         gmvDeltaPct,
         profitDeltaPct,
         byService,
@@ -407,10 +421,17 @@ export async function GET(req: Request) {
             cost: providerCost,
             profit:
               providerCost != null ? round2(customerPaid - providerCost) : null,
+            networkCode: t.networkCode,
+            planLabel: resolvePlanLabel(
+              t.service,
+              t.meta,
+              t.networkCode,
+              t.packageCode
+            ),
             wholesaler: isVtu
               ? resolveWholesaler(t.providerMeta, t.provider?.code)
               : null,
-            phone: t.phone,
+            phone: t.phone || t.meterNumber || t.smartCardNumber || null,
             createdAt: t.createdAt,
           };
         }),

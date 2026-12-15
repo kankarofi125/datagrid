@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, INFRA_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
@@ -84,11 +85,10 @@ export default function AdminGatewaysPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
       <AdminPageHeader
-        kicker="INTEGRATIONS"
-        title="PAYMENT GATEWAYS."
-        description="Paystack, Flutterwave, Monnify — toggles store in settings; secrets stay in env."
+        description="Monnify, Paystack, and Flutterwave toggles (secrets remain encrypted in environment variables)."
       />
 
       <div className="rounded-xl border border-line bg-paper px-3 py-2.5">

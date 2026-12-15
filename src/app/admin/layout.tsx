@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { ensureSuperAdminBootstrap } from "@/lib/admin";
+import { getAdminRailTelemetry } from "@/lib/admin-telemetry";
 import {
   getAdminSession,
   getRequestHostFromHeaders,
@@ -60,16 +61,22 @@ export default async function AdminLayout({
     );
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: session.userId },
-    select: {
-      role: true,
-      isActive: true,
-      phoneLocal: true,
-      username: true,
-      name: true,
-    },
-  });
+  const [user, openDisputes, railSummary] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.userId },
+      select: {
+        role: true,
+        isActive: true,
+        phoneLocal: true,
+        username: true,
+        name: true,
+      },
+    }),
+    prisma.dispute
+      .count({ where: { status: { in: ["OPEN", "INVESTIGATING"] } } })
+      .catch(() => 0),
+    getAdminRailTelemetry(),
+  ]);
 
   if (!user || !isStaffRole(user.role)) {
     if (isAdminHost) {
@@ -102,6 +109,12 @@ export default async function AdminLayout({
         username={user.username}
         name={user.name}
         role={effectiveRole}
+        telemetry={{
+          openDisputes,
+          providerFloatNgn: railSummary.totalFloatNgn,
+          healthyRails: railSummary.healthyCount,
+          enabledRails: railSummary.enabledCount,
+        }}
       >
         {children}
       </AdminShell>

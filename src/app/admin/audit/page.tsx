@@ -3,6 +3,7 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, GOVERNANCE_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
@@ -58,8 +59,9 @@ export default function AdminAuditPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader kicker="COMPLIANCE" title="AUDIT LOG." />
+    <div className="space-y-5">
+      <AdminSubTabs tabs={GOVERNANCE_TABS} ariaLabel="Settings and audit sections" />
+      <AdminPageHeader description="Immutable staff activity log covering logins, approvals, and configuration changes." />
       <Card as="ul" className="divide-y divide-line">
         {logs.map((l) => (
           <li key={l.id} className="px-4 py-3 text-sm">

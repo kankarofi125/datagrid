@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminSubTabs, INFRA_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
@@ -56,14 +57,13 @@ export default function AdminIntegrationsPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
       <AdminPageHeader
-        kicker="INTEGRATIONS"
-        title="SYSTEM RAILS."
-        description="Database, messaging, payments, and VTU providers at a glance."
+        description="Database, cache, messaging, payments, and VTU rails status at a glance."
         actions={
-          <Link href="/admin/providers" className="font-mono-num text-[10px] text-green">
-            VTU PROVIDERS →
+          <Link href="/admin/providers" className="font-mono-num text-[11px] font-semibold text-green hover:underline">
+            VTU Providers →
           </Link>
         }
       />

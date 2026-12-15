@@ -109,8 +109,8 @@ export default function AdminDisputesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <AdminPageHeader kicker="SUPPORT" title="DISPUTES." />
+    <div className="space-y-5">
+      <AdminPageHeader description="Open, investigate, and resolve customer transaction disputes or issue wallet refunds." />
 
       <Card className="max-w-2xl p-4">
         <form
