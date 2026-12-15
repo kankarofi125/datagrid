@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { resolveAppDestination } from "@/lib/domains";
+import { classifyHost, resolveAppDestination } from "@/lib/domains";
 
 type Props = {
   /** Web OAuth client ID (public). */
@@ -150,6 +150,12 @@ export function GoogleOneTap({
   useEffect(() => {
     if (!clientId || !autoPrompt || started.current) return;
     if (typeof window === "undefined") return;
+    if (
+      classifyHost(window.location.host) === "admin" ||
+      window.location.pathname.startsWith("/auth/admin")
+    ) {
+      return;
+    }
     if (inCooldown()) {
       onSkipped?.();
       return;

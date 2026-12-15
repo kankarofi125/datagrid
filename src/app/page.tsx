@@ -17,7 +17,6 @@ import { CountUp } from "@/components/motion/CountUp";
 import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import { ScrollProgress } from "@/components/motion/ScrollProgress";
 import { Button } from "@/components/ui/Button";
-import { GoogleOneTapHost } from "@/components/auth/GoogleOneTapHost";
 import { prisma } from "@/lib/db";
 import type { NetworkCode } from "@/lib/phone";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
@@ -142,8 +141,6 @@ export default async function LandingPage() {
     <>
       <ScrollProgress />
       <RateTicker items={data.ticker} />
-      {/* Google One Tap — soft continue card for signed-in Google browsers */}
-      <GoogleOneTapHost context="signin" />
 
       <MarketingHeader />
 
