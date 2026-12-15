@@ -52,9 +52,9 @@ export function AuthShell({
   return (
     <>
       {/* —— Mobile —— */}
-      <div className="relative mx-auto flex min-h-[calc(100dvh-2.75rem)] w-full max-w-lg flex-col lg:hidden">
+      <div className="app-canvas relative mx-auto flex min-h-[calc(100dvh-2.75rem)] w-full max-w-lg flex-col lg:hidden">
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-[radial-gradient(ellipse_at_top,rgba(22,134,83,0.11),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-52 bg-[radial-gradient(ellipse_at_top,rgba(22,134,83,0.12),transparent_70%)]"
           aria-hidden
         />
 
@@ -62,42 +62,39 @@ export function AuthShell({
           <header className="flex items-center justify-between gap-3">
             <a
               href={homeHref}
-              className="inline-flex min-h-11 items-center gap-2"
+              className="inline-flex min-h-11 items-center gap-2.5"
               aria-label="DataGrid home"
             >
-              <BrandLogo priority className="w-[3rem]" />
-              <span className="font-display text-lg tracking-tight text-ink">
+              <span className="font-mono-num grid h-9 w-9 place-items-center rounded-[11px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] text-xs font-bold text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]">
+                DG
+              </span>
+              <span className="text-[17px] font-bold tracking-[-0.03em] text-ink">
                 DataGrid
               </span>
             </a>
             <a
               href={homeHref}
-              className="inline-flex min-h-10 items-center rounded-xl border border-line bg-white/75 px-3 font-mono-num text-[11px] font-semibold text-ink/65"
+              className="inline-flex min-h-9 items-center rounded-full border border-ink/[0.09] bg-white px-3.5 text-xs font-semibold text-ink/68 shadow-[0_1px_2px_rgba(6,28,20,0.04)]"
             >
               ← Home
             </a>
           </header>
 
           <div className="mt-5">
-            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
               {brandKicker}
             </p>
-            <h1 className="font-display mt-1.5 text-[clamp(1.85rem,7.5vw,2.35rem)] leading-[0.95] tracking-tight text-ink">
+            <h1 className="mt-1.5 text-[28px] font-bold leading-[1.08] tracking-[-0.035em] text-ink">
               {title}
             </h1>
-            <p className="mt-2 max-w-[22rem] text-[14px] leading-relaxed text-ink/62">
+            <p className="mt-2 max-w-[22rem] text-[14px] leading-relaxed text-ink/58">
               {description}
             </p>
           </div>
 
           {rail ? <div className="mt-4">{rail}</div> : null}
 
-          <div
-            className={cn(
-              "mt-4 rounded-[22px] border border-line bg-white p-4 shadow-[0_18px_48px_-28px_rgba(14,33,26,0.35)] sm:p-5",
-              "ring-1 ring-black/[0.02]"
-            )}
-          >
+          <div className="app-card mt-4 p-4 sm:p-5">
             {children}
           </div>
 
@@ -191,33 +188,28 @@ export function AuthShell({
           </div>
         </aside>
 
-        <div className="relative flex flex-col justify-between bg-[radial-gradient(circle_at_88%_12%,rgba(242,166,61,.1),transparent_34%),linear-gradient(180deg,#f9f7f2_0%,#f1ede3_100%)] px-10 py-8 lg:col-span-7 xl:px-16">
+        <div className="app-canvas relative flex flex-col justify-between px-10 py-8 lg:col-span-7 xl:px-16">
           <div className="flex items-center justify-end">
             <a
               href={homeHref}
-              className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white/85 px-3.5 font-mono-num text-[11px] font-semibold text-ink/65 shadow-sm transition hover:border-green/35 hover:text-green"
+              className="inline-flex min-h-9 items-center rounded-full border border-ink/[0.09] bg-white px-4 text-xs font-semibold text-ink/68 shadow-[0_1px_2px_rgba(6,28,20,0.04)] transition hover:border-green/35 hover:text-green"
             >
               ← Back to DataGrid
             </a>
           </div>
 
-          <div className="mx-auto my-auto w-full max-w-[430px] py-6">
-            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
+          <div className="mx-auto my-auto w-full max-w-[436px] py-6">
+            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
               {brandKicker}
             </p>
-            <h2 className="font-display mt-1.5 text-[2.25rem] leading-none tracking-tight text-ink xl:text-[2.6rem]">
+            <h2 className="mt-1.5 text-[32px] font-bold leading-tight tracking-[-0.035em] text-ink xl:text-[36px]">
               {title}
             </h2>
-            <p className="mt-2.5 text-[15px] leading-relaxed text-ink/62">
+            <p className="mt-2 text-[14.5px] leading-relaxed text-ink/58">
               {description}
             </p>
             {rail ? <div className="mt-6">{rail}</div> : null}
-            <div
-              className={cn(
-                "mt-5 rounded-[24px] border border-line bg-white p-6 shadow-[0_26px_64px_-36px_rgba(14,33,26,0.36)] sm:p-7",
-                "ring-1 ring-black/[0.02]"
-              )}
-            >
+            <div className="app-card mt-5 p-6 sm:p-7">
               {children}
             </div>
             {footerNote ? <div className="mt-5">{footerNote}</div> : null}

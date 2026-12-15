@@ -199,29 +199,29 @@ function AdminShellContent({
   }
 
   return (
-    <div className="admin-app erp-canvas min-h-screen text-ink lg:flex">
-      {/* ── Desktop Executive Sidebar ── */}
-      <aside className="erp-sidebar hidden w-[240px] shrink-0 flex-col border-r border-white/[0.08] text-paper lg:sticky lg:top-0 lg:flex lg:h-screen">
+    <div className="admin-app app-canvas min-h-screen text-ink lg:flex">
+      {/* ── Desktop Executive Sidebar (Unified Option A / Mercury Style) ── */}
+      <aside className="app-sidebar hidden w-[236px] shrink-0 flex-col border-r border-white/[0.08] text-paper lg:sticky lg:top-0 lg:flex lg:h-screen">
         {/* Brand header */}
         <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4 py-4">
           <Link
             href="/admin"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#168653] to-[#0a3c29] font-mono-num text-xs font-bold tracking-tight text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25)] ring-1 ring-[#34d399]/30"
+            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] font-mono-num text-xs font-bold tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]"
             aria-label="DataGrid ERP home"
           >
             DG
           </Link>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <span className="truncate text-[14px] font-semibold tracking-[-0.02em] text-white">
+              <span className="truncate text-[15px] font-bold tracking-[-0.02em] text-white">
                 DataGrid
               </span>
-              <span className="font-mono-num rounded bg-white/[0.08] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-paper/65">
+              <span className="font-mono-num rounded bg-white/[0.09] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-paper/68">
                 ERP
               </span>
             </div>
-            <span className="font-mono-num mt-0.5 inline-block rounded-full bg-amber/15 px-1.5 py-px text-[8.5px] font-bold tracking-[0.14em] text-amber">
-              {roleLabel}
+            <span className="font-mono-num block truncate text-[9.5px] text-paper/45">
+              admin.datagrid-ng.com
             </span>
           </div>
         </div>
@@ -302,76 +302,65 @@ function AdminShellContent({
 
       {/* ── Main Workspace Column ── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Slim Sticky Obsidian-Emerald Topbar */}
-        <header className="erp-sidebar sticky top-0 z-30 flex h-[54px] items-center justify-between gap-2 border-b border-white/[0.09] px-3 text-paper lg:hidden">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setDrawerOpen(true)}
-              aria-label="Open admin navigation menu"
-              aria-expanded={drawerOpen}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-paper active:scale-95"
-            >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                aria-hidden
+        {/* Mobile Frosted Alabaster Topbar (Unified Option A, cleanly distinct from Consumer Wallet Hero) */}
+        <header
+          className="sticky top-0 z-30 border-b border-ink/[0.07] bg-[#f5f4ef]/92 backdrop-blur-xl lg:hidden"
+          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+        >
+          <div className="mx-auto flex h-[56px] max-w-lg items-center justify-between gap-2 px-3.5 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(true)}
+                aria-label="Open admin navigation menu"
+                aria-expanded={drawerOpen}
+                className="pressable font-mono-num grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/10 bg-[#072d20] text-[11px] font-bold text-[#86efac] shadow-[0_2px_8px_-4px_rgba(7,45,32,0.5)]"
               >
-                <path d="M4 7h16M4 12h16M4 17h11" />
-              </svg>
-            </button>
-            <Link
-              href="/admin"
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#168653]/35 font-mono-num text-[10px] font-bold text-[#6ee7b7] ring-1 ring-[#34d399]/35"
-            >
-              DG
-            </Link>
-            <div className="min-w-0">
-              <p className="truncate text-[14px] font-semibold leading-tight text-white">
-                {activeItem.shortLabel || activeItem.label}
-              </p>
-              <p className="font-mono-num flex items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.14em] text-[#4ade80]">
-                <RealtimeDot />
-                {connected ? "LIVE · WAT" : "SYNCING"}
-              </p>
+                {initials}
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-bold leading-tight tracking-[-0.02em] text-ink">
+                  {activeItem.shortLabel || activeItem.label}
+                </p>
+                <p className="font-mono-num flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-green">
+                  <RealtimeDot />
+                  {connected ? "ERP LIVE · WAT" : "SYNCING"}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              aria-label="Quick search"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-paper/85"
-            >
-              <svg
-                className="h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                aria-hidden
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                aria-label="Quick search"
+                className="pressable grid h-9 w-9 place-items-center rounded-full border border-ink/[0.09] bg-white text-ink/70 shadow-[0_1px_2px_rgba(6,28,20,0.04)]"
               >
-                <circle cx="11" cy="11" r="7" />
-                <path d="m20 20-3.5-3.5" />
-              </svg>
-            </button>
-            <NotificationBell tone="inverse" historyHref="/admin/transactions" />
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+              </button>
+              <NotificationBell historyHref="/admin/transactions" />
+            </div>
           </div>
         </header>
 
-        {/* Desktop Unified Sticky Command Topbar (no double headers!) */}
-        <header className="sticky top-0 z-30 hidden h-[58px] items-center justify-between gap-4 border-b border-line bg-white/85 px-6 backdrop-blur-xl lg:flex xl:px-8">
+        {/* Desktop Unified Frosted Alabaster Command Topbar */}
+        <header className="sticky top-0 z-30 hidden h-[60px] items-center justify-between gap-4 border-b border-ink/[0.075] bg-white/84 px-7 backdrop-blur-xl lg:flex xl:px-9">
           <div className="flex min-w-0 items-center gap-3">
             <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">
               {activeItem.label}
             </h2>
-            <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-green/20 bg-green/[0.07] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-green">
+            <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-green/20 bg-green/[0.08] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-green">
               <RealtimeDot />
               {connected ? "LIVE · WAT" : "CONNECTING"}
             </span>
@@ -381,7 +370,7 @@ function AdminShellContent({
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              className="flex h-9 w-64 items-center justify-between gap-2 rounded-xl border border-line bg-[#f7f6f2] px-3 text-xs text-ink/50 transition hover:border-green/35 hover:bg-white hover:text-ink"
+              className="flex h-9 w-64 items-center justify-between gap-2 rounded-xl border border-ink/[0.09] bg-[#f5f4ef] px-3 text-xs text-ink/50 transition hover:border-green/35 hover:bg-white hover:text-ink"
             >
               <span className="flex items-center gap-2 truncate">
                 <svg
@@ -389,7 +378,7 @@ function AdminShellContent({
                   viewBox="0 0 24 24"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="1.8"
+                  strokeWidth="1.9"
                   strokeLinecap="round"
                   aria-hidden
                 >
@@ -398,7 +387,7 @@ function AdminShellContent({
                 </svg>
                 <span className="truncate">Search orders, phones, rails…</span>
               </span>
-              <kbd className="font-mono-num shrink-0 rounded-md border border-line bg-white px-1.5 py-0.5 text-[10px] font-semibold text-ink/55">
+              <kbd className="font-mono-num shrink-0 rounded-md border border-ink/10 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-ink/55">
                 ⌘K
               </kbd>
             </button>
@@ -409,7 +398,7 @@ function AdminShellContent({
               type="button"
               onClick={logout}
               disabled={signingOut}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/70 transition hover:border-danger/35 hover:text-danger disabled:opacity-50"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-ink/[0.09] bg-white px-3 text-xs font-semibold text-ink/70 transition hover:border-danger/35 hover:text-danger disabled:opacity-50"
             >
               {signingOut ? "Signing out…" : "Sign out"}
             </button>

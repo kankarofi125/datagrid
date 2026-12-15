@@ -85,6 +85,13 @@ export async function GET() {
             status: process.env.MONNIFY_API_KEY?.trim() ? "CONFIGURED" : "OFF",
             detail: process.env.MONNIFY_ENV || "sandbox",
           },
+          {
+            id: "webhook-alrahuz",
+            name: "Alrahuz Order Webhook",
+            category: "VTU Webhook",
+            status: process.env.ALRAHUZ_TOKEN?.trim() ? "ACTIVE" : "OFF",
+            detail: `https://api.datagrid-ng.com/webhooks/alrahuz${process.env.ALRAHUZ_WEBHOOK_SECRET?.trim() ? " · secret enforced" : " · server-requery verified"}`,
+          },
           ...providers.map((provider) => {
             const isRouter = provider.code === "ROUTER_DATA";
             const routerSummary = isRouter

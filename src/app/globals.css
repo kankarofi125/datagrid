@@ -214,35 +214,35 @@ a {
   mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
-/* ── Executive Admin ERP 2026 Surface System ─── */
+/* ── Executive Admin ERP 2026 Surface System (Unified Option A) ─── */
 .erp-canvas {
-  background: #f4f3ee;
+  background: #f5f4ef;
 }
 
 .erp-sidebar {
   background:
-    radial-gradient(circle at 18% 0%, rgba(22, 134, 83, 0.22), transparent 42%),
-    linear-gradient(180deg, #062117 0%, #041810 100%);
+    radial-gradient(circle at 20% 0%, rgba(22, 134, 83, 0.22), transparent 44%),
+    linear-gradient(180deg, #062117 0%, #041710 100%);
 }
 
 .erp-hero-card {
   background:
-    radial-gradient(circle at 86% 12%, rgba(22, 134, 83, 0.44), transparent 48%),
-    radial-gradient(circle at 8% 96%, rgba(242, 166, 61, 0.14), transparent 46%),
-    linear-gradient(148deg, #104531 0%, #083022 54%, #052117 100%);
+    radial-gradient(circle at 86% 14%, rgba(28, 178, 110, 0.42), transparent 48%),
+    radial-gradient(circle at 10% 96%, rgba(242, 166, 61, 0.14), transparent 45%),
+    linear-gradient(148deg, #104632 0%, #072f21 55%, #052016 100%);
   border: 1px solid rgba(255, 255, 255, 0.13);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.12) inset,
-    0 24px 52px -28px rgba(4, 29, 20, 0.72);
+    0 1px 0 rgba(255, 255, 255, 0.14) inset,
+    0 24px 52px -28px rgba(4, 28, 19, 0.76);
 }
 
 .erp-card {
   background: #ffffff;
-  border: 1px solid rgba(14, 33, 26, 0.085);
-  border-radius: 1.25rem;
+  border: 1px solid rgba(13, 31, 24, 0.075);
+  border-radius: 1.375rem;
   box-shadow:
     0 1px 2px rgba(6, 28, 20, 0.03),
-    0 12px 30px -18px rgba(6, 28, 20, 0.13);
+    0 12px 26px -18px rgba(6, 28, 20, 0.14);
 }
 
 .erp-dock {

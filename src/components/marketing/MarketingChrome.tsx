@@ -21,22 +21,24 @@ export function MarketingHeader({
   const path = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/85 bg-paper/92 shadow-[0_10px_34px_-28px_rgba(14,33,26,.45)] backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-ink/[0.07] bg-[#f5f4ef]/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 lg:px-8">
         <Link
           href="/"
           className="flex min-w-0 items-center gap-2.5"
           aria-label="DataGrid home"
         >
-          <BrandLogo priority className="w-9 sm:w-10" alt="DataGrid" />
-          <span className="font-display min-w-0 text-[1.2rem] leading-none tracking-tight text-ink sm:text-[1.4rem]">
+          <span className="font-mono-num grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] text-xs font-bold text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]">
+            DG
+          </span>
+          <span className="min-w-0 text-[18px] font-bold leading-none tracking-[-0.03em] text-ink sm:text-[19px]">
             DataGrid
           </span>
         </Link>
 
         <nav
           aria-label="Primary navigation"
-          className="hidden items-center gap-1 rounded-full border border-line bg-white/85 p-1 shadow-[0_2px_10px_-6px_rgba(14,33,26,.2)] md:flex"
+          className="hidden items-center gap-1 rounded-full border border-ink/[0.08] bg-white/90 p-1 shadow-[0_2px_10px_-6px_rgba(6,28,20,0.16)] md:flex"
         >
           {NAV_LINKS.map((item) => {
             const active =
@@ -47,10 +49,10 @@ export function MarketingHeader({
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-sm font-medium transition",
+                  "rounded-full px-4 py-1.5 text-sm font-semibold transition",
                   active
-                    ? "bg-green-deep text-paper shadow-sm"
-                    : "text-ink/70 hover:bg-paper hover:text-ink"
+                    ? "bg-gradient-to-br from-[#104833] to-[#072d20] text-white shadow-sm"
+                    : "text-ink/65 hover:bg-[#f5f4ef] hover:text-ink"
                 )}
               >
                 {item.label}
@@ -61,12 +63,12 @@ export function MarketingHeader({
 
         <div className="flex shrink-0 items-center gap-2">
           <Link href="/login">
-            <Button variant="ghost" size="sm" className="min-h-9 px-3 sm:px-3.5">
+            <Button variant="ghost" size="sm" className="min-h-9 rounded-full px-3.5">
               Log in
             </Button>
           </Link>
           <Link href="/signup">
-            <Button size="sm" className="min-h-9 px-3 sm:px-4">
+            <Button size="sm" className="min-h-9 rounded-full bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 shadow-[0_8px_18px_-10px_rgba(22,134,83,0.85)]">
               <span className="sm:hidden">Sign up</span>
               <span className="hidden sm:inline">Create account</span>
             </Button>
@@ -200,13 +202,13 @@ export function MarketingFooter() {
             <div className="mt-4 flex flex-col gap-2">
               <Link
                 href="/signup"
-                className="pressable flex min-h-10 items-center justify-center rounded-xl bg-amber px-4 text-xs font-bold text-[#241602]"
+                className="pressable flex min-h-10 items-center justify-center rounded-xl bg-[#f9f8f3] px-4 text-xs font-bold text-[#052318]"
               >
                 Create free account →
               </Link>
               <Link
                 href="/login"
-                className="flex min-h-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.06] text-xs font-semibold text-paper/85 transition hover:bg-white/[0.12]"
+                className="flex min-h-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-xs font-semibold text-white/88 transition hover:bg-white/[0.14]"
               >
                 Sign in to wallet
               </Link>

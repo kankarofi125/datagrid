@@ -466,36 +466,88 @@ export function SkeletonPage({
   if (variant === "admin") {
     return (
       <div
-        className="space-y-4 lg:space-y-6"
+        className="space-y-4 lg:space-y-5"
         aria-busy="true"
         aria-label="Loading control room"
       >
         <span className="sr-only">Loading control room</span>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <Skeleton className="h-2.5 w-24" />
-            <Skeleton className="mt-1.5 h-8 w-48" />
+        <div className="flex items-center justify-between gap-3">
+          <Skeleton className="h-9 w-36 rounded-xl" />
+          <div className="flex gap-2">
+            <Skeleton className="h-8 w-20 rounded-xl" />
+            <Skeleton className="h-8 w-24 rounded-xl" />
           </div>
-          <Skeleton className="h-9 w-32 rounded-xl" />
         </div>
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="rounded-[18px] bg-green-deep/15 p-4">
-              <Skeleton className="h-2.5 w-16 bg-green-deep/20" />
-              <Skeleton className="mt-2.5 h-7 w-24 bg-green-deep/25" />
+
+        {/* Mobile compact 2x2 KPI bento */}
+        <div className="space-y-3 lg:hidden">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-[20px] bg-green-deep/15 p-3.5">
+              <Skeleton className="h-2.5 w-20 bg-green-deep/20" />
+              <Skeleton className="mt-2.5 h-6 w-24 bg-green-deep/25" />
+              <Skeleton className="mt-2 h-2.5 w-16 bg-green-deep/18" />
             </div>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-6">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-20 rounded-2xl" />
-          ))}
-        </div>
-        <div className="lg:hidden">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="app-card p-3.5">
+                <Skeleton className="h-2.5 w-16" />
+                <Skeleton className="mt-2.5 h-6 w-24" />
+                <Skeleton className="mt-2 h-2.5 w-20" />
+              </div>
+            ))}
+          </div>
+          <div className="app-card space-y-3 p-3.5">
+            <Skeleton className="h-2 w-full rounded-full" />
+            <div className="grid grid-cols-4 gap-1.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-8 rounded-[11px]" />
+              ))}
+            </div>
+          </div>
           <SkeletonList rows={5} />
         </div>
-        <div className="hidden lg:block">
-          <SkeletonTable rows={6} cols={5} />
+
+        {/* Desktop 5/7 compact executive grid + 8/4 chart & rails + ledger */}
+        <div className="hidden space-y-5 lg:block">
+          <div className="grid grid-cols-12 gap-4">
+            <div className="col-span-5 rounded-[22px] bg-green-deep/15 p-5">
+              <Skeleton className="h-2.5 w-32 bg-green-deep/20" />
+              <Skeleton className="mt-3 h-9 w-44 bg-green-deep/25" />
+              <Skeleton className="mt-4 h-2 w-full rounded-full bg-green-deep/18" />
+              <div className="mt-5 flex justify-between border-t border-ink/10 pt-3">
+                <Skeleton className="h-3 w-28 bg-green-deep/15" />
+                <Skeleton className="h-3 w-24 bg-green-deep/15" />
+              </div>
+            </div>
+            <div className="col-span-7 grid grid-cols-2 gap-4">
+              <div className="app-card p-5">
+                <Skeleton className="h-2.5 w-28" />
+                <Skeleton className="mt-3 h-7 w-32" />
+                <Skeleton className="mt-2 h-3 w-40" />
+              </div>
+              <div className="app-card p-5">
+                <Skeleton className="h-2.5 w-24" />
+                <Skeleton className="mt-3 h-7 w-32" />
+                <Skeleton className="mt-2 h-3 w-36" />
+              </div>
+              <div className="app-card col-span-2 flex items-center justify-between p-5">
+                <div className="space-y-2">
+                  <Skeleton className="h-2.5 w-28" />
+                  <Skeleton className="h-7 w-36" />
+                </div>
+                <Skeleton className="h-6 w-40 rounded-full" />
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-12 gap-4">
+            <SkeletonChart className="col-span-8 h-60" />
+            <div className="app-card col-span-4 space-y-3 p-5">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+              <Skeleton className="h-12 w-full rounded-xl" />
+            </div>
+          </div>
+          <SkeletonTable rows={6} cols={6} />
         </div>
       </div>
     );

@@ -353,10 +353,10 @@ export default function AdminProvidersPage() {
                       Alrahuz #1 Primary
                     </span>
                   </div>
-                  <p className="font-mono-num mt-2 text-2xl font-semibold tracking-tight text-white tabular-nums sm:text-[1.85rem]">
+                  <p className="font-num mt-2 text-[28px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[32px]">
                     {formatNaira(totalFloat)}
                   </p>
-                  <p className="mt-1.5 text-xs text-paper/70">
+                  <p className="mt-2 text-xs text-white/70">
                     <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
                     Data {engine.summary.dataHealthy}/{engine.summary.dataEnabled} · Bills{" "}
                     {engine.summary.billsHealthy}/{engine.summary.billsEnabled} healthy · Auto-cheapest routing ON
@@ -368,7 +368,7 @@ export default function AdminProvidersPage() {
                     <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
                       Active Catalog
                     </p>
-                    <p className="font-mono-num mt-1.5 text-xl font-semibold text-ink tabular-nums">
+                    <p className="font-num mt-1.5 text-[22px] font-bold tracking-[-0.03em] text-ink">
                       {engine.summary.totalPlansCached.toLocaleString()} plans
                     </p>
                     <p className="mt-1 text-[11px] text-ink/50">
@@ -379,9 +379,9 @@ export default function AdminProvidersPage() {
                     <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
                       Bills &amp; Airtime
                     </p>
-                    <p className="font-mono-num mt-1.5 text-xl font-semibold text-ink tabular-nums">
+                    <p className="font-num mt-1.5 text-[22px] font-bold tracking-[-0.03em] text-ink">
                       {engine.summary.billsHealthy}
-                      <span className="text-sm font-normal text-ink/45">
+                      <span className="text-sm font-medium text-ink/45">
                         /{engine.summary.billsEnabled}
                       </span>
                     </p>

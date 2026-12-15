@@ -65,7 +65,7 @@ function AdminLoginForm() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="app-canvas min-h-screen text-ink">
       <AdminAccessHeader />
 
       <main className="grid min-h-[calc(100dvh-65px)] w-full lg:grid-cols-12">

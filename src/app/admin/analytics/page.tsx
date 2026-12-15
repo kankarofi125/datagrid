@@ -266,28 +266,28 @@ export default function AdminAnalyticsPage() {
       {/* Primary 4 Revenue & Spread Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {/* Card 1: Net Profit (Your Spread) */}
-        <div className="erp-hero-card relative overflow-hidden rounded-2xl p-4 text-paper sm:p-5">
+        <div className="erp-hero-card relative overflow-hidden rounded-[22px] p-4 text-white sm:p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
                 Net Profit · {days}D
               </p>
-              <p className="mt-0.5 text-[11px] text-paper/60">
+              <p className="mt-0.5 text-[11px] text-white/62">
                 Customer paid minus provider cost
               </p>
             </div>
-            <span className="font-mono-num shrink-0 rounded-full border border-amber/35 bg-amber/15 px-2.5 py-0.5 text-[10px] font-bold text-amber">
+            <span className="font-mono-num shrink-0 rounded-full border border-emerald-400/28 bg-emerald-400/16 px-2.5 py-0.5 text-[10px] font-semibold text-[#86efac]">
               {data.marginPct.toFixed(1)}% margin
             </span>
           </div>
-          <p className="font-mono-num mt-3 text-2xl font-bold tracking-tight tabular-nums text-paper sm:text-[1.7rem]">
+          <p className="font-num mt-3 text-[26px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[30px]">
             {formatSignedNaira(data.netProfit)}
           </p>
-          <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/10 pt-2.5 text-[11px]">
-            <span className="font-mono-num text-paper/75">
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/12 pt-2.5 text-[11px]">
+            <span className="font-mono-num text-white/72">
               {formatDelta(data.profitDeltaPct)}
             </span>
-            <span className="font-mono-num text-amber">
+            <span className="font-num font-semibold text-[#86efac]">
               Avg {formatSignedNaira(data.avgProfitPerOrder, true)}/tx
             </span>
           </div>

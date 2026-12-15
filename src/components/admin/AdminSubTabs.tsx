@@ -21,9 +21,9 @@ export const PLANS_TABS: readonly AdminSubTab[] = [
 ];
 
 export const INFRA_TABS: readonly AdminSubTab[] = [
-  { href: "/admin/providers", label: "VTU Providers" },
-  { href: "/admin/gateways", label: "Payment Gateways" },
-  { href: "/admin/integrations", label: "System Health" },
+  { href: "/admin/providers", label: "VTU Rails" },
+  { href: "/admin/gateways", label: "Gateways" },
+  { href: "/admin/integrations", label: "Integrations" },
 ];
 
 export const GOVERNANCE_TABS: readonly AdminSubTab[] = [
@@ -32,8 +32,7 @@ export const GOVERNANCE_TABS: readonly AdminSubTab[] = [
 ];
 
 /**
- * Accessible horizontal route-tab navigation for consolidated Admin ERP workspaces.
- * Uses `<nav>` + `aria-current="page"` with a bottom underline indicator (never color alone).
+ * Option A segmented route-tab navigation for consolidated Admin ERP workspaces.
  */
 export function AdminSubTabs({
   tabs,
@@ -50,7 +49,7 @@ export function AdminSubTabs({
     <nav
       aria-label={ariaLabel}
       className={cn(
-        "no-scrollbar -mx-1 flex flex-nowrap items-center gap-1 overflow-x-auto border-b border-line px-1",
+        "no-scrollbar flex flex-nowrap items-center gap-1 overflow-x-auto rounded-[15px] border border-ink/[0.06] bg-[#ebe9e1] p-1 sm:inline-flex",
         className
       )}
     >
@@ -63,20 +62,20 @@ export function AdminSubTabs({
             href={tab.href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "relative shrink-0 whitespace-nowrap px-3.5 py-2.5 text-[13px] font-semibold transition-colors",
+              "pressable relative flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[11px] px-3.5 py-1.5 text-[12.5px] font-semibold transition-all",
               active
-                ? "text-[#0a2e22] after:absolute after:inset-x-1 after:bottom-0 after:h-[2.5px] after:rounded-full after:bg-[#168653]"
-                : "text-ink/52 hover:text-ink"
+                ? "bg-gradient-to-br from-[#104833] to-[#072d20] text-white shadow-[0_6px_14px_-8px_rgba(7,45,32,0.65)]"
+                : "text-ink/58 hover:text-ink"
             )}
           >
             <span>{tab.label}</span>
             {typeof tab.count === "number" && (
               <span
                 className={cn(
-                  "font-mono-num ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]",
+                  "font-mono-num rounded-full px-1.5 py-0.5 text-[10px]",
                   active
-                    ? "bg-green/12 text-green"
-                    : "bg-ink/[0.06] text-ink/50"
+                    ? "bg-white/15 text-[#86efac]"
+                    : "bg-ink/[0.07] text-ink/55"
                 )}
               >
                 {tab.count}

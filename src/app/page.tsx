@@ -51,7 +51,7 @@ const LANDING_SERVICES: {
     detail: "SME · CG · Gifting",
     blurb: "MTN, Airtel, Glo & 9mobile delivered in under 15 seconds.",
     icon: "data",
-    badgeClass: "bg-white/12 text-amber",
+    badgeClass: "bg-white/14 text-[#86efac]",
     featured: true,
   },
   {
@@ -60,7 +60,7 @@ const LANDING_SERVICES: {
     detail: "All 4 networks",
     blurb: "Instant VTU recharge from ₦50 to ₦100,000.",
     icon: "airtime",
-    badgeClass: "bg-[#fcebd1] text-[#9a6316]",
+    badgeClass: "bg-[#f5f4ef] text-[#0b4a33]",
   },
   {
     number: "03",
@@ -68,7 +68,7 @@ const LANDING_SERVICES: {
     detail: "Instant tokens",
     blurb: "Validate meter name first across major DisCos.",
     icon: "power",
-    badgeClass: "bg-[#e4eef7] text-[#2f6fae]",
+    badgeClass: "bg-[#f5f4ef] text-[#0b4a33]",
   },
   {
     number: "04",
@@ -76,7 +76,7 @@ const LANDING_SERVICES: {
     detail: "DStv · GOtv · Startimes",
     blurb: "Verify smartcard/IUC and renew bouquets cleanly.",
     icon: "cable",
-    badgeClass: "bg-[#efe9fa] text-[#6e4fb0]",
+    badgeClass: "bg-[#f5f4ef] text-[#0b4a33]",
   },
   {
     number: "05",
@@ -84,7 +84,7 @@ const LANDING_SERVICES: {
     detail: "WAEC · NECO · NABTEB",
     blurb: "Copyable result-checker pins issued immediately.",
     icon: "exam",
-    badgeClass: "bg-[#e1f3ef] text-[#1e8a76]",
+    badgeClass: "bg-[#f5f4ef] text-[#0b4a33]",
   },
 ];
 
@@ -146,23 +146,22 @@ export default async function LandingPage() {
 
       <main id="main">
         {/* ── Hero ── */}
-        <section className="relative overflow-hidden border-b border-line bg-[radial-gradient(circle_at_88%_0%,rgba(242,166,61,.2),transparent_30%),radial-gradient(circle_at_0%_75%,rgba(22,134,83,.11),transparent_36%),linear-gradient(180deg,#f9f7f2_0%,#efebe1_100%)]">
+        <section className="app-canvas relative overflow-hidden border-b border-ink/[0.07]">
           <div
-            className="pointer-events-none absolute -right-24 top-10 h-96 w-96 rounded-full bg-amber/12 blur-3xl"
+            className="pointer-events-none absolute -right-24 top-0 h-96 w-96 rounded-full bg-green/10 blur-3xl"
             aria-hidden
           />
           <div className="mx-auto max-w-7xl px-4 pb-10 pt-8 sm:pb-12 sm:pt-12 lg:px-8 lg:pb-14 lg:pt-12">
             <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
               <div className="min-w-0 lg:col-span-6 xl:col-span-7">
                 <HeroEnter delay={0}>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-green/20 bg-white/85 px-3 py-1.5 font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green shadow-sm">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-green/20 bg-white px-3.5 py-1.5 font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green shadow-[0_1px_2px_rgba(6,28,20,0.04)]">
                     <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-green" />
                     DataGrid · Nigeria · 99.6% Uptime
                   </span>
-                  <h1 className="font-display mt-4 text-[clamp(2.65rem,7.8vw,4.75rem)] leading-[0.91] tracking-tight text-ink">
-                    Data in ten
+                  <h1 className="mt-4 text-[clamp(2.35rem,6.4vw,4.15rem)] font-bold leading-[1.03] tracking-[-0.04em] text-ink">
+                    Data in ten seconds.
                     <br />
-                    seconds.{" "}
                     <span className="text-green">Light in twenty.</span>
                   </h1>
                 </HeroEnter>
@@ -228,8 +227,8 @@ export default async function LandingPage() {
                         <p
                           className={
                             stat.accent
-                              ? "font-mono-num mt-1.5 text-lg font-bold sm:text-2xl"
-                              : "font-mono-num mt-1.5 text-lg font-bold text-ink sm:text-2xl"
+                              ? "font-num mt-1.5 text-xl font-bold text-white sm:text-2xl"
+                              : "font-num mt-1.5 text-xl font-bold text-ink sm:text-2xl"
                           }
                         >
                           {stat.static ?? (
@@ -263,19 +262,17 @@ export default async function LandingPage() {
         {/* ── Services ── */}
         <section
           id="services"
-          className="scroll-mt-20 bg-paper py-14 sm:py-16 lg:py-20"
+          className="app-canvas scroll-mt-20 py-14 sm:py-16 lg:py-20"
         >
           <div className="mx-auto max-w-7xl px-4 lg:px-8">
             <Reveal>
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.18em] text-green">
+                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
                     One reliable checkout
                   </p>
-                  <h2 className="font-display mt-2 text-[clamp(2rem,5vw,3.35rem)] leading-[0.94] text-ink">
-                    FIVE THINGS.
-                    <br />
-                    ONE GRID.
+                  <h2 className="mt-2 text-[clamp(1.85rem,4.2vw,2.75rem)] font-bold leading-[1.06] tracking-[-0.035em] text-ink">
+                    Five services. One grid.
                   </h2>
                 </div>
                 <p className="max-w-md text-sm leading-relaxed text-ink/62 sm:text-right">
@@ -310,11 +307,11 @@ export default async function LandingPage() {
                       <span
                         className={
                           service.featured
-                            ? "rounded-md bg-amber px-2 py-0.5 font-mono-num text-[9px] font-bold uppercase tracking-wider text-[#241602]"
-                            : "font-mono-num text-[10px] font-semibold text-ink/45"
+                            ? "rounded-full border border-emerald-400/25 bg-emerald-400/18 px-2.5 py-0.5 font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-[#86efac]"
+                            : "font-mono-num text-[10px] font-semibold text-ink/40"
                         }
                       >
-                        {service.featured ? "MOST POPULAR" : service.number}
+                        {service.featured ? "Most Popular" : service.number}
                       </span>
                     </div>
 

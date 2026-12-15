@@ -271,16 +271,173 @@ export default function AdminOverviewPage() {
         </div>
       </div>
 
-      {/* ── Row 1: Asymmetric Bento Hero (Radiant Forest-Green Net Profit + 3 Telemetry Cards) ── */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Featured Subtle Radiant-Green Net Profit Card */}
-        <section className="erp-hero-card relative overflow-hidden rounded-[22px] p-5 text-paper lg:col-span-5 lg:flex lg:flex-col lg:justify-between">
+      {/* ── Row 1: Compact Executive KPI Bento (ZERO giant wallet balance — distinctly ERP!) ── */}
+      {/* Mobile: Compact 2x2 Executive KPI Grid + Composition & Ops Strip */}
+      <div className="space-y-3 lg:hidden">
+        <div className="grid grid-cols-2 gap-2.5">
+          {/* Card 1: Compact Radiant Forest-Green Net Spread Card */}
+          <section className="wallet-card relative overflow-hidden rounded-[20px] p-3.5 text-white">
+            <div className="flex items-center justify-between gap-1">
+              <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#f2a63d]">
+                Net Spread ({days}D)
+              </p>
+              <span className="font-mono-num rounded-full bg-emerald-400/18 px-1.5 py-0.5 text-[9px] font-semibold text-[#86efac]">
+                {marginPct.toFixed(1)}%
+              </span>
+            </div>
+            <p className="font-num mt-2 text-[22px] font-bold leading-none tracking-[-0.04em] text-white">
+              {formatNaira(netProfit, { compact: true })}
+            </p>
+            <p
+              className={cn(
+                "font-num mt-1.5 text-[10.5px] font-semibold",
+                profitDelta >= 0 ? "text-[#86efac]" : "text-red-200"
+              )}
+            >
+              {profitDelta >= 0 ? "↗ +" : "↘ "}
+              {profitDelta.toFixed(1)}% vs prev
+            </p>
+          </section>
+
+          {/* Card 2: Today's Net Profit */}
+          <Link
+            href="/admin/analytics"
+            className="app-card pressable flex flex-col justify-between p-3.5"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink/48">
+                Today&apos;s Net
+              </p>
+              <span className="h-1.5 w-1.5 rounded-full bg-green" />
+            </div>
+            <p className="font-num mt-2 text-[22px] font-bold leading-none tracking-[-0.04em] text-green">
+              +{formatNaira(data.todayProfit ?? 0, { compact: true })}
+            </p>
+            <p className="font-num mt-1.5 text-[10.5px] font-medium text-ink/52">
+              {todayOrders} orders · {data.successRate.toFixed(1)}% ok
+            </p>
+          </Link>
+
+          {/* Card 3: Customer Sales (GMV) & Cost */}
+          <Link
+            href="/admin/transactions"
+            className="app-card pressable flex flex-col justify-between p-3.5"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink/48">
+                Sales GMV
+              </p>
+              <span className="font-mono-num text-[9.5px] font-semibold text-green">
+                {gmvDelta >= 0 ? "+" : ""}
+                {gmvDelta.toFixed(0)}%
+              </span>
+            </div>
+            <p className="font-num mt-2 text-[20px] font-bold leading-none tracking-[-0.04em] text-ink">
+              {formatNaira(data.gmv, { compact: true })}
+            </p>
+            <p className="font-num mt-1.5 truncate text-[10.5px] text-ink/50">
+              Cost {formatNaira(data.cost, { compact: true })}
+            </p>
+          </Link>
+
+          {/* Card 4: Live Provider Float */}
+          <Link
+            href="/admin/providers"
+            className="app-card pressable flex flex-col justify-between p-3.5"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.1em] text-ink/48">
+                Rail Float
+              </p>
+              <span className="rounded-full bg-green/10 px-1.5 py-0.5 font-mono-num text-[9px] font-semibold text-green">
+                Live
+              </span>
+            </div>
+            <p className="font-num mt-2 text-[20px] font-bold leading-none tracking-[-0.04em] text-ink">
+              {formatNaira(totalFloatNgn, { compact: true })}
+            </p>
+            <p className="mt-1.5 truncate text-[10.5px] text-ink/50">
+              {rails.length > 0 ? rails[0]?.label : "VTU providers"}
+            </p>
+          </Link>
+        </div>
+
+        {/* Mobile Spread Mix + Quick Operations Bento */}
+        <section className="app-card space-y-3 p-3.5">
+          {serviceBreakdown.length > 0 ? (
+            <div>
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.1em] text-ink/45">
+                <span className="font-mono-num">Spread composition</span>
+                <span className="font-num text-green">
+                  +{formatNaira(data.avgProfitPerOrder ?? 0, { compact: true })}/order
+                </span>
+              </div>
+              <div className="mt-2 flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-ink/[0.06]">
+                {serviceBreakdown.map((seg) => (
+                  <div
+                    key={seg.service}
+                    className={cn("h-full rounded-full", seg.bar)}
+                    style={{ width: `${Math.max(4, seg.pct)}%` }}
+                  />
+                ))}
+              </div>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-ink/60">
+                {serviceBreakdown.map((seg) => (
+                  <span key={seg.service} className="inline-flex items-center gap-1">
+                    <span className={cn("h-1.5 w-1.5 rounded-full", seg.dot)} />
+                    <span>
+                      {seg.label} <strong className="text-ink">{seg.pct}%</strong>
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-4 gap-1.5 border-t border-ink/[0.06] pt-2.5">
+            <Link
+              href="/admin/users"
+              className="pressable rounded-[11px] border border-ink/[0.06] bg-[#f6f5f0] py-2 text-center text-[11px] font-semibold text-ink"
+            >
+              Users
+            </Link>
+            <Link
+              href="/admin/rates"
+              className="pressable rounded-[11px] border border-ink/[0.06] bg-[#f6f5f0] py-2 text-center text-[11px] font-semibold text-ink"
+            >
+              Pricing
+            </Link>
+            <Link
+              href="/admin/providers"
+              className="pressable rounded-[11px] border border-ink/[0.06] bg-[#f6f5f0] py-2 text-center text-[11px] font-semibold text-ink"
+            >
+              Rails
+            </Link>
+            <Link
+              href="/admin/disputes"
+              className={cn(
+                "pressable rounded-[11px] border py-2 text-center text-[11px] font-semibold",
+                (data.openDisputes ?? 0) > 0
+                  ? "border-amber/35 bg-amber/15 text-amber-ink"
+                  : "border-ink/[0.06] bg-[#f6f5f0] text-ink"
+              )}
+            >
+              Disputes{(data.openDisputes ?? 0) > 0 ? ` (${data.openDisputes})` : ""}
+            </Link>
+          </div>
+        </section>
+      </div>
+
+      {/* Desktop: Asymmetric Executive Bento (Compact Radiant Net Spread + 3 White KPI Cards) */}
+      <div className="hidden grid-cols-12 gap-4 lg:grid">
+        {/* Compact Radiant Forest-Green Net Spread Card */}
+        <section className="wallet-card relative col-span-5 flex flex-col justify-between overflow-hidden rounded-[22px] p-5 text-white">
           <div>
             <div className="flex items-center justify-between gap-2">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
                 NET PROFIT · YOUR SPREAD ({days}D)
               </p>
-              <span className="font-mono-num rounded-full border border-[#34d399]/30 bg-[#168653]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#6ee7b7]">
+              <span className="font-mono-num rounded-full border border-emerald-400/25 bg-emerald-400/16 px-2.5 py-0.5 text-[10px] font-semibold text-[#86efac]">
                 {marginPct.toFixed(1)}% margin
               </span>
             </div>
@@ -289,13 +446,14 @@ export default function AdminOverviewPage() {
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <BalanceAmount
                   amount={netProfit}
-                  className="text-[2rem] font-semibold tracking-tight text-white sm:text-[2.25rem]"
+                  variant="card"
+                  className="text-[30px] text-white xl:text-[34px]"
                 />
                 <span
                   className={cn(
-                    "font-mono-num inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
+                    "font-num inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
                     profitDelta >= 0
-                      ? "bg-[#168653]/35 text-[#6ee7b7]"
+                      ? "bg-emerald-400/18 text-[#86efac]"
                       : "bg-danger/30 text-red-200"
                   )}
                 >
@@ -303,27 +461,22 @@ export default function AdminOverviewPage() {
                   {profitDelta.toFixed(1)}%
                 </span>
               </div>
-              <InlineSparkline
-                values={profitSpark}
-                tone="bright"
-                className="sm:hidden"
-              />
+              <InlineSparkline values={profitSpark} tone="bright" />
             </div>
 
-            {/* Segmented Profit Composition Bar */}
             {serviceBreakdown.length > 0 ? (
               <div className="mt-4">
-                <div className="flex h-1.5 w-full overflow-hidden rounded-full bg-white/12">
+                <div className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-white/12">
                   {serviceBreakdown.map((seg) => (
                     <div
                       key={seg.service}
-                      className={cn("h-full transition-all", seg.bar)}
+                      className={cn("h-full rounded-full transition-all", seg.bar)}
                       style={{ width: `${Math.max(4, seg.pct)}%` }}
                       title={`${seg.label}: ${seg.pct}%`}
                     />
                   ))}
                 </div>
-                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-paper/72">
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10.5px] text-white/70">
                   {serviceBreakdown.map((seg) => (
                     <span key={seg.service} className="inline-flex items-center gap-1.5">
                       <span className={cn("h-1.5 w-1.5 rounded-full", seg.dot)} />
@@ -337,36 +490,14 @@ export default function AdminOverviewPage() {
             ) : null}
           </div>
 
-          {/* Mobile 3-col hairline footer vs Desktop 2-stat hairline footer */}
-          <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/12 pt-3.5 lg:hidden">
-            <div>
-              <p className="text-[10px] text-paper/55">Sales</p>
-              <p className="font-mono-num mt-0.5 text-[13px] font-semibold text-white tabular-nums">
-                {formatNaira(data.gmv, { compact: true })}
-              </p>
-            </div>
-            <div className="border-l border-white/12 pl-2.5">
-              <p className="text-[10px] text-paper/55">Cost</p>
-              <p className="font-mono-num mt-0.5 text-[13px] font-semibold text-white tabular-nums">
-                {formatNaira(data.cost, { compact: true })}
-              </p>
-            </div>
-            <div className="border-l border-white/12 pl-2.5">
-              <p className="text-[10px] text-paper/55">Today</p>
-              <p className="font-mono-num mt-0.5 text-[13px] font-semibold text-[#4ade80] tabular-nums">
-                +{formatNaira(data.todayProfit ?? 0, { compact: true })}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 hidden items-center justify-between gap-3 border-t border-white/12 pt-3.5 text-xs text-paper/75 lg:flex">
-            <span className="font-mono-num">
+          <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/12 pt-3 text-xs text-white/72">
+            <span className="font-num">
               Today (WAT):{" "}
-              <strong className="font-semibold text-[#4ade80]">
+              <strong className="font-semibold text-[#86efac]">
                 +{formatNaira(data.todayProfit ?? 0, { compact: true })}
               </strong>
             </span>
-            <span className="font-mono-num">
+            <span className="font-num">
               Avg / order:{" "}
               <strong className="font-semibold text-white">
                 +{formatNaira(data.avgProfitPerOrder ?? 0, { compact: true })}
@@ -375,43 +506,17 @@ export default function AdminOverviewPage() {
           </div>
         </section>
 
-        {/* Mobile Quick Telemetry Pill Strip */}
-        <div className="no-scrollbar -mx-3.5 flex gap-2 overflow-x-auto px-3.5 lg:hidden">
-          <span className="font-mono-num inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-ink shadow-2xs">
-            <span className="h-2 w-2 rounded-full bg-green" />
-            {data.successRate.toFixed(1)}% Success
-          </span>
-          <Link
-            href="/admin/disputes"
-            className="font-mono-num inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-ink shadow-2xs"
-          >
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                (data.openDisputes ?? 0) > 0 ? "bg-amber" : "bg-green"
-              )}
-            />
-            {data.openDisputes ?? 0} Disputes
-          </Link>
-          <span className="font-mono-num inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-ink shadow-2xs">
-            {todayOrders} Today
-          </span>
-          <span className="font-mono-num inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-green shadow-2xs">
-            +{formatNaira(data.avgProfitPerOrder ?? 0, { compact: true })} Avg
-          </span>
-        </div>
-
         {/* Desktop 3-Card Bento Stack */}
-        <div className="hidden gap-4 lg:col-span-7 lg:grid lg:grid-cols-2">
+        <div className="col-span-7 grid grid-cols-2 gap-4">
           {/* Card A: Customer Sales */}
-          <div className="erp-card flex flex-col justify-between p-4 sm:p-5">
+          <div className="app-card flex flex-col justify-between p-5">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">
                 Customer Sales (GMV)
               </p>
               <span
                 className={cn(
-                  "font-mono-num rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                  "font-num rounded-full px-2 py-0.5 text-[10px] font-semibold",
                   gmvDelta >= 0
                     ? "bg-green/10 text-green"
                     : "bg-danger/10 text-danger"
@@ -423,7 +528,7 @@ export default function AdminOverviewPage() {
             </div>
             <div className="mt-2 flex items-end justify-between gap-3">
               <div>
-                <p className="font-mono-num text-[24px] font-semibold tracking-tight text-ink tabular-nums">
+                <p className="font-num text-[24px] font-bold tracking-[-0.04em] text-ink">
                   {formatNaira(data.gmv, { compact: true })}
                 </p>
                 <p className="mt-1 text-[11.5px] text-ink/50">
@@ -436,7 +541,7 @@ export default function AdminOverviewPage() {
           </div>
 
           {/* Card B: Provider Cost */}
-          <div className="erp-card flex flex-col justify-between p-4 sm:p-5">
+          <div className="app-card flex flex-col justify-between p-5">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">
                 Provider Cost
@@ -447,7 +552,7 @@ export default function AdminOverviewPage() {
             </div>
             <div className="mt-2 flex items-end justify-between gap-3">
               <div>
-                <p className="font-mono-num text-[24px] font-semibold tracking-tight text-ink tabular-nums">
+                <p className="font-num text-[24px] font-bold tracking-[-0.04em] text-ink">
                   {formatNaira(data.cost, { compact: true })}
                 </p>
                 <p className="mt-1 text-[11.5px] text-ink/50">
@@ -458,8 +563,8 @@ export default function AdminOverviewPage() {
             </div>
           </div>
 
-          {/* Card C: Today's Volume (full width across bottom of 7-col stack) */}
-          <div className="erp-card col-span-2 flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center sm:p-5">
+          {/* Card C: Today's Volume */}
+          <div className="app-card col-span-2 flex flex-col justify-between gap-3 p-5 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">
@@ -474,7 +579,7 @@ export default function AdminOverviewPage() {
                   </Link>
                 ) : null}
               </div>
-              <p className="font-mono-num mt-1 text-[22px] font-semibold tracking-tight text-ink tabular-nums">
+              <p className="font-num mt-1 text-[22px] font-bold tracking-[-0.03em] text-ink">
                 {todayOrders.toLocaleString("en-NG")} orders
               </p>
               <p className="mt-0.5 text-[12px] text-ink/52">

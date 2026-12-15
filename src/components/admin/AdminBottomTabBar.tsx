@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
   isAdminNavActive,
@@ -11,14 +11,19 @@ import { cn } from "@/lib/cn";
 
 const MOBILE_DOCK_ITEMS: readonly AdminNavItem[] = [
   { href: "/admin", label: "Overview", group: "CORE", icon: "overview", exact: true },
-  { href: "/admin/analytics", label: "Analytics", group: "CORE", icon: "analytics" },
-  { href: "/admin/transactions", label: "Ledger", group: "CORE", icon: "transactions" },
+  {
+    href: "/admin/transactions",
+    label: "Ledger",
+    group: "CORE",
+    icon: "transactions",
+    matchPrefixes: ["/admin/transactions", "/admin/analytics"],
+  },
   {
     href: "/admin/users",
     label: "Users",
     group: "OPERATIONS",
     icon: "users",
-    matchPrefixes: ["/admin/users", "/admin/wallets"],
+    matchPrefixes: ["/admin/users", "/admin/wallets", "/admin/disputes"],
   },
   {
     href: "/admin/providers",
@@ -30,7 +35,8 @@ const MOBILE_DOCK_ITEMS: readonly AdminNavItem[] = [
 ];
 
 /**
- * Floating dark obsidian-emerald glass pill dock for Mobile Admin ERP.
+ * Floating white Liquid-Glass capsule dock for Mobile Admin ERP —
+ * unified 1-for-1 with the Option A Customer App dock.
  */
 export function AdminBottomTabBar() {
   const pathname = usePathname();
@@ -38,36 +44,53 @@ export function AdminBottomTabBar() {
   return (
     <nav
       aria-label="Admin mobile navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex justify-center px-3 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
+      style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
     >
-      <ul className="erp-dock pointer-events-auto grid w-full max-w-[410px] grid-cols-5 items-center gap-0.5 rounded-full p-1.5">
+      <div className="app-liquid-dock pointer-events-auto mx-auto grid h-[60px] w-full max-w-[390px] grid-cols-4 items-center rounded-full p-[5px]">
         {MOBILE_DOCK_ITEMS.map((item) => {
           const active = isAdminNavActive(pathname, item);
           return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "pressable relative flex h-[48px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
+                active
+                  ? "app-liquid-dock-active text-white"
+                  : "text-ink/50 hover:text-ink/80"
+              )}
+            >
+              <AdminIcon
+                name={item.icon}
                 className={cn(
-                  "pressable flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-medium transition-all",
-                  active
-                    ? "bg-[#168653]/30 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ring-1 ring-[#27b373]/40"
-                    : "text-paper/55 hover:text-paper/85"
+                  "h-[17px] w-[17px]",
+                  active ? "text-white" : "text-ink/55"
                 )}
-              >
-                <AdminIcon
-                  name={item.icon}
-                  className={cn(
-                    "h-[17px] w-[17px]",
-                    active ? "text-[#5eead4]" : "text-paper/60"
-                  )}
-                />
-                <span className="leading-none tracking-tight">{item.label}</span>
-              </Link>
-            </li>
+              />
+              <span className="leading-none tracking-tight">{item.label}</span>
+              <DockPending active={active} />
+            </Link>
           );
         })}
-      </ul>
+      </div>
     </nav>
+  );
+}
+
+function DockPending({ active }: { active: boolean }) {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <span
+      className={cn(
+        "absolute right-2.5 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
+        active
+          ? "border-white/30 border-t-white"
+          : "border-green/25 border-t-green"
+      )}
+      aria-hidden
+    />
   );
 }
