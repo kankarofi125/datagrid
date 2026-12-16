@@ -2,7 +2,8 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import type { ComponentType } from "react";
+import { useId, useState, type ComponentType } from "react";
+import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
 import { cn } from "@/lib/cn";
 
 export type ShellMobileTab = {
@@ -33,57 +34,93 @@ const CUSTOMER_TABS: ShellMobileTab[] = [
   { href: "/history", label: "Activity", icon: "history" },
 ];
 
-export function BottomTabBar() {
-  return <ShellBottomNav tabs={CUSTOMER_TABS} ariaLabel="Primary mobile" />;
+function isTabActive(path: string, tab: ShellMobileTab): boolean {
+  if (tab.exact) return path === tab.href;
+  if (tab.matchPrefixes) {
+    return tab.matchPrefixes.some(
+      (p) => path === p || path.startsWith(`${p}/`)
+    );
+  }
+  return path === tab.href || path.startsWith(`${tab.href}/`);
 }
 
-export function ShellBottomNav({
-  tabs,
-  ariaLabel,
+export function BottomTabBar({
+  name,
+  phone,
+  kycTier,
 }: {
-  tabs: readonly ShellMobileTab[];
-  ariaLabel: string;
+  name?: string;
+  phone?: string;
+  kycTier?: string;
 }) {
   const path = usePathname();
+  const menuId = useId();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const isMenuRoute = !CUSTOMER_TABS.some((tab) => isTabActive(path, tab));
+  const menuActive = menuOpen || isMenuRoute;
 
   return (
-    <nav
-      className="pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
-      style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
-      aria-label={ariaLabel}
-    >
-      <div className="app-liquid-dock pointer-events-auto mx-auto grid h-[60px] w-full max-w-[390px] grid-cols-4 items-center rounded-full p-[5px]">
-        {tabs.map((tab) => {
-          const active = tab.exact
-            ? path === tab.href
-            : tab.matchPrefixes
-              ? tab.matchPrefixes.some(
-                  (p) => path === p || path.startsWith(`${p}/`)
-                )
-              : path === tab.href || path.startsWith(`${tab.href}/`);
-          const Icon = NAV_ICONS[tab.icon];
+    <>
+      <nav
+        className="pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden"
+        style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
+        aria-label="Primary mobile"
+      >
+        <div className="app-liquid-dock pointer-events-auto mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]">
+          {CUSTOMER_TABS.map((tab) => {
+            const active = !menuOpen && isTabActive(path, tab);
+            const Icon = NAV_ICONS[tab.icon];
 
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              data-haptic="navigation"
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "pressable relative flex h-[48px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
-                active
-                  ? "app-liquid-dock-active text-white"
-                  : "text-ink/50 hover:text-ink/80"
-              )}
-            >
-              <Icon active={active} />
-              <span className="leading-none">{tab.label}</span>
-              <NavPendingIndicator active={active} />
-            </Link>
-          );
-        })}
-      </div>
-    </nav>
+            return (
+              <Link
+                key={tab.href}
+                href={tab.href}
+                data-haptic="navigation"
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
+                  active
+                    ? "app-liquid-dock-active text-white"
+                    : "text-ink/52 hover:text-ink/82"
+                )}
+              >
+                <Icon active={active} />
+                <span className="leading-none tracking-tight">{tab.label}</span>
+                <NavPendingIndicator active={active} />
+              </Link>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            data-haptic="navigation"
+            aria-label="Open menu and account navigation"
+            aria-expanded={menuOpen}
+            aria-controls={menuId}
+            className={cn(
+              "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
+              menuActive
+                ? "app-liquid-dock-active text-white"
+                : "text-ink/52 hover:text-ink/82"
+            )}
+          >
+            <MenuIcon active={menuActive} open={menuOpen} />
+            <span className="leading-none tracking-tight">Menu</span>
+          </button>
+        </div>
+      </nav>
+
+      <MobileAppMenu
+        id={menuId}
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        name={name}
+        phone={phone}
+        kycTier={kycTier}
+      />
+    </>
   );
 }
 
@@ -105,13 +142,39 @@ function NavPendingIndicator({ active }: { active: boolean }) {
   return (
     <span
       className={cn(
-        "absolute right-2.5 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
+        "absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
         active
           ? "border-white/30 border-t-white"
           : "border-green/25 border-t-green"
       )}
       aria-hidden
     />
+  );
+}
+
+function MenuIcon({ active, open }: { active?: boolean; open?: boolean }) {
+  return (
+    <svg
+      width="18"
+      height="18"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={active ? 2.1 : 1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      {open ? (
+        <path d="M6 6l12 12M18 6 6 18" />
+      ) : (
+        <>
+          <path d="M4 7h16" />
+          <path d="M4 12h12" />
+          <path d="M4 17h16" />
+        </>
+      )}
+    </svg>
   );
 }
 

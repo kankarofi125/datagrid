@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { APP_NAV } from "@/components/layout/app-nav";
 import { isShellNavActive } from "@/components/layout/shell-nav";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
@@ -12,18 +12,16 @@ import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandP
 
 export function AppTopBar({
   balance,
-  phone,
-  name,
 }: {
   balance: number;
-  phone: string;
+  phone?: string;
   name?: string;
 }) {
   const path = usePathname();
   const { hidden } = useBalanceHidden();
 
   // Dashboard mobile renders the full-bleed Option A radiant forest-green hero
-  // with integrated Avatar/Menu, Search, Eye, and Notification controls.
+  // with integrated DataGrid brand logo, Search, Eye, and Notification controls.
   if (path === "/dashboard") {
     return null;
   }
@@ -43,8 +41,14 @@ export function AppTopBar({
     >
       <div className="mx-auto flex h-[56px] max-w-lg items-center justify-between gap-2.5 px-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <MobileAppMenu balance={balance} phone={phone} name={name} variant="light" />
-          <p className="truncate text-[15px] font-semibold tracking-[-0.02em] text-ink">
+          <Link
+            href="/dashboard"
+            aria-label="DataGrid home"
+            className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-ink/[0.09] bg-white p-1 shadow-[0_2px_8px_-4px_rgba(6,28,20,0.14)]"
+          >
+            <BrandLogo variant="mark" tone="default" priority alt="" className="w-full" />
+          </Link>
+          <p className="truncate text-[15px] font-bold tracking-[-0.02em] text-ink">
             {title}
           </p>
         </div>

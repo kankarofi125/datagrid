@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
-import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
 import {
@@ -26,7 +26,6 @@ import {
 } from "./types";
 
 export function DashboardMobile({
-  name,
   phone,
   balance,
   recentTx,
@@ -60,23 +59,37 @@ export function DashboardMobile({
         className="app-hero-radiant relative px-4 pb-9 text-white sm:px-5"
         style={{ paddingTop: "max(14px, env(safe-area-inset-top, 14px))" }}
       >
-        {/* Integrated Hero Top Bar: Avatar + Search Pill | Eye + Bell */}
+        {/* Integrated Hero Top Bar: DataGrid Brand Logo | Search + Eye + Bell */}
         <div className="flex items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <MobileAppMenu
-              balance={balance}
-              phone={phone}
-              name={name}
-              variant="hero-glass"
-            />
+          <Link
+            href="/dashboard"
+            className="flex min-w-0 items-center gap-2.5"
+            aria-label="DataGrid home"
+          >
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-white/18 bg-white/[0.11] p-1 shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)] backdrop-blur-md">
+              <BrandLogo
+                variant="mark"
+                tone="inverse"
+                priority
+                alt=""
+                className="w-full"
+              />
+            </span>
+            <span className="truncate text-[16px] font-bold tracking-[-0.025em] text-white">
+              DataGrid
+            </span>
+          </Link>
+
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={openCustomerCommandPalette}
-              className="pressable flex h-9 items-center gap-2 rounded-full border border-white/16 bg-white/[0.11] pl-3 pr-4 text-[13px] text-white/80 backdrop-blur-md transition hover:bg-white/[0.17]"
+              aria-label="Quick search"
+              className="pressable grid h-9 w-9 place-items-center rounded-full border border-white/16 bg-white/[0.11] text-white backdrop-blur-md transition hover:bg-white/[0.18]"
             >
               <svg
-                width="14"
-                height="14"
+                width="15"
+                height="15"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -86,11 +99,7 @@ export function DashboardMobile({
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-3.5-3.5" strokeLinecap="round" />
               </svg>
-              <span>Search</span>
             </button>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
             <BalanceEyeButton className="h-9 w-9 rounded-full border border-white/16 bg-white/[0.11] text-white backdrop-blur-md hover:bg-white/[0.18] hover:text-white" />
             <NotificationBell tone="glass" />
           </div>

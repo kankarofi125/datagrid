@@ -20,6 +20,7 @@ import {
 import { AdminBottomTabBar } from "@/components/admin/AdminBottomTabBar";
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
 import { AdminIcon } from "@/components/admin/AdminNavIcon";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { AdminProviders } from "@/components/providers/AppProviders";
 import {
@@ -343,10 +344,10 @@ function AdminShellContent({
         >
           <Link
             href="/admin"
-            className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[10px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] font-mono-num text-xs font-bold tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-white/14 bg-white/[0.07] p-1 shadow-[0_8px_18px_-10px_rgba(0,0,0,0.65)] transition hover:border-white/25 hover:bg-white/[0.11]"
             aria-label="DataGrid ERP home"
           >
-            DG
+            <BrandLogo variant="mark" tone="inverse" priority alt="" className="w-full" />
           </Link>
           <AnimatePresence initial={false}>
             {!collapsed ? (
@@ -509,29 +510,13 @@ function AdminShellContent({
         >
           <div className="mx-auto flex h-[56px] w-full max-w-lg items-center justify-between gap-2 px-3.5 sm:max-w-2xl sm:px-5 md:max-w-4xl">
             <div className="flex min-w-0 items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => void openMobileDrawer()}
-                aria-label="Open admin navigation menu"
-                aria-expanded={drawerOpen}
-                aria-controls={drawerId}
-                className="pressable inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/10 bg-[#072d20] pl-2.5 pr-3 text-[#86efac] shadow-[0_2px_8px_-4px_rgba(7,45,32,0.5)]"
+              <Link
+                href="/admin"
+                aria-label="DataGrid ERP home"
+                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-ink/[0.09] bg-white p-1 shadow-[0_2px_8px_-4px_rgba(6,28,20,0.16)]"
               >
-                <svg
-                  className="h-4 w-4 shrink-0"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  aria-hidden
-                >
-                  <path d="M4 7h16M4 12h12M4 17h16" />
-                </svg>
-                <span className="font-mono-num text-[11px] font-bold">
-                  {initials}
-                </span>
-              </button>
+                <BrandLogo variant="mark" tone="default" priority alt="" className="w-full" />
+              </Link>
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-bold leading-tight tracking-[-0.02em] text-ink">
                   {activeItem.shortLabel || activeItem.label}
@@ -659,8 +644,8 @@ function AdminShellContent({
             >
               <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] font-mono-num text-xs font-bold text-white">
-                    DG
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-white/14 bg-white/[0.07] p-1">
+                    <BrandLogo variant="mark" tone="inverse" alt="" className="w-full" />
                   </span>
                   <div>
                     <p className="text-sm font-semibold text-white">
@@ -732,7 +717,11 @@ function AdminShellContent({
         </main>
       </div>
 
-      <AdminBottomTabBar />
+      <AdminBottomTabBar
+        menuOpen={drawerOpen}
+        drawerId={drawerId}
+        onOpenMenu={() => void openMobileDrawer()}
+      />
       <AdminCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
   );

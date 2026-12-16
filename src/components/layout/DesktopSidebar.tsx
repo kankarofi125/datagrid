@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState, useTransition } from "react";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/cn";
 import { performClientLogout } from "@/lib/auth/client-logout";
 import {
@@ -135,8 +136,8 @@ export function DesktopSidebar({
           className="flex min-w-0 items-center gap-2.5"
           aria-label="DataGrid home"
         >
-          <span className="font-mono-num grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[10px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] text-xs font-bold text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]">
-            DG
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-white/14 bg-white/[0.07] p-1 shadow-[0_8px_18px_-10px_rgba(0,0,0,0.65)]">
+            <BrandLogo variant="mark" tone="inverse" priority alt="" className="w-full" />
           </span>
           {!collapsed && (
             <span className="min-w-0">

@@ -36,7 +36,7 @@ export function AppShell({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <AppTopBar balance={balance} phone={phone} name={name} />
+          <AppTopBar balance={balance} />
           <DesktopTopBar balance={balance} phone={phone} name={name} />
 
           <main
@@ -49,7 +49,7 @@ export function AppShell({
           </main>
         </div>
 
-        <BottomTabBar />
+        <BottomTabBar name={name} phone={phone} kycTier={kycTier} />
       </div>
     </AppProviders>
   );

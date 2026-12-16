@@ -28,8 +28,8 @@ export function MarketingHeader({
           className="flex min-w-0 items-center gap-2.5"
           aria-label="DataGrid home"
         >
-          <span className="font-mono-num grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] text-xs font-bold text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]">
-            DG
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-ink/[0.09] bg-white p-1 shadow-[0_2px_8px_-4px_rgba(6,28,20,0.16)]">
+            <BrandLogo variant="mark" priority alt="" className="w-full" />
           </span>
           <span className="min-w-0 text-[18px] font-bold leading-none tracking-[-0.03em] text-ink sm:text-[19px]">
             DataGrid

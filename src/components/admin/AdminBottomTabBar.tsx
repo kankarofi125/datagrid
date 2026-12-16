@@ -38,28 +38,40 @@ const MOBILE_DOCK_ITEMS: readonly AdminNavItem[] = [
  * Floating white Liquid-Glass capsule dock for Mobile Admin ERP —
  * unified 1-for-1 with the Option A Customer App dock.
  */
-export function AdminBottomTabBar() {
+export function AdminBottomTabBar({
+  menuOpen = false,
+  drawerId,
+  onOpenMenu,
+}: {
+  menuOpen?: boolean;
+  drawerId?: string;
+  onOpenMenu?: () => void;
+}) {
   const pathname = usePathname();
+  const isMenuRoute = !MOBILE_DOCK_ITEMS.some((item) =>
+    isAdminNavActive(pathname, item)
+  );
+  const menuActive = menuOpen || isMenuRoute;
 
   return (
     <nav
       aria-label="Admin mobile navigation"
-      className="pointer-events-none fixed inset-x-0 z-40 px-4 lg:hidden"
+      className="pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden"
       style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
     >
-      <div className="app-liquid-dock pointer-events-auto mx-auto grid h-[60px] w-full max-w-[390px] grid-cols-4 items-center rounded-full p-[5px]">
+      <div className="app-liquid-dock pointer-events-auto mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]">
         {MOBILE_DOCK_ITEMS.map((item) => {
-          const active = isAdminNavActive(pathname, item);
+          const active = !menuOpen && isAdminNavActive(pathname, item);
           return (
             <Link
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "pressable relative flex h-[48px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
+                "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
                 active
                   ? "app-liquid-dock-active text-white"
-                  : "text-ink/50 hover:text-ink/80"
+                  : "text-ink/52 hover:text-ink/82"
               )}
             >
               <AdminIcon
@@ -74,6 +86,37 @@ export function AdminBottomTabBar() {
             </Link>
           );
         })}
+
+        <button
+          type="button"
+          onClick={onOpenMenu}
+          aria-label="Open admin menu"
+          aria-expanded={menuOpen}
+          aria-controls={drawerId}
+          className={cn(
+            "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
+            menuActive
+              ? "app-liquid-dock-active text-white"
+              : "text-ink/52 hover:text-ink/82"
+          )}
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={menuActive ? 2.15 : 1.9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="M4 7h16" />
+            <path d="M4 12h12" />
+            <path d="M4 17h16" />
+          </svg>
+          <span className="leading-none tracking-tight">Menu</span>
+        </button>
       </div>
     </nav>
   );

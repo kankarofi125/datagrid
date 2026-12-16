@@ -653,6 +653,7 @@ select:focus-visible {
 /* Native top-layer <dialog> animated entry/exit (@starting-style + allow-discrete + overlay) */
 dialog.modal-animated {
   opacity: 0;
+  overscroll-behavior: contain;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 0.26s;
   transition-timing-function: var(--ease-out-expo);
@@ -666,6 +667,8 @@ dialog.modal-animated {
 }
 
 dialog.modal-animated::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
   background-color: rgba(4, 24, 16, 0);
   backdrop-filter: blur(0px);
   -webkit-backdrop-filter: blur(0px);
@@ -705,8 +708,75 @@ dialog.modal-animated::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   dialog.modal-animated,
-  dialog.modal-animated::backdrop {
+  dialog.modal-animated::backdrop,
+  dialog.customer-menu-sheet,
+  dialog.customer-menu-sheet::backdrop {
     transition-duration: 0.1s;
+  }
+}
+
+/* Native top-layer Customer Mobile Menu Bottom Sheet (@starting-style + scroll containment) */
+dialog.customer-menu-sheet {
+  inset: auto 0 0 0;
+  margin: auto auto 0 auto;
+  width: min(100%, 30rem);
+  max-width: 100%;
+  max-height: min(88dvh, 700px);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.28s;
+  transition-timing-function: var(--ease-out-expo);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.customer-menu-sheet {
+    transform: translate3d(0, 36px, 0);
+  }
+}
+
+dialog.customer-menu-sheet::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgba(4, 24, 16, 0);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+:is(dialog.customer-menu-sheet[open]):where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translate3d(0, 0, 0);
+
+    @starting-style {
+      transform: translate3d(0, 36px, 0);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgba(4, 24, 16, 0.54);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+
+    @starting-style {
+      background-color: rgba(4, 24, 16, 0);
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+    }
   }
 }
 
