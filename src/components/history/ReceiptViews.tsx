@@ -20,6 +20,8 @@ export type ReceiptTx = {
   meterNumber: string | null;
   smartCardNumber: string | null;
   customerName: string | null;
+  payerName?: string | null;
+  channel?: string | null;
   token: string | null;
   planName?: string | null;
   issuedAt?: string | null;
@@ -54,18 +56,15 @@ export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
         amount={tx.amount}
         phone={tx.phone}
         networkCode={tx.networkCode}
+        meterNumber={tx.meterNumber}
+        smartCardNumber={tx.smartCardNumber}
         customerName={tx.customerName}
+        payerName={tx.payerName}
+        channel={tx.channel}
         token={tx.token}
-        tokenLabel={tx.service === "EXAM_PIN" ? "Exam pin" : "Token"}
+        tokenLabel={tx.service === "EXAM_PIN" ? "Exam PIN" : "Electricity Token"}
         issuedAt={tx.issuedAt}
-        planName={
-          tx.planName ||
-          (tx.meterNumber
-            ? `Meter ${tx.meterNumber}`
-            : tx.smartCardNumber
-              ? `IUC ${tx.smartCardNumber}`
-              : undefined)
-        }
+        planName={tx.planName || undefined}
       />
 
       {tx.trail.length > 0 && (

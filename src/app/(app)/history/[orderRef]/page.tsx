@@ -12,7 +12,12 @@ export default async function ReceiptPage({
   const session = await getSession();
   if (!session.isLoggedIn || !session.userId) notFound();
 
-  const tx = await prisma.transaction.findUnique({ where: { orderRef } });
+  const tx = await prisma.transaction.findUnique({
+    where: { orderRef },
+    include: {
+      user: { select: { name: true, phoneLocal: true } },
+    },
+  });
   if (!tx) notFound();
 
   const isOwner = tx.userId === session.userId;
@@ -32,6 +37,19 @@ export default async function ReceiptPage({
     planName = null;
   }
 
+  const channel =
+    tx.service === "WALLET_FUND"
+      ? tx.fundingProvider === "PAYRANT"
+        ? "PalmPay Virtual Account"
+        : tx.fundingProvider === "MONNIFY"
+          ? "Monnify Bank Transfer"
+          : "Dedicated Virtual Account"
+      : tx.service === "WALLET_TRANSFER"
+        ? "DataGrid Instant Transfer"
+        : tx.service === "COMMISSION_PAYOUT"
+          ? "Commission Balance"
+          : "DataGrid Wallet";
+
   return (
     <ReceiptViews
       tx={{
@@ -44,6 +62,8 @@ export default async function ReceiptPage({
         meterNumber: tx.meterNumber,
         smartCardNumber: tx.smartCardNumber,
         customerName: tx.customerName,
+        payerName: tx.user?.name || tx.user?.phoneLocal || null,
+        channel,
         token: tx.token,
         planName,
         issuedAt: (tx.deliveredAt || tx.createdAt).toISOString(),

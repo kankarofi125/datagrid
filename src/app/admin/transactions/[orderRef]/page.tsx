@@ -100,18 +100,24 @@ export default async function AdminTransactionDetailPage({
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <a
+            href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=pdf`}
+            className="inline-flex min-h-9 items-center rounded-xl bg-[#072d20] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e4230] lg:text-[13px]"
+          >
+            Download PDF
+          </a>
+          <a
             href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=html`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
           >
-            Open HTML receipt
+            View Receipt
           </a>
           <a
             href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=txt`}
             className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
           >
-            Download TXT
+            TXT
           </a>
         </div>
       </div>
