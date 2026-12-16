@@ -334,7 +334,7 @@ function AdminUserDetailDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-auto max-h-[90dvh] w-[min(95vw,46rem)] flex-col overflow-hidden rounded-[24px] border border-ink/12 bg-[#f5f4ef] p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] backdrop:bg-[#041810]/60 backdrop:backdrop-blur-xs open:flex"
+      className="m-auto max-h-[90dvh] w-[min(95vw,52rem)] flex-col overflow-hidden rounded-[24px] border border-ink/12 bg-[#f5f4ef] p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] backdrop:bg-[#041810]/60 backdrop:backdrop-blur-xs open:flex"
     >
       {/* ── Fixed Header ── */}
       <header className="shrink-0 border-b border-ink/[0.08] bg-white px-4 pb-0 pt-4 sm:px-6 sm:pt-5">

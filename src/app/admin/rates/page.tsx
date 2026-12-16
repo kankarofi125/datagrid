@@ -2,12 +2,15 @@
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminSubTabs, PLANS_TABS } from "@/components/admin/AdminSubTabs";
+import { DesktopOnly, MobileOnly } from "@/components/layout/Responsive";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
+import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { Input } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Card";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 type Plan = {
   id: string;
@@ -21,6 +24,7 @@ type Plan = {
 
 export default function AdminRatesPage() {
   const [plans, setPlans] = useState<Plan[]>([]);
+  const [networkFilter, setNetworkFilter] = useState<string>("ALL");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,6 +47,20 @@ export default function AdminRatesPage() {
     const frame = requestAnimationFrame(() => load());
     return () => cancelAnimationFrame(frame);
   }, [load]);
+
+  const networks = useMemo(() => {
+    const set = new Set<string>();
+    for (const p of plans) set.add(p.networkCode);
+    return ["ALL", ...Array.from(set)];
+  }, [plans]);
+
+  const visiblePlans = useMemo(
+    () =>
+      networkFilter === "ALL"
+        ? plans
+        : plans.filter((p) => p.networkCode === networkFilter),
+    [plans, networkFilter]
+  );
 
   function update(id: string, patch: Partial<Plan>) {
     start(async () => {
@@ -81,91 +99,210 @@ export default function AdminRatesPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={PLANS_TABS} ariaLabel="Plans and catalog sections" />
       <AdminPageHeader description="Bulk-friendly plan editor for retail & reseller margin control." />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
+          {networks.map((net) => (
+            <button
+              key={net}
+              type="button"
+              aria-pressed={networkFilter === net}
+              onClick={() => setNetworkFilter(net)}
+              className={cn(
+                "font-mono-num min-h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[11px] font-semibold transition lg:min-h-9 lg:text-xs",
+                networkFilter === net
+                  ? "border-green/30 bg-green-deep text-paper"
+                  : "border-line bg-white text-ink/65 hover:border-ink/25 hover:text-ink"
+              )}
+            >
+              {net}
+            </button>
+          ))}
+        </div>
+        <p className="font-mono-num text-xs text-ink/52">
+          {visiblePlans.length} plan{visiblePlans.length === 1 ? "" : "s"}
+        </p>
+      </div>
+
       {error && <p className="text-sm text-danger" role="alert">{error}</p>}
       {msg && <p className="text-sm text-green" role="status">{msg}</p>}
 
-      <Card className="overflow-x-auto">
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-line bg-ink/[0.03]">
-              {["NETWORK", "PLAN", "TYPE", "RETAIL", "RESELLER", "ACTIVE", ""].map((h) => (
-                <th
-                  key={h}
-                  className="font-mono-num px-3 py-2 text-[10px] tracking-wider text-ink/45"
-                >
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {plans.map((p) => (
-              <tr key={p.id} className="border-b border-line last:border-0">
-                <td className="px-3 py-2 font-semibold">
-                  <form
-                    id={`plan-${p.id}`}
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const data = new FormData(event.currentTarget);
-                      update(p.id, {
-                        retailPrice: Number(data.get("retail")),
-                        resellerPrice: Number(data.get("reseller")),
-                      });
-                    }}
-                  />
-                  {p.networkCode}
-                </td>
-                <td className="px-3 py-2">{p.name}</td>
-                <td className="font-mono-num px-3 py-2 text-xs">{p.type}</td>
-                <td className="px-3 py-2">
+      {/* Mobile & Tablet Stacked Rate Editor Cards (zero horizontal scrolling) */}
+      <MobileOnly>
+        <ul className="space-y-2.5">
+          {visiblePlans.map((p) => (
+            <Card as="li" key={p.id} className="p-3.5">
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const data = new FormData(event.currentTarget);
+                  update(p.id, {
+                    retailPrice: Number(data.get("retail")),
+                    resellerPrice: Number(data.get("reseller")),
+                  });
+                }}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-semibold text-ink">
+                      {p.networkCode} · {p.name}
+                    </p>
+                    <p className="font-mono-num mt-0.5 text-[11px] text-ink/52">
+                      {p.type}
+                    </p>
+                  </div>
+                  <StatusBadge status={p.isActive ? "ACTIVE" : "OFF"} size="xs" />
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
                   <Input
+                    label="Retail (₦)"
                     type="number"
+                    inputMode="numeric"
                     name="retail"
-                    form={`plan-${p.id}`}
-                    className="h-9 w-24 rounded-lg px-2 text-sm"
+                    fieldSize="xs"
                     defaultValue={p.retailPrice}
                     mono
                   />
-                </td>
-                <td className="px-3 py-2">
                   <Input
+                    label="Reseller (₦)"
                     type="number"
+                    inputMode="numeric"
                     name="reseller"
-                    form={`plan-${p.id}`}
-                    className="h-9 w-24 rounded-lg px-2 text-sm"
+                    fieldSize="xs"
                     defaultValue={p.resellerPrice}
                     mono
                   />
-                </td>
-                <td className="px-3 py-2">
+                </div>
+
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
                   <Button
-                    size="sm"
+                    size="xs"
                     variant={p.isActive ? "secondary" : "ghost"}
-                    className="h-7 px-2 font-mono-num text-[10px]"
                     onClick={() => update(p.id, { isActive: !p.isActive })}
-                  >
-                    {p.isActive ? "ON" : "OFF"}
-                  </Button>
-                </td>
-                <td className="px-3 py-2">
-                  <Button
-                    type="submit"
-                    form={`plan-${p.id}`}
-                    size="sm"
                     disabled={pending}
                   >
-                    Save
+                    {p.isActive ? "Active · Turn off" : "Off · Turn on"}
                   </Button>
-                </td>
+                  <Button type="submit" size="xs" disabled={pending}>
+                    Save prices
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          ))}
+          {visiblePlans.length === 0 && (
+            <Card as="li" className="p-8 text-center text-xs text-ink/55">
+              No plans in this filter
+            </Card>
+          )}
+        </ul>
+      </MobileOnly>
+
+      {/* Desktop Bulk Rate Table */}
+      <DesktopOnly>
+        <Card
+          role="region"
+          aria-label="Data plan rate catalog"
+          tabIndex={0}
+          className="overflow-x-auto"
+        >
+          <table className="w-full min-w-[740px] text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-line bg-ink/[0.03]">
+                {["NETWORK", "PLAN", "TYPE", "RETAIL (₦)", "RESELLER (₦)", "STATUS", ""].map((h) => (
+                  <th
+                    key={h}
+                    scope="col"
+                    className="font-mono-num whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold tracking-wider text-ink/52"
+                  >
+                    {h}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
-      <p className="font-mono-num text-xs text-ink/40">
+            </thead>
+            <tbody>
+              {visiblePlans.map((p) => (
+                <tr key={p.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
+                  <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-ink">
+                    <form
+                      id={`plan-${p.id}`}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const data = new FormData(event.currentTarget);
+                        update(p.id, {
+                          retailPrice: Number(data.get("retail")),
+                          resellerPrice: Number(data.get("reseller")),
+                        });
+                      }}
+                    />
+                    {p.networkCode}
+                  </td>
+                  <td className="px-4 py-2.5 font-medium text-ink">{p.name}</td>
+                  <td className="font-mono-num whitespace-nowrap px-4 py-2.5 text-xs text-ink/65">
+                    {p.type}
+                  </td>
+                  <td className="px-4 py-2">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      name="retail"
+                      form={`plan-${p.id}`}
+                      fieldSize="xs"
+                      wrapperClassName="w-28 lg:w-32"
+                      defaultValue={p.retailPrice}
+                      mono
+                    />
+                  </td>
+                  <td className="px-4 py-2">
+                    <Input
+                      type="number"
+                      inputMode="numeric"
+                      name="reseller"
+                      form={`plan-${p.id}`}
+                      fieldSize="xs"
+                      wrapperClassName="w-28 lg:w-32"
+                      defaultValue={p.resellerPrice}
+                      mono
+                    />
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2">
+                    <Button
+                      size="xs"
+                      variant={p.isActive ? "secondary" : "ghost"}
+                      onClick={() => update(p.id, { isActive: !p.isActive })}
+                    >
+                      {p.isActive ? "ON" : "OFF"}
+                    </Button>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right">
+                    <Button
+                      type="submit"
+                      form={`plan-${p.id}`}
+                      size="xs"
+                      disabled={pending}
+                    >
+                      Save
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+              {visiblePlans.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-ink/55">
+                    No plans in this filter
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </Card>
+      </DesktopOnly>
+
+      <p className="font-mono-num text-xs text-ink/48">
         Live catalog: current retail example {plans[0] ? formatNaira(plans[0].retailPrice) : "—"}
       </p>
     </div>

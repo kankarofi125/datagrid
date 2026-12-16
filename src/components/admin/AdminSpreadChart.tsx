@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 
@@ -55,6 +55,24 @@ export function AdminSpreadChart({
 }) {
   const [mode, setMode] = useState<ChartMode>("profit");
   const [hovered, setHovered] = useState<number | null>(null);
+  const gradId = useId();
+  const plotWrapRef = useRef<HTMLDivElement>(null);
+  const [containerWidth, setContainerWidth] = useState<number>(
+    compact ? 360 : 680
+  );
+
+  useEffect(() => {
+    const el = plotWrapRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next > 0) setContainerWidth(next);
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const safeDaily = useMemo(
     () =>
@@ -98,13 +116,14 @@ export function AdminSpreadChart({
   const activeIdx = hovered ?? defaultActiveIdx;
   const active = safeDaily[activeIdx] || safeDaily[safeDaily.length - 1];
 
-  const width = 680;
-  const height = compact ? 175 : 228;
-  const padLeft = compact ? 42 : 52;
-  const padRight = 14;
+  const width = Math.max(280, containerWidth);
+  const isNarrow = width < 460;
+  const height = compact ? 184 : isNarrow ? 196 : 236;
+  const padLeft = isNarrow ? 50 : 58;
+  const padRight = 12;
   const padTop = 18;
   const padBottom = 26;
-  const plotW = width - padLeft - padRight;
+  const plotW = Math.max(120, width - padLeft - padRight);
   const plotH = height - padTop - padBottom;
 
   const seriesValues = useMemo(
@@ -149,21 +168,32 @@ export function AdminSpreadChart({
     Math.min(18, (plotW / Math.max(safeDaily.length, 1)) * 0.45)
   );
   const ticks = [0, 0.33, 0.66, 1].map((t) => maxLine * t);
-  const labelStride = Math.max(1, Math.ceil(safeDaily.length / (compact ? 5 : 7)));
+  const maxLabels = isNarrow ? 4 : compact ? 5 : 7;
+  const labelStride = Math.max(1, Math.ceil(safeDaily.length / maxLabels));
 
   const activeMarginPct =
     active && active.gmv > 0 ? (active.revenue / active.gmv) * 100 : 0;
 
+  function pickIndexFromPointer(clientX: number, svg: SVGSVGElement) {
+    const rect = svg.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const relX = ((clientX - rect.left) / rect.width) * width;
+    const clamped = Math.max(padLeft, Math.min(width - padRight, relX));
+    const ratio = (clamped - padLeft) / Math.max(1, plotW);
+    const idx = Math.round(ratio * Math.max(0, safeDaily.length - 1));
+    setHovered(Math.max(0, Math.min(safeDaily.length - 1, idx)));
+  }
+
   return (
-    <div className="erp-card p-4 sm:p-5">
+    <div className="erp-card p-3.5 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-semibold tracking-[-0.015em] text-ink lg:text-base">
             {compact ? "Daily Spread" : "Cashflow & Spread Performance"}
           </h3>
           {!compact ? (
-            <p className="mt-0.5 text-xs text-ink/48">
-              Hover or tap any day to inspect sales, provider cost, and net spread
+            <p className="mt-0.5 text-xs text-ink/52 lg:text-[13px]">
+              Hover or drag across any day to inspect sales, provider cost, and net spread
             </p>
           ) : null}
         </div>
@@ -171,7 +201,7 @@ export function AdminSpreadChart({
         <div
           role="group"
           aria-label="Chart metric mode"
-          className="inline-flex rounded-xl border border-line bg-[#f4f3ee] p-0.5"
+          className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-[#f4f3ee] p-0.5"
         >
           {(
             [
@@ -186,10 +216,10 @@ export function AdminSpreadChart({
               aria-pressed={mode === key}
               onClick={() => setMode(key)}
               className={cn(
-                "rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition-all",
+                "min-h-8 shrink-0 whitespace-nowrap rounded-[10px] px-3 py-1 text-[11px] font-semibold transition-all sm:text-xs",
                 mode === key
                   ? "bg-[#062419] text-white shadow-xs"
-                  : "text-ink/55 hover:text-ink"
+                  : "text-ink/58 hover:text-ink"
               )}
             >
               {label}
@@ -198,17 +228,25 @@ export function AdminSpreadChart({
         </div>
       </div>
 
-      {/* Interactive SVG Canvas */}
-      <div className="relative mt-4">
+      {/* Interactive SVG Canvas — measured 1:1 CSS pixels so labels never shrink on phones */}
+      <div ref={plotWrapRef} className="relative mt-3.5 sm:mt-4">
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          className="h-auto w-full select-none overflow-visible"
+          width={width}
+          height={height}
+          className="block h-auto w-full touch-pan-y select-none"
           role="img"
           aria-label="Daily net profit and sales trend chart"
           onMouseLeave={() => setHovered(null)}
+          onPointerMove={(e) => {
+            if (e.pointerType === "mouse" || e.buttons > 0) {
+              pickIndexFromPointer(e.clientX, e.currentTarget);
+            }
+          }}
+          onPointerDown={(e) => pickIndexFromPointer(e.clientX, e.currentTarget)}
         >
           <defs>
-            <linearGradient id="erpSpreadFill" x1="0" y1="0" x2="0" y2="1">
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#168653" stopOpacity="0.24" />
               <stop offset="100%" stopColor="#168653" stopOpacity="0.01" />
             </linearGradient>
@@ -231,7 +269,7 @@ export function AdminSpreadChart({
                   x={padLeft - 8}
                   y={y + 3.5}
                   textAnchor="end"
-                  className="font-mono-num fill-ink/42 text-[10px]"
+                  className="font-mono-num fill-ink/48 text-[11px]"
                 >
                   {formatShortAxis(val, mode === "margin")}
                 </text>
@@ -265,7 +303,7 @@ export function AdminSpreadChart({
           })}
 
           {/* Area & smooth emerald spline */}
-          {areaPath ? <path d={areaPath} fill="url(#erpSpreadFill)" /> : null}
+          {areaPath ? <path d={areaPath} fill={`url(#${gradId})`} /> : null}
           {linePath ? (
             <path
               d={linePath}
@@ -307,71 +345,64 @@ export function AdminSpreadChart({
 
           {/* X-axis date ticks */}
           {safeDaily.map((d, i) => {
-            if (i % labelStride !== 0 && i !== safeDaily.length - 1) return null;
+            const isFirst = i === 0;
+            const isLast = i === safeDaily.length - 1;
+            if (!isFirst && !isLast && i % labelStride !== 0) return null;
+            if (
+              !isLast &&
+              safeDaily.length > 2 &&
+              i > safeDaily.length - 1 - Math.ceil(labelStride * 0.6)
+            ) {
+              return null;
+            }
             return (
               <text
                 key={`lbl-${d.date}`}
                 x={points[i].x}
                 y={height - 6}
-                textAnchor="middle"
+                textAnchor={isFirst ? "start" : isLast ? "end" : "middle"}
                 className={cn(
-                  "font-mono-num text-[10px]",
-                  i === activeIdx ? "fill-ink font-semibold" : "fill-ink/42"
+                  "font-mono-num text-[11px]",
+                  i === activeIdx ? "fill-ink font-semibold" : "fill-ink/48"
                 )}
               >
                 {d.label}
               </text>
             );
           })}
-
-          {/* Invisible hit columns for smooth hover/touch scrubbing */}
-          {points.map((pt, i) => {
-            const colW = plotW / Math.max(safeDaily.length, 1);
-            return (
-              <rect
-                key={`hit-${safeDaily[i].date}`}
-                x={Math.max(padLeft, pt.x - colW / 2)}
-                y={padTop}
-                width={colW}
-                height={plotH}
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setHovered(i)}
-                onClick={() => setHovered(i)}
-              />
-            );
-          })}
         </svg>
 
         {/* Sleek dark frosted inspector bar synced to hovered/selected day */}
         {active ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#072419] px-3.5 py-2.5 text-paper shadow-sm">
+          <div className="mt-3 flex flex-col gap-2 rounded-xl bg-[#072419] px-3.5 py-2.5 text-paper shadow-sm sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <span className="h-2 w-2 rounded-full bg-[#34d399]" />
-              <span className="font-mono-num text-[11px] font-semibold text-white">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#34d399]" />
+              <span className="font-mono-num text-xs font-semibold text-white">
                 {active.date}
               </span>
-              <span className="font-mono-num text-[10px] text-paper/50">
+              <span className="font-mono-num text-[11px] text-paper/55">
                 · {active.orders} delivered
               </span>
             </div>
-            <div className="font-mono-num flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] tabular-nums">
-              <span className="text-paper/65">
+            <div className="font-mono-num grid w-full grid-cols-3 gap-2 text-[11px] tabular-nums sm:flex sm:w-auto sm:flex-wrap sm:items-center sm:gap-x-4 sm:text-xs">
+              <span className="min-w-0 truncate text-paper/65">
                 Paid{" "}
                 <strong className="font-semibold text-white">
                   {formatNaira(active.gmv, { compact: true })}
                 </strong>
               </span>
-              <span className="text-paper/65">
+              <span className="min-w-0 truncate text-paper/65">
                 Cost{" "}
                 <strong className="font-semibold text-paper/85">
                   {formatNaira(active.cost, { compact: true })}
                 </strong>
               </span>
-              <span className="font-semibold text-[#4ade80]">
-                Spread {active.revenue >= 0 ? "+" : "−"}
-                {formatNaira(Math.abs(active.revenue), { compact: true })} (
-                {activeMarginPct.toFixed(1)}%)
+              <span className="min-w-0 truncate font-semibold text-[#4ade80]">
+                {active.revenue >= 0 ? "+" : "−"}
+                {formatNaira(Math.abs(active.revenue), { compact: true })}{" "}
+                <span className="hidden sm:inline">
+                  ({activeMarginPct.toFixed(1)}%)
+                </span>
               </span>
             </div>
           </div>
@@ -408,7 +439,7 @@ export function InlineSparkline({
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
-      className={cn("h-6 w-[72px] shrink-0 overflow-visible", className)}
+      className={cn("h-6 w-14 shrink-0 overflow-visible xl:w-[72px]", className)}
       aria-hidden
     >
       <path

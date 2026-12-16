@@ -307,7 +307,7 @@ function AdminShellContent({
           className="sticky top-0 z-30 border-b border-ink/[0.07] bg-[#f5f4ef]/92 backdrop-blur-xl lg:hidden"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
         >
-          <div className="mx-auto flex h-[56px] max-w-lg items-center justify-between gap-2 px-3.5 sm:px-5">
+          <div className="mx-auto flex h-[56px] w-full max-w-lg items-center justify-between gap-2 px-3.5 sm:max-w-2xl sm:px-5 md:max-w-4xl">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
@@ -466,7 +466,7 @@ function AdminShellContent({
           id="main"
           className="min-w-0 flex-1 pb-28 lg:pb-10"
         >
-          <div className="mx-auto w-full max-w-lg px-3.5 py-4 lg:max-w-[1440px] lg:px-6 lg:py-6 xl:px-8">
+          <div className="mx-auto w-full max-w-lg px-3.5 py-4 sm:max-w-2xl sm:px-5 md:max-w-4xl lg:max-w-[1440px] lg:px-6 lg:py-6 xl:px-8">
             {children}
           </div>
         </main>

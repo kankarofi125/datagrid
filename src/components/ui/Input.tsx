@@ -8,15 +8,19 @@ type Props = InputHTMLAttributes<HTMLInputElement> & {
   hint?: string;
   error?: string;
   mono?: boolean;
+  fieldSize?: "xs" | "sm" | "md";
+  wrapperClassName?: string;
 };
 
 /** Branded DataGrid text field with automatic label & description wiring. */
 export function Input({
   className,
+  wrapperClassName,
   label,
   hint,
   error,
   mono,
+  fieldSize = "md",
   id,
   "aria-describedby": describedByProp,
   ...props
@@ -28,7 +32,7 @@ export function Input({
     [describedByProp, messageId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex min-w-0 flex-col gap-1.5", wrapperClassName)}>
       {label && (
         <label
           htmlFor={inputId}
@@ -46,7 +50,13 @@ export function Input({
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={describedBy}
         className={cn(
-          "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink shadow-[0_1px_0_rgba(14,33,26,.02)] transition-[border-color,box-shadow,background-color] duration-150",
+          "w-full border border-line bg-white text-ink shadow-[0_1px_0_rgba(14,33,26,.02)] transition-[border-color,box-shadow,background-color] duration-150",
+          fieldSize === "xs" &&
+            "h-9 rounded-lg px-2.5 text-base lg:text-sm",
+          fieldSize === "sm" &&
+            "h-10 rounded-xl px-3 text-base lg:text-sm",
+          fieldSize === "md" &&
+            "h-12 rounded-xl px-3.5 text-base",
           "placeholder:text-ink/35 hover:border-ink/25",
           "outline-none ring-0",
           "focus:border-green focus:outline-none focus:ring-2 focus:ring-green/15",

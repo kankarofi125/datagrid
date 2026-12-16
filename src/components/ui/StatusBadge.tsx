@@ -11,6 +11,9 @@ const STATUS_TONE: Record<string, Tone> = {
   UP: "success",
   LIVE: "success",
   CONFIGURED: "success",
+  HEALTHY: "success",
+  ENABLED: "success",
+  ROUTABLE: "success",
   PROCESSING: "warning",
   PENDING: "warning",
   OPEN: "warning",
@@ -21,8 +24,11 @@ const STATUS_TONE: Record<string, Tone> = {
   REJECTED: "danger",
   SUSPENDED: "danger",
   DOWN: "danger",
+  UNROUTABLE: "danger",
   REFUNDED: "neutral",
   PAUSED: "neutral",
+  IDLE: "neutral",
+  DISABLED: "neutral",
   OFF: "neutral",
 };
 
@@ -79,8 +85,10 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border font-mono-num font-semibold uppercase tracking-[0.08em]",
-        size === "xs" ? "px-2 py-0.5 text-[9px]" : "px-2.5 py-0.5 text-[10px]",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-mono-num font-semibold uppercase tracking-[0.08em]",
+        size === "xs"
+          ? "px-2 py-0.5 text-[10px] lg:text-[11px]"
+          : "px-2.5 py-0.5 text-[11px] lg:text-xs",
         TONE_CLASSES[tone],
         className
       )}

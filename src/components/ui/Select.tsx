@@ -8,26 +8,31 @@ type Props = SelectHTMLAttributes<HTMLSelectElement> & {
   hint?: string;
   error?: string;
   mono?: boolean;
+  fieldSize?: "sm" | "md";
+  wrapperClassName?: string;
 };
 
 /**
  * Branded DataGrid dropdown.
- * 48px touch target, 16px value text (stops iOS auto-zoom on focus),
+ * Keeps 16px value text on phones/tablets (stops iOS auto-zoom on focus),
  * green-tinted chevron badge, same label/focus language as Input.
  */
 export function Select({
   className,
+  wrapperClassName,
   label,
   hint,
   error,
   mono,
+  fieldSize = "md",
   id,
   children,
   ...props
 }: Props) {
   const selectId = id || props.name;
+  const compact = fieldSize === "sm";
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className={cn("flex min-w-0 flex-col gap-1.5", wrapperClassName)}>
       {label && (
         <label
           htmlFor={selectId}
@@ -41,7 +46,10 @@ export function Select({
         <select
           id={selectId}
           className={cn(
-            "h-12 w-full appearance-none rounded-xl border border-line bg-white py-3 pl-3.5 pr-12 text-base font-semibold text-ink shadow-[0_1px_0_rgba(14,33,26,.02)]",
+            "w-full appearance-none rounded-xl border border-line bg-white py-0 text-ink shadow-[0_1px_0_rgba(14,33,26,.02)]",
+            compact
+              ? "h-10 pl-3 pr-9 text-base font-medium lg:text-sm"
+              : "h-12 pl-3.5 pr-11 text-base font-semibold",
             "outline-none ring-0 transition-[border-color,box-shadow]",
             "focus:border-green focus:outline-none focus:ring-2 focus:ring-green/12",
             "active:border-green",
@@ -56,10 +64,13 @@ export function Select({
         </select>
         <span
           aria-hidden
-          className="pointer-events-none absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-green/10"
+          className={cn(
+            "pointer-events-none absolute top-1/2 flex -translate-y-1/2 items-center justify-center rounded-full bg-green/10",
+            compact ? "right-2 h-6 w-6" : "right-2.5 h-7 w-7"
+          )}
         >
           <svg
-            className="h-3.5 w-3.5 text-green"
+            className={cn("text-green", compact ? "h-3 w-3" : "h-3.5 w-3.5")}
             viewBox="0 0 16 16"
             fill="none"
           >

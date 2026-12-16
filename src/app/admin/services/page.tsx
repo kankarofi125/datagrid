@@ -27,6 +27,8 @@ export default function AdminServicesPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [data, setData] = useState<Catalog | null>(null);
+  const [showAllPlans, setShowAllPlans] = useState(false);
+  const [showAllBillers, setShowAllBillers] = useState(false);
 
   const load = useCallback(() => {
     setLoadError(false);
@@ -45,7 +47,7 @@ export default function AdminServicesPage() {
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
-  if (loading) return <SkeletonPage variant="adminTable" />;
+  if (loading) return <SkeletonPage variant="adminCards" />;
   if (loadError || !data) {
     return (
       <LoadFailure
@@ -59,15 +61,18 @@ export default function AdminServicesPage() {
     );
   }
 
+  const mobilePlans = showAllPlans ? data.plans : data.plans.slice(0, 12);
+  const mobileBillers = showAllBillers ? data.billers : data.billers.slice(0, 12);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={PLANS_TABS} ariaLabel="Plans and catalog sections" />
       <AdminPageHeader
         description="Live network uptime, active catalog plans, and configured billers."
         actions={
           <Link
             href="/admin/rates"
-            className="font-mono-num text-[11px] font-semibold tracking-wide text-green hover:underline"
+            className="font-mono-num inline-flex min-h-9 items-center text-xs font-semibold tracking-wide text-green hover:underline lg:text-[13px]"
           >
             Edit pricing →
           </Link>
@@ -76,13 +81,29 @@ export default function AdminServicesPage() {
 
       <MobileOnly>
         <div className="space-y-3">
-          <Section title="NETWORKS">
+          <Section title={`NETWORKS (${data.networks.length})`}>
             {data.networks.map((n, i) => (
               <Row key={n.code} i={i} left={n.name} right={`${n.status} · ${n.uptimePct}%`} />
             ))}
           </Section>
-          <Section title="PLANS">
-            {data.plans.slice(0, 12).map((p, i) => (
+
+          <Section
+            title={`DATA PLANS (${data.plans.length})`}
+            footer={
+              data.plans.length > 12 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPlans((v) => !v)}
+                  className="font-mono-num w-full py-2.5 text-center text-xs font-semibold text-green"
+                >
+                  {showAllPlans
+                    ? "Show fewer plans"
+                    : `Show all ${data.plans.length} plans`}
+                </button>
+              ) : null
+            }
+          >
+            {mobilePlans.map((p, i) => (
               <Row
                 key={p.id}
                 i={i}
@@ -91,8 +112,24 @@ export default function AdminServicesPage() {
               />
             ))}
           </Section>
-          <Section title="BILLERS">
-            {data.billers.slice(0, 12).map((b, i) => (
+
+          <Section
+            title={`BILLERS (${data.billers.length})`}
+            footer={
+              data.billers.length > 12 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllBillers((v) => !v)}
+                  className="font-mono-num w-full py-2.5 text-center text-xs font-semibold text-green"
+                >
+                  {showAllBillers
+                    ? "Show fewer billers"
+                    : `Show all ${data.billers.length} billers`}
+                </button>
+              ) : null
+            }
+          >
+            {mobileBillers.map((b, i) => (
               <Row
                 key={b.id}
                 i={i}
@@ -101,18 +138,29 @@ export default function AdminServicesPage() {
               />
             ))}
           </Section>
+
+          <Section title={`VTU PROVIDERS (${data.providers.length})`}>
+            {data.providers.map((p, i) => (
+              <Row
+                key={p.code}
+                i={i}
+                left={p.name}
+                right={`${p.role} · ${p.isActive ? `${p.successRate}%` : "OFF"}`}
+              />
+            ))}
+          </Section>
         </div>
       </MobileOnly>
 
       <DesktopOnly>
-        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
-          <Panel title="NETWORKS">
-            <table className="w-full text-sm">
+        <div className="grid items-start gap-5 lg:grid-cols-2 xl:grid-cols-3">
+          <Panel title={`NETWORKS (${data.networks.length})`}>
+            <table className="w-full text-[13px]">
               <tbody>
                 {data.networks.map((n) => (
                   <tr key={n.code} className="border-b border-line last:border-0">
-                    <td className="py-2 font-medium">{n.name}</td>
-                    <td className="font-mono-num py-2 text-right text-xs">
+                    <td className="py-2.5 pr-2 font-medium text-ink">{n.name}</td>
+                    <td className="font-mono-num whitespace-nowrap py-2.5 text-right text-xs text-ink/65">
                       {n.status} · {n.uptimePct}%
                     </td>
                   </tr>
@@ -120,45 +168,52 @@ export default function AdminServicesPage() {
               </tbody>
             </table>
           </Panel>
-          <Panel title="DATA PLANS">
-            <table className="w-full text-sm">
-              <tbody>
-                {data.plans.map((p) => (
-                  <tr key={p.id} className="border-b border-line last:border-0">
-                    <td className="py-2">
-                      <span className="font-medium">{p.name}</span>
-                      <span className="font-mono-num ml-2 text-[10px] text-ink/40">
-                        {p.network} · {p.type}
-                      </span>
-                    </td>
-                    <td className="font-mono-num py-2 text-right">
-                      {formatNaira(p.retailPrice, { compact: true })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+          <Panel title={`DATA PLANS (${data.plans.length})`}>
+            <div className="max-h-[420px] overflow-y-auto pr-1">
+              <table className="w-full text-[13px]">
+                <tbody>
+                  {data.plans.map((p) => (
+                    <tr key={p.id} className="border-b border-line last:border-0">
+                      <td className="py-2.5 pr-2">
+                        <span className="font-medium text-ink">{p.name}</span>
+                        <span className="font-mono-num ml-2 text-[11px] text-ink/48">
+                          {p.network} · {p.type}
+                        </span>
+                      </td>
+                      <td className="font-mono-num whitespace-nowrap py-2.5 text-right font-semibold tabular-nums">
+                        {formatNaira(p.retailPrice, { compact: true })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Panel>
-          <Panel title="BILLERS">
-            <table className="w-full text-sm">
-              <tbody>
-                {data.billers.map((b) => (
-                  <tr key={b.id} className="border-b border-line last:border-0">
-                    <td className="py-2 font-medium">{b.name}</td>
-                    <td className="font-mono-num py-2 text-right text-xs text-ink/50">
-                      {b.category}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+          <Panel title={`BILLERS (${data.billers.length})`}>
+            <div className="max-h-[420px] overflow-y-auto pr-1">
+              <table className="w-full text-[13px]">
+                <tbody>
+                  {data.billers.map((b) => (
+                    <tr key={b.id} className="border-b border-line last:border-0">
+                      <td className="py-2.5 pr-2 font-medium text-ink">{b.name}</td>
+                      <td className="font-mono-num whitespace-nowrap py-2.5 text-right text-xs text-ink/55">
+                        {b.category}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Panel>
-          <Panel title="VTU PROVIDERS" className="xl:col-span-3">
-            <div className="grid gap-2 sm:grid-cols-3">
+
+          <Panel title={`VTU PROVIDERS (${data.providers.length})`} className="lg:col-span-2 xl:col-span-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {data.providers.map((p) => (
-                <div key={p.code} className="rounded-lg border border-line px-3 py-3">
-                  <p className="font-semibold">{p.name}</p>
-                  <p className="font-mono-num mt-1 text-[11px] text-ink/50">
+                <div key={p.code} className="rounded-xl border border-line bg-paper/45 px-4 py-3">
+                  <p className="font-semibold text-ink">{p.name}</p>
+                  <p className="font-mono-num mt-1 text-xs text-ink/55">
                     {p.role} · {p.isActive ? "ACTIVE" : "OFF"} · {p.successRate}%
                   </p>
                 </div>
@@ -171,13 +226,22 @@ export default function AdminServicesPage() {
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({
+  title,
+  children,
+  footer,
+}: {
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+}) {
   return (
-    <div className="overflow-hidden rounded-xl border border-line bg-paper">
-      <p className="font-mono-num border-b border-line px-2.5 py-1.5 text-[9px] text-ink/40">
+    <div className="surface overflow-hidden">
+      <p className="font-mono-num border-b border-line bg-[#faf9f6] px-3.5 py-2 text-[11px] font-semibold tracking-wider text-ink/52">
         {title}
       </p>
       <ul>{children}</ul>
+      {footer ? <div className="border-t border-line">{footer}</div> : null}
     </div>
   );
 }
@@ -186,12 +250,12 @@ function Row({ i, left, right }: { i: number; left: string; right: string }) {
   return (
     <li
       className={cn(
-        "flex items-center justify-between gap-2 px-2.5 py-2 text-[12px]",
+        "flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-[13px]",
         i > 0 && "border-t border-line"
       )}
     >
-      <span className="min-w-0 truncate font-medium">{left}</span>
-      <span className="font-mono-num shrink-0 text-[10px] text-ink/50">{right}</span>
+      <span className="min-w-0 truncate font-medium text-ink">{left}</span>
+      <span className="font-mono-num shrink-0 text-xs text-ink/60 tabular-nums">{right}</span>
     </li>
   );
 }
@@ -206,8 +270,10 @@ function Panel({
   className?: string;
 }) {
   return (
-    <section className={cn("surface p-4", className)}>
-      <h2 className="font-mono-num mb-3 text-[11px] tracking-widest text-ink/45">{title}</h2>
+    <section className={cn("surface p-4 lg:p-5", className)}>
+      <h2 className="font-mono-num mb-3 text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
+        {title}
+      </h2>
       {children}
     </section>
   );

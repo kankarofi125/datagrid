@@ -1,5 +1,5 @@
 import { SkeletonPage } from "@/components/ui/Skeleton";
 
 export default function Loading() {
-  return <SkeletonPage variant="analytics" />;
+  return <SkeletonPage variant="adminAnalytics" />;
 }

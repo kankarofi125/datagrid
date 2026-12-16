@@ -6,8 +6,8 @@ import { AdminSubTabs, INFRA_TABS } from "@/components/admin/AdminSubTabs";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { cn } from "@/lib/cn";
 import { Card } from "@/components/ui/Card";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 
 type Gateway = {
   key: string;
@@ -68,7 +68,7 @@ export default function AdminGatewaysPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="adminTable" />;
+    return <SkeletonPage variant="adminCards" />;
   }
 
   if (loadError) {
@@ -85,48 +85,48 @@ export default function AdminGatewaysPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
       <AdminPageHeader
         description="Payrant, Monnify, Paystack, and Flutterwave toggles (secrets remain encrypted in environment variables)."
       />
 
-      <div className="rounded-xl border border-line bg-paper px-3 py-2.5">
-        <p className="font-mono-num text-[9px] text-ink/40">RUNTIME PAYMENT_MODE</p>
-        <p className="font-mono-num mt-0.5 text-sm font-semibold text-ink">{paymentMode}</p>
+      <div className="surface flex items-center justify-between gap-3 px-4 py-3 lg:max-w-md">
+        <div className="min-w-0">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/50 lg:text-[11px]">
+            RUNTIME PAYMENT_MODE
+          </p>
+          <p className="font-mono-num mt-0.5 text-sm font-semibold uppercase text-ink">
+            {paymentMode}
+          </p>
+        </div>
+        <StatusBadge status={paymentMode} size="xs" />
       </div>
 
-      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
-      {msg && <p className="text-xs text-green" role="status">{msg}</p>}
+      {error && <p className="text-xs font-medium text-danger sm:text-sm" role="alert">{error}</p>}
+      {msg && <p className="text-xs font-medium text-green sm:text-sm" role="status">{msg}</p>}
 
       <MobileOnly>
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {gateways.map((g) => (
-            <li key={g.key} className="rounded-xl border border-line bg-paper p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-sm font-semibold">{g.name}</p>
-                  <p className="font-mono-num mt-0.5 text-[9px] text-ink/45">
+            <li key={g.key} className="surface p-3.5">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-semibold text-ink">{g.name}</p>
+                  <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/55">
                     {g.envConfigured ? "ENV KEYS SET" : "NO ENV KEYS"} · {g.mode}
                   </p>
                 </div>
-                <span
-                  className={cn(
-                    "font-mono-num rounded-full px-2 py-0.5 text-[9px]",
-                    g.enabled ? "bg-green/10 text-green" : "bg-ink/5 text-ink/40"
-                  )}
-                >
-                  {g.enabled ? "ON" : "OFF"}
-                </span>
+                <StatusBadge status={g.enabled ? "ENABLED" : "DISABLED"} label={g.enabled ? "ON" : "OFF"} size="xs" />
               </div>
               <Button
                 size="sm"
-                className="mt-2 w-full"
+                className="mt-3 w-full"
                 variant={g.enabled ? "secondary" : "primary"}
                 disabled={pending}
                 onClick={() => toggle(g)}
               >
-                {g.enabled ? "Disable" : "Enable"}
+                {g.enabled ? "Disable gateway" : "Enable gateway"}
               </Button>
             </li>
           ))}
@@ -134,30 +134,39 @@ export default function AdminGatewaysPage() {
       </MobileOnly>
 
       <DesktopOnly>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           {gateways.map((g) => (
-            <Card key={g.key} className="p-5">
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="font-display text-xl text-ink">{g.name.toUpperCase()}.</p>
-                  <p className="font-mono-num mt-2 text-[11px] text-ink/50">
-                    CODE · {g.code}
-                  </p>
+            <Card key={g.key} className="flex flex-col justify-between p-5">
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-base font-semibold tracking-[-0.02em] text-ink xl:text-lg">
+                      {g.name}
+                    </p>
+                    <p className="font-mono-num mt-1 truncate text-xs text-ink/52">
+                      CODE · {g.code}
+                    </p>
+                  </div>
+                  <StatusBadge
+                    status={g.enabled ? "ENABLED" : "DISABLED"}
+                    size="xs"
+                  />
                 </div>
-                <span
-                  className={cn(
-                    "font-mono-num rounded-full px-2.5 py-1 text-[10px]",
-                    g.enabled ? "bg-green/10 text-green" : "bg-ink/5 text-ink/40"
-                  )}
-                >
-                  {g.enabled ? "ENABLED" : "DISABLED"}
-                </span>
+                <ul className="font-mono-num mt-4 space-y-1.5 border-t border-line/70 pt-3 text-xs text-ink/60">
+                  <li className="flex items-center justify-between gap-2">
+                    <span className="text-ink/45">ENV</span>
+                    <span className={g.envConfigured ? "font-semibold text-green" : "text-ink/60"}>
+                      {g.envConfigured ? "configured" : "missing keys"}
+                    </span>
+                  </li>
+                  <li className="flex items-center justify-between gap-2">
+                    <span className="text-ink/45">MODE</span>
+                    <span className="uppercase">{g.mode}</span>
+                  </li>
+                </ul>
               </div>
-              <ul className="mt-4 space-y-1 font-mono-num text-[11px] text-ink/55">
-                <li>ENV: {g.envConfigured ? "configured" : "missing keys"}</li>
-                <li>MODE: {g.mode}</li>
-              </ul>
               <Button
+                size="sm"
                 className="mt-5 w-full"
                 variant={g.enabled ? "secondary" : "primary"}
                 disabled={pending}

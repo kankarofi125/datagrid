@@ -22,6 +22,14 @@ type Point = { label: string; value: number };
 
 const PALETTE = ["#008751", "#FFB703", "#04291C", "#E5484D", "#3DAE2B", "#0B231A", "#C9A227"];
 
+function formatCompactTick(val: number, prefix = ""): string {
+  const abs = Math.abs(val);
+  const sign = val < 0 ? "-" : "";
+  if (abs >= 1_000_000) return `${sign}${prefix}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}${prefix}${Math.round(abs / 1_000)}k`;
+  return `${sign}${prefix}${Math.round(abs)}`;
+}
+
 function CustomTooltip({
   active,
   payload,
@@ -36,8 +44,8 @@ function CustomTooltip({
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-lg border border-line bg-paper px-2.5 py-1.5 shadow-lg">
-      <p className="font-mono-num text-[9px] text-ink/50">{label}</p>
-      <p className="font-mono-num text-xs font-semibold text-ink">
+      <p className="font-mono-num text-[10px] text-ink/55 sm:text-[11px]">{label}</p>
+      <p className="font-mono-num text-xs font-semibold text-ink sm:text-[13px]">
         {valuePrefix}
         {payload[0].value.toLocaleString("en-NG")}
       </p>
@@ -47,7 +55,8 @@ function CustomTooltip({
 
 export function LineChart({
   series,
-  height = 160,
+  height = 190,
+  heightClassName,
   color = "#008751",
   fill = true,
   className,
@@ -55,6 +64,7 @@ export function LineChart({
 }: {
   series: Point[];
   height?: number;
+  heightClassName?: string;
   color?: string;
   fill?: boolean;
   className?: string;
@@ -64,8 +74,11 @@ export function LineChart({
 
   if (!data.length) {
     return (
-      <div className={cn("w-full", className)} style={{ height }}>
-        <p className="text-xs text-ink/40">No data</p>
+      <div
+        className={cn("w-full", heightClassName, className)}
+        style={heightClassName ? undefined : { height }}
+      >
+        <p className="text-xs text-ink/45">No data</p>
       </div>
     );
   }
@@ -74,52 +87,59 @@ export function LineChart({
 
   return (
     <div className={cn("w-full", className)}>
-      <ResponsiveContainer width="100%" height={height} minWidth={1} minHeight={1}>
-        <AreaChart data={data} margin={{ top: 8, right: 4, left: -20, bottom: 0 }}>
-          <defs>
-            <linearGradient id={`fill-${color.replace("#", "")}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.2} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.06} vertical={false} />
-          <XAxis
-            dataKey="name"
-            tick={{ fontSize: 9, fill: "currentColor", opacity: 0.4 }}
-            tickLine={false}
-            axisLine={false}
-            interval="preserveStartEnd"
-          />
-          <YAxis
-            tick={{ fontSize: 9, fill: "currentColor", opacity: 0.4 }}
-            tickLine={false}
-            axisLine={false}
-          />
-          <Tooltip content={<CustomTooltip valuePrefix={valuePrefix} />} />
-          {fill ? (
-            <Area
-              type="monotone"
-              dataKey="value"
-              stroke={color}
-              strokeWidth={2}
-              fill={`url(#fill-${color.replace("#", "")})`}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0 }}
+      <div
+        className={cn("w-full", heightClassName)}
+        style={heightClassName ? undefined : { height }}
+      >
+        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+          <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <defs>
+              <linearGradient id={`fill-${color.replace("#", "")}`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={color} stopOpacity={0.2} />
+                <stop offset="100%" stopColor={color} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.07} vertical={false} />
+            <XAxis
+              dataKey="name"
+              tick={{ fontSize: 11, fill: "currentColor", opacity: 0.48 }}
+              tickLine={false}
+              axisLine={false}
+              interval="preserveStartEnd"
             />
-          ) : (
-            <Line
-              type="monotone"
-              dataKey="value"
-              stroke={color}
-              strokeWidth={2}
-              dot={false}
-              activeDot={{ r: 4, strokeWidth: 0 }}
+            <YAxis
+              width={48}
+              tickFormatter={(v) => formatCompactTick(Number(v), valuePrefix)}
+              tick={{ fontSize: 11, fill: "currentColor", opacity: 0.48 }}
+              tickLine={false}
+              axisLine={false}
             />
-          )}
-        </AreaChart>
-      </ResponsiveContainer>
+            <Tooltip content={<CustomTooltip valuePrefix={valuePrefix} />} />
+            {fill ? (
+              <Area
+                type="monotone"
+                dataKey="value"
+                stroke={color}
+                strokeWidth={2}
+                fill={`url(#fill-${color.replace("#", "")})`}
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 0 }}
+              />
+            ) : (
+              <Line
+                type="monotone"
+                dataKey="value"
+                stroke={color}
+                strokeWidth={2}
+                dot={false}
+                activeDot={{ r: 4, strokeWidth: 0 }}
+              />
+            )}
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
       {last && (
-        <p className="font-mono-num mt-1 text-[10px] text-ink/45">
+        <p className="font-mono-num mt-1.5 text-[11px] text-ink/50 sm:text-xs">
           Last: {valuePrefix}
           {last.value.toLocaleString("en-NG")}
         </p>
@@ -130,12 +150,14 @@ export function LineChart({
 
 export function BarChart({
   series,
-  height = 140,
+  height = 190,
+  heightClassName,
   color = "#008751",
   className,
 }: {
   series: Point[];
   height?: number;
+  heightClassName?: string;
   color?: string;
   className?: string;
 }) {
@@ -143,38 +165,48 @@ export function BarChart({
 
   if (!data.length) {
     return (
-      <div className={cn("w-full", className)} style={{ height }}>
-        <p className="text-xs text-ink/40">No data</p>
+      <div
+        className={cn("w-full", heightClassName, className)}
+        style={heightClassName ? undefined : { height }}
+      >
+        <p className="text-xs text-ink/45">No data</p>
       </div>
     );
   }
 
   return (
     <div className={cn("w-full", className)}>
-      <ResponsiveContainer width="100%" height={height} minWidth={1} minHeight={1}>
-        <RBar data={data} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.06} vertical={false} />
-          <XAxis
-            dataKey="name"
-            tick={{ fontSize: 8, fill: "currentColor", opacity: 0.4 }}
-            tickLine={false}
-            axisLine={false}
-            interval="preserveStartEnd"
-          />
-          <YAxis
-            tick={{ fontSize: 9, fill: "currentColor", opacity: 0.4 }}
-            tickLine={false}
-            axisLine={false}
-          />
-          <Tooltip content={<CustomTooltip />} />
-          <Bar
-            dataKey="value"
-            fill={color}
-            radius={[3, 3, 0, 0]}
-            maxBarSize={28}
-          />
-        </RBar>
-      </ResponsiveContainer>
+      <div
+        className={cn("w-full", heightClassName)}
+        style={heightClassName ? undefined : { height }}
+      >
+        <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
+          <RBar data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="currentColor" strokeOpacity={0.07} vertical={false} />
+            <XAxis
+              dataKey="name"
+              tick={{ fontSize: 11, fill: "currentColor", opacity: 0.48 }}
+              tickLine={false}
+              axisLine={false}
+              interval="preserveStartEnd"
+            />
+            <YAxis
+              width={42}
+              tickFormatter={(v) => formatCompactTick(Number(v))}
+              tick={{ fontSize: 11, fill: "currentColor", opacity: 0.48 }}
+              tickLine={false}
+              axisLine={false}
+            />
+            <Tooltip content={<CustomTooltip />} />
+            <Bar
+              dataKey="value"
+              fill={color}
+              radius={[4, 4, 0, 0]}
+              maxBarSize={28}
+            />
+          </RBar>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }
@@ -207,11 +239,11 @@ export function HBarList({
     <ul className={cn("space-y-2.5", className)}>
       {series.map((p, i) => (
         <li key={p.label}>
-          <div className="mb-0.5 flex items-center justify-between gap-2 text-[11px]">
+          <div className="mb-1 flex items-center justify-between gap-2 text-xs lg:text-[13px]">
             <span className="truncate font-medium text-ink">{p.label}</span>
-            <span className="font-mono-num shrink-0 text-ink/55">{fmt(p.value)}</span>
+            <span className="font-mono-num shrink-0 text-ink/58">{fmt(p.value)}</span>
           </div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06]">
+          <div className="h-1.5 overflow-hidden rounded-full bg-ink/[0.06] lg:h-2">
             <div
               className="h-full rounded-full transition-all"
               style={{
@@ -231,7 +263,7 @@ export function HBarList({
 
 export function DonutChart({
   series,
-  size = 140,
+  size = 152,
   className,
   centerLabel,
   centerValue,
@@ -249,7 +281,12 @@ export function DonutChart({
   }));
 
   return (
-    <div className={cn("flex flex-col items-center gap-3 sm:flex-row sm:items-center", className)}>
+    <div
+      className={cn(
+        "flex flex-col items-center gap-4 sm:flex-row lg:flex-col 2xl:flex-row",
+        className
+      )}
+    >
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
           <PieChart>
@@ -257,8 +294,8 @@ export function DonutChart({
               data={data}
               cx="50%"
               cy="50%"
-              innerRadius="55%"
-              outerRadius="80%"
+              innerRadius="56%"
+              outerRadius="82%"
               dataKey="value"
               strokeWidth={0}
             >
@@ -270,7 +307,7 @@ export function DonutChart({
               content={({ active, payload }) =>
                 active && payload?.[0] ? (
                   <div className="rounded-lg border border-line bg-paper px-2.5 py-1.5 shadow-lg">
-                    <p className="font-mono-num text-[9px] text-ink/50">{payload[0].name}</p>
+                    <p className="font-mono-num text-[10px] text-ink/55">{payload[0].name}</p>
                     <p className="font-mono-num text-xs font-semibold text-ink">
                       {payload[0].value?.toLocaleString("en-NG")}
                     </p>
@@ -280,23 +317,23 @@ export function DonutChart({
             />
           </PieChart>
         </ResponsiveContainer>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
           {centerValue && (
-            <p className="font-mono-num text-sm font-semibold text-ink">{centerValue}</p>
+            <p className="font-mono-num text-base font-bold text-ink lg:text-lg">{centerValue}</p>
           )}
           {centerLabel && (
-            <p className="font-mono-num text-[8px] tracking-wide text-ink/40">{centerLabel}</p>
+            <p className="font-mono-num text-[10px] tracking-wide text-ink/50">{centerLabel}</p>
           )}
         </div>
       </div>
-      <ul className="w-full space-y-1.5">
+      <ul className="w-full min-w-0 space-y-2">
         {data.map((s) => {
           const total = data.reduce((acc, d) => acc + d.value, 0) || 1;
           return (
-            <li key={s.name} className="flex items-center gap-2 text-[11px]">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.fill }} />
-              <span className="min-w-0 flex-1 truncate text-ink/70">{s.name}</span>
-              <span className="font-mono-num text-ink/50">
+            <li key={s.name} className="flex items-center gap-2 text-xs">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.fill }} />
+              <span className="min-w-0 flex-1 truncate text-ink/75">{s.name}</span>
+              <span className="font-mono-num shrink-0 text-ink/55">
                 {Math.round((s.value / total) * 100)}%
               </span>
             </li>
@@ -321,7 +358,7 @@ export function Sparkline({
   const data = values.map((v, i) => ({ idx: i, value: v }));
 
   return (
-    <div className={cn("h-5 w-16", className)}>
+    <div className={cn("h-5 w-14 shrink-0 sm:h-6 sm:w-16", className)}>
       <ResponsiveContainer width="100%" height="100%" minWidth={1} minHeight={1}>
         <RLine data={data} margin={{ top: 2, right: 0, left: 0, bottom: 2 }}>
           <Line

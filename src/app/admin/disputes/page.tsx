@@ -92,7 +92,7 @@ export default function AdminDisputesPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="adminTable" />;
+    return <SkeletonPage variant="adminSplit" />;
   }
 
   if (loadError) {
@@ -109,76 +109,110 @@ export default function AdminDisputesPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminPageHeader description="Open, investigate, and resolve customer transaction disputes or issue wallet refunds." />
 
-      <Card className="max-w-2xl p-4">
-        <form
-          className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
-          onSubmit={(event) => {
-            event.preventDefault();
-            openDispute();
-          }}
-        >
-          <Input
-            label="Order reference"
-            placeholder="DG-…"
-            mono
-            value={orderRef}
-            onChange={(e) => setOrderRef(e.target.value)}
-          />
-          <Input
-            label="Reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <Button type="submit" disabled={pending}>
-            Open
-          </Button>
-        </form>
-        {error && <p className="mt-2 text-sm text-danger" role="alert">{error}</p>}
-      </Card>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        <Card className="p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
+          <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/52">
+            Open New Dispute
+          </p>
+          <form
+            className="mt-3.5 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              openDispute();
+            }}
+          >
+            <Input
+              label="Order reference"
+              placeholder="DG-…"
+              fieldSize="sm"
+              mono
+              value={orderRef}
+              onChange={(e) => setOrderRef(e.target.value)}
+            />
+            <Input
+              label="Reason"
+              fieldSize="sm"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <Button
+              type="submit"
+              size="sm"
+              className="h-10 rounded-xl"
+              fullWidth
+              disabled={pending}
+            >
+              Open dispute
+            </Button>
+          </form>
+          {error && (
+            <p className="mt-2.5 text-xs font-medium text-danger sm:text-sm" role="alert">
+              {error}
+            </p>
+          )}
+        </Card>
 
-      <ul className="space-y-2">
-        {disputes.map((d) => (
-          <Card as="li" key={d.id} className="p-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-mono-num font-semibold text-green">{d.orderRef}</p>
-                  <StatusBadge status={d.status} size="xs" />
-                </div>
-                <p className="mt-1 text-sm">
-                  {d.userPhone} · {formatServiceLabel(d.service)} ·{" "}
-                  {formatNaira(d.amount, { compact: true })}
-                </p>
-                <p className="mt-1 text-sm text-ink/65">{d.reason}</p>
-                <p className="font-mono-num mt-0.5 text-[10px] text-ink/45">
-                  {formatNigeriaDateTime(d.createdAt)}
-                </p>
-              </div>
-              {(d.status === "OPEN" || d.status === "INVESTIGATING") && (
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => resolve(d.id, true)} disabled={pending}>
-                    Resolve + refund
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => resolve(d.id, false)}
-                    disabled={pending}
-                  >
-                    Resolve
-                  </Button>
-                </div>
-              )}
-            </div>
-          </Card>
-        ))}
-        {disputes.length === 0 && (
-          <p className="text-sm text-ink/50">No disputes</p>
-        )}
-      </ul>
+        <div className="space-y-2.5 lg:col-span-7 xl:col-span-8">
+          <div className="flex items-center justify-between px-0.5">
+            <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/52">
+              Dispute Queue ({disputes.length})
+            </p>
+          </div>
+          {disputes.length === 0 ? (
+            <Card className="p-8 text-center">
+              <p className="text-sm font-medium text-ink/60">No open or historical disputes.</p>
+              <p className="mt-1 text-xs text-ink/45">
+                Flagged customer transactions will appear here for investigation and wallet refunds.
+              </p>
+            </Card>
+          ) : (
+            <ul className="space-y-2.5">
+              {disputes.map((d) => (
+                <Card as="li" key={d.id} className="p-4">
+                  <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-mono-num text-sm font-semibold text-green">
+                          {d.orderRef}
+                        </p>
+                        <StatusBadge status={d.status} size="xs" />
+                      </div>
+                      <p className="mt-1 text-[13px] font-medium text-ink sm:text-sm">
+                        {d.userPhone} · {formatServiceLabel(d.service)} ·{" "}
+                        {formatNaira(d.amount, { compact: true })}
+                      </p>
+                      <p className="mt-1 break-words text-xs text-ink/68 sm:text-[13px]">
+                        {d.reason}
+                      </p>
+                      <p className="font-mono-num mt-1 text-[11px] text-ink/48">
+                        {formatNigeriaDateTime(d.createdAt)}
+                      </p>
+                    </div>
+                    {(d.status === "OPEN" || d.status === "INVESTIGATING") && (
+                      <div className="flex flex-wrap gap-2 sm:shrink-0">
+                        <Button size="sm" onClick={() => resolve(d.id, true)} disabled={pending}>
+                          Resolve + refund
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => resolve(d.id, false)}
+                          disabled={pending}
+                        >
+                          Resolve
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

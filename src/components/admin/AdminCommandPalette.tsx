@@ -188,13 +188,13 @@ export function AdminCommandPalette({
       ref={dialogRef}
       {...({ closedby: "any" } as Record<string, string>)}
       aria-labelledby="erp-cmd-title"
-      className="m-auto w-[min(calc(100vw-24px),560px)] overflow-hidden rounded-2xl border border-line bg-white p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)]"
+      className="mx-auto mb-auto mt-[max(1rem,env(safe-area-inset-top))] w-[min(calc(100vw-24px),640px)] overflow-hidden rounded-2xl border border-line bg-white p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] sm:mt-[12vh]"
     >
       <h1 id="erp-cmd-title" className="sr-only">
         Admin quick command search
       </h1>
 
-      <div className="flex items-center gap-2.5 border-b border-line px-4 py-3">
+      <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-2.5 sm:px-4 sm:py-3">
         <svg
           className="h-4 w-4 shrink-0 text-ink/40"
           viewBox="0 0 24 24"
@@ -230,20 +230,20 @@ export function AdminCommandPalette({
             }
           }}
           placeholder="Jump to workspace, order ref (DG-…), or phone number…"
-          className="w-full bg-transparent text-sm text-ink outline-none placeholder:text-ink/40"
+          className="min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink/40 sm:text-sm"
         />
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
-          className="font-mono-num shrink-0 rounded-lg border border-line bg-paper px-2 py-1 text-[10px] font-semibold text-ink/55 hover:text-ink"
+          className="font-mono-num min-h-8 shrink-0 rounded-lg border border-line bg-paper px-2.5 py-1 text-[11px] font-semibold text-ink/60 hover:text-ink"
         >
           ESC
         </button>
       </div>
 
-      <ul className="max-h-[min(60vh,380px)] overflow-y-auto p-2">
+      <ul className="max-h-[min(55dvh,440px)] overflow-y-auto p-2">
         {items.length === 0 ? (
-          <li className="px-3 py-8 text-center text-xs text-ink/45">
+          <li className="px-3 py-8 text-center text-xs text-ink/45 sm:text-sm">
             No matching workspace or action.
           </li>
         ) : (
@@ -261,14 +261,14 @@ export function AdminCommandPalette({
                 )}
               >
                 <div className="min-w-0">
-                  <p className="truncate text-[13px] font-semibold">
+                  <p className="truncate text-[13px] font-semibold lg:text-sm">
                     {item.label}
                   </p>
-                  <p className="font-mono-num truncate text-[10px] text-ink/45">
+                  <p className="font-mono-num truncate text-[11px] text-ink/50 lg:text-xs">
                     {item.hint}
                   </p>
                 </div>
-                <span className="font-mono-num shrink-0 rounded-md bg-ink/[0.05] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-ink/50">
+                <span className="font-mono-num shrink-0 rounded-md bg-ink/[0.05] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-ink/55 lg:text-[11px]">
                   {item.group}
                 </span>
               </button>

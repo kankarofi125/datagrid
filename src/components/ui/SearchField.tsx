@@ -43,10 +43,16 @@ export function SearchField({
           onChange={(event) => onChange(event.target.value)}
           enterKeyHint="search"
           autoComplete="off"
+          fieldSize="sm"
           mono
         />
       </div>
-      <Button type="submit" disabled={pending}>
+      <Button
+        type="submit"
+        size="sm"
+        className="h-10 shrink-0 rounded-xl px-4"
+        disabled={pending}
+      >
         {pending ? "Searching…" : "Search"}
       </Button>
     </form>

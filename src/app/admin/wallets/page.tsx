@@ -51,7 +51,14 @@ export default function AdminWalletsPage() {
   }
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => void load());
+    const initialPhone =
+      typeof window !== "undefined"
+        ? new URLSearchParams(window.location.search).get("phone")?.trim() || ""
+        : "";
+    const frame = requestAnimationFrame(() => {
+      if (initialPhone) setPhone(initialPhone);
+      void load();
+    });
     return () => cancelAnimationFrame(frame);
   }, []);
 
@@ -96,7 +103,7 @@ export default function AdminWalletsPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="adminTable" />;
+    return <SkeletonPage variant="adminSplit" />;
   }
 
   if (loadError) {
@@ -113,89 +120,113 @@ export default function AdminWalletsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={CUSTOMERS_TABS} ariaLabel="Customers and wallets sections" />
       <AdminPageHeader
         description="Manual wallet credits require dual approval: one admin requests, another approves."
       />
 
-      <Card className="max-w-md p-5">
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            create();
-          }}
-        >
-          <PhoneInput label="User phone" value={phone} onChange={setPhone} />
-          <Input
-            label="Amount"
-            mono
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          />
-          <Input
-            label="Reason"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <Button type="submit" fullWidth disabled={pending}>
-            Create credit request
-          </Button>
-          {msg && <p className="text-sm text-green">{msg}</p>}
-          {error && <p className="text-sm text-danger">{error}</p>}
-        </form>
-      </Card>
-
-      <ul className="space-y-2">
-        {requests.map((r) => (
-          <Card
-            as="li"
-            key={r.id}
-            className="flex flex-wrap items-center justify-between gap-3 p-4"
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        <Card className="p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
+          <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/52">
+            New Credit Request
+          </p>
+          <form
+            className="mt-3.5 space-y-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              create();
+            }}
           >
-            <div>
-              <div className="flex items-center gap-2">
-                <p className="font-mono-num font-semibold text-green tabular-nums">
-                  {formatNaira(r.amount)}
-                </p>
-                <StatusBadge status={r.status} size="xs" />
-              </div>
-              <p className="mt-1 text-sm">
-                {r.phone} · {r.reason}
+            <PhoneInput label="User phone" value={phone} onChange={setPhone} />
+            <Input
+              label="Amount (₦)"
+              inputMode="numeric"
+              fieldSize="sm"
+              mono
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+            <Input
+              label="Reason"
+              fieldSize="sm"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <Button type="submit" size="sm" className="h-10 rounded-xl" fullWidth disabled={pending}>
+              Create credit request
+            </Button>
+            {msg && <p className="text-xs font-medium text-green sm:text-sm">{msg}</p>}
+            {error && <p className="text-xs font-medium text-danger sm:text-sm">{error}</p>}
+          </form>
+        </Card>
+
+        <div className="space-y-2.5 lg:col-span-7 xl:col-span-8">
+          <div className="flex items-center justify-between px-0.5">
+            <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/52">
+              Approval Queue ({requests.length})
+            </p>
+          </div>
+          {requests.length === 0 ? (
+            <Card className="p-8 text-center">
+              <p className="text-sm font-medium text-ink/60">No manual wallet credit requests yet.</p>
+              <p className="mt-1 text-xs text-ink/45">
+                Requests submitted on the left appear here for dual-control approval.
               </p>
-              <p className="font-mono-num mt-0.5 text-[10px] text-ink/45">
-                {formatNigeriaDateTime(r.createdAt)}
-              </p>
-            </div>
-            {r.status === "PENDING" && (
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => decide(r.id, "APPROVE")} disabled={pending}>
-                  Approve
-                </Button>
-                {isDev && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => decide(r.id, "APPROVE", true)}
-                    disabled={pending}
-                  >
-                    Force (dev)
-                  </Button>
-                )}
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={() => decide(r.id, "REJECT")}
-                  disabled={pending}
+            </Card>
+          ) : (
+            <ul className="space-y-2.5">
+              {requests.map((r) => (
+                <Card
+                  as="li"
+                  key={r.id}
+                  className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
                 >
-                  Reject
-                </Button>
-              </div>
-            )}
-          </Card>
-        ))}
-      </ul>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-mono-num text-base font-bold text-green tabular-nums">
+                        {formatNaira(r.amount)}
+                      </p>
+                      <StatusBadge status={r.status} size="xs" />
+                    </div>
+                    <p className="mt-1 break-words text-[13px] font-medium text-ink sm:text-sm">
+                      {r.phone} · {r.reason}
+                    </p>
+                    <p className="font-mono-num mt-0.5 text-[11px] text-ink/50">
+                      {formatNigeriaDateTime(r.createdAt)}
+                    </p>
+                  </div>
+                  {r.status === "PENDING" && (
+                    <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
+                      <Button size="sm" onClick={() => decide(r.id, "APPROVE")} disabled={pending}>
+                        Approve
+                      </Button>
+                      {isDev && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => decide(r.id, "APPROVE", true)}
+                          disabled={pending}
+                        >
+                          Force (dev)
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => decide(r.id, "REJECT")}
+                        disabled={pending}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              ))}
+            </ul>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

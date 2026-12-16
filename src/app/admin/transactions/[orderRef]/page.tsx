@@ -90,26 +90,26 @@ export default async function AdminTransactionDetailPage({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4 lg:space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <Link
           href="/admin/transactions"
-          className="font-mono-num text-xs font-semibold text-green hover:underline"
+          className="font-mono-num inline-flex min-h-9 items-center text-xs font-semibold text-green hover:underline lg:text-[13px]"
         >
           ← Back to transactions
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <a
             href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=html`}
             target="_blank"
             rel="noreferrer"
-            className="rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink/70 transition hover:border-green/35 hover:text-green"
+            className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
           >
             Open HTML receipt
           </a>
           <a
             href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=txt`}
-            className="rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink/70 transition hover:border-green/35 hover:text-green"
+            className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
           >
             Download TXT
           </a>
@@ -119,15 +119,16 @@ export default async function AdminTransactionDetailPage({
       <AdminPageHeader
         kicker="ORDER AUDIT"
         title={tx.orderRef}
+        monoTitle
         description={`${formatServiceLabel(tx.service)}${planName ? ` · ${planName}` : ""}`}
       />
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="p-4">
-          <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/50">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
+        <Card className="p-3.5 sm:p-4 lg:p-5">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/52 lg:text-[11px]">
             Customer Paid
           </p>
-          <p className="font-mono-num mt-1.5 text-2xl font-semibold text-ink tabular-nums">
+          <p className="font-mono-num mt-1.5 truncate text-xl font-bold text-ink tabular-nums sm:text-2xl lg:text-[26px]">
             {formatNaira(amount)}
           </p>
           <div className="mt-2">
@@ -135,25 +136,25 @@ export default async function AdminTransactionDetailPage({
           </div>
         </Card>
 
-        <Card className="p-4">
-          <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/50">
+        <Card className="p-3.5 sm:p-4 lg:p-5">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/52 lg:text-[11px]">
             Provider Cost
           </p>
-          <p className="font-mono-num mt-1.5 text-2xl font-semibold text-ink/80 tabular-nums">
+          <p className="font-mono-num mt-1.5 truncate text-xl font-bold text-ink/80 tabular-nums sm:text-2xl lg:text-[26px]">
             {cost != null ? formatNaira(cost) : "—"}
           </p>
-          <p className="font-mono-num mt-2 text-[11px] text-ink/50">
+          <p className="font-mono-num mt-2 truncate text-[11px] text-ink/55 lg:text-xs">
             Provider: {wholesaler}
           </p>
         </Card>
 
-        <Card className="p-4">
-          <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/50">
+        <Card className="col-span-2 p-3.5 sm:col-span-1 sm:p-4 lg:p-5">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/52 lg:text-[11px]">
             Your Net Spread
           </p>
           <p
             className={cn(
-              "font-mono-num mt-1.5 text-2xl font-semibold tabular-nums",
+              "font-mono-num mt-1.5 truncate text-xl font-bold tabular-nums sm:text-2xl lg:text-[26px]",
               profit !== null && profit > 0
                 ? "text-green"
                 : profit !== null && profit < 0
@@ -165,60 +166,69 @@ export default async function AdminTransactionDetailPage({
               ? `${profit >= 0 ? "+" : ""}${formatNaira(profit)}`
               : "—"}
           </p>
-          <p className="font-mono-num mt-2 text-[11px] text-ink/50">
+          <p className="font-mono-num mt-2 truncate text-[11px] text-ink/55 lg:text-xs">
             {marginPct !== null ? `${marginPct.toFixed(1)}% margin` : "Non-VTU / undelivered"}
           </p>
         </Card>
       </div>
 
-      <Card className="p-4 sm:p-5">
-        <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
-          Fulfillment details
-        </h2>
-        <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
-          <DetailRow label="Customer" value={tx.user?.name || tx.user?.phoneLocal || "Guest"} />
-          <DetailRow label="Customer phone" value={tx.user?.phoneLocal || "—"} mono />
-          <DetailRow label="Recipient" value={tx.phone || tx.meterNumber || tx.smartCardNumber || "—"} mono />
-          <DetailRow label="Network / Biller" value={tx.networkCode || "—"} mono />
-          <DetailRow label="Package" value={planName || tx.packageCode || "—"} />
-          <DetailRow label="Customer name" value={tx.customerName || "—"} />
-          <DetailRow label="Provider ref" value={tx.providerRef || "—"} mono />
-          <DetailRow label="Token / PIN" value={tx.token || "—"} mono />
-          <DetailRow label="Created" value={formatNigeriaDateTime(tx.createdAt)} mono />
-          <DetailRow
-            label="Delivered"
-            value={tx.deliveredAt ? formatNigeriaDateTime(tx.deliveredAt) : "—"}
-            mono
-          />
-          {tx.failureReason ? (
-            <DetailRow label="Failure reason" value={tx.failureReason} />
-          ) : null}
-        </dl>
-      </Card>
-
-      {trail.length > 0 ? (
-        <Card className="p-4 sm:p-5">
-          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55">
-            Status timeline
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <Card
+          className={cn(
+            "p-4 sm:p-5",
+            trail.length > 0 ? "lg:col-span-8" : "lg:col-span-12"
+          )}
+        >
+          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55 lg:text-xs">
+            Fulfillment details
           </h2>
-          <ol className="mt-3 space-y-2.5">
-            {trail.map((step, idx) => (
-              <li
-                key={`${step.at}-${idx}`}
-                className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs last:border-0 last:pb-0"
-              >
-                <div className="flex items-center gap-2">
-                  <StatusBadge status={step.status} size="xs" />
-                  {step.note ? <span className="text-ink/70">{step.note}</span> : null}
-                </div>
-                <span className="font-mono-num text-[11px] text-ink/45">
-                  {formatNigeriaDateTime(step.at)}
-                </span>
-              </li>
-            ))}
-          </ol>
+          <dl className="mt-3.5 grid grid-cols-1 gap-x-6 gap-y-3.5 text-[13px] sm:grid-cols-2 lg:grid-cols-3 lg:text-sm">
+            <DetailRow label="Customer" value={tx.user?.name || tx.user?.phoneLocal || "Guest"} />
+            <DetailRow label="Customer phone" value={tx.user?.phoneLocal || "—"} mono />
+            <DetailRow label="Recipient" value={tx.phone || tx.meterNumber || tx.smartCardNumber || "—"} mono />
+            <DetailRow label="Network / Biller" value={tx.networkCode || "—"} mono />
+            <DetailRow label="Package" value={planName || tx.packageCode || "—"} />
+            <DetailRow label="Customer name" value={tx.customerName || "—"} />
+            <DetailRow label="Provider ref" value={tx.providerRef || "—"} mono />
+            <DetailRow label="Token / PIN" value={tx.token || "—"} mono />
+            <DetailRow label="Created" value={formatNigeriaDateTime(tx.createdAt)} mono />
+            <DetailRow
+              label="Delivered"
+              value={tx.deliveredAt ? formatNigeriaDateTime(tx.deliveredAt) : "—"}
+              mono
+            />
+            {tx.failureReason ? (
+              <DetailRow label="Failure reason" value={tx.failureReason} />
+            ) : null}
+          </dl>
         </Card>
-      ) : null}
+
+        {trail.length > 0 ? (
+          <Card className="p-4 sm:p-5 lg:col-span-4">
+            <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55 lg:text-xs">
+              Status timeline
+            </h2>
+            <ol className="mt-3.5 space-y-2.5">
+              {trail.map((step, idx) => (
+                <li
+                  key={`${step.at}-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs last:border-0 last:pb-0 lg:text-[13px]"
+                >
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <StatusBadge status={step.status} size="xs" />
+                    {step.note ? (
+                      <span className="break-words text-ink/75">{step.note}</span>
+                    ) : null}
+                  </div>
+                  <span className="font-mono-num shrink-0 text-[11px] text-ink/50">
+                    {formatNigeriaDateTime(step.at)}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -233,11 +243,11 @@ function DetailRow({
   mono?: boolean;
 }) {
   return (
-    <div>
-      <dt className="font-mono-num text-[10px] uppercase tracking-wider text-ink/45">
+    <div className="min-w-0">
+      <dt className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48 lg:text-[11px]">
         {label}
       </dt>
-      <dd className={cn("mt-0.5 break-all text-ink", mono && "font-mono-num")}>
+      <dd className={cn("mt-0.5 break-all font-medium text-ink", mono && "font-mono-num")}>
         {value}
       </dd>
     </div>

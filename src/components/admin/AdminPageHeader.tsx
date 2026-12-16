@@ -10,12 +10,16 @@ export function AdminPageHeader({
   title,
   description,
   actions,
+  preserveCase = false,
+  monoTitle = false,
   className,
 }: {
   kicker?: string;
   title?: string;
   description?: string;
   actions?: React.ReactNode;
+  preserveCase?: boolean;
+  monoTitle?: boolean;
   className?: string;
 }) {
   const cleanTitle = title ? title.replace(/\.+$/, "") : "";
@@ -28,22 +32,30 @@ export function AdminPageHeader({
       )}
     >
       <div className="min-w-0">
-        {kicker && !description ? (
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/45">
+        {kicker ? (
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/45 lg:text-[11px]">
             {kicker}
           </p>
         ) : null}
         {cleanTitle ? (
-          <h1 className="text-[19px] font-semibold tracking-[-0.02em] text-ink sm:text-[21px]">
-            {cleanTitle.length <= 28
+          <h1
+            className={cn(
+              "break-words text-[18px] font-semibold tracking-[-0.02em] text-ink sm:text-[20px] lg:text-[22px]",
+              kicker && "mt-0.5",
+              monoTitle && "font-mono-num break-all text-base sm:text-lg lg:text-xl"
+            )}
+          >
+            {preserveCase || monoTitle
               ? cleanTitle
-                  .toLowerCase()
-                  .replace(/\b\w/g, (c) => c.toUpperCase())
-              : cleanTitle}
+              : cleanTitle.length <= 28
+                ? cleanTitle
+                    .toLowerCase()
+                    .replace(/\b\w/g, (c) => c.toUpperCase())
+                : cleanTitle}
           </h1>
         ) : null}
         {description ? (
-          <p className="mt-0.5 text-[13px] leading-snug text-ink/55">
+          <p className="mt-0.5 text-xs leading-snug text-ink/58 sm:text-[13px] lg:text-sm">
             {description}
           </p>
         ) : null}

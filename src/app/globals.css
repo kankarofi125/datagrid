@@ -131,27 +131,56 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Surface system (Option A + Desktop v2) ───── */
-.surface {
-  background: var(--card);
-  border: 1px solid rgba(13, 31, 24, 0.075);
-  border-radius: 1.375rem;
-  box-shadow:
-    0 1px 2px rgba(6, 28, 20, 0.03),
-    0 12px 28px -18px rgba(6, 28, 20, 0.14);
-}
+@layer components {
+  /* ── Surface system (Option A + Desktop v2) ───── */
+  .surface {
+    background: var(--card);
+    border: 1px solid rgba(13, 31, 24, 0.075);
+    border-radius: 1.25rem;
+    box-shadow:
+      0 1px 2px rgba(6, 28, 20, 0.03),
+      0 12px 28px -18px rgba(6, 28, 20, 0.14);
+  }
 
-.surface-deep {
-  background:
-    radial-gradient(circle at 86% 14%, rgba(28, 178, 110, 0.32), transparent 48%),
-    radial-gradient(circle at 12% 94%, rgba(242, 166, 61, 0.12), transparent 44%),
-    linear-gradient(152deg, #104632 0%, #072f21 55%, #052016 100%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 1.375rem;
-  color: var(--paper);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.12) inset,
-    0 24px 52px -28px rgba(4, 28, 19, 0.75);
+  .surface-deep {
+    background:
+      radial-gradient(circle at 86% 14%, rgba(28, 178, 110, 0.32), transparent 48%),
+      radial-gradient(circle at 12% 94%, rgba(242, 166, 61, 0.12), transparent 44%),
+      linear-gradient(152deg, #104632 0%, #072f21 55%, #052016 100%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 1.25rem;
+    color: var(--paper);
+    box-shadow:
+      0 1px 0 rgba(255, 255, 255, 0.12) inset,
+      0 24px 52px -28px rgba(4, 28, 19, 0.75);
+  }
+
+  .app-card {
+    background: #ffffff;
+    border: 1px solid rgba(13, 31, 24, 0.075);
+    border-radius: 1.25rem;
+    box-shadow:
+      0 1px 2px rgba(6, 28, 20, 0.03),
+      0 12px 26px -18px rgba(6, 28, 20, 0.14);
+  }
+
+  .erp-card {
+    background: #ffffff;
+    border: 1px solid rgba(13, 31, 24, 0.075);
+    border-radius: 1.25rem;
+    box-shadow:
+      0 1px 2px rgba(6, 28, 20, 0.03),
+      0 12px 26px -18px rgba(6, 28, 20, 0.14);
+  }
+
+  @media (min-width: 1024px) {
+    .surface,
+    .surface-deep,
+    .app-card,
+    .erp-card {
+      border-radius: 1.375rem;
+    }
+  }
 }
 
 .wallet-card {
@@ -181,15 +210,6 @@ a {
   background:
     radial-gradient(circle at 20% 0%, rgba(22, 134, 83, 0.22), transparent 44%),
     linear-gradient(180deg, #062117 0%, #041710 100%);
-}
-
-.app-card {
-  background: #ffffff;
-  border: 1px solid rgba(13, 31, 24, 0.075);
-  border-radius: 1.375rem;
-  box-shadow:
-    0 1px 2px rgba(6, 28, 20, 0.03),
-    0 12px 26px -18px rgba(6, 28, 20, 0.14);
 }
 
 .app-liquid-dock {
@@ -234,15 +254,6 @@ a {
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.14) inset,
     0 24px 52px -28px rgba(4, 28, 19, 0.76);
-}
-
-.erp-card {
-  background: #ffffff;
-  border: 1px solid rgba(13, 31, 24, 0.075);
-  border-radius: 1.375rem;
-  box-shadow:
-    0 1px 2px rgba(6, 28, 20, 0.03),
-    0 12px 26px -18px rgba(6, 28, 20, 0.14);
 }
 
 .erp-dock {

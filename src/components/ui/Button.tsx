@@ -23,9 +23,11 @@ const variants: Record<Variant, string> = {
     "bg-amber text-[#241602] hover:bg-[#eab034] shadow-[0_1px_0_rgba(255,255,255,.35)_inset,0_10px_24px_-12px_rgba(242,166,61,.85)] hover:shadow-[0_14px_28px_-10px_rgba(242,166,61,.9)]",
 };
 
+type Size = "xs" | "sm" | "md" | "lg";
+
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: Variant;
-  size?: "sm" | "md" | "lg";
+  size?: Size;
   fullWidth?: boolean;
   /** Shows a spinner, locks the button, and sets aria-busy. */
   loading?: boolean;
@@ -34,7 +36,7 @@ type Props = ButtonHTMLAttributes<HTMLButtonElement> & {
 type LinkButtonProps = LinkProps &
   Omit<AnchorHTMLAttributes<HTMLAnchorElement>, keyof LinkProps> & {
     variant?: Variant;
-    size?: "sm" | "md" | "lg";
+    size?: Size;
     fullWidth?: boolean;
   };
 
@@ -46,14 +48,15 @@ function buttonClassName({
 }: {
   className?: string;
   variant: Variant;
-  size: "sm" | "md" | "lg";
+  size: Size;
   fullWidth?: boolean;
 }) {
   return cn(
-    "pressable inline-flex items-center justify-center gap-2 font-semibold transition-[transform,box-shadow,background-color] duration-150 disabled:pointer-events-none disabled:opacity-50",
-    size === "sm" && "h-9 rounded-lg px-3 text-sm",
-    size === "md" && "h-11 rounded-xl px-4 text-[15px]",
-    size === "lg" && "h-12 rounded-xl px-4 text-[15px] sm:h-12 sm:px-5 sm:text-base",
+    "pressable inline-flex items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[transform,box-shadow,background-color] duration-150 disabled:pointer-events-none disabled:opacity-50",
+    size === "xs" && "h-8 rounded-lg px-2.5 text-xs",
+    size === "sm" && "h-9 rounded-lg px-3 text-xs sm:text-sm",
+    size === "md" && "h-11 rounded-xl px-4 text-sm sm:text-[15px]",
+    size === "lg" && "h-12 rounded-xl px-4 text-[15px] sm:px-5 sm:text-base",
     fullWidth && "w-full",
     variants[variant],
     className
@@ -81,7 +84,7 @@ export function Button({
     >
       {loading && (
         <Spinner
-          className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"}
+          className={size === "xs" || size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"}
         />
       )}
       {children}

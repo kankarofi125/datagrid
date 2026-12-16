@@ -59,11 +59,13 @@ export default function AdminSettingsPage() {
     });
   }
 
-  function field(key: string, label: string) {
+  function field(key: string, label: string, numeric = false) {
     return (
       <Input
         key={key}
         label={label}
+        fieldSize="sm"
+        inputMode={numeric ? "numeric" : undefined}
         mono
         value={String(settings[key] ?? "")}
         onChange={(e) =>
@@ -77,7 +79,7 @@ export default function AdminSettingsPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="form" />;
+    return <SkeletonPage variant="adminForm" />;
   }
 
   if (loadError) {
@@ -94,28 +96,37 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={GOVERNANCE_TABS} ariaLabel="Settings and audit sections" />
       <AdminPageHeader description="Referral economics, agent qualification thresholds, and brand metadata." />
-      <Card className="max-w-md p-5">
+      <Card className="w-full max-w-4xl p-4 sm:p-5 lg:p-6">
         <form
-          className="space-y-3"
+          className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:gap-5"
           onSubmit={(event) => {
             event.preventDefault();
             save();
           }}
         >
-          {field("referral.signup_bonus_ngn", "Referral signup bonus (₦)")}
-          {field("referral.purchase_pct_bps", "Purchase commission (bps, 50 = 0.5%)")}
-          {field("referral.window_months", "Referral window (months)")}
-          {field("agent.volume_threshold_ngn", "Agent volume threshold (₦)")}
-          {field("support.whatsapp", "WhatsApp (234…)")}
+          {field("referral.signup_bonus_ngn", "Referral signup bonus (₦)", true)}
+          {field("referral.purchase_pct_bps", "Purchase commission (bps, 50 = 0.5%)", true)}
+          {field("referral.window_months", "Referral window (months)", true)}
+          {field("agent.volume_threshold_ngn", "Agent volume threshold (₦)", true)}
+          {field("support.whatsapp", "Support WhatsApp (234…)")}
           {field("brand.cac_rc", "CAC RC")}
-          <Button type="submit" fullWidth disabled={pending}>
-            Save
-          </Button>
-          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-          {msg && <p className="text-sm text-green" role="status">{msg}</p>}
+          <div className="flex flex-col-reverse gap-2.5 border-t border-line/70 pt-3 sm:flex-row sm:items-center sm:justify-between md:col-span-2">
+            <div className="min-h-5">
+              {error && <p className="text-xs font-medium text-danger sm:text-sm" role="alert">{error}</p>}
+              {msg && <p className="text-xs font-medium text-green sm:text-sm" role="status">{msg}</p>}
+            </div>
+            <Button
+              type="submit"
+              size="sm"
+              className="h-10 w-full rounded-xl px-6 sm:w-auto sm:min-w-36"
+              disabled={pending}
+            >
+              {pending ? "Saving…" : "Save settings"}
+            </Button>
+          </div>
         </form>
       </Card>
     </div>

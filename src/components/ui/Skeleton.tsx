@@ -207,7 +207,12 @@ export type SkeletonPageVariant =
   | "list"
   | "analytics"
   | "admin"
+  | "adminAnalytics"
   | "adminTable"
+  | "adminCards"
+  | "adminSplit"
+  | "adminForm"
+  | "adminOrderDetail"
   | "marketing";
 
 export function SkeletonPage({
@@ -497,16 +502,22 @@ export function SkeletonPage({
           </div>
           <div className="app-card space-y-3 p-3.5">
             <Skeleton className="h-2 w-full rounded-full" />
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {Array.from({ length: 4 }).map((_, i) => (
-                <Skeleton key={i} className="h-8 rounded-[11px]" />
+                <Skeleton key={i} className="h-10 rounded-[11px]" />
               ))}
             </div>
+          </div>
+          <SkeletonChart className="h-64" />
+          <div className="app-card space-y-3 p-4">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-11 w-full rounded-xl" />
+            <Skeleton className="h-11 w-full rounded-xl" />
           </div>
           <SkeletonList rows={5} />
         </div>
 
-        {/* Desktop 5/7 compact executive grid + 8/4 chart & rails + ledger */}
+        {/* Desktop 5/7 compact executive grid + chart & rails + ledger */}
         <div className="hidden space-y-5 lg:block">
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-5 rounded-[22px] bg-green-deep/15 p-5">
@@ -539,15 +550,199 @@ export function SkeletonPage({
             </div>
           </div>
           <div className="grid grid-cols-12 gap-4">
-            <SkeletonChart className="col-span-8 h-60" />
-            <div className="app-card col-span-4 space-y-3 p-5">
+            <SkeletonChart className="col-span-7 h-72 xl:col-span-8" />
+            <div className="app-card col-span-5 space-y-3 p-5 xl:col-span-4">
               <Skeleton className="h-4 w-32" />
               <Skeleton className="h-12 w-full rounded-xl" />
               <Skeleton className="h-12 w-full rounded-xl" />
               <Skeleton className="h-12 w-full rounded-xl" />
             </div>
           </div>
-          <SkeletonTable rows={6} cols={6} />
+          <SkeletonTable rows={6} cols={8} />
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "adminAnalytics") {
+    return (
+      <div
+        className="space-y-4 lg:space-y-5"
+        aria-busy="true"
+        aria-label="Loading analytics"
+      >
+        <span className="sr-only">Loading analytics</span>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <Skeleton className="h-4 w-72 max-w-full" />
+          <Skeleton className="h-10 w-44 rounded-xl" />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
+          <div className="rounded-[20px] bg-green-deep/15 p-4 sm:p-5">
+            <Skeleton className="h-2.5 w-24 bg-green-deep/20" />
+            <Skeleton className="mt-3 h-7 w-28 bg-green-deep/25" />
+            <Skeleton className="mt-3 h-2.5 w-20 bg-green-deep/18" />
+          </div>
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="surface p-4 sm:p-5">
+              <Skeleton className="h-2.5 w-24" />
+              <Skeleton className="mt-3 h-7 w-28" />
+              <Skeleton className="mt-3 h-2.5 w-20" />
+            </div>
+          ))}
+        </div>
+        <div className="surface p-4 sm:p-5">
+          <Skeleton className="h-3 w-52" />
+          <Skeleton className="mt-3 h-3 w-full rounded-full" />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="surface p-3.5">
+              <Skeleton className="h-2.5 w-20" />
+              <Skeleton className="mt-2 h-6 w-16" />
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-12">
+          <SkeletonChart className="h-64 lg:col-span-8" />
+          <div className="surface space-y-3 p-5 lg:col-span-4">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="mx-auto h-36 w-36 rounded-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "adminCards") {
+    return (
+      <div
+        className="space-y-4 lg:space-y-5"
+        aria-busy="true"
+        aria-label="Loading workspace"
+      >
+        <span className="sr-only">Loading workspace</span>
+        <Skeleton className="h-11 w-72 max-w-full rounded-[15px]" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="surface space-y-3 p-4 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+              </div>
+              <Skeleton className="h-3 w-36" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="mt-2 h-9 w-full rounded-lg" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "adminSplit") {
+    return (
+      <div
+        className="space-y-4 lg:space-y-5"
+        aria-busy="true"
+        aria-label="Loading operations workspace"
+      >
+        <span className="sr-only">Loading operations workspace</span>
+        <Skeleton className="h-11 w-64 max-w-full rounded-[15px]" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+          <div className="surface space-y-3 p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl" />
+            <Skeleton className="h-10 w-full rounded-xl bg-green/20" />
+          </div>
+          <div className="space-y-2.5 lg:col-span-7 xl:col-span-8">
+            <SkeletonList rows={4} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "adminForm") {
+    return (
+      <div
+        className="space-y-4 lg:space-y-5"
+        aria-busy="true"
+        aria-label="Loading settings"
+      >
+        <span className="sr-only">Loading settings</span>
+        <Skeleton className="h-11 w-64 max-w-full rounded-[15px]" />
+        <Skeleton className="h-4 w-80 max-w-full" />
+        <div className="surface max-w-4xl p-4 sm:p-5 lg:p-6">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-5">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-2.5 w-32" />
+                <Skeleton className="h-10 w-full rounded-xl" />
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 flex justify-end border-t border-line/70 pt-3">
+            <Skeleton className="h-10 w-full rounded-xl bg-green/20 sm:w-36" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (variant === "adminOrderDetail") {
+    return (
+      <div
+        className="space-y-4 lg:space-y-5"
+        aria-busy="true"
+        aria-label="Loading order audit"
+      >
+        <span className="sr-only">Loading order audit</span>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Skeleton className="h-4 w-36" />
+          <div className="flex gap-2">
+            <Skeleton className="h-9 w-32 rounded-xl" />
+            <Skeleton className="h-9 w-28 rounded-xl" />
+          </div>
+        </div>
+        <div>
+          <Skeleton className="h-2.5 w-24" />
+          <Skeleton className="mt-1.5 h-7 w-56" />
+          <Skeleton className="mt-1.5 h-3.5 w-44" />
+        </div>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className={cn(
+                "surface space-y-2 p-4 lg:p-5",
+                i === 2 && "col-span-2 sm:col-span-1"
+              )}
+            >
+              <Skeleton className="h-2.5 w-24" />
+              <Skeleton className="h-7 w-28" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="surface grid grid-cols-2 gap-4 p-5 lg:col-span-8 lg:grid-cols-3">
+            {Array.from({ length: 9 }).map((_, i) => (
+              <div key={i} className="space-y-1.5">
+                <Skeleton className="h-2.5 w-20" />
+                <Skeleton className="h-3.5 w-28" />
+              </div>
+            ))}
+          </div>
+          <div className="surface space-y-3 p-5 lg:col-span-4">
+            <Skeleton className="h-3 w-28" />
+            <Skeleton className="h-8 w-full rounded-lg" />
+            <Skeleton className="h-8 w-full rounded-lg" />
+            <Skeleton className="h-8 w-full rounded-lg" />
+          </div>
         </div>
       </div>
     );
@@ -561,23 +756,18 @@ export function SkeletonPage({
         aria-label="Loading operations module"
       >
         <span className="sr-only">Loading operations module</span>
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <Skeleton className="h-2.5 w-24" />
-            <Skeleton className="mt-1.5 h-8 w-44" />
-          </div>
-          <Skeleton className="h-9 w-28 rounded-xl" />
-        </div>
+        <Skeleton className="h-11 w-64 max-w-full rounded-[15px]" />
+        <Skeleton className="h-4 w-80 max-w-full" />
         <div className="flex flex-wrap gap-2">
-          <Skeleton className="h-10 w-full rounded-xl sm:max-w-xs" />
-          <Skeleton className="h-10 w-24 rounded-xl" />
-          <Skeleton className="h-10 w-24 rounded-xl" />
+          <Skeleton className="h-10 w-full rounded-xl sm:max-w-sm" />
+          <Skeleton className="h-10 w-28 rounded-xl" />
+          <Skeleton className="h-10 w-28 rounded-xl" />
         </div>
         <div className="lg:hidden">
           <SkeletonList rows={6} />
         </div>
         <div className="hidden lg:block">
-          <SkeletonTable rows={8} cols={5} />
+          <SkeletonTable rows={8} cols={6} />
         </div>
       </div>
     );

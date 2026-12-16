@@ -9,7 +9,6 @@ import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { formatNaira } from "@/lib/money";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { cn } from "@/lib/cn";
-import { Button } from "@/components/ui/Button";
 import { SearchField } from "@/components/ui/SearchField";
 import { Select } from "@/components/ui/Select";
 import { Card } from "@/components/ui/Card";
@@ -78,43 +77,45 @@ export default function AdminTransactionsPage() {
   }, [load]);
 
   const filters = (
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="grid grid-cols-2 gap-2.5 lg:flex lg:items-end lg:gap-3">
       <SearchField
         value={queryInput}
         onChange={setQueryInput}
         onSearch={() => setQ(queryInput.trim())}
         placeholder="Ref or phone"
-        className="min-w-[260px] flex-1"
+        className="col-span-2 lg:max-w-md lg:flex-1"
       />
       <Select
         label="Status"
         value={status}
         onChange={(e) => setStatus(e.target.value)}
-        className="min-w-36"
+        fieldSize="sm"
+        wrapperClassName="lg:w-44"
         mono
       >
-          <option value="">All</option>
-          {["PENDING", "PROCESSING", "DELIVERED", "FAILED", "REFUNDED"].map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
+        <option value="">All</option>
+        {["PENDING", "PROCESSING", "DELIVERED", "FAILED", "REFUNDED"].map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
       </Select>
       <Select
         label="Service"
         value={service}
         onChange={(e) => setService(e.target.value)}
-        className="min-w-40"
+        fieldSize="sm"
+        wrapperClassName="lg:w-48"
         mono
       >
-          <option value="">All</option>
-          {["DATA", "AIRTIME", "ELECTRICITY", "CABLE", "EXAM_PIN", "WALLET_FUND"].map(
-            (s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            )
-          )}
+        <option value="">All</option>
+        {["DATA", "AIRTIME", "ELECTRICITY", "CABLE", "EXAM_PIN", "WALLET_FUND"].map(
+          (s) => (
+            <option key={s} value={s}>
+              {s}
+            </option>
+          )
+        )}
       </Select>
     </div>
   );
@@ -139,20 +140,22 @@ export default function AdminTransactionsPage() {
         description="Search, filter, and audit every order, provider cost, and net profit spread."
       />
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
         {Object.entries(statusCounts).map(([s, c]) => (
-          <Button
+          <button
             key={s}
+            type="button"
+            aria-pressed={status === s}
             onClick={() => setStatus(status === s ? "" : s)}
-            variant={status === s ? "primary" : "ghost"}
-            size="sm"
             className={cn(
-              "h-8 rounded-full px-3 font-mono-num text-[11px]",
-              status === s && "bg-green/12 text-green shadow-none hover:bg-green/18"
+              "pressable font-mono-num inline-flex min-h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-[11px] font-semibold transition lg:min-h-9 lg:text-xs",
+              status === s
+                ? "border-green/30 bg-green/12 text-green"
+                : "border-line bg-white text-ink/68 hover:border-ink/25 hover:text-ink"
             )}
           >
             {s} {c}
-          </Button>
+          </button>
         ))}
       </div>
 
@@ -167,19 +170,26 @@ export default function AdminTransactionsPage() {
             >
               <Link
                 href={`/admin/transactions/${t.orderRef}`}
-                className="flex min-h-[60px] items-center justify-between gap-2 px-3.5 py-3 transition hover:bg-paper/65"
+                className="flex min-h-[64px] items-center justify-between gap-3 px-3.5 py-3 transition hover:bg-paper/65"
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <p className="truncate text-[13px] font-semibold text-ink">
                       {formatServiceLabel(t.service)}
+                      {t.networkCode ? (
+                        <span className="font-mono-num ml-1.5 text-[11px] font-normal text-ink/50">
+                          {t.networkCode}
+                        </span>
+                      ) : null}
                     </p>
                     <StatusBadge status={t.status} size="xs" />
                   </div>
-                  <p className="font-mono-num mt-0.5 truncate text-[10px] text-ink/55">
-                    {t.orderRef}
-                    {t.phone ? ` · ${t.phone}` : ""}
+                  <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/60">
+                    {t.phone || "Wallet"}
                     {t.wholesaler ? ` · ${t.wholesaler}` : ""}
+                  </p>
+                  <p className="font-mono-num mt-0.5 truncate text-[10.5px] text-ink/45">
+                    {t.orderRef} · {formatNigeriaDateTime(t.createdAt)}
                   </p>
                 </div>
                 <div className="shrink-0 text-right">
@@ -189,7 +199,7 @@ export default function AdminTransactionsPage() {
                   {t.profit !== null ? (
                     <p
                       className={cn(
-                        "font-mono-num mt-0.5 text-[10px] font-semibold tabular-nums",
+                        "font-mono-num mt-0.5 text-[11px] font-semibold tabular-nums",
                         t.profit > 0
                           ? "text-green"
                           : t.profit < 0
@@ -206,7 +216,9 @@ export default function AdminTransactionsPage() {
             </li>
           ))}
           {rows.length === 0 && (
-            <li className="px-4 py-8 text-center text-xs text-ink/55">No matches</li>
+            <li className="px-4 py-10 text-center text-xs text-ink/55">
+              No matching transactions
+            </li>
           )}
         </ul>
       </MobileOnly>
@@ -218,26 +230,29 @@ export default function AdminTransactionsPage() {
           tabIndex={0}
           className="overflow-x-auto"
         >
-          <table className="w-full min-w-[920px] text-left text-sm">
+          <table className="w-full min-w-[820px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line bg-ink/[0.03]">
                 {[
-                  "REF",
-                  "SERVICE",
-                  "STATUS",
-                  "PAID",
-                  "COST",
-                  "PROFIT",
-                  "PHONE",
-                  "PROVIDER",
-                  "WHEN",
+                  { label: "REF", right: false },
+                  { label: "SERVICE", right: false },
+                  { label: "STATUS", right: false },
+                  { label: "PAID", right: true },
+                  { label: "COST", right: true },
+                  { label: "PROFIT", right: true },
+                  { label: "PHONE", right: false },
+                  { label: "PROVIDER", right: false },
+                  { label: "WHEN", right: false },
                 ].map((h) => (
                   <th
-                    key={h}
+                    key={h.label}
                     scope="col"
-                    className="font-mono-num px-3 py-2.5 text-[10px] tracking-wider text-ink/50"
+                    className={cn(
+                      "font-mono-num whitespace-nowrap px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-ink/52 xl:px-4",
+                      h.right && "text-right"
+                    )}
                   >
-                    {h}
+                    {h.label}
                   </th>
                 ))}
               </tr>
@@ -245,32 +260,32 @@ export default function AdminTransactionsPage() {
             <tbody>
               {rows.map((t) => (
                 <tr key={t.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
-                  <th scope="row" className="px-3 py-2.5 font-normal">
+                  <th scope="row" className="whitespace-nowrap px-3.5 py-3 font-normal xl:px-4">
                     <Link
                       href={`/admin/transactions/${t.orderRef}`}
-                      className="font-mono-num text-xs font-semibold text-green hover:underline"
+                      className="font-mono-num text-xs font-semibold text-green hover:underline xl:text-[13px]"
                     >
                       {t.orderRef}
                     </Link>
                   </th>
-                  <td className="px-3 py-2.5 font-medium">
+                  <td className="whitespace-nowrap px-3.5 py-3 font-medium xl:px-4">
                     <span>{formatServiceLabel(t.service)}</span>
                     {t.networkCode ? (
-                      <span className="font-mono-num ml-1.5 text-[10px] text-ink/45">
+                      <span className="font-mono-num ml-1.5 text-[11px] text-ink/48">
                         {t.networkCode}
                       </span>
                     ) : null}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="whitespace-nowrap px-3.5 py-3 xl:px-4">
                     <StatusBadge status={t.status} size="xs" />
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 font-semibold tabular-nums">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right font-semibold tabular-nums xl:px-4">
                     {formatNaira(t.amount, { compact: true })}
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs text-ink/65 tabular-nums">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right text-xs text-ink/65 tabular-nums xl:px-4 xl:text-[13px]">
                     {t.cost !== null ? formatNaira(t.cost, { compact: true }) : "—"}
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs font-semibold tabular-nums">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right text-xs font-semibold tabular-nums xl:px-4 xl:text-[13px]">
                     {t.profit !== null ? (
                       <span
                         className={cn(
@@ -288,15 +303,27 @@ export default function AdminTransactionsPage() {
                       <span className="text-ink/35">—</span>
                     )}
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs">{t.phone || "—"}</td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs xl:px-4 xl:text-[13px]">
+                    {t.phone || "—"}
+                  </td>
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs text-ink/70 xl:px-4">
                     {t.wholesaler || t.providerCode || "—"}
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs text-ink/50">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs text-ink/55 xl:px-4">
                     {formatNigeriaDateTime(t.createdAt)}
                   </td>
                 </tr>
               ))}
+              {rows.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={9}
+                    className="px-4 py-10 text-center text-sm text-ink/55"
+                  >
+                    No matching transactions
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </Card>

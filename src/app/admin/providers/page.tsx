@@ -263,7 +263,7 @@ export default function AdminProvidersPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="adminTable" />;
+    return <SkeletonPage variant="adminCards" />;
   }
 
   if (loadError) {
@@ -282,7 +282,7 @@ export default function AdminProvidersPage() {
   const networkTabs = ["ALL", "MTN", "AIRTEL", "GLO", "9MOBILE"];
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
       <AdminPageHeader
         description="Live wholesaler wallet balances, data/bills health probes, and cheapest-route simulator."
@@ -345,58 +345,58 @@ export default function AdminProvidersPage() {
             return (
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
                 <div className="erp-hero-card rounded-2xl p-4 text-paper sm:p-5 lg:col-span-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-amber lg:text-[11px]">
                       Total Provider Float
                     </p>
-                    <span className="font-mono-num rounded-full border border-[#34d399]/30 bg-[#168653]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#6ee7b7]">
+                    <span className="font-mono-num shrink-0 whitespace-nowrap rounded-full border border-[#34d399]/30 bg-[#168653]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#6ee7b7]">
                       Alrahuz #1 Primary
                     </span>
                   </div>
-                  <p className="font-num mt-2 text-[28px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[32px]">
+                  <p className="font-num mt-2 break-words text-2xl font-bold leading-none tracking-[-0.04em] text-white sm:text-[28px] xl:text-[34px]">
                     {formatNaira(totalFloat)}
                   </p>
-                  <p className="mt-2 text-xs text-white/70">
+                  <p className="mt-2 text-xs text-white/75">
                     <span className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
                     Data {engine.summary.dataHealthy}/{engine.summary.dataEnabled} · Bills{" "}
                     {engine.summary.billsHealthy}/{engine.summary.billsEnabled} healthy · Auto-cheapest routing ON
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:col-span-7">
-                  <div className="erp-card flex flex-col justify-between p-4">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
+                <div className="grid grid-cols-2 gap-2.5 lg:col-span-7 lg:grid-cols-3 lg:gap-3">
+                  <div className="erp-card flex flex-col justify-between p-3.5 lg:p-4">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/50 lg:text-[11px]">
                       Active Catalog
                     </p>
-                    <p className="font-num mt-1.5 text-[22px] font-bold tracking-[-0.03em] text-ink">
+                    <p className="font-num mt-1.5 truncate text-lg font-bold tracking-[-0.03em] text-ink sm:text-xl lg:text-[22px]">
                       {engine.summary.totalPlansCached.toLocaleString()} plans
                     </p>
-                    <p className="mt-1 text-[11px] text-ink/50">
+                    <p className="mt-1 text-[11px] text-ink/55 lg:text-xs">
                       Live normalized SKUs
                     </p>
                   </div>
-                  <div className="erp-card flex flex-col justify-between p-4">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
+                  <div className="erp-card flex flex-col justify-between p-3.5 lg:p-4">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/50 lg:text-[11px]">
                       Bills &amp; Airtime
                     </p>
-                    <p className="font-num mt-1.5 text-[22px] font-bold tracking-[-0.03em] text-ink">
+                    <p className="font-num mt-1.5 text-lg font-bold tracking-[-0.03em] text-ink sm:text-xl lg:text-[22px]">
                       {engine.summary.billsHealthy}
                       <span className="text-sm font-medium text-ink/45">
                         /{engine.summary.billsEnabled}
                       </span>
                     </p>
-                    <p className="mt-1 text-[11px] text-ink/50">
+                    <p className="mt-1 truncate text-[11px] text-ink/55 lg:text-xs">
                       Alrahuz → VTpass → CK
                     </p>
                   </div>
-                  <div className="erp-card col-span-2 flex flex-col justify-between p-4 sm:col-span-1">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/45">
+                  <div className="erp-card col-span-2 flex flex-col justify-between p-3.5 lg:col-span-1 lg:p-4">
+                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/50 lg:text-[11px]">
                       Catalog Cache
                     </p>
-                    <p className="font-mono-num mt-1.5 text-xl font-semibold text-ink">
+                    <p className="font-mono-num mt-1.5 text-lg font-semibold text-ink sm:text-xl">
                       {engine.redisCatalogCache ? "Redis" : "Memory"}
                     </p>
-                    <p className="mt-1 text-[11px] text-ink/50">
+                    <p className="mt-1 text-[11px] text-ink/55 lg:text-xs">
                       {engine.redisCatalogCache
                         ? "Shared across serverless"
                         : "Per-instance TTL"}
@@ -412,56 +412,56 @@ export default function AdminProvidersPage() {
       {engine && (
         <Reveal delay={100}>
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+            <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+              <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
                 DATA WHOLESALERS (PRICE-AWARE ROUTING)
               </h2>
-              <span className="text-[11px] text-ink/45">
+              <span className="text-xs text-ink/50">
                 Alrahuz baseline + automatic fallback
               </span>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {sortedDataWholesalers.map((w) => (
                 <Card
                   key={w.providerId}
-                  className={`p-4 ${w.enabled ? "" : "opacity-65"}`}
+                  className={`p-3.5 lg:p-4 xl:p-5 ${w.enabled ? "" : "opacity-65"}`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold text-ink">{w.label}</p>
-                      <p className="font-mono-num text-[11px] uppercase text-ink/45">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-ink">{w.label}</p>
+                      <p className="font-mono-num truncate text-[11px] uppercase text-ink/50">
                         {w.providerId}
                       </p>
                     </div>
                     <span
-                      className={`font-mono-num rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider ${statusPillClass(w.status)}`}
+                      className={`font-mono-num shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider lg:text-[11px] ${statusPillClass(w.status)}`}
                     >
                       {w.status}
                     </span>
                   </div>
 
-                  <div className="font-mono-num mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <span className="block text-[10px] text-ink/45">PLANS</span>
+                  <div className="font-mono-num mt-3 grid grid-cols-2 gap-2.5 text-xs lg:text-[13px]">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] text-ink/48 lg:text-[11px]">PLANS</span>
                       <span className="font-semibold text-ink">
                         {w.planCount}
                       </span>
                     </div>
-                    <div>
-                      <span className="block text-[10px] text-ink/45">BALANCE</span>
-                      <span className="font-semibold text-ink">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] text-ink/48 lg:text-[11px]">BALANCE</span>
+                      <span className="block truncate font-semibold text-ink">
                         {w.balanceNgn != null ? fmtNgn(w.balanceNgn) : "—"}
                       </span>
                     </div>
-                    <div>
-                      <span className="block text-[10px] text-ink/45">LATENCY</span>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] text-ink/48 lg:text-[11px]">LATENCY</span>
                       <span className="text-ink/80">
                         {w.latencyMs != null ? `${w.latencyMs}ms` : "—"}
                       </span>
                     </div>
-                    <div>
-                      <span className="block text-[10px] text-ink/45">FETCHED</span>
-                      <span className="text-ink/80">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] text-ink/48 lg:text-[11px]">FETCHED</span>
+                      <span className="block truncate text-ink/80">
                         {w.fetchedAt
                           ? formatNigeriaDateTime(new Date(w.fetchedAt).toISOString())
                           : "Never"}
@@ -470,7 +470,7 @@ export default function AdminProvidersPage() {
                   </div>
 
                   {w.lastError && (
-                    <p className="mt-2.5 rounded-lg bg-danger/6 px-2.5 py-1.5 text-[11px] leading-snug text-danger">
+                    <p className="mt-2.5 break-words rounded-lg bg-danger/6 px-2.5 py-1.5 text-[11px] leading-snug text-danger lg:text-xs">
                       {w.lastError}
                     </p>
                   )}
@@ -484,48 +484,48 @@ export default function AdminProvidersPage() {
       {engine && (
         <Reveal delay={130}>
           <section className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
-                BILLS & AIRTIME WHOLESALERS (ORDERED FAILOVER)
+            <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-2">
+              <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
+                BILLS &amp; AIRTIME WHOLESALERS (ORDERED FAILOVER)
               </h2>
-              <span className="text-[11px] text-ink/45">
+              <span className="text-xs text-ink/50">
                 {engine.bills.map((b) => b.label.split(" ")[0]).join(" → ")}
               </span>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
               {engine.bills.map((b) => (
                 <Card
                   key={b.providerId}
-                  className={`p-4 ${b.enabled ? "" : "opacity-65"}`}
+                  className={`p-3.5 lg:p-4 xl:p-5 ${b.enabled ? "" : "opacity-65"}`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                       <p className="font-semibold text-ink">
                         {b.label}{" "}
-                        <span className="font-mono-num text-[10px] font-medium text-ink/45">
+                        <span className="font-mono-num text-[10px] font-medium text-ink/50 lg:text-[11px]">
                           #{b.priority} {b.priority === 1 ? "PRIMARY" : "FALLBACK"}
                         </span>
                       </p>
-                      <p className="mt-0.5 text-[11px] text-ink/50">
+                      <p className="mt-0.5 truncate text-[11px] text-ink/55 lg:text-xs">
                         {b.domains.join(" · ")}
                       </p>
                     </div>
                     <span
-                      className={`font-mono-num rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider ${statusPillClass(b.status)}`}
+                      className={`font-mono-num shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-semibold tracking-wider lg:text-[11px] ${statusPillClass(b.status)}`}
                     >
                       {b.status}
                     </span>
                   </div>
 
-                  <div className="font-mono-num mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <div>
-                      <span className="block text-[10px] text-ink/45">WALLET</span>
-                      <span className="font-semibold text-ink">
+                  <div className="font-mono-num mt-3 grid grid-cols-2 gap-2.5 text-xs lg:text-[13px]">
+                    <div className="min-w-0">
+                      <span className="block text-[10px] text-ink/48 lg:text-[11px]">WALLET</span>
+                      <span className="block truncate font-semibold text-ink">
                         {b.balanceNgn != null ? fmtNgn(b.balanceNgn) : "—"}
                       </span>
                     </div>
-                    <div>
-                      <span className="block text-[10px] text-ink/45">LATENCY</span>
+                    <div className="min-w-0">
+                      <span className="block text-[10px] text-ink/48 lg:text-[11px]">LATENCY</span>
                       <span className="text-ink/80">
                         {b.latencyMs != null ? `${b.latencyMs}ms` : "—"}
                       </span>
@@ -533,7 +533,7 @@ export default function AdminProvidersPage() {
                   </div>
 
                   {b.error && (
-                    <p className="mt-2.5 rounded-lg bg-danger/6 px-2.5 py-1.5 text-[11px] leading-snug text-danger">
+                    <p className="mt-2.5 break-words rounded-lg bg-danger/6 px-2.5 py-1.5 text-[11px] leading-snug text-danger lg:text-xs">
                       {b.error}
                     </p>
                   )}
@@ -548,19 +548,19 @@ export default function AdminProvidersPage() {
         <Reveal delay={150}>
           <section className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+              <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
                 LIVE ROUTE INSPECTOR (READ-ONLY QUOTE)
               </h2>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap gap-1.5">
                 {networkTabs.map((net) => (
                   <button
                     key={net}
                     type="button"
                     onClick={() => setSelectedNetwork(net)}
-                    className={`font-mono-num rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
+                    className={`font-mono-num min-h-8 rounded-full px-3 py-1 text-[11px] font-semibold transition lg:text-xs ${
                       selectedNetwork === net
                         ? "bg-ink text-paper"
-                        : "bg-ink/5 text-ink/60 hover:bg-ink/10"
+                        : "bg-ink/5 text-ink/65 hover:bg-ink/10"
                     }`}
                   >
                     {net}
@@ -569,12 +569,12 @@ export default function AdminProvidersPage() {
               </div>
             </div>
 
-            <Card className="space-y-4 p-4">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Card className="space-y-4 p-4 sm:p-5">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
                 <select
                   value={activePlanId}
                   onChange={(e) => setSelectedPlanId(e.target.value)}
-                  className="h-10 flex-1 rounded-xl border border-line bg-paper px-3 text-sm text-ink outline-none focus:border-ink/40"
+                  className="h-10 w-full min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 text-base text-ink outline-none focus:border-green lg:text-sm"
                 >
                   {filteredPlans.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -586,6 +586,7 @@ export default function AdminProvidersPage() {
                 <Button
                   size="sm"
                   variant="primary"
+                  className="h-10 w-full shrink-0 rounded-xl px-4 sm:w-auto"
                   onClick={runQuoteTest}
                   disabled={quoting || !activePlanId}
                 >
@@ -660,41 +661,46 @@ export default function AdminProvidersPage() {
                     )}
 
                   {quoteResult.quote && quoteResult.quote.candidates.length > 0 && (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs">
+                    <div
+                      role="region"
+                      aria-label="Route quote candidates"
+                      tabIndex={0}
+                      className="overflow-x-auto"
+                    >
+                      <table className="w-full min-w-[560px] text-left text-xs lg:text-[13px]">
                         <thead>
-                          <tr className="font-mono-num border-b border-line text-[10px] text-ink/45">
-                            <th className="py-1.5 pr-3">PROVIDER</th>
-                            <th className="py-1.5 pr-3">PLAN CODE</th>
-                            <th className="py-1.5 pr-3">WHOLESALE</th>
-                            <th className="py-1.5 pr-3">ELIGIBLE</th>
-                            <th className="py-1.5">REASON</th>
+                          <tr className="font-mono-num border-b border-line text-[10px] text-ink/50 lg:text-[11px]">
+                            <th className="whitespace-nowrap py-2 pr-3">PROVIDER</th>
+                            <th className="whitespace-nowrap py-2 pr-3">PLAN CODE</th>
+                            <th className="whitespace-nowrap py-2 pr-3">WHOLESALE</th>
+                            <th className="whitespace-nowrap py-2 pr-3">ELIGIBLE</th>
+                            <th className="whitespace-nowrap py-2">REASON</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line/60">
                           {quoteResult.quote.candidates.map((c) => (
                             <tr key={`${c.providerId}-${c.planCode || "none"}`}>
-                              <td className="font-mono-num py-1.5 pr-3 font-semibold uppercase">
+                              <td className="font-mono-num whitespace-nowrap py-2 pr-3 font-semibold uppercase">
                                 {c.providerId}
                               </td>
-                              <td className="font-mono-num py-1.5 pr-3 text-ink/70">
+                              <td className="font-mono-num whitespace-nowrap py-2 pr-3 text-ink/70">
                                 {c.planCode || "—"}
                               </td>
-                              <td className="font-mono-num py-1.5 pr-3">
+                              <td className="font-mono-num whitespace-nowrap py-2 pr-3 tabular-nums">
                                 {Number.isFinite(c.priceNgn)
                                   ? fmtNgn(c.priceNgn)
                                   : "—"}
                               </td>
-                              <td className="py-1.5 pr-3">
+                              <td className="whitespace-nowrap py-2 pr-3">
                                 <span
                                   className={
-                                    c.eligible ? "text-green" : "text-ink/45"
+                                    c.eligible ? "font-semibold text-green" : "text-ink/45"
                                   }
                                 >
                                   {c.eligible ? "Yes" : "No"}
                                 </span>
                               </td>
-                              <td className="font-mono-num py-1.5 text-ink/55">
+                              <td className="font-mono-num py-2 text-ink/60">
                                 {c.reason || "—"}
                               </td>
                             </tr>
@@ -711,32 +717,32 @@ export default function AdminProvidersPage() {
       )}
 
       <Reveal delay={180}>
-        <section className="space-y-2">
-          <h2 className="font-mono-num text-[11px] tracking-widest text-ink/45">
+        <section className="space-y-2.5">
+          <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
             REGISTERED ROUTER RAILS
           </h2>
-          <ul className="space-y-3">
+          <ul className="space-y-2.5">
             {providers.map((p) => (
               <Card
                 as="li"
                 key={p.id}
-                className="surface-interactive flex flex-wrap items-center justify-between gap-3 p-4"
+                className="surface-interactive flex flex-wrap items-center justify-between gap-3 p-3.5 lg:p-4"
               >
-                <div>
-                  <p className="font-semibold">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold text-ink">
                     {p.name}{" "}
-                    <span className="font-mono-num text-xs text-ink/45">
+                    <span className="font-mono-num text-xs font-normal text-ink/50">
                       {p.code}
                     </span>
                   </p>
-                  <p className="font-mono-num text-xs text-ink/50">
+                  <p className="font-mono-num mt-0.5 text-xs text-ink/55">
                     {p.role} · priority {p.priority} · success {p.successRate}%
                     {p.lastHealth
                       ? ` · health ${formatNigeriaDateTime(p.lastHealth)}`
                       : ""}
                   </p>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex w-full flex-wrap gap-2 sm:w-auto">
                   <Button
                     size="sm"
                     variant={p.isActive ? "primary" : "ghost"}
@@ -764,32 +770,32 @@ export default function AdminProvidersPage() {
 
       <Reveal delay={220}>
         <section>
-          <h2 className="font-mono-num mb-2 text-[11px] tracking-widest text-ink/45">
+          <h2 className="font-mono-num mb-2 text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
             PROVIDER LOGS
           </h2>
-          <Card as="ul" className="max-h-80 divide-y divide-line overflow-y-auto">
+          <Card as="ul" className="max-h-72 divide-y divide-line overflow-y-auto lg:max-h-96">
             {logs.map((l) => (
-              <li key={l.id} className="px-3 py-2 text-sm">
-                <span className="font-mono-num text-xs text-ink/45">
+              <li key={l.id} className="break-words px-3.5 py-2.5 text-xs lg:text-[13px]">
+                <span className="font-mono-num text-[11px] text-ink/48 lg:text-xs">
                   {formatNigeriaDateTime(l.createdAt)}
                 </span>{" "}
                 <strong>{l.provider}</strong> {l.action}{" "}
-                <span className={l.success ? "text-green" : "text-danger"}>
+                <span className={l.success ? "font-semibold text-green" : "font-semibold text-danger"}>
                   {l.success ? "OK" : "FAIL"}
                 </span>
                 {l.latencyMs != null && (
-                  <span className="font-mono-num text-xs text-ink/40">
+                  <span className="font-mono-num text-[11px] text-ink/45">
                     {" "}
                     {l.latencyMs}ms
                   </span>
                 )}
                 {l.error && (
-                  <span className="block text-xs text-danger">{l.error}</span>
+                  <span className="mt-1 block break-words text-xs text-danger">{l.error}</span>
                 )}
               </li>
             ))}
             {logs.length === 0 && (
-              <li className="px-3 py-6 text-sm text-ink/50">No logs yet</li>
+              <li className="px-4 py-6 text-sm text-ink/50">No logs yet</li>
             )}
           </Card>
         </section>

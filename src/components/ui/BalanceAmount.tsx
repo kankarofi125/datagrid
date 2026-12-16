@@ -12,7 +12,7 @@ export function BalanceAmount({
   amount: number | string;
   hidden?: boolean;
   compact?: boolean;
-  variant?: "hero" | "card" | "compact";
+  variant?: "hero" | "card" | "compact" | "kpi";
   className?: string;
   koboClassName?: string;
 }) {
@@ -25,6 +25,12 @@ export function BalanceAmount({
         : length > 14
           ? "text-[11px]"
           : "text-xs"
+      : variant === "kpi"
+        ? length > 18
+          ? "text-[22px] xl:text-[26px]"
+          : length > 13
+            ? "text-[24px] xl:text-[30px]"
+            : "text-[28px] xl:text-[34px]"
       : variant === "card"
         ? length > 21
           ? "text-[22px] sm:text-[26px]"

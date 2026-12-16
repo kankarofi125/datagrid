@@ -103,14 +103,19 @@ export default function AdminUsersPage() {
     <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={CUSTOMERS_TABS} ariaLabel="Customers and wallets sections" />
       <AdminPageHeader description="Click any user to inspect details, transactions, virtual accounts, and wallet balances." />
-      <SearchField
-        value={q}
-        onChange={setQ}
-        onSearch={() => load(q)}
-        placeholder="Search name, phone, email, or referral code"
-        pending={pending}
-        className="max-w-xl"
-      />
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-end sm:justify-between">
+        <SearchField
+          value={q}
+          onChange={setQ}
+          onSearch={() => load(q)}
+          placeholder="Search name, phone, email, or referral code"
+          pending={pending}
+          className="w-full sm:max-w-lg"
+        />
+        <p className="font-mono-num shrink-0 text-xs text-ink/52">
+          {users.length} account{users.length === 1 ? "" : "s"}
+        </p>
+      </div>
       {error && (
         <p className="text-sm text-danger" role="alert">
           {error}
@@ -154,19 +159,18 @@ export default function AdminUsersPage() {
                     <p className="font-num text-[14px] font-bold text-ink">
                       {formatNaira(u.balance, { compact: true })}
                     </p>
-                    <p className="font-mono-num mt-0.5 text-[10px] text-ink/48">
+                    <p className="font-mono-num mt-0.5 text-[11px] text-ink/52">
                       Vol {formatNaira(u.lifetimeVolume, { compact: true })}
                     </p>
                   </div>
                 </div>
               </button>
 
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-ink/[0.06] pt-2.5">
-                <div className="flex flex-wrap gap-1">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-ink/[0.06] pt-2.5">
+                <div className="flex flex-wrap gap-1.5">
                   <Button
-                    size="sm"
+                    size="xs"
                     variant="ghost"
-                    className="h-7 px-2 text-[11px]"
                     onClick={() =>
                       patch(u.id, {
                         role: u.role === "AGENT" ? "USER" : "AGENT",
@@ -176,9 +180,8 @@ export default function AdminUsersPage() {
                     {u.role === "AGENT" ? "Demote" : "Make agent"}
                   </Button>
                   <Button
-                    size="sm"
+                    size="xs"
                     variant="ghost"
-                    className="h-7 px-2 text-[11px]"
                     onClick={() => patch(u.id, { isActive: !u.isActive })}
                   >
                     {u.isActive ? "Suspend" : "Activate"}
@@ -187,7 +190,7 @@ export default function AdminUsersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedUserId(u.id)}
-                  className="font-mono-num text-[11px] font-semibold text-green"
+                  className="font-mono-num inline-flex min-h-8 items-center px-2 text-xs font-semibold text-green"
                 >
                   Details →
                 </button>
@@ -210,24 +213,24 @@ export default function AdminUsersPage() {
           tabIndex={0}
           className="overflow-x-auto"
         >
-          <table className="w-full min-w-[860px] text-left text-sm">
+          <table className="w-full min-w-[780px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-line bg-ink/[0.03]">
                 {[
-                  "CUSTOMER",
-                  "ROLE",
-                  "KYC / VA",
-                  "BALANCE",
-                  "VOLUME",
-                  "STATUS",
-                  "ACTIONS",
+                  { label: "CUSTOMER", right: false },
+                  { label: "ROLE", right: false },
+                  { label: "KYC / VA", right: false },
+                  { label: "BALANCE", right: true },
+                  { label: "VOLUME", right: true },
+                  { label: "STATUS", right: false },
+                  { label: "ACTIONS", right: true },
                 ].map((h) => (
                   <th
-                    key={h}
+                    key={h.label}
                     scope="col"
-                    className="font-mono-num px-3 py-2.5 text-[10px] tracking-wider text-ink/50"
+                    className={`font-mono-num whitespace-nowrap px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-ink/52 xl:px-4 ${h.right ? "text-right" : ""}`}
                   >
-                    {h}
+                    {h.label}
                   </th>
                 ))}
               </tr>
@@ -239,7 +242,7 @@ export default function AdminUsersPage() {
                   onClick={() => setSelectedUserId(u.id)}
                   className="cursor-pointer border-b border-line transition last:border-0 hover:bg-[#f8f7f3]"
                 >
-                  <td className="px-3 py-2.5">
+                  <td className="px-3.5 py-3 xl:px-4">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -251,51 +254,51 @@ export default function AdminUsersPage() {
                       <p className="font-semibold text-ink hover:text-green">
                         {u.name || u.phone}
                       </p>
-                      <p className="font-mono-num text-[11px] text-ink/50">
+                      <p className="font-mono-num text-[11px] text-ink/52">
                         {u.phone}
                         {u.email ? ` · ${u.email}` : ` · ${u.referralCode}`}
                       </p>
                     </button>
                   </td>
-                  <td className="px-3 py-2.5">
-                    <span className="inline-flex rounded-md border border-line bg-paper px-2 py-0.5 font-mono-num text-[10px] font-semibold text-ink/75">
+                  <td className="whitespace-nowrap px-3.5 py-3 xl:px-4">
+                    <span className="inline-flex rounded-md border border-line bg-paper px-2 py-0.5 font-mono-num text-[11px] font-semibold text-ink/75">
                       {u.role}
                     </span>
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 text-xs">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs xl:px-4">
                     <p>{u.kycTier}/{u.kycStatus}</p>
                     {u.payrantAccount ? (
-                      <p className="text-[10.5px] text-green">
+                      <p className="text-[11px] text-green">
                         PalmPay · {u.payrantAccount}
                       </p>
                     ) : null}
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 font-semibold tabular-nums">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right font-semibold tabular-nums xl:px-4">
                     {formatNaira(u.balance, { compact: true })}
                   </td>
-                  <td className="font-mono-num px-3 py-2.5 tabular-nums">
+                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right text-ink/75 tabular-nums xl:px-4">
                     {formatNaira(u.lifetimeVolume, { compact: true })}
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="whitespace-nowrap px-3.5 py-3 xl:px-4">
                     <StatusBadge
                       status={u.isActive ? "ACTIVE" : "SUSPENDED"}
                       size="xs"
                     />
                   </td>
                   <td
-                    className="px-3 py-2"
+                    className="whitespace-nowrap px-3.5 py-2.5 text-right xl:px-4"
                     onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="flex flex-wrap gap-1">
+                    <div className="inline-flex items-center justify-end gap-1.5">
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="secondary"
                         onClick={() => setSelectedUserId(u.id)}
                       >
-                        View
+                        Inspect
                       </Button>
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="ghost"
                         onClick={() =>
                           patch(u.id, {
@@ -303,23 +306,14 @@ export default function AdminUsersPage() {
                           })
                         }
                       >
-                        {u.role === "AGENT" ? "Demote" : "Make agent"}
+                        {u.role === "AGENT" ? "Demote" : "Agent"}
                       </Button>
                       <Button
-                        size="sm"
+                        size="xs"
                         variant="ghost"
                         onClick={() => patch(u.id, { isActive: !u.isActive })}
                       >
                         {u.isActive ? "Suspend" : "Activate"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          patch(u.id, { kycStatus: "APPROVED", kycTier: "T1" })
-                        }
-                      >
-                        KYC T1
                       </Button>
                     </div>
                   </td>
@@ -329,7 +323,7 @@ export default function AdminUsersPage() {
                 <tr>
                   <td
                     colSpan={7}
-                    className="px-4 py-8 text-center text-xs text-ink/55"
+                    className="px-4 py-10 text-center text-sm text-ink/55"
                   >
                     No matching users
                   </td>
