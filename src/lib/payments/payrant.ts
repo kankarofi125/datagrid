@@ -366,17 +366,35 @@ export async function verifyPayrantCheckout(
   };
 }
 
+function hmacMatches(secret: string, rawBody: string, provided: string): boolean {
+  if (!secret || !provided) return false;
+  const hex = createHmac("sha256", secret).update(rawBody).digest("hex");
+  if (digestEqual(hex, provided)) return true;
+  const b64 = createHmac("sha256", secret).update(rawBody).digest("base64");
+  const a = createHash("sha256").update(b64).digest();
+  const b = createHash("sha256").update(provided.trim()).digest();
+  return timingSafeEqual(a, b);
+}
+
 /**
- * Verify Payrant `X-Payrant-Signature` HMAC-SHA256 header against:
- * 1. `PAYRANT_WEBHOOK_SECRET` (preferred when explicitly configured), OR
- * 2. `PAYRANT_API_KEY` (when no separate webhook secret is set in env).
+ * Verify Payrant webhook authenticity via:
+ * 1. Dedicated URL token (`?token=` or `?secret=` matching PAYRANT_WEBHOOK_SECRET),
+ * 2. `X-Payrant-Signature` HMAC-SHA256 (hex or base64) with PAYRANT_WEBHOOK_SECRET, OR
+ * 3. `X-Payrant-Signature` HMAC-SHA256 (hex or base64) with PAYRANT_API_KEY.
  */
 export function verifyPayrantWebhookSignature(opts: {
   rawBody: string;
   signatureHeader: string | null;
-}): "signed-webhook-secret" | "signed-api-key" | "unsigned" | "invalid" {
+  urlToken?: string | null;
+}):
+  | "signed-url-token"
+  | "signed-webhook-secret"
+  | "signed-api-key"
+  | "unsigned"
+  | "invalid" {
   const providedRaw = (opts.signatureHeader || "").trim();
   const provided = providedRaw.replace(/^sha256=/i, "").trim();
+  const urlToken = (opts.urlToken || "").trim();
   const webhookSecret = payrantWebhookSecret();
   const apiKey = payrantApiKey();
 
@@ -388,24 +406,21 @@ export function verifyPayrantWebhookSignature(opts: {
     return "signed-webhook-secret";
   }
 
-  if (webhookSecret) {
-    if (!provided) return "unsigned";
-    const expected = createHmac("sha256", webhookSecret)
-      .update(opts.rawBody)
-      .digest("hex");
-    return digestEqual(expected, provided)
-      ? "signed-webhook-secret"
-      : "invalid";
+  // 1. Cryptographic URL token (for Payrant dashboards that omit or use an undisclosed HMAC secret)
+  if (webhookSecret && urlToken && digestEqual(webhookSecret, urlToken)) {
+    return "signed-url-token";
   }
 
-  if (!provided) return "unsigned";
-  if (apiKey) {
-    const expected = createHmac("sha256", apiKey)
-      .update(opts.rawBody)
-      .digest("hex");
-    if (digestEqual(expected, provided)) {
-      return "signed-api-key";
-    }
+  // 2. HMAC-SHA256 header against explicit PAYRANT_WEBHOOK_SECRET
+  if (webhookSecret && provided && hmacMatches(webhookSecret, opts.rawBody, provided)) {
+    return "signed-webhook-secret";
   }
+
+  // 3. HMAC-SHA256 header against PAYRANT_API_KEY
+  if (apiKey && provided && hmacMatches(apiKey, opts.rawBody, provided)) {
+    return "signed-api-key";
+  }
+
+  if (!provided && !urlToken) return "unsigned";
   return "invalid";
 }

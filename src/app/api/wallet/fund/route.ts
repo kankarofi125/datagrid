@@ -9,7 +9,10 @@ import {
   ensureVirtualAccount,
   initializeMonnifyCheckout,
 } from "@/lib/payments/monnify";
-import { initializePayrantCheckout } from "@/lib/payments/payrant";
+import {
+  initializePayrantCheckout,
+  payrantWebhookSecret,
+} from "@/lib/payments/payrant";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { isGatewayEnabled } from "@/lib/settings";
 import { apiAbsoluteUrl, appAbsoluteUrl } from "@/lib/domains";
@@ -71,7 +74,10 @@ export async function POST(req: Request) {
     const callbackUrl = appAbsoluteUrl(
       `/wallet?payrantOrder=${encodeURIComponent(orderRef)}`
     );
-    const webhookUrl = apiAbsoluteUrl("/webhooks/payrant");
+    const whSecret = payrantWebhookSecret();
+    const webhookUrl = whSecret
+      ? apiAbsoluteUrl(`/webhooks/payrant?token=${encodeURIComponent(whSecret)}`)
+      : apiAbsoluteUrl("/webhooks/payrant");
 
     try {
       const init = await initializePayrantCheckout({

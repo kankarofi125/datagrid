@@ -182,6 +182,8 @@ export async function POST(req: Request) {
 
   const accountReference = makePayrantAccountReference(user.id);
 
+  const vaLabel = `DataGrid - ${inputName}`.slice(0, 48);
+
   let created;
   try {
     created = await createPayrantVirtualAccount({
@@ -189,7 +191,7 @@ export async function POST(req: Request) {
       documentType,
       documentNumber,
       customerName: inputName,
-      virtualAccountName: inputName,
+      virtualAccountName: vaLabel,
       email: effectiveEmail,
       accountReference,
     });
