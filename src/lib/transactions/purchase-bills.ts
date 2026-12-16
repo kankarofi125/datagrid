@@ -447,15 +447,22 @@ export async function purchaseElectricity(input: {
   userId: string;
   billerCode: string;
   meter: string;
+  meterType?: "prepaid" | "postpaid";
   amount: number;
   pin: string;
   customerName?: string;
   idempotencyKey?: string;
 }) {
   const meter = input.meter.replace(/\D/g, "");
-  if (!/^\d{11}$/.test(meter)) {
-    return { ok: false as const, error: "Meter must be 11 digits", status: 400 };
+  if (!/^\d{10,16}$/.test(meter)) {
+    return {
+      ok: false as const,
+      error: "Meter / account number must be 10–16 digits",
+      status: 400,
+    };
   }
+  const meterType: "prepaid" | "postpaid" =
+    input.meterType === "postpaid" ? "postpaid" : "prepaid";
   const amount = parseStrictAmount(input.amount, { min: 500, max: 200_000 });
   if (amount === null) {
     return {
@@ -484,12 +491,13 @@ export async function purchaseElectricity(input: {
       meterNumber: meter,
       customerName: input.customerName,
       billerId: biller.id,
-      meta: { disco: biller.code, discoName: biller.name },
+      meta: { disco: biller.code, discoName: biller.name, meterType },
     },
     execute: async (idem) =>
       vtuRouter.buyToken({
         disco: biller.code,
         meter,
+        meterType,
         amount,
         idempotencyKey: idem,
         phone: await contactPhone(input.userId),

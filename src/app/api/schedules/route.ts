@@ -160,13 +160,13 @@ export async function POST(req: Request) {
     resolvedNetworkCode = plan.network.code.toUpperCase();
   } else {
     const amount = parseStrictAmount(body.amount, {
-      min: 50,
+      min: 100,
       max: MAX_AIRTIME_NGN,
     });
     if (amount === null) {
       return privateJson(
         {
-          error: `Airtime amount must be between ₦50 and ₦${MAX_AIRTIME_NGN.toLocaleString("en-NG")}`,
+          error: `Airtime amount must be between ₦100 and ₦${MAX_AIRTIME_NGN.toLocaleString("en-NG")}`,
         },
         { status: 400 }
       );

@@ -97,7 +97,6 @@ export function MobileAppMenu({
   const tierLabel = formatKycTierLabel(kycTier);
   const subdomainActive = isSubdomainRoutingActive();
   const supportHref = subdomainActive ? `${MARKETING_ORIGIN}/support` : "/support";
-  const websiteHref = subdomainActive ? MARKETING_ORIGIN : "/";
 
   const requestClose = useCallback(() => {
     const dialog = dialogRef.current;
@@ -548,39 +547,6 @@ export function MobileAppMenu({
                   </p>
                   <p className="truncate text-[11px] text-ink/48">
                     Disputes, FAQs &amp; customer care
-                  </p>
-                </div>
-                <RowChevron />
-              </a>
-
-              <a
-                href={websiteHref}
-                onClick={requestClose}
-                className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]"
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f4ef] text-ink/75">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M3.6 9h16.8M3.6 15h16.8" />
-                    <path d="M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" />
-                  </svg>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-ink">
-                    DataGrid Website
-                  </p>
-                  <p className="truncate text-[11px] text-ink/48">
-                    Live rates, trust &amp; updates
                   </p>
                 </div>
                 <RowChevron />

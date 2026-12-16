@@ -152,16 +152,21 @@ export class BillsRouterEngine {
         };
     }
     async validate(domain, attempt) {
+        let firstMeaningful = null;
         let last = {
             ok: false,
             status: "failed",
             message: `No provider serves ${domain} validation`,
         };
+        const isConfigOrAuthError = (msg) => /invalid\s*credentials|missing_phone_number|invalid\s*token|unauthorized|forbidden|http\s*40[134]/i.test(String(msg || ""));
         for (const adapter of this.eligible(domain)) {
             try {
                 const res = await attempt(adapter);
                 if (res.ok)
                     return res;
+                if (!firstMeaningful && res.message && !isConfigOrAuthError(res.message)) {
+                    firstMeaningful = res;
+                }
                 last = res;
             }
             catch (err) {
@@ -172,7 +177,7 @@ export class BillsRouterEngine {
                 };
             }
         }
-        return last;
+        return firstMeaningful ?? last;
     }
     async buyAirtime(a) {
         if (!a.phone?.trim()) {

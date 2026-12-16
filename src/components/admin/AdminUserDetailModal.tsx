@@ -399,20 +399,20 @@ function AdminUserDetailDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="modal-animated m-auto h-[min(86dvh,720px)] w-[min(95vw,52rem)] flex-col overflow-hidden rounded-[24px] border border-ink/12 bg-[#f5f4ef] p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] open:flex"
+      className="modal-animated m-auto h-[min(78dvh,560px)] w-[min(92vw,38rem)] flex-col overflow-hidden rounded-[22px] border border-ink/12 bg-[#f5f4ef] p-0 text-ink shadow-[0_28px_80px_-24px_rgba(4,24,16,0.45)] open:flex"
     >
-      {/* ── Fixed-Height Header (prevents any vertical layout jump between loading & tabs) ── */}
-      <header className="shrink-0 border-b border-ink/[0.08] bg-white px-4 pb-0 pt-4 sm:px-6 sm:pt-5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="font-mono-num grid h-11 w-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#12553c] to-[#072d20] text-xs font-bold text-[#86efac] shadow-xs">
+      {/* ── Fixed-Height Compact Header (prevents any vertical layout jump between loading & tabs) ── */}
+      <header className="shrink-0 border-b border-ink/[0.08] bg-white px-4 pb-0 pt-3.5 sm:px-5 sm:pt-4">
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="font-mono-num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#12553c] to-[#072d20] text-[11px] font-bold text-[#86efac] shadow-xs">
               {u ? userInitials(u.name, u.phone) : "DG"}
             </span>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <h1
                   id={titleId}
-                  className="truncate text-base font-bold tracking-[-0.02em] text-ink sm:text-lg"
+                  className="truncate text-[15px] font-bold tracking-[-0.02em] text-ink sm:text-base"
                 >
                   {u
                     ? u.name || u.phone
@@ -426,13 +426,13 @@ function AdminUserDetailDialog({
                       status={u.isActive ? "ACTIVE" : "SUSPENDED"}
                       size="xs"
                     />
-                    <span className="font-mono-num rounded-md border border-ink/10 bg-[#f5f4ef] px-1.5 py-0.5 text-[10px] font-semibold text-ink/70">
+                    <span className="font-mono-num rounded-md border border-ink/10 bg-[#f5f4ef] px-1.5 py-0.5 text-[9.5px] font-semibold text-ink/70">
                       {u.role}
                     </span>
                   </>
                 ) : null}
               </div>
-              <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/55">
+              <p className="font-mono-num mt-0.5 truncate text-[10.5px] text-ink/55">
                 {u
                   ? `${u.phone}${u.email ? ` · ${u.email}` : ""} · KYC ${u.kycTier}`
                   : "Inspect profile, balances, bank accounts, and orders"}
@@ -444,37 +444,37 @@ function AdminUserDetailDialog({
             type="button"
             onClick={() => void requestAnimatedClose()}
             aria-label="Close user details"
-            className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-ink/10 bg-[#f5f4ef] text-lg leading-none text-ink/65 transition hover:bg-ink/[0.08] hover:text-ink"
+            className="pressable grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-ink/10 bg-[#f5f4ef] text-base leading-none text-ink/65 transition hover:bg-ink/[0.08] hover:text-ink"
           >
             ×
           </button>
         </div>
 
-        {/* Fixed-Height Top Balance Strip (reserved slot during load so modal header stays rock-solid) */}
-        <div className="mt-3.5 grid h-[60px] grid-cols-3 items-center gap-2 rounded-2xl border border-ink/[0.07] bg-[#f8f7f3] px-3 sm:h-[66px] sm:gap-3 sm:px-3.5">
+        {/* Fixed-Height Compact Top Balance Strip */}
+        <div className="mt-3 grid h-[52px] grid-cols-3 items-center gap-2 rounded-xl border border-ink/[0.07] bg-[#f8f7f3] px-3 sm:h-[56px] sm:gap-2.5">
           {w && u ? (
             <>
               <div className="min-w-0">
-                <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/48">
+                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-ink/48">
                   Main Balance
                 </p>
-                <p className="font-num mt-0.5 truncate text-base font-bold tracking-[-0.03em] text-green sm:text-lg">
+                <p className="font-num mt-0.5 truncate text-sm font-bold tracking-[-0.03em] text-green sm:text-[15px]">
                   {formatNaira(w.mainBalance, { compact: true })}
                 </p>
               </div>
-              <div className="min-w-0 border-l border-ink/[0.07] pl-2.5 sm:pl-3">
-                <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/48">
+              <div className="min-w-0 border-l border-ink/[0.07] pl-2.5">
+                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-ink/48">
                   Commission
                 </p>
-                <p className="font-num mt-0.5 truncate text-base font-bold tracking-[-0.03em] text-ink sm:text-lg">
+                <p className="font-num mt-0.5 truncate text-sm font-bold tracking-[-0.03em] text-ink sm:text-[15px]">
                   {formatNaira(w.commissionBalance, { compact: true })}
                 </p>
               </div>
-              <div className="min-w-0 border-l border-ink/[0.07] pl-2.5 sm:pl-3">
-                <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/48">
+              <div className="min-w-0 border-l border-ink/[0.07] pl-2.5">
+                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-ink/48">
                   Lifetime Vol
                 </p>
-                <p className="font-num mt-0.5 truncate text-base font-bold tracking-[-0.03em] text-ink sm:text-lg">
+                <p className="font-num mt-0.5 truncate text-sm font-bold tracking-[-0.03em] text-ink sm:text-[15px]">
                   {formatNaira(u.lifetimeVolume, { compact: true })}
                 </p>
               </div>
@@ -484,12 +484,12 @@ function AdminUserDetailDialog({
               <div
                 key={idx}
                 className={cn(
-                  "min-w-0 space-y-1.5",
-                  idx > 0 && "border-l border-ink/[0.07] pl-2.5 sm:pl-3"
+                  "min-w-0 space-y-1",
+                  idx > 0 && "border-l border-ink/[0.07] pl-2.5"
                 )}
               >
-                <div className="h-2.5 w-16 animate-pulse rounded bg-ink/10" />
-                <div className="h-5 w-20 animate-pulse rounded bg-ink/12" />
+                <div className="h-2 w-14 animate-pulse rounded bg-ink/10" />
+                <div className="h-4 w-16 animate-pulse rounded bg-ink/12" />
               </div>
             ))
           )}
@@ -499,7 +499,7 @@ function AdminUserDetailDialog({
         <div
           role="tablist"
           aria-label="Customer information tabs"
-          className="no-scrollbar -mx-4 mt-3 flex flex-nowrap gap-1 overflow-x-auto px-4 sm:-mx-6 sm:px-6"
+          className="no-scrollbar -mx-4 mt-2 flex flex-nowrap gap-0.5 overflow-x-auto px-4 sm:-mx-5 sm:px-5"
         >
           {TABS.map((tab, idx) => {
             const selected = activeTab === tab.key;
@@ -523,7 +523,7 @@ function AdminUserDetailDialog({
                 onClick={() => selectTab(tab.key)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 className={cn(
-                  "relative flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap px-3.5 py-2 text-xs font-semibold transition-colors sm:text-[13px]",
+                  "relative flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-semibold transition-colors",
                   selected ? "text-[#072d20]" : "text-ink/52 hover:text-ink"
                 )}
               >
@@ -562,7 +562,7 @@ function AdminUserDetailDialog({
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {loading && !data ? (
           <div
-            className="h-full space-y-3.5 overflow-y-auto p-4 sm:p-6"
+            className="h-full space-y-3 overflow-y-auto p-3.5 sm:p-4"
             aria-busy="true"
           >
             <div className="h-44 animate-pulse rounded-2xl bg-ink/[0.06]" />
@@ -608,7 +608,7 @@ function AdminUserDetailDialog({
             >
               {/* TAB 1: BASIC DETAILS */}
               {activeTab === "overview" ? (
-                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-4">
                   <section className="rounded-2xl border border-ink/[0.08] bg-white p-4 sm:p-5">
                     <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
                       Identity &amp; Profile
@@ -719,7 +719,7 @@ function AdminUserDetailDialog({
 
               {/* TAB 2: FULL-HEIGHT SCROLLABLE TRANSACTIONS */}
               {activeTab === "transactions" ? (
-                <div className="flex h-full flex-col overflow-hidden p-4 sm:p-6">
+                <div className="flex h-full flex-col overflow-hidden p-3.5 sm:p-4">
                   <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
                     <div className="no-scrollbar flex max-w-full flex-nowrap gap-1 overflow-x-auto">
                       {(
@@ -819,7 +819,7 @@ function AdminUserDetailDialog({
 
               {/* TAB 3: ACCOUNT DETAILS (VIRTUAL ACCOUNTS & KYC) */}
               {activeTab === "accounts" ? (
-                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-4">
                   <section className="rounded-2xl border border-ink/[0.08] bg-white p-4 sm:p-5">
                     <div className="flex items-center justify-between gap-2">
                       <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
@@ -939,7 +939,7 @@ function AdminUserDetailDialog({
 
               {/* TAB 4: BALANCE & FULL-HEIGHT SCROLLABLE WALLET LEDGER */}
               {activeTab === "balance" ? (
-                <div className="flex h-full flex-col gap-3.5 overflow-hidden p-4 sm:p-6">
+                <div className="flex h-full flex-col gap-3 overflow-hidden p-3.5 sm:p-4">
                   <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <div className="rounded-2xl border border-green/20 bg-gradient-to-br from-[#104833] to-[#072d20] p-3.5 text-white">
                       <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-[#f2a63d]">

@@ -18,14 +18,30 @@ import { SkeletonPage } from "@/components/ui/Skeleton";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 
 type Biller = { id: string; code: string; name: string };
+type MeterType = "prepaid" | "postpaid";
 
 const QUICK = [1000, 2000, 5000, 10000];
+
+const DISCO_LABELS: Record<string, string> = {
+  IKEDC: "IKEDC — Ikeja Electric",
+  EKEDC: "EKEDC — Eko Electric",
+  AEDC: "AEDC — Abuja Electric",
+  KEDCO: "KEDCO — Kano Electric",
+  EEDC: "EEDC — Enugu Electric",
+  PHED: "PHED — Port Harcourt Electric",
+  IBEDC: "IBEDC — Ibadan Electric",
+  KAEDCO: "KAEDCO — Kaduna Electric",
+  JEDC: "JEDC — Jos Electric",
+  BEDC: "BEDC — Benin Electric",
+  YEDC: "YEDC — Yola Electric",
+};
 
 export default function ElectricityService() {
   const router = useRouter();
   const { runBlocking } = useBlockingLoader();
   const [billers, setBillers] = useState<Biller[]>([]);
   const [disco, setDisco] = useState("");
+  const [meterType, setMeterType] = useState<MeterType>("prepaid");
   const [meter, setMeter] = useState("");
   const [amount, setAmount] = useState("2000");
   const [customerName, setCustomerName] = useState<string | null>(null);
@@ -60,8 +76,8 @@ export default function ElectricityService() {
   async function validateMeter() {
     setError(null);
     setCustomerName(null);
-    if (!disco || meterClean.length !== 11) {
-      setError("Enter DisCo and 11-digit meter number");
+    if (!disco || meterClean.length < 10 || meterClean.length > 16) {
+      setError("Select a DisCo and enter a 10–16 digit meter / account number");
       return;
     }
     setValidating(true);
@@ -69,7 +85,12 @@ export default function ElectricityService() {
       const res = await fetch("/api/vtu/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "METER", disco, meter: meterClean }),
+        body: JSON.stringify({
+          type: "METER",
+          disco,
+          meter: meterClean,
+          meterType,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -116,6 +137,7 @@ export default function ElectricityService() {
           body: JSON.stringify({
             billerCode: disco,
             meter: meterClean,
+            meterType,
             amount: n,
             pin: code,
             customerName,
@@ -156,23 +178,65 @@ export default function ElectricityService() {
         label={`DisCo · ${billers.length} available`}
         value={disco}
         placeholder="Select DisCo…"
-        options={billers.map((b) => ({ value: b.code, label: b.name }))}
+        options={billers.map((b) => ({
+          value: b.code,
+          label: DISCO_LABELS[b.code.toUpperCase()] || b.name,
+        }))}
         onChange={(v) => {
           setDisco(v);
           setCustomerName(null);
+          setError(null);
         }}
         hint={customerName ? `Validated · ${customerName}` : "Choose your distribution company"}
       />
 
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-ink/70">Meter type</p>
+        <div
+          className="grid grid-cols-2 gap-2"
+          role="group"
+          aria-label="Meter type"
+        >
+          {(["prepaid", "postpaid"] as const).map((t) => {
+            const active = meterType === t;
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setMeterType(t);
+                  setCustomerName(null);
+                  setError(null);
+                }}
+                className={cn(
+                  "pressable min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold capitalize transition",
+                  active
+                    ? "border-green-deep bg-green-deep text-paper shadow-[0_6px_16px_-10px_rgba(10,46,34,.8)]"
+                    : "border-line bg-paper/80 text-ink/75 hover:border-green/50"
+                )}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <Input
-        label="Meter number (11 digits)"
+        label={
+          meterType === "postpaid"
+            ? "Account / meter number (10–16 digits)"
+            : "Meter number (11–13 digits)"
+        }
         mono
         inputMode="numeric"
-        maxLength={11}
+        maxLength={16}
         value={meter}
         onChange={(e) => {
-          setMeter(e.target.value.replace(/\D/g, "").slice(0, 11));
+          setMeter(e.target.value.replace(/\D/g, "").slice(0, 16));
           setCustomerName(null);
+          setError(null);
         }}
         placeholder="04123456789"
       />
@@ -278,7 +342,8 @@ export default function ElectricityService() {
       open={open}
       onClose={() => setOpen(false)}
       rows={[
-        { label: "DisCo", value: disco, mono: true },
+        { label: "DisCo", value: DISCO_LABELS[disco.toUpperCase()] || disco, mono: true },
+        { label: "Type", value: meterType === "postpaid" ? "Postpaid" : "Prepaid" },
         { label: "Meter", value: meterClean, mono: true },
         { label: "Customer", value: customerName || "—" },
       ]}

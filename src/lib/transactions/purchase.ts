@@ -164,13 +164,13 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     planType = String(plan.type);
   } else {
     const parsedAirtime = parseStrictAmount(input.amount, {
-      min: 50,
+      min: 100,
       max: MAX_AIRTIME_NGN,
     });
     if (parsedAirtime === null) {
       return {
         ok: false as const,
-        error: `Airtime must be between ₦50 and ₦${MAX_AIRTIME_NGN.toLocaleString("en-NG")}`,
+        error: `Airtime must be between ₦100 and ₦${MAX_AIRTIME_NGN.toLocaleString("en-NG")}`,
         status: 400,
       };
     }

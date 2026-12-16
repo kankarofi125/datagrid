@@ -26,6 +26,7 @@ export default function ExamPinsService() {
   const { runBlocking } = useBlockingLoader();
   const [billers, setBillers] = useState<Biller[]>([]);
   const [billerCode, setBillerCode] = useState("");
+  const [quantity, setQuantity] = useState(1);
   const [balance, setBalance] = useState<number | null>(null);
   const [pin, setPin] = useState("");
   const [open, setOpen] = useState(false);
@@ -38,7 +39,8 @@ export default function ExamPinsService() {
   const [pending, start] = useTransition();
 
   const biller = billers.find((b) => b.code === billerCode);
-  const amount = biller?.packages[0]?.amount || 0;
+  const unitAmount = biller?.packages[0]?.amount || 0;
+  const amount = unitAmount * quantity;
 
   useEffect(() => {
     Promise.all([
@@ -80,7 +82,7 @@ export default function ExamPinsService() {
         const res = await fetch("/api/vtu/pins", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ billerCode, pin: code }),
+          body: JSON.stringify({ billerCode, quantity, pin: code }),
         });
         const data = await res.json();
         if (!res.ok) {
@@ -121,6 +123,30 @@ export default function ExamPinsService() {
         onChange={setBillerCode}
         hint={biller ? `${biller.packages[0]?.name || biller.name} · result-checker pin` : "Choose an exam body"}
       />
+
+      <div>
+        <p className="mb-1.5 text-xs font-semibold text-ink/70">Quantity (1–5 pins)</p>
+        <div className="grid grid-cols-5 gap-2" role="group" aria-label="Pin quantity">
+          {[1, 2, 3, 4, 5].map((q) => {
+            const active = quantity === q;
+            return (
+              <button
+                key={q}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setQuantity(q)}
+                className={
+                  active
+                    ? "pressable font-mono-num min-h-10 rounded-xl border border-green-deep bg-green-deep text-sm font-semibold text-paper shadow-[0_6px_16px_-10px_rgba(10,46,34,.8)] transition"
+                    : "pressable font-mono-num min-h-10 rounded-xl border border-line bg-paper/80 text-sm font-semibold text-ink/75 transition hover:border-green/50"
+                }
+              >
+                {q}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
       {balance != null && amount > 0 && (
         <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
@@ -166,6 +192,7 @@ export default function ExamPinsService() {
       rows={[
         { label: "Exam", value: billerCode, mono: true },
         { label: "Product", value: biller?.packages[0]?.name || "Result checker" },
+        { label: "Quantity", value: `${quantity} pin${quantity > 1 ? "s" : ""}`, mono: true },
       ]}
       amount={amount}
       balanceAfter={balance != null ? Math.max(0, balance - amount) : null}
@@ -216,7 +243,7 @@ export default function ExamPinsService() {
               <Card className="p-6 xl:p-7">
                 <div className="mb-5 border-b border-ink/[0.07] pb-4">
                   <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
-                    Education · WAEC, NECO &amp; NABTEB
+                    Education · WAEC &amp; NECO
                   </p>
                   <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
                     Instant exam checker PINs

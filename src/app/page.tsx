@@ -58,7 +58,7 @@ const LANDING_SERVICES: {
     number: "02",
     title: "Airtime",
     detail: "All 4 networks",
-    blurb: "Instant VTU recharge from ₦50 to ₦100,000.",
+    blurb: "Instant VTU recharge from ₦100 to ₦100,000.",
     icon: "airtime",
     badgeClass: "bg-[#f5f4ef] text-[#0b4a33]",
   },

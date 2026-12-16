@@ -45,6 +45,7 @@ export default function CableService() {
   );
   const pkg = biller?.packages.find((p) => p.code === packageCode);
   const amount = pkg?.amount || 0;
+  const smartCardClean = smartCard.replace(/\D/g, "");
 
   useEffect(() => {
     Promise.all([
@@ -66,6 +67,10 @@ export default function CableService() {
   async function validateIUC() {
     setError(null);
     setCustomerName(null);
+    if (!billerCode || smartCardClean.length < 10 || smartCardClean.length > 16) {
+      setError("Select a cable provider and enter a valid 10–16 digit smartcard / IUC number");
+      return;
+    }
     setValidating(true);
     try {
       const res = await fetch("/api/vtu/validate", {
@@ -74,7 +79,7 @@ export default function CableService() {
         body: JSON.stringify({
           type: "IUC",
           billerCode,
-          smartCard,
+          smartCard: smartCardClean,
         }),
       });
       const data = await res.json();
@@ -121,7 +126,7 @@ export default function CableService() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             billerCode,
-            smartCard,
+            smartCard: smartCardClean,
             packageCode,
             pin: code,
             customerName,
@@ -191,12 +196,14 @@ export default function CableService() {
         label="Smartcard / IUC number"
         mono
         inputMode="numeric"
+        maxLength={16}
         value={smartCard}
         onChange={(e) => {
-          setSmartCard(e.target.value);
+          setSmartCard(e.target.value.replace(/\D/g, "").slice(0, 16));
           setCustomerName(null);
+          setError(null);
         }}
-        placeholder="1234567890"
+        placeholder="7029608802"
       />
       <Button type="button" variant="ghost" fullWidth onClick={validateIUC} disabled={validating}>
         {validating ? "Validating…" : "Validate & show name"}

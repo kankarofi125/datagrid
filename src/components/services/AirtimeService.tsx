@@ -29,6 +29,8 @@ import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 import { RecipientPicker } from "@/components/services/RecipientPicker";
 
 const QUICK = [100, 200, 500, 1000, 2000, 5000];
+const NETWORKS = ["MTN", "AIRTEL", "GLO", "NINEMOBILE"] as const;
+type NetworkCode = (typeof NETWORKS)[number];
 
 export default function AirtimeService({
   initialPhone,
@@ -42,6 +44,7 @@ export default function AirtimeService({
   const router = useRouter();
   const { runBlocking } = useBlockingLoader();
   const [phone, setPhone] = useState(initialPhone || "");
+  const [manualNetwork, setManualNetwork] = useState<NetworkCode | null>(null);
   const [amount, setAmount] = useState(initialAmount || "500");
   const [balance, setBalance] = useState<number | null>(null);
   const [pin, setPin] = useState("");
@@ -54,7 +57,8 @@ export default function AirtimeService({
   const [loading, setLoading] = useState(true);
   const [pending, start] = useTransition();
 
-  const network = detectNetwork(phone);
+  const detectedNetwork = detectNetwork(phone);
+  const network = manualNetwork ?? detectedNetwork;
   const local = toLocalPhone(phone);
   const n = Number(amount) || 0;
 
@@ -71,11 +75,15 @@ export default function AirtimeService({
   function openSheet() {
     setError(null);
     if (!local) {
-      setError("Enter a valid number");
+      setError("Enter a valid Nigerian phone number");
       return;
     }
-    if (n < 50 || n > 100000) {
-      setError("Airtime must be ₦50 – ₦100,000");
+    if (!network) {
+      setError("Select a network for this phone number");
+      return;
+    }
+    if (n < 100 || n > 100000) {
+      setError("Airtime must be ₦100 – ₦100,000");
       return;
     }
     if (balance != null && balance < n) {
@@ -138,23 +146,59 @@ export default function AirtimeService({
     >
       <RecipientPicker
         value={phone}
-        onChange={setPhone}
+        onChange={(next) => {
+          setPhone(next);
+          setManualNetwork(null);
+        }}
         selfPhone={selfPhone}
       />
-      {network && (
-        <span
-          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold"
-          style={networkBadgeStyle(network)}
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-ink/70">Network</p>
+          {network && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+              style={networkBadgeStyle(network)}
+            >
+              <span
+                className="pulse-dot h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: NETWORK_COLORS[network] }}
+              />
+              {NETWORK_LABELS[network]}
+              {manualNetwork ? " · Selected" : " · Auto"}
+            </span>
+          )}
+        </div>
+        <div
+          className="grid grid-cols-4 gap-2"
+          role="group"
+          aria-label="Mobile network"
         >
-          <span
-            className="pulse-dot h-1.5 w-1.5 rounded-full"
-            style={{ backgroundColor: NETWORK_COLORS[network] }}
-          />
-          {NETWORK_LABELS[network]}
-        </span>
-      )}
+          {NETWORKS.map((net) => {
+            const active = network === net;
+            return (
+              <button
+                key={net}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setManualNetwork(net)}
+                className={cn(
+                  "pressable min-h-10 rounded-xl border px-2 py-1.5 text-xs font-semibold transition",
+                  active
+                    ? "border-green-deep bg-green-deep text-paper shadow-[0_6px_16px_-10px_rgba(10,46,34,.8)]"
+                    : "border-line bg-paper/80 text-ink/75 hover:border-green/50"
+                )}
+              >
+                {NETWORK_LABELS[net]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <Input
-        label="Amount (₦50 – ₦100,000)"
+        label="Amount (₦100 – ₦100,000)"
         mono
         inputMode="numeric"
         value={amount}
@@ -185,7 +229,7 @@ export default function AirtimeService({
           );
         })}
       </div>
-      {balance != null && n >= 50 && (
+      {balance != null && n >= 100 && (
         <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
           <span className="text-ink/60">Balance after</span>
           <span
@@ -213,7 +257,7 @@ export default function AirtimeService({
           )}
         </p>
       )}
-      <Button type="submit" fullWidth size="lg" disabled={!local || n < 50}>
+      <Button type="submit" fullWidth size="lg" disabled={!local || !network || n < 100}>
         Buy airtime · <span className="font-mono-num">{formatNaira(n, { compact: true })}</span>
       </Button>
     </form>
@@ -308,7 +352,7 @@ export default function AirtimeService({
                     Airtime VTU · All Networks
                   </p>
                   <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
-                    Instant recharge (₦50–₦100,000)
+                    Instant recharge (₦100–₦100,000)
                   </h2>
                 </div>
                 {form}

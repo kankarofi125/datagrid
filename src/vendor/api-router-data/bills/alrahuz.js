@@ -17,16 +17,19 @@
 import { extractMsorgBalance } from "../providers/msorg.js";
 import { ALRAHUZ_NETWORK_IDS } from "../providers/alrahuz.js";
 const CATALOG_TTL_MS = 10 * 60 * 1000;
-/** Alrahuz DisCo numeric IDs (Postman collection 2s9YR6buRK). */
+/** Alrahuz DisCo numeric IDs (verified against live GET /api/get/disco/). */
 export const ALRAHUZ_DISCO_IDS = {
     IKEDC: 1,
     EKEDC: 2,
     AEDC: 3,
     KEDCO: 4,
+    KEDC: 4,
     EEDC: 5,
     PHED: 6,
+    PHEDC: 6,
     IBEDC: 7,
     KAEDCO: 8,
+    KAEDC: 8,
     JEDC: 9,
     BEDC: 10,
     YEDC: 11,
@@ -37,10 +40,13 @@ export const ALRAHUZ_DISCO_NAMES = {
     EKEDC: "Eko Electric",
     AEDC: "Abuja Electric",
     KEDCO: "Kano Electric",
+    KEDC: "Kano Electric",
     EEDC: "Enugu Electric",
     PHED: "Port Harcourt Electric",
+    PHEDC: "Port Harcourt Electric",
     IBEDC: "Ibadan Electric",
     KAEDCO: "Kaduna Electric",
+    KAEDC: "Kaduna Electric",
     JEDC: "Jos Electric",
     BEDC: "Benin Electric",
     YEDC: "Yola Electric",
@@ -69,9 +75,16 @@ function parseCableCatalog(body) {
         return [];
     const out = [];
     for (const [key, value] of Object.entries(cp)) {
-        if (key.toLowerCase() === "cablename" || !Array.isArray(value))
+        if (key.toLowerCase() === "cablename")
             continue;
-        for (const item of value) {
+        const rows = Array.isArray(value)
+            ? value
+            : value && typeof value === "object" && Array.isArray(value.plans)
+                ? value.plans
+                : null;
+        if (!rows)
+            continue;
+        for (const item of rows) {
             if (!item || typeof item !== "object")
                 continue;
             const r = item;
@@ -493,8 +506,10 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                 return {
                     ok: false,
                     status: "failed",
-                    message: name ||
-                        String(data.message ?? data.detail ?? `Alrahuz HTTP ${http}`),
+                    message: invalid || /^invalid/i.test(name)
+                        ? `Meter number not found on ${discoName ?? discoKey} (${mtype}). Confirm the meter digits, DisCo, and Prepaid/Postpaid type.`
+                        : name ||
+                            String(data.message ?? data.detail ?? `Alrahuz HTTP ${http}`),
                     raw: data,
                 };
             }
@@ -573,8 +588,10 @@ export function createAlrahuzBillsAdapter(config, fetchFn) {
                 return {
                     ok: false,
                     status: "failed",
-                    message: name ||
-                        String(data.message ?? data.detail ?? `Alrahuz HTTP ${http}`),
+                    message: invalid || /^invalid/i.test(name)
+                        ? `Smartcard / IUC number not found on ${validateName}. Confirm the number and cable provider.`
+                        : name ||
+                            String(data.message ?? data.detail ?? `Alrahuz HTTP ${http}`),
                     raw: data,
                 };
             }

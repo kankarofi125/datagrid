@@ -9,10 +9,12 @@ export async function POST(req: Request) {
   }
 
   const body = await req.json().catch(() => ({}));
+  const rawMeterType = String(body.meterType || "").toLowerCase();
   const result = await purchaseElectricity({
     userId: session.userId,
     billerCode: String(body.billerCode || body.disco || ""),
     meter: String(body.meter || ""),
+    meterType: rawMeterType === "postpaid" ? "postpaid" : "prepaid",
     amount: Number(body.amount || 0),
     pin: String(body.pin || ""),
     customerName: body.customerName ? String(body.customerName) : undefined,

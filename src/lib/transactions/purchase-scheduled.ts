@@ -75,11 +75,11 @@ export async function purchaseScheduled(input: {
     networkCode = plan.network.code.toUpperCase();
   } else {
     const parsedAirtime = parseStrictAmount(input.amount, {
-      min: 50,
+      min: 100,
       max: MAX_AIRTIME_NGN,
     });
     if (parsedAirtime === null) {
-      return { ok: false as const, error: "Invalid airtime amount", status: 400 };
+      return { ok: false as const, error: "Airtime amount must be at least ₦100", status: 400 };
     }
     amount = parsedAirtime;
   }
