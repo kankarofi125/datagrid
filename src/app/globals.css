@@ -650,13 +650,151 @@ select:focus-visible {
   background-size: 100% 1px;
 }
 
-/* Native modal <dialog> scroll containment (prevents background page scroll chaining) */
-dialog:modal {
-  overscroll-behavior: contain;
+/* Native top-layer <dialog> animated entry/exit (@starting-style + allow-discrete + overlay) */
+dialog.modal-animated {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: var(--ease-out-expo);
+  transition-behavior: allow-discrete;
 }
-dialog::backdrop {
-  overflow: hidden;
-  overscroll-behavior: contain;
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.modal-animated {
+    transform: translateY(10px) scale(0.97);
+  }
+}
+
+dialog.modal-animated::backdrop {
+  background-color: rgba(4, 24, 16, 0);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transition-property: background-color, backdrop-filter, display, overlay;
+  transition-duration: 0.26s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+:is(dialog.modal-animated[open]):where(:not([data-closing])) {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(10px) scale(0.97);
+    }
+  }
+
+  &::backdrop {
+    background-color: rgba(4, 24, 16, 0.56);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+
+    @starting-style {
+      background-color: rgba(4, 24, 16, 0);
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.modal-animated,
+  dialog.modal-animated::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Native top-layer swipeable mobile navigation drawer (scroll-snap + scroll-driven backdrop) */
+dialog.admin-drawer {
+  --drawer-width: min(19rem, 84dvw, 100dvw - 32px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+dialog.admin-drawer::backdrop {
+  background: rgba(4, 24, 16, 0.92);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: calc(var(--drawer-backdrop) * 0.68);
+}
+
+.admin-drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.admin-drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.admin-drawer-scroller::after {
+  content: "";
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.admin-drawer-sheet {
+  height: 100svh;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: none;
+}
+
+.admin-drawer-sheet::-webkit-scrollbar {
+  display: none;
+}
+
+@property --drawer-backdrop {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+@supports (animation-timeline: scroll()) {
+  dialog.admin-drawer {
+    timeline-scope: --admin-drawer-fade;
+    animation: admin-drawer-fade-backdrop linear both;
+    animation-timeline: --admin-drawer-fade;
+  }
+
+  .admin-drawer-scroller {
+    scroll-timeline: --admin-drawer-fade x;
+  }
+
+  @keyframes admin-drawer-fade-backdrop {
+    0% {
+      --drawer-backdrop: 1;
+    }
+    100% {
+      --drawer-backdrop: 0;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

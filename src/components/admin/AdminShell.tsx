@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ADMIN_NAV,
   isAdminNavActive,
@@ -36,6 +44,41 @@ const NAV_GROUPS: readonly AdminNavItem["group"][] = [
   "INFRASTRUCTURE",
   "GOVERNANCE",
 ];
+
+const SIDEBAR_STORAGE_KEY = "dg_admin_sidebar_collapsed";
+const SIDEBAR_EVENT = "dg-admin-sidebar-change";
+
+function subscribeSidebarState(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === SIDEBAR_STORAGE_KEY) callback();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(SIDEBAR_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(SIDEBAR_EVENT, callback);
+  };
+}
+
+function getSidebarCollapsedSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function setSidebarCollapsedStorage(next: boolean) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(SIDEBAR_STORAGE_KEY, next ? "1" : "0");
+    window.dispatchEvent(new Event(SIDEBAR_EVENT));
+  } catch {
+    /* ignore */
+  }
+}
 
 export function AdminShell({
   children,
@@ -83,18 +126,31 @@ function AdminShellContent({
   telemetry?: AdminShellTelemetry;
 }) {
   const pathname = usePathname();
+  const drawerId = useId();
+  const reduced = useReducedMotion();
+  const collapsed = useSyncExternalStore(
+    subscribeSidebarState,
+    getSidebarCollapsedSnapshot,
+    () => false
+  );
+
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const { connected } = useRealtimeStatus();
 
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+
   const identity = name || username || phone || "Administrator";
-  const initials = identity
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p[0]?.toUpperCase() || "")
-    .join("")
-    .slice(0, 2) || "DG";
+  const initials =
+    identity
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || "")
+      .join("")
+      .slice(0, 2) || "DG";
   const roleLabel = role === "SUPER_ADMIN" ? "SUPER ADMIN" : "ADMIN";
   const activeItem = resolveActiveAdminItem(pathname);
 
@@ -103,175 +159,319 @@ function AdminShellContent({
   const healthyRails = telemetry?.healthyRails ?? 0;
   const enabledRails = telemetry?.enabledRails ?? 0;
 
-  // Global ⌘K / Ctrl+K shortcut for instant command search
+  const toggleDesktopSidebar = useCallback(() => {
+    setSidebarCollapsedStorage(!getSidebarCollapsedSnapshot());
+  }, []);
+
+  const openMobileDrawer = useCallback(async () => {
+    const drawer = drawerRef.current;
+    const scroller = scrollerRef.current;
+    const sheet = sheetRef.current;
+    if (!drawer || !scroller || !sheet) return;
+
+    if (!drawer.open) {
+      drawer.showModal();
+    }
+
+    const supportsInitialTarget =
+      typeof CSS !== "undefined" &&
+      CSS.supports?.("scroll-initial-target", "nearest");
+
+    if (!supportsInitialTarget) {
+      scroller.scrollTo({ left: sheet.offsetWidth, behavior: "instant" });
+    }
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+    );
+
+    scroller.scrollTo({ left: 0, behavior: reduced ? "instant" : "auto" });
+    setDrawerOpen(true);
+  }, [reduced]);
+
+  const closeMobileDrawer = useCallback(() => {
+    const drawer = drawerRef.current;
+    const scroller = scrollerRef.current;
+    const sheet = sheetRef.current;
+    if (!drawer || !drawer.open) return;
+
+    if (!scroller || !sheet || reduced) {
+      drawer.close();
+      setDrawerOpen(false);
+      return;
+    }
+
+    scroller.scrollTo({ left: sheet.offsetWidth, behavior: "auto" });
+  }, [reduced]);
+
+  // Wire IntersectionObserver, backdrop scroll fallback, Escape & outside click on mobile <dialog> drawer
+  useEffect(() => {
+    const drawer = drawerRef.current;
+    const scroller = scrollerRef.current;
+    const sheet = sheetRef.current;
+    if (!drawer || !scroller || !sheet) return;
+
+    const supportsScrollTimeline =
+      typeof CSS !== "undefined" &&
+      CSS.supports?.("animation-timeline", "scroll()");
+
+    const onScroll = () => {
+      if (supportsScrollTimeline) return;
+      const w = sheet.offsetWidth || 1;
+      const ratio = Math.max(0, Math.min(1, 1 - scroller.scrollLeft / w));
+      drawer.style.setProperty("--drawer-backdrop", ratio.toFixed(3));
+    };
+
+    if (!supportsScrollTimeline) {
+      scroller.addEventListener("scroll", onScroll, { passive: true });
+    }
+
+    const visibleThreshold = 1 / Math.max(320, window.innerWidth);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (!entry || !drawer.open) return;
+        if (entry.intersectionRatio < visibleThreshold) {
+          drawer.close();
+          setDrawerOpen(false);
+        } else if (entry.intersectionRatio >= 0.99) {
+          setDrawerOpen(true);
+        }
+      },
+      { root: drawer, threshold: [visibleThreshold, 0.99] }
+    );
+    observer.observe(sheet);
+
+    const onCancel = (e: Event) => {
+      if (e.cancelable) {
+        e.preventDefault();
+        closeMobileDrawer();
+      }
+    };
+
+    const onDialogClick = (e: MouseEvent) => {
+      if (!sheet.contains(e.target as Node)) {
+        closeMobileDrawer();
+      }
+    };
+
+    const onClose = () => {
+      setDrawerOpen(false);
+    };
+
+    drawer.addEventListener("cancel", onCancel);
+    drawer.addEventListener("click", onDialogClick);
+    drawer.addEventListener("close", onClose);
+
+    return () => {
+      observer.disconnect();
+      if (!supportsScrollTimeline) {
+        scroller.removeEventListener("scroll", onScroll);
+      }
+      drawer.removeEventListener("cancel", onCancel);
+      drawer.removeEventListener("click", onDialogClick);
+      drawer.removeEventListener("close", onClose);
+    };
+  }, [closeMobileDrawer]);
+
+  // Global keyboard shortcuts: ⌘K / Ctrl+K (command palette), ⌘B / Ctrl+B (toggle desktop sidebar)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((prev) => !prev);
-      } else if (e.key === "Escape" && drawerOpen) {
-        setDrawerOpen(false);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleDesktopSidebar();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen]);
+  }, [toggleDesktopSidebar]);
 
   async function logout() {
     if (signingOut) return;
     setSigningOut(true);
-    setDrawerOpen(false);
+    closeMobileDrawer();
     await performClientLogout("/api/auth/admin/logout", resolveAdminLoginPath());
-  }
-
-  function renderNavList(onSelect?: () => void) {
-    return (
-      <nav aria-label="Admin ERP navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {NAV_GROUPS.map((group) => {
-          const groupItems = ADMIN_NAV.filter((i) => i.group === group);
-          return (
-            <div key={group}>
-              <p className="font-mono-num mb-1.5 px-2.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-paper/35">
-                {group}
-              </p>
-              <ul className="space-y-0.5">
-                {groupItems.map((item) => {
-                  const active = isAdminNavActive(pathname, item);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={onSelect}
-                        aria-current={active ? "page" : undefined}
-                        className={cn(
-                          "group relative flex items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-[13px] font-medium transition-all",
-                          active
-                            ? "bg-white/[0.1] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] ring-1 ring-white/[0.09]"
-                            : "text-paper/68 hover:bg-white/[0.05] hover:text-white"
-                        )}
-                      >
-                        {active ? (
-                          <span
-                            className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-[#2dd48f]"
-                            aria-hidden
-                          />
-                        ) : null}
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <AdminIcon
-                            name={item.icon}
-                            className={cn(
-                              "h-[16px] w-[16px] shrink-0 transition-colors",
-                              active
-                                ? "text-[#4ade80]"
-                                : "text-paper/45 group-hover:text-paper/80"
-                            )}
-                          />
-                          <span className="truncate">{item.label}</span>
-                        </span>
-
-                        {item.badgeKey === "disputes" && openDisputes > 0 ? (
-                          <span className="font-mono-num shrink-0 rounded-full bg-amber/20 px-1.5 py-0.5 text-[10px] font-bold text-amber">
-                            {openDisputes}
-                          </span>
-                        ) : null}
-
-                        {item.badgeKey === "rails" && enabledRails > 0 ? (
-                          <span className="font-mono-num inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.07] px-1.5 py-0.5 text-[10px] font-semibold text-[#5eead4]">
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                healthyRails > 0 ? "bg-[#34d399]" : "bg-amber"
-                              )}
-                            />
-                            {healthyRails}/{enabledRails}
-                          </span>
-                        ) : null}
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          );
-        })}
-      </nav>
-    );
   }
 
   return (
     <div className="admin-app app-canvas min-h-screen text-ink lg:flex">
-      {/* ── Desktop Executive Sidebar (Unified Option A / Mercury Style) ── */}
-      <aside className="app-sidebar hidden w-[236px] shrink-0 flex-col border-r border-white/[0.08] text-paper lg:sticky lg:top-0 lg:flex lg:h-screen">
+      {/* ── Desktop Collapsible Executive Sidebar ── */}
+      <motion.aside
+        initial={false}
+        animate={{ width: collapsed ? 76 : 252 }}
+        transition={
+          reduced
+            ? { duration: 0.05 }
+            : { duration: 0.28, ease: [0.16, 1, 0.3, 1] }
+        }
+        className="app-sidebar relative hidden shrink-0 flex-col border-r border-white/[0.08] text-paper lg:sticky lg:top-0 lg:flex lg:h-screen"
+      >
+        {/* Edge Collapse / Expand Toggle Button */}
+        <button
+          type="button"
+          onClick={toggleDesktopSidebar}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar (⌘B)" : "Collapse sidebar (⌘B)"}
+          className="pressable absolute -right-3.5 top-5 z-30 grid h-7 w-7 place-items-center rounded-full border border-ink/15 bg-white text-ink/70 shadow-[0_6px_16px_-6px_rgba(4,24,16,0.35)] transition hover:border-green/40 hover:text-green"
+        >
+          <svg
+            className={cn(
+              "h-3.5 w-3.5 transition-transform duration-200",
+              collapsed && "rotate-180"
+            )}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+          >
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+
         {/* Brand header */}
-        <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4 py-4">
+        <div
+          className={cn(
+            "flex items-center border-b border-white/[0.07] py-4 transition-all",
+            collapsed ? "justify-center px-2" : "gap-2.5 px-4"
+          )}
+        >
           <Link
             href="/admin"
-            className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] font-mono-num text-xs font-bold tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]"
+            className="flex h-[36px] w-[36px] shrink-0 items-center justify-center rounded-[10px] border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] font-mono-num text-xs font-bold tracking-tight text-white shadow-[0_6px_16px_-8px_rgba(22,134,83,0.85)]"
             aria-label="DataGrid ERP home"
           >
             DG
           </Link>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[15px] font-bold tracking-[-0.02em] text-white">
-                DataGrid
-              </span>
-              <span className="font-mono-num rounded bg-white/[0.09] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-paper/68">
-                ERP
-              </span>
-            </div>
-            <span className="font-mono-num block truncate text-[9.5px] text-paper/45">
-              admin.datagrid-ng.com
-            </span>
-          </div>
+          <AnimatePresence initial={false}>
+            {!collapsed ? (
+              <motion.div
+                key="brand-text"
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -6 }}
+                transition={{ duration: reduced ? 0.05 : 0.18 }}
+                className="min-w-0 overflow-hidden"
+              >
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-[15px] font-bold tracking-[-0.02em] text-white">
+                    DataGrid
+                  </span>
+                  <span className="font-mono-num rounded bg-white/[0.09] px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-paper/70">
+                    ERP
+                  </span>
+                </div>
+                <span className="font-mono-num block truncate text-[9.5px] text-paper/45">
+                  admin.datagrid-ng.com
+                </span>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
 
-        {renderNavList()}
+        <AdminNavList
+          pathname={pathname}
+          compact={collapsed}
+          layoutScope="admin-desktop-nav-active"
+          reduced={Boolean(reduced)}
+          openDisputes={openDisputes}
+          healthyRails={healthyRails}
+          enabledRails={enabledRails}
+        />
 
         {/* Pinned Provider Float readout + Staff Profile */}
-        <div className="space-y-2.5 border-t border-white/[0.08] p-3">
-          <Link
-            href="/admin/providers"
-            className="block rounded-xl border border-white/[0.08] bg-white/[0.045] px-3 py-2.5 transition hover:border-white/[0.16] hover:bg-white/[0.07]"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.12em] text-paper/45">
-                Provider Float
-              </span>
-              <span className="font-mono-num text-[9.5px] font-semibold text-[#4ade80]">
-                {enabledRails > 0 ? `${healthyRails}/${enabledRails} live` : "Rails"}
-              </span>
-            </div>
-            <p className="font-mono-num mt-1 text-[14px] font-semibold text-white tabular-nums">
-              {formatNaira(providerFloatNgn, { compact: true })}
-            </p>
-            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#168653] to-[#34d399]"
-                style={{
-                  width: `${
-                    enabledRails > 0
-                      ? Math.max(12, Math.round((healthyRails / enabledRails) * 100))
-                      : 20
-                  }%`,
-                }}
+        <div
+          className={cn(
+            "space-y-2.5 border-t border-white/[0.08]",
+            collapsed ? "p-2.5" : "p-3"
+          )}
+        >
+          {collapsed ? (
+            <Link
+              href="/admin/providers"
+              title={`Provider Float: ${formatNaira(providerFloatNgn, { compact: true })} (${healthyRails}/${enabledRails} live)`}
+              aria-label={`Provider Float ${formatNaira(providerFloatNgn, { compact: true })}`}
+              className="mx-auto flex h-10 w-10 flex-col items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.05] transition hover:border-white/[0.2] hover:bg-white/[0.09]"
+            >
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  healthyRails > 0 ? "bg-[#34d399]" : "bg-amber"
+                )}
               />
-            </div>
-          </Link>
+              <span className="font-mono-num mt-0.5 text-[8.5px] font-semibold text-white/80">
+                {healthyRails}/{enabledRails}
+              </span>
+            </Link>
+          ) : (
+            <Link
+              href="/admin/providers"
+              className="block rounded-xl border border-white/[0.08] bg-white/[0.045] px-3 py-2.5 transition hover:border-white/[0.16] hover:bg-white/[0.075]"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.12em] text-paper/45">
+                  Provider Float
+                </span>
+                <span className="font-mono-num text-[9.5px] font-semibold text-[#4ade80]">
+                  {enabledRails > 0
+                    ? `${healthyRails}/${enabledRails} live`
+                    : "Rails"}
+                </span>
+              </div>
+              <p className="font-mono-num mt-1 text-[14px] font-semibold text-white tabular-nums">
+                {formatNaira(providerFloatNgn, { compact: true })}
+              </p>
+              <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#168653] to-[#34d399] transition-all duration-300"
+                  style={{
+                    width: `${
+                      enabledRails > 0
+                        ? Math.max(
+                            12,
+                            Math.round((healthyRails / enabledRails) * 100)
+                          )
+                        : 20
+                    }%`,
+                  }}
+                />
+              </div>
+            </Link>
+          )}
 
-          <div className="flex items-center justify-between gap-2 rounded-xl px-1.5 py-1">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div
+            className={cn(
+              "flex items-center rounded-xl",
+              collapsed
+                ? "flex-col gap-2 py-1"
+                : "justify-between gap-2 px-1.5 py-1"
+            )}
+          >
+            <div
+              className={cn(
+                "flex min-w-0 items-center",
+                collapsed ? "justify-center" : "gap-2.5"
+              )}
+              title={collapsed ? `${identity} · ${roleLabel}` : undefined}
+            >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#168653]/30 font-mono-num text-[11px] font-bold text-[#6ee7b7] ring-1 ring-white/15">
                 {initials}
               </span>
-              <div className="min-w-0">
-                <p className="truncate text-[12px] font-semibold text-white">
-                  {identity}
-                </p>
-                <p className="font-mono-num truncate text-[9.5px] text-paper/45">
-                  {role === "SUPER_ADMIN" ? "Super Admin" : "Staff Admin"}
-                </p>
-              </div>
+              {!collapsed ? (
+                <div className="min-w-0">
+                  <p className="truncate text-[12px] font-semibold text-white">
+                    {identity}
+                  </p>
+                  <p className="font-mono-num truncate text-[9.5px] text-paper/45">
+                    {role === "SUPER_ADMIN" ? "Super Admin" : "Staff Admin"}
+                  </p>
+                </div>
+              ) : null}
             </div>
             <button
               type="button"
@@ -279,7 +479,7 @@ function AdminShellContent({
               disabled={signingOut}
               title={signingOut ? "Signing out…" : "Sign out"}
               aria-label="Sign out"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-paper/55 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-paper/55 transition hover:bg-white/[0.09] hover:text-white disabled:opacity-40"
             >
               <svg
                 className="h-4 w-4"
@@ -298,11 +498,11 @@ function AdminShellContent({
             </button>
           </div>
         </div>
-      </aside>
+      </motion.aside>
 
       {/* ── Main Workspace Column ── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Frosted Alabaster Topbar (Unified Option A, cleanly distinct from Consumer Wallet Hero) */}
+        {/* Mobile Frosted Alabaster Topbar */}
         <header
           className="sticky top-0 z-30 border-b border-ink/[0.07] bg-[#f5f4ef]/92 backdrop-blur-xl lg:hidden"
           style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
@@ -311,12 +511,26 @@ function AdminShellContent({
             <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
-                onClick={() => setDrawerOpen(true)}
+                onClick={() => void openMobileDrawer()}
                 aria-label="Open admin navigation menu"
                 aria-expanded={drawerOpen}
-                className="pressable font-mono-num grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/10 bg-[#072d20] text-[11px] font-bold text-[#86efac] shadow-[0_2px_8px_-4px_rgba(7,45,32,0.5)]"
+                aria-controls={drawerId}
+                className="pressable inline-flex h-9 items-center gap-1.5 rounded-full border border-ink/10 bg-[#072d20] pl-2.5 pr-3 text-[#86efac] shadow-[0_2px_8px_-4px_rgba(7,45,32,0.5)]"
               >
-                {initials}
+                <svg
+                  className="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <path d="M4 7h16M4 12h12M4 17h16" />
+                </svg>
+                <span className="font-mono-num text-[11px] font-bold">
+                  {initials}
+                </span>
               </button>
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-bold leading-tight tracking-[-0.02em] text-ink">
@@ -355,8 +569,30 @@ function AdminShellContent({
         </header>
 
         {/* Desktop Unified Frosted Alabaster Command Topbar */}
-        <header className="sticky top-0 z-30 hidden h-[60px] items-center justify-between gap-4 border-b border-ink/[0.075] bg-white/84 px-7 backdrop-blur-xl lg:flex xl:px-9">
-          <div className="flex min-w-0 items-center gap-3">
+        <header className="sticky top-0 z-30 hidden h-[60px] items-center justify-between gap-4 border-b border-ink/[0.075] bg-white/84 px-6 backdrop-blur-xl lg:flex xl:px-8">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleDesktopSidebar}
+              aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!collapsed}
+              title={collapsed ? "Open sidebar (⌘B)" : "Close sidebar (⌘B)"}
+              className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-ink/[0.09] bg-[#f5f4ef] text-ink/65 transition hover:border-green/35 hover:bg-white hover:text-green"
+            >
+              <svg
+                className="h-4 w-4"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <rect x="3" y="4" width="18" height="16" rx="2.5" />
+                <path d="M9 4v16" />
+              </svg>
+            </button>
             <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">
               {activeItem.label}
             </h2>
@@ -405,23 +641,31 @@ function AdminShellContent({
           </div>
         </header>
 
-        {/* Mobile Slide-Out Navigation Drawer */}
-        {drawerOpen ? (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
-            <button
-              type="button"
-              aria-label="Close navigation drawer"
-              onClick={() => setDrawerOpen(false)}
-              className="fixed inset-0 bg-[#041810]/60 backdrop-blur-xs"
-            />
-            <div className="erp-sidebar relative z-10 flex h-full w-[min(82vw,296px)] flex-col text-paper shadow-2xl">
+        {/* Native Top-Layer Swipeable Mobile Navigation Drawer */}
+        <dialog
+          id={drawerId}
+          ref={drawerRef}
+          aria-label="Admin navigation drawer"
+          className="admin-drawer lg:hidden"
+        >
+          <div ref={scrollerRef} className="admin-drawer-scroller">
+            <aside
+              ref={sheetRef}
+              className="admin-drawer-sheet erp-sidebar flex flex-col border-r border-white/[0.1] text-paper shadow-2xl"
+              style={{
+                paddingTop: "env(safe-area-inset-top, 0px)",
+                paddingBottom: "env(safe-area-inset-bottom, 0px)",
+              }}
+            >
               <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
                 <div className="flex items-center gap-2.5">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#168653]/40 font-mono-num text-xs font-bold text-[#6ee7b7]">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-300/30 bg-gradient-to-br from-[#1a975f] to-[#0a3c29] font-mono-num text-xs font-bold text-white">
                     DG
                   </span>
                   <div>
-                    <p className="text-sm font-semibold text-white">DataGrid ERP</p>
+                    <p className="text-sm font-semibold text-white">
+                      DataGrid ERP
+                    </p>
                     <p className="font-mono-num text-[9px] font-bold tracking-[0.14em] text-amber">
                       {roleLabel}
                     </p>
@@ -429,43 +673,59 @@ function AdminShellContent({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(false)}
+                  onClick={closeMobileDrawer}
                   aria-label="Close menu"
-                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/[0.08] text-lg text-paper/80"
+                  autoFocus
+                  className="pressable flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.08] text-lg text-paper/85 transition hover:bg-white/[0.14] hover:text-white"
                 >
                   ×
                 </button>
               </div>
 
-              {renderNavList(() => setDrawerOpen(false))}
+              <AdminNavList
+                pathname={pathname}
+                compact={false}
+                onSelect={closeMobileDrawer}
+                layoutScope="admin-mobile-nav-active"
+                reduced={Boolean(reduced)}
+                openDisputes={openDisputes}
+                healthyRails={healthyRails}
+                enabledRails={enabledRails}
+              />
 
               <div className="space-y-2 border-t border-white/[0.08] p-3">
-                <div className="rounded-xl border border-white/[0.08] bg-white/[0.05] px-3 py-2">
-                  <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/45">
-                    Provider Float · {identity}
-                  </p>
+                <Link
+                  href="/admin/providers"
+                  onClick={closeMobileDrawer}
+                  className="block rounded-xl border border-white/[0.08] bg-white/[0.05] px-3 py-2.5 transition hover:bg-white/[0.08]"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-mono-num text-[9px] uppercase tracking-wider text-paper/48">
+                      Provider Float · {identity}
+                    </p>
+                    <span className="font-mono-num text-[9px] font-semibold text-[#4ade80]">
+                      {healthyRails}/{enabledRails}
+                    </span>
+                  </div>
                   <p className="font-mono-num mt-0.5 text-sm font-semibold text-white tabular-nums">
                     {formatNaira(providerFloatNgn, { compact: true })}
                   </p>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={logout}
                   disabled={signingOut}
-                  className="flex h-10 w-full items-center justify-center rounded-xl bg-amber text-xs font-bold text-[#241602] transition active:scale-[0.98] disabled:opacity-50"
+                  className="pressable flex h-10 w-full items-center justify-center rounded-xl bg-amber text-xs font-bold text-[#241602] transition disabled:opacity-50"
                 >
                   {signingOut ? "Signing out…" : "Sign out"}
                 </button>
               </div>
-            </div>
+            </aside>
           </div>
-        ) : null}
+        </dialog>
 
         {/* Main Workspace Canvas — generous bottom padding on mobile so floating dock never overlaps */}
-        <main
-          id="main"
-          className="min-w-0 flex-1 pb-28 lg:pb-10"
-        >
+        <main id="main" className="min-w-0 flex-1 pb-28 lg:pb-10">
           <div className="mx-auto w-full max-w-lg px-3.5 py-4 sm:max-w-2xl sm:px-5 md:max-w-4xl lg:max-w-[1440px] lg:px-6 lg:py-6 xl:px-8">
             {children}
           </div>
@@ -475,5 +735,152 @@ function AdminShellContent({
       <AdminBottomTabBar />
       <AdminCommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
     </div>
+  );
+}
+
+function AdminNavList({
+  pathname,
+  compact = false,
+  onSelect,
+  layoutScope,
+  reduced,
+  openDisputes,
+  healthyRails,
+  enabledRails,
+}: {
+  pathname: string;
+  compact?: boolean;
+  onSelect?: () => void;
+  layoutScope: string;
+  reduced: boolean;
+  openDisputes: number;
+  healthyRails: number;
+  enabledRails: number;
+}) {
+  return (
+    <nav
+      aria-label="Admin ERP navigation"
+      className={cn(
+        "no-scrollbar flex-1 overflow-x-hidden overflow-y-auto py-4",
+        compact ? "space-y-3 px-2" : "space-y-5 px-3"
+      )}
+    >
+      {NAV_GROUPS.map((group, groupIdx) => {
+        const groupItems = ADMIN_NAV.filter((i) => i.group === group);
+        return (
+          <div key={group}>
+            {compact ? (
+              groupIdx > 0 ? (
+                <div
+                  className="mx-3 mb-2.5 h-px bg-white/[0.08]"
+                  aria-hidden
+                />
+              ) : null
+            ) : (
+              <p className="font-mono-num mb-1.5 px-2.5 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-paper/38">
+                {group}
+              </p>
+            )}
+
+            <ul className="space-y-1">
+              {groupItems.map((item) => {
+                const active = isAdminNavActive(pathname, item);
+                return (
+                  <li key={item.href} className="relative">
+                    <Link
+                      href={item.href}
+                      onClick={onSelect}
+                      title={compact ? item.label : undefined}
+                      aria-label={compact ? item.label : undefined}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "group relative flex items-center rounded-xl text-[13px] font-medium transition-colors duration-150",
+                        compact
+                          ? "mx-auto h-10 w-10 justify-center"
+                          : "justify-between gap-2 px-2.5 py-2",
+                        active
+                          ? "text-white"
+                          : "text-paper/68 hover:bg-white/[0.055] hover:text-white"
+                      )}
+                    >
+                      {active ? (
+                        <motion.span
+                          layoutId={layoutScope}
+                          transition={
+                            reduced
+                              ? { duration: 0.05 }
+                              : { type: "spring", stiffness: 420, damping: 34 }
+                          }
+                          className="absolute inset-0 rounded-xl bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] ring-1 ring-white/[0.1]"
+                          aria-hidden
+                        />
+                      ) : null}
+
+                      {active && !compact ? (
+                        <span
+                          className="absolute inset-y-2 left-0 z-10 w-[3px] rounded-r-full bg-[#2dd48f]"
+                          aria-hidden
+                        />
+                      ) : null}
+
+                      <span
+                        className={cn(
+                          "relative z-10 flex min-w-0 items-center",
+                          compact ? "justify-center" : "gap-2.5"
+                        )}
+                      >
+                        <AdminIcon
+                          name={item.icon}
+                          className={cn(
+                            "h-[17px] w-[17px] shrink-0 transition-transform duration-150 group-hover:scale-105",
+                            active
+                              ? "text-[#4ade80]"
+                              : "text-paper/50 group-hover:text-paper/90"
+                          )}
+                        />
+                        {!compact ? (
+                          <span className="truncate">{item.label}</span>
+                        ) : null}
+                      </span>
+
+                      {compact &&
+                      item.badgeKey === "disputes" &&
+                      openDisputes > 0 ? (
+                        <span
+                          className="absolute right-1.5 top-1.5 z-10 h-2 w-2 rounded-full bg-amber ring-2 ring-[#062117]"
+                          aria-label={`${openDisputes} open disputes`}
+                        />
+                      ) : null}
+
+                      {!compact &&
+                      item.badgeKey === "disputes" &&
+                      openDisputes > 0 ? (
+                        <span className="font-mono-num relative z-10 shrink-0 rounded-full bg-amber/20 px-1.5 py-0.5 text-[10px] font-bold text-amber">
+                          {openDisputes}
+                        </span>
+                      ) : null}
+
+                      {!compact &&
+                      item.badgeKey === "rails" &&
+                      enabledRails > 0 ? (
+                        <span className="font-mono-num relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-white/[0.08] px-1.5 py-0.5 text-[10px] font-semibold text-[#5eead4]">
+                          <span
+                            className={cn(
+                              "h-1.5 w-1.5 rounded-full",
+                              healthyRails > 0 ? "bg-[#34d399]" : "bg-amber"
+                            )}
+                          />
+                          {healthyRails}/{enabledRails}
+                        </span>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
+    </nav>
   );
 }
