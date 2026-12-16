@@ -9,13 +9,9 @@ import {
   ensureVirtualAccount,
   initializeMonnifyCheckout,
 } from "@/lib/payments/monnify";
-import {
-  initializePayrantCheckout,
-  payrantWebhookSecret,
-} from "@/lib/payments/payrant";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { isGatewayEnabled } from "@/lib/settings";
-import { apiAbsoluteUrl, appAbsoluteUrl } from "@/lib/domains";
+import { appAbsoluteUrl } from "@/lib/domains";
 import { creditWalletInTx, runWalletTransaction } from "@/lib/wallet/service";
 
 export async function POST(req: Request) {
@@ -62,77 +58,14 @@ export async function POST(req: Request) {
   const simulate = isPaymentSimulateMode();
 
   if (method === "payrant" || method === "payrant_checkout") {
-    if (!(await isGatewayEnabled("payrant", true))) {
-      return privateJson(
-        { error: "Payrant funding is currently disabled" },
-        { status: 503 }
-      );
-    }
-
-    const orderRef = makeOrderRef();
-    const idem = makeIdempotencyKey("pyr");
-    const callbackUrl = appAbsoluteUrl(
-      `/wallet?payrantOrder=${encodeURIComponent(orderRef)}`
+    return privateJson(
+      {
+        error:
+          "Use your dedicated PalmPay virtual account in Wallet or Settings (NIN/BVN required once) for instant automatic deposits.",
+        code: "USE_DEDICATED_ACCOUNT",
+      },
+      { status: 410 }
     );
-    const whSecret = payrantWebhookSecret();
-    const webhookUrl = whSecret
-      ? apiAbsoluteUrl(`/webhooks/payrant?token=${encodeURIComponent(whSecret)}`)
-      : apiAbsoluteUrl("/webhooks/payrant");
-
-    try {
-      const init = await initializePayrantCheckout({
-        amountNaira: amount,
-        email:
-          user.email ||
-          `${user.phoneLocal.replace(/^0/, "")}@customers.datagrid-ng.com`,
-        customerName: user.name || `DG ${user.phoneLocal}`,
-        orderId: orderRef,
-        callbackUrl,
-        webhookUrl,
-      });
-
-      await prisma.transaction.create({
-        data: {
-          userId: user.id,
-          service: "WALLET_FUND",
-          status: "PENDING",
-          amount,
-          idempotencyKey: idem,
-          orderRef,
-          fundingProvider: "PAYRANT",
-          fundingRef: init.reference,
-          meta: JSON.stringify({
-            gateway: "PAYRANT",
-            channel: "checkout",
-            accountNumber: init.accountNumber,
-            bankName: init.bankName,
-          }),
-          statusTrail: JSON.stringify([
-            {
-              at: new Date().toISOString(),
-              status: "PENDING",
-              note: "Awaiting Payrant checkout",
-            },
-          ]),
-        },
-      });
-
-      return privateJson({
-        simulated: false,
-        provider: "PAYRANT",
-        authorization_url: init.checkoutUrl,
-        checkout_url: init.checkoutUrl,
-        reference: init.reference,
-        accountNumber: init.accountNumber,
-        bankName: init.bankName,
-        amount: init.amount,
-        orderRef,
-      });
-    } catch (e) {
-      const message =
-        e instanceof Error ? e.message : "Payrant checkout failed";
-      return privateJson({ error: message }, { status: 502 });
-    }
   }
 
   if (method === "paystack") {

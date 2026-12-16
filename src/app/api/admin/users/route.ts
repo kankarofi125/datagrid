@@ -30,12 +30,20 @@ export async function GET(req: Request) {
               OR: [
                 { phoneLocal: { contains: q } },
                 { phone: { contains: q } },
-                { name: { contains: q } },
+                { name: { contains: q, mode: "insensitive" } },
+                { email: { contains: q, mode: "insensitive" } },
                 { referralCode: { contains: q.toUpperCase() } },
               ],
             }
           : undefined,
-        include: { wallets: true },
+        include: {
+          wallets: true,
+          virtualAccounts: {
+            where: { provider: "PAYRANT", isActive: true },
+            take: 1,
+            select: { accountNumber: true, bankName: true },
+          },
+        },
         orderBy: { createdAt: "desc" },
         take: 50,
       });
@@ -45,12 +53,14 @@ export async function GET(req: Request) {
           id: user.id,
           phone: user.phoneLocal,
           name: user.name,
+          email: user.email,
           role: user.role,
           kycTier: user.kycTier,
           kycStatus: user.kycStatus,
           isActive: user.isActive,
           lifetimeVolume: Number(user.lifetimeVolume),
           referralCode: user.referralCode,
+          payrantAccount: user.virtualAccounts[0]?.accountNumber ?? null,
           balance: Number(
             user.wallets.find((wallet) => wallet.kind === "MAIN")?.balance ?? 0
           ),

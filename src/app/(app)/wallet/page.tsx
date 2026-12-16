@@ -63,7 +63,6 @@ function makeClientTransferKey(): string {
   return `xfer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-const QUICK_FUND = [1000, 2000, 5000, 10000, 20000];
 const QUICK_SEND = [500, 1000, 2000, 5000];
 
 export default function WalletPage() {
@@ -77,18 +76,6 @@ export default function WalletPage() {
   const [profileMeta, setProfileMeta] = useState({ name: "", email: "" });
   const [ledgerFilter, setLedgerFilter] = useState<"ALL" | "CREDIT" | "DEBIT">("ALL");
   const { hidden } = useBalanceHidden();
-  const [amount, setAmount] = useState("2000");
-  const [fundTab, setFundTab] = useState<"dedicated" | "checkout">("dedicated");
-  const [fundError, setFundError] = useState<string | null>(null);
-  const [checkoutSession, setCheckoutSession] = useState<{
-    reference: string;
-    orderRef: string;
-    checkoutUrl: string;
-    accountNumber: string | null;
-    bankName: string;
-    amount: number;
-  } | null>(null);
-  const [checkoutCopied, setCheckoutCopied] = useState(false);
   const [open, setOpen] = useState(false);
   const [xferOpen, setXferOpen] = useState(false);
   const [xferStep, setXferStep] = useState<"details" | "confirm">("details");
@@ -155,9 +142,8 @@ export default function WalletPage() {
     return () => cancelAnimationFrame(frame);
   }, [refresh]);
 
-  const verifyCheckout = useCallback(
-    async (ref: string, showSheetOnSuccess = true) => {
-      setFundError(null);
+  const verifyLegacyCheckout = useCallback(
+    async (ref: string) => {
       setMsg("Confirming payment…");
       try {
         const res = await fetch(
@@ -167,7 +153,6 @@ export default function WalletPage() {
         if (data.ok) {
           const via = data.provider === "MONNIFY" ? "Monnify" : "Payrant";
           setMsg(`Wallet funded via ${via}.`);
-          setCheckoutSession(null);
           if (data.orderRef) {
             setFundReceipt({
               orderRef: data.orderRef,
@@ -175,23 +160,16 @@ export default function WalletPage() {
               amount: Number(data.amount ?? 0),
               planName: `${via} funding`,
             });
-            if (showSheetOnSuccess) setOpen(true);
+            setOpen(true);
           }
           await refresh();
         } else if (data.pending) {
-          const note =
-            "Payment not confirmed yet. If you just transferred, wait a few seconds and tap Confirm again.";
-          setMsg(note);
-          setFundError(note);
+          setMsg("Payment is still pending confirmation.");
         } else {
-          const err = data.error || "Could not confirm payment";
-          setMsg(err);
-          setFundError(err);
+          setMsg(data.error || "Could not confirm payment");
         }
       } catch {
-        const err = "Could not confirm payment. Check your connection.";
-        setMsg(err);
-        setFundError(err);
+        setMsg("Could not confirm payment. Check your connection.");
       }
     },
     [refresh]
@@ -205,7 +183,6 @@ export default function WalletPage() {
           const amt = Number(evt.payload?.amount ?? 0);
           if (amt > 0) {
             setMsg(`Received ${formatNaira(amt)} via Payrant.`);
-            setCheckoutSession(null);
           }
         }
       }
@@ -221,7 +198,7 @@ export default function WalletPage() {
       params.get("paymentReference");
     if (!ref) return;
     void (async () => {
-      await verifyCheckout(ref, true);
+      await verifyLegacyCheckout(ref);
       const url = new URL(window.location.href);
       url.searchParams.delete("payrantOrder");
       url.searchParams.delete("payrantRef");
@@ -229,46 +206,7 @@ export default function WalletPage() {
       url.searchParams.delete("paymentReference");
       window.history.replaceState({}, "", url.pathname + url.search);
     })();
-  }, [verifyCheckout]);
-
-  function fund() {
-    start(async () => {
-      await runBlocking(async () => {
-        setMsg(null);
-        setFundError(null);
-        setFundReceipt(null);
-        const res = await fetch("/api/wallet/fund", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amount: Number(amount),
-            method: "payrant_checkout",
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setFundError(data.error || "Could not initialize Payrant checkout");
-          return;
-        }
-        if (data.accountNumber) {
-          setCheckoutSession({
-            reference: String(data.reference || ""),
-            orderRef: String(data.orderRef || ""),
-            checkoutUrl: String(data.checkout_url || data.authorization_url || ""),
-            accountNumber: String(data.accountNumber),
-            bankName: String(data.bankName || "PalmPay"),
-            amount: Number(data.amount ?? amount),
-          });
-          return;
-        }
-        if (data.authorization_url) {
-          window.location.href = data.authorization_url as string;
-          return;
-        }
-        setFundError(data.error || "Payrant did not return payment details");
-      });
-    });
-  }
+  }, [verifyLegacyCheckout]);
 
   const xferDigits = xferPhone.replace(/\D/g, "");
   const recipientLookup: RecipientLookupState =
@@ -342,8 +280,6 @@ export default function WalletPage() {
   const closeFundSheet = useCallback(() => {
     setOpen(false);
     setFundReceipt(null);
-    setFundError(null);
-    setCheckoutSession(null);
   }, []);
 
   const closePayoutSheet = useCallback(() => {
@@ -500,7 +436,13 @@ export default function WalletPage() {
     <Sheet
       open={open}
       onClose={closeFundSheet}
-      title={fundReceipt ? "RECEIPT" : "FUND WALLET"}
+      title={
+        fundReceipt
+          ? "RECEIPT"
+          : virtualAccount
+            ? "DEPOSIT TO WALLET"
+            : "ACTIVATE DEPOSIT ACCOUNT"
+      }
     >
       {fundReceipt ? (
         <ReceiptCard
@@ -509,223 +451,16 @@ export default function WalletPage() {
           onClose={closeFundSheet}
         />
       ) : (
-        <div className="space-y-4">
-          <div
-            role="tablist"
-            aria-label="Funding method"
-            className="grid grid-cols-2 gap-1 rounded-[13px] border border-ink/[0.08] bg-[#ebe9e1] p-1"
-          >
-            {(
-              [
-                ["dedicated", "Dedicated Account"],
-                ["checkout", "Instant Pay (No NIN)"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={fundTab === key}
-                onClick={() => {
-                  setFundTab(key);
-                  setFundError(null);
-                }}
-                className={cn(
-                  "min-h-9 rounded-[10px] px-2.5 text-xs font-semibold transition",
-                  fundTab === key
-                    ? "bg-[#07291d] text-white shadow-xs"
-                    : "text-ink/60 hover:text-ink"
-                )}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          {fundTab === "dedicated" ? (
-            <DedicatedAccountCard
-              initialAccount={virtualAccount}
-              initialName={profileMeta.name}
-              initialEmail={profileMeta.email}
-              embedded
-              onActivated={(va) => {
-                setVirtualAccount(va);
-                void refresh();
-              }}
-            />
-          ) : checkoutSession ? (
-            <div className="space-y-3.5">
-              <div className="rounded-[16px] border border-green/20 bg-[#f6f9f7] p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
-                    One-Time Transfer · {checkoutSession.bankName}
-                  </p>
-                  <span className="font-num text-sm font-bold text-ink">
-                    {formatNaira(checkoutSession.amount)}
-                  </span>
-                </div>
-                <div className="mt-3 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="font-mono-num text-[9.5px] uppercase tracking-wider text-ink/45">
-                      Account Number
-                    </p>
-                    <p className="font-mono-num mt-0.5 text-2xl font-bold tracking-[0.04em] text-ink tabular-nums">
-                      {checkoutSession.accountNumber}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      if (!checkoutSession.accountNumber) return;
-                      try {
-                        await navigator.clipboard.writeText(
-                          checkoutSession.accountNumber
-                        );
-                        setCheckoutCopied(true);
-                        window.setTimeout(() => setCheckoutCopied(false), 2000);
-                      } catch {
-                        /* ignore */
-                      }
-                    }}
-                    className={cn(
-                      "pressable min-h-10 rounded-xl px-3.5 text-xs font-semibold transition",
-                      checkoutCopied
-                        ? "bg-green text-white"
-                        : "border border-green/25 bg-white text-green"
-                    )}
-                  >
-                    {checkoutCopied ? "Copied ✓" : "Copy"}
-                  </button>
-                </div>
-                <p className="mt-2.5 text-[11px] leading-relaxed text-ink/58">
-                  Transfer exactly{" "}
-                  <strong className="text-ink">
-                    {formatNaira(checkoutSession.amount)}
-                  </strong>{" "}
-                  to this one-time {checkoutSession.bankName} account. Your wallet updates
-                  automatically once received.
-                </p>
-              </div>
-
-              {fundError ? (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-amber/30 bg-amber/10 px-3 py-2 text-xs font-medium text-amber-ink"
-                >
-                  {fundError}
-                </p>
-              ) : null}
-
-              <div className="space-y-2">
-                <Button
-                  type="button"
-                  fullWidth
-                  size="lg"
-                  disabled={pending}
-                  onClick={() =>
-                    start(async () => {
-                      await runBlocking(async () => {
-                        await verifyCheckout(
-                          checkoutSession.reference || checkoutSession.orderRef,
-                          true
-                        );
-                      });
-                    })
-                  }
-                >
-                  I&apos;ve sent the transfer — Confirm
-                </Button>
-                {checkoutSession.checkoutUrl ? (
-                  <a
-                    href={checkoutSession.checkoutUrl}
-                    className="flex min-h-10 w-full items-center justify-center rounded-xl border border-line bg-white px-4 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green"
-                  >
-                    Pay with Card or USSD instead →
-                  </a>
-                ) : null}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCheckoutSession(null);
-                    setFundError(null);
-                  }}
-                  className="w-full py-1.5 text-center text-xs font-medium text-ink/50 hover:text-ink"
-                >
-                  Change amount
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                fund();
-              }}
-            >
-              <Input
-                name="fundAmount"
-                label="Amount (min ₦100)"
-                mono
-                type="text"
-                inputMode="numeric"
-                enterKeyHint="done"
-                value={amount}
-                onChange={(e) => {
-                  setAmount(e.target.value.replace(/\D/g, ""));
-                  if (fundError) setFundError(null);
-                }}
-              />
-              <div className="mt-3 grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
-                {QUICK_FUND.map((preset) => {
-                  const active = Number(amount) === preset;
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setAmount(String(preset));
-                        if (fundError) setFundError(null);
-                      }}
-                      className={cn(
-                        "pressable font-mono-num min-h-10 rounded-xl border px-3 py-2 text-xs font-semibold transition",
-                        active
-                          ? "border-green bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.85)]"
-                          : "border-line bg-white text-ink/78 hover:border-green/45"
-                      )}
-                    >
-                      {formatNaira(preset, { compact: true })}
-                    </button>
-                  );
-                })}
-              </div>
-              {fundError ? (
-                <p
-                  role="alert"
-                  className="mt-3 rounded-xl border border-danger/25 bg-danger/[0.06] px-3 py-2 text-xs font-medium text-danger"
-                >
-                  {fundError}
-                </p>
-              ) : null}
-              <Button
-                type="submit"
-                className="mt-4"
-                fullWidth
-                size="lg"
-                disabled={pending}
-              >
-                Continue{" "}
-                {Number(amount) >= 100
-                  ? formatNaira(Number(amount), { compact: true })
-                  : ""}{" "}
-                with Payrant
-              </Button>
-              <p className="font-mono-num mt-3 text-center text-[10px] text-ink/45">
-                INSTANT PALMPAY TRANSFER · CARD · USSD · NO NIN NEEDED
-              </p>
-            </form>
-          )}
-        </div>
+        <DedicatedAccountCard
+          initialAccount={virtualAccount}
+          initialName={profileMeta.name}
+          initialEmail={profileMeta.email}
+          embedded
+          onActivated={(va) => {
+            setVirtualAccount(va);
+            void refresh();
+          }}
+        />
       )}
     </Sheet>
   );
@@ -1228,7 +963,7 @@ export default function WalletPage() {
           <PageHeader
             kicker="Treasury"
             title="Wallet & Transfers"
-            description="Fund anytime via your dedicated PalmPay account or Payrant checkout, and send zero-fee transfers."
+            description="Fund anytime via your permanent dedicated PalmPay account and send zero-fee transfers."
           />
 
           <div className="grid items-start gap-6 xl:grid-cols-12">

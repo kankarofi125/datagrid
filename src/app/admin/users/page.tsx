@@ -2,6 +2,8 @@
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminSubTabs, CUSTOMERS_TABS } from "@/components/admin/AdminSubTabs";
+import { AdminUserDetailModal } from "@/components/admin/AdminUserDetailModal";
+import { DesktopOnly, MobileOnly } from "@/components/layout/Responsive";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -14,18 +16,22 @@ type User = {
   id: string;
   phone: string;
   name: string | null;
+  email: string | null;
   role: string;
   kycTier: string;
   kycStatus: string;
   isActive: boolean;
   lifetimeVolume: number;
   balance: number;
+  commissionBalance?: number;
+  payrantAccount?: string | null;
   referralCode: string;
 };
 
 export default function AdminUsersPage() {
   const [q, setQ] = useState("");
   const [users, setUsers] = useState<User[]>([]);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -55,20 +61,24 @@ export default function AdminUsersPage() {
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
+  async function patchAsync(id: string, body: Record<string, unknown>) {
+    setError(null);
+    const res = await fetch("/api/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, ...body }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setError(data.error || "Update failed");
+      return;
+    }
+    load(q);
+  }
+
   function patch(id: string, body: Record<string, unknown>) {
     start(async () => {
-      setError(null);
-      const res = await fetch("/api/admin/users", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...body }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Update failed");
-        return;
-      }
-      load(q);
+      await patchAsync(id, body);
     });
   }
 
@@ -90,14 +100,14 @@ export default function AdminUsersPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 lg:space-y-5">
       <AdminSubTabs tabs={CUSTOMERS_TABS} ariaLabel="Customers and wallets sections" />
-      <AdminPageHeader description="Search accounts, review KYC tiers, and manage roles or suspensions." />
+      <AdminPageHeader description="Click any user to inspect details, transactions, virtual accounts, and wallet balances." />
       <SearchField
         value={q}
         onChange={setQ}
         onSearch={() => load(q)}
-        placeholder="Search phone or referral code"
+        placeholder="Search name, phone, email, or referral code"
         pending={pending}
         className="max-w-xl"
       />
@@ -106,17 +116,112 @@ export default function AdminUsersPage() {
           {error}
         </p>
       )}
-      <Card
-        role="region"
-        aria-label="Users directory table"
-        tabIndex={0}
-        className="overflow-x-auto"
-      >
-        <table className="w-full min-w-[820px] text-left text-sm">
-          <thead>
-            <tr className="border-b border-line bg-ink/[0.03]">
-              {["PHONE", "ROLE", "KYC", "BALANCE", "VOLUME", "STATUS", "ACTIONS"].map(
-                (h) => (
+
+      {/* Mobile Compact User Cards */}
+      <MobileOnly>
+        <ul className="space-y-2.5">
+          {users.map((u) => (
+            <li
+              key={u.id}
+              className="app-card overflow-hidden p-3.5 transition active:scale-[0.995]"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedUserId(u.id)}
+                className="w-full text-left"
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="truncate text-[14px] font-semibold text-ink">
+                        {u.name || u.phone}
+                      </p>
+                      <StatusBadge
+                        status={u.isActive ? "ACTIVE" : "SUSPENDED"}
+                        size="xs"
+                      />
+                    </div>
+                    <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/55">
+                      {u.phone} · {u.role} · {u.kycTier}
+                    </p>
+                    {u.payrantAccount ? (
+                      <p className="font-mono-num mt-0.5 text-[10.5px] text-green">
+                        PalmPay · {u.payrantAccount}
+                      </p>
+                    ) : null}
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-num text-[14px] font-bold text-ink">
+                      {formatNaira(u.balance, { compact: true })}
+                    </p>
+                    <p className="font-mono-num mt-0.5 text-[10px] text-ink/48">
+                      Vol {formatNaira(u.lifetimeVolume, { compact: true })}
+                    </p>
+                  </div>
+                </div>
+              </button>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 border-t border-ink/[0.06] pt-2.5">
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() =>
+                      patch(u.id, {
+                        role: u.role === "AGENT" ? "USER" : "AGENT",
+                      })
+                    }
+                  >
+                    {u.role === "AGENT" ? "Demote" : "Make agent"}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={() => patch(u.id, { isActive: !u.isActive })}
+                  >
+                    {u.isActive ? "Suspend" : "Activate"}
+                  </Button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedUserId(u.id)}
+                  className="font-mono-num text-[11px] font-semibold text-green"
+                >
+                  Details →
+                </button>
+              </div>
+            </li>
+          ))}
+          {users.length === 0 && (
+            <li className="app-card px-4 py-8 text-center text-xs text-ink/55">
+              No matching users
+            </li>
+          )}
+        </ul>
+      </MobileOnly>
+
+      {/* Desktop Executive Users Table */}
+      <DesktopOnly>
+        <Card
+          role="region"
+          aria-label="Users directory table"
+          tabIndex={0}
+          className="overflow-x-auto"
+        >
+          <table className="w-full min-w-[860px] text-left text-sm">
+            <thead>
+              <tr className="border-b border-line bg-ink/[0.03]">
+                {[
+                  "CUSTOMER",
+                  "ROLE",
+                  "KYC / VA",
+                  "BALANCE",
+                  "VOLUME",
+                  "STATUS",
+                  "ACTIONS",
+                ].map((h) => (
                   <th
                     key={h}
                     scope="col"
@@ -124,73 +229,123 @@ export default function AdminUsersPage() {
                   >
                     {h}
                   </th>
-                )
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-line last:border-0 hover:bg-ink/[0.015]">
-                <td className="px-3 py-2.5">
-                  <p className="font-mono-num font-medium">{u.phone}</p>
-                  <p className="text-xs text-ink/45">{u.referralCode}</p>
-                </td>
-                <td className="px-3 py-2.5">
-                  <span className="inline-flex rounded-md border border-line bg-paper px-2 py-0.5 font-mono-num text-[10px] font-semibold text-ink/75">
-                    {u.role}
-                  </span>
-                </td>
-                <td className="font-mono-num px-3 py-2.5 text-xs">
-                  {u.kycTier}/{u.kycStatus}
-                </td>
-                <td className="font-mono-num px-3 py-2.5 tabular-nums">
-                  {formatNaira(u.balance, { compact: true })}
-                </td>
-                <td className="font-mono-num px-3 py-2.5 tabular-nums">
-                  {formatNaira(u.lifetimeVolume, { compact: true })}
-                </td>
-                <td className="px-3 py-2.5">
-                  <StatusBadge
-                    status={u.isActive ? "ACTIVE" : "SUSPENDED"}
-                    size="xs"
-                  />
-                </td>
-                <td className="px-3 py-2">
-                  <div className="flex flex-wrap gap-1">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        patch(u.id, {
-                          role: u.role === "AGENT" ? "USER" : "AGENT",
-                        })
-                      }
-                    >
-                      {u.role === "AGENT" ? "Demote" : "Make agent"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => patch(u.id, { isActive: !u.isActive })}
-                    >
-                      {u.isActive ? "Suspend" : "Activate"}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() =>
-                        patch(u.id, { kycStatus: "APPROVED", kycTier: "T1" })
-                      }
-                    >
-                      KYC T1
-                    </Button>
-                  </div>
-                </td>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr
+                  key={u.id}
+                  onClick={() => setSelectedUserId(u.id)}
+                  className="cursor-pointer border-b border-line transition last:border-0 hover:bg-[#f8f7f3]"
+                >
+                  <td className="px-3 py-2.5">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedUserId(u.id);
+                      }}
+                      className="text-left"
+                    >
+                      <p className="font-semibold text-ink hover:text-green">
+                        {u.name || u.phone}
+                      </p>
+                      <p className="font-mono-num text-[11px] text-ink/50">
+                        {u.phone}
+                        {u.email ? ` · ${u.email}` : ` · ${u.referralCode}`}
+                      </p>
+                    </button>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <span className="inline-flex rounded-md border border-line bg-paper px-2 py-0.5 font-mono-num text-[10px] font-semibold text-ink/75">
+                      {u.role}
+                    </span>
+                  </td>
+                  <td className="font-mono-num px-3 py-2.5 text-xs">
+                    <p>{u.kycTier}/{u.kycStatus}</p>
+                    {u.payrantAccount ? (
+                      <p className="text-[10.5px] text-green">
+                        PalmPay · {u.payrantAccount}
+                      </p>
+                    ) : null}
+                  </td>
+                  <td className="font-mono-num px-3 py-2.5 font-semibold tabular-nums">
+                    {formatNaira(u.balance, { compact: true })}
+                  </td>
+                  <td className="font-mono-num px-3 py-2.5 tabular-nums">
+                    {formatNaira(u.lifetimeVolume, { compact: true })}
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <StatusBadge
+                      status={u.isActive ? "ACTIVE" : "SUSPENDED"}
+                      size="xs"
+                    />
+                  </td>
+                  <td
+                    className="px-3 py-2"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex flex-wrap gap-1">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setSelectedUserId(u.id)}
+                      >
+                        View
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          patch(u.id, {
+                            role: u.role === "AGENT" ? "USER" : "AGENT",
+                          })
+                        }
+                      >
+                        {u.role === "AGENT" ? "Demote" : "Make agent"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => patch(u.id, { isActive: !u.isActive })}
+                      >
+                        {u.isActive ? "Suspend" : "Activate"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          patch(u.id, { kycStatus: "APPROVED", kycTier: "T1" })
+                        }
+                      >
+                        KYC T1
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {users.length === 0 && (
+                <tr>
+                  <td
+                    colSpan={7}
+                    className="px-4 py-8 text-center text-xs text-ink/55"
+                  >
+                    No matching users
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </Card>
+      </DesktopOnly>
+
+      <AdminUserDetailModal
+        userId={selectedUserId}
+        onClose={() => setSelectedUserId(null)}
+        onMutateUser={patchAsync}
+        mutating={pending}
+      />
     </div>
   );
 }

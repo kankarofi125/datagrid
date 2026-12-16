@@ -639,6 +639,15 @@ select:focus-visible {
   background-size: 100% 1px;
 }
 
+/* Native modal <dialog> scroll containment (prevents background page scroll chaining) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

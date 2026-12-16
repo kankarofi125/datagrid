@@ -173,6 +173,16 @@ export function DedicatedAccountCard({
           </p>
         ) : null}
 
+        <div className="rounded-xl border border-amber/30 bg-amber/[0.08] px-3 py-2.5 text-[11.5px] leading-relaxed text-ink/78">
+          <strong className="font-semibold text-amber-ink">
+            1% payment partner fee:
+          </strong>{" "}
+          Our bank transfer partner (Payrant / PalmPay) automatically deducts{" "}
+          <strong className="font-semibold text-ink">1%</strong> on each deposit.
+          DataGrid charges <strong className="font-semibold text-ink">₦0</strong>{" "}
+          — this charge is not from DataGrid.
+        </div>
+
         <p className="text-[11.5px] leading-relaxed text-ink/55">
           Transfer any amount to this permanent account from any Nigerian bank app. Your
           DataGrid wallet credits automatically.
@@ -189,11 +199,12 @@ export function DedicatedAccountCard({
             Dedicated Account · PalmPay
           </p>
           <h3 className="mt-0.5 text-[15px] font-semibold tracking-[-0.015em] text-ink">
-            Get a permanent account in your name
+            Get your permanent deposit account
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-ink/58">
-            Verify once with your 11-digit NIN (CBN requirement) to bind a permanent PalmPay
-            NUBAN to your name for instant bank transfers anytime.
+            Enter your 11-digit <strong className="font-semibold text-ink">NIN or BVN</strong>{" "}
+            once (CBN Tier-1 requirement) to generate a permanent PalmPay account number
+            bound to your name for instant wallet deposits anytime.
           </p>
         </div>
         {compact && !expanded ? (
@@ -205,6 +216,16 @@ export function DedicatedAccountCard({
             Activate
           </button>
         ) : null}
+      </div>
+
+      <div className="rounded-xl border border-amber/30 bg-amber/[0.08] px-3 py-2.5 text-[11.5px] leading-relaxed text-ink/78">
+        <strong className="font-semibold text-amber-ink">
+          1% payment partner fee:
+        </strong>{" "}
+        Payrant / PalmPay deducts <strong className="font-semibold text-ink">1%</strong>{" "}
+        on every incoming bank transfer. DataGrid charges{" "}
+        <strong className="font-semibold text-ink">₦0</strong> deposit fee — this fee is
+        from the payment gateway, not DataGrid.
       </div>
 
       {expanded ? (
