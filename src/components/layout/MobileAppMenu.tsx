@@ -47,7 +47,7 @@ const BENTO_TILES: readonly MenuTile[] = [
   {
     href: "/referrals",
     label: "Referrals",
-    caption: "Earn cashback",
+    caption: "Earn rewards",
     icon: "referrals",
     tone: "bg-amber-50 text-amber-700 ring-amber-500/20",
   },

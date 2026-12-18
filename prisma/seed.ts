@@ -159,7 +159,7 @@ async function main() {
 
   // Settings
   const settings: Record<string, unknown> = {
-    "referral.signup_bonus_ngn": 100,
+    "referral.signup_bonus_ngn": 0,
     "referral.purchase_pct_bps": 50,
     "referral.window_months": 12,
     "agent.volume_threshold_ngn": 500000,

@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 
 export default function AdminSettingsPage() {
   const [settings, setSettings] = useState<Record<string, string | number>>({});
+  const [signupBonusEnabled, setSignupBonusEnabled] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -23,7 +24,10 @@ export default function AdminSettingsPage() {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();
       })
-      .then((d) => setSettings((d.settings || {}) as Record<string, string | number>))
+      .then((d) => {
+        setSettings((d.settings || {}) as Record<string, string | number>);
+        setSignupBonusEnabled(Boolean(d.flags?.referralSignupBonusEnabled));
+      })
       .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
@@ -42,7 +46,13 @@ export default function AdminSettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           settings: {
-            "referral.signup_bonus_ngn": Number(settings["referral.signup_bonus_ngn"] ?? 0),
+            ...(signupBonusEnabled
+              ? {
+                  "referral.signup_bonus_ngn": Number(
+                    settings["referral.signup_bonus_ngn"] ?? 0
+                  ),
+                }
+              : {}),
             "referral.purchase_pct_bps": Number(settings["referral.purchase_pct_bps"] ?? 0),
             "referral.window_months": Number(settings["referral.window_months"] ?? 12),
             "agent.volume_threshold_ngn": Number(
@@ -59,7 +69,7 @@ export default function AdminSettingsPage() {
     });
   }
 
-  function field(key: string, label: string, numeric = false) {
+  function field(key: string, label: string, numeric = false, disabled = false) {
     return (
       <Input
         key={key}
@@ -67,6 +77,7 @@ export default function AdminSettingsPage() {
         fieldSize="sm"
         inputMode={numeric ? "numeric" : undefined}
         mono
+        disabled={disabled}
         value={String(settings[key] ?? "")}
         onChange={(e) =>
           setSettings((s) => ({
@@ -107,8 +118,15 @@ export default function AdminSettingsPage() {
             save();
           }}
         >
-          {field("referral.signup_bonus_ngn", "Referral signup bonus (₦)", true)}
-          {field("referral.purchase_pct_bps", "Purchase commission (bps, 50 = 0.5%)", true)}
+          {field(
+            "referral.signup_bonus_ngn",
+            signupBonusEnabled
+              ? "Referral signup bonus (₦, 0 = disabled)"
+              : "Referral signup bonus (disabled)",
+            true,
+            !signupBonusEnabled
+          )}
+          {field("referral.purchase_pct_bps", "Referral commission (bps, 50 = 0.5%, margin-capped)", true)}
           {field("referral.window_months", "Referral window (months)", true)}
           {field("agent.volume_threshold_ngn", "Agent volume threshold (₦)", true)}
           {field("support.whatsapp", "Support WhatsApp (234…)")}

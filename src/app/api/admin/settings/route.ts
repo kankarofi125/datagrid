@@ -4,6 +4,7 @@ import { writeAudit } from "@/lib/audit";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { SETTING_BOUNDS, type NumericSettingKey } from "@/lib/settings";
+import { isReferralSignupBonusEnabled } from "@/lib/features";
 import { getClientIp } from "@/lib/rate-limit";
 
 const NUMERIC_KEYS = new Set<string>(Object.keys(SETTING_BOUNDS));
@@ -33,7 +34,15 @@ export async function GET() {
     { ttl: CacheTTL.settings, tags: [CacheTags.admin, CacheTags.settings] }
   );
 
-  return privateJson(data);
+  const signupBonusEnabled = isReferralSignupBonusEnabled();
+  return privateJson({
+    settings: signupBonusEnabled
+      ? data.settings
+      : { ...data.settings, "referral.signup_bonus_ngn": 0 },
+    flags: {
+      referralSignupBonusEnabled: signupBonusEnabled,
+    },
+  });
 }
 
 export async function PATCH(req: Request) {

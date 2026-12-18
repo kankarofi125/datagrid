@@ -7,9 +7,16 @@ import {
   type TxClient,
 } from "@/lib/wallet/service";
 import { getSettingNumber } from "@/lib/settings";
+import { isReferralSignupBonusEnabled } from "@/lib/features";
 import { CacheTags, invalidate } from "@/lib/cache";
 
 const MIN_SIGNUP_BONUS_SPEND_NGN = 500;
+/**
+ * Never pay out more than 25% of realized gross spread (amount - providerCost)
+ * as a referral purchase commission. Prevents zero-margin or negative-spread
+ * orders (e.g. face-value Electricity or thin Cable bouquets) from losing money.
+ */
+export const MAX_COMMISSION_MARGIN_SHARE = 0.25;
 
 function isUniqueConstraintError(err: unknown): boolean {
   return (
@@ -26,6 +33,8 @@ export async function maybeSignupBonus(opts: {
   userId: string;
   transactionId?: string;
 }) {
+  if (!isReferralSignupBonusEnabled()) return null;
+
   const user = await prisma.user.findUnique({
     where: { id: opts.userId },
     select: {
@@ -110,12 +119,15 @@ export async function maybeSignupBonus(opts: {
 }
 
 /**
- * Purchase commission: % of referred user's delivered purchase for N months.
+ * Purchase commission: % of referred user's delivered purchase for N months,
+ * strictly capped to MAX_COMMISSION_MARGIN_SHARE (25%) of realized gross spread
+ * (customerPaid - providerCost) so thin/zero-margin services never lose money.
  */
 export async function awardPurchaseCommission(opts: {
   buyerId: string;
   amount: number;
   transactionId: string;
+  cost?: number | null;
 }) {
   if (!Number.isFinite(opts.amount) || opts.amount <= 0) return null;
 
@@ -140,9 +152,37 @@ export async function awardPurchaseCommission(opts: {
   const bps = await getSettingNumber("referral.purchase_pct_bps");
   if (!Number.isFinite(bps) || bps <= 0) return null;
 
-  const amount = Math.round(((opts.amount * bps) / 10_000) * 100) / 100;
+  let providerCost: number | null =
+    opts.cost !== undefined && opts.cost !== null && Number.isFinite(opts.cost)
+      ? opts.cost
+      : null;
+  if (providerCost === null) {
+    const txRow = await prisma.transaction.findUnique({
+      where: { id: opts.transactionId },
+      select: { cost: true },
+    });
+    if (txRow?.cost != null) {
+      const parsed = Number(txRow.cost);
+      if (Number.isFinite(parsed)) providerCost = parsed;
+    }
+  }
+
+  // Never pay commission when provider cost is unknown or order has no positive spread.
+  if (providerCost === null) return null;
+  const grossMargin = Math.max(0, opts.amount - providerCost);
+  const maxCommission =
+    Math.floor(grossMargin * MAX_COMMISSION_MARGIN_SHARE * 100) / 100;
+  if (!Number.isFinite(maxCommission) || maxCommission < 0.01) return null;
+
+  const rawCommission = Math.round(((opts.amount * bps) / 10_000) * 100) / 100;
+  const amount = Math.min(rawCommission, maxCommission);
   if (!Number.isFinite(amount) || amount < 0.01) return null;
 
+  const wasCapped = amount < rawCommission;
+  const effectiveBps = Math.max(
+    1,
+    Math.round((amount / opts.amount) * 10_000)
+  );
   const earnerId = referrer.id;
 
   try {
@@ -163,7 +203,7 @@ export async function awardPurchaseCommission(opts: {
             transactionId: opts.transactionId,
             kind: "PURCHASE_PCT",
             amount,
-            rateBps: bps,
+            rateBps: wasCapped ? effectiveBps : bps,
           },
         });
 
@@ -172,7 +212,9 @@ export async function awardPurchaseCommission(opts: {
           amount,
           kind: "COMMISSION",
           transactionId: opts.transactionId,
-          memo: `Referral purchase ${bps / 100}%`,
+          memo: wasCapped
+            ? "Referral reward (margin-protected)"
+            : `Referral reward ${bps / 100}%`,
         });
 
         return created;

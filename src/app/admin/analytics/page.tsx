@@ -52,6 +52,9 @@ type ProfitTx = {
 type Analytics = {
   windowDays: number;
   gmv: number;
+  grossSpread?: number;
+  referralCommissions?: number;
+  todayCommissions?: number;
   revenue: number;
   netProfit: number;
   cost: number;
@@ -276,7 +279,9 @@ export default function AdminAnalyticsPage() {
                 Net Profit · {days}D
               </p>
               <p className="mt-0.5 hidden truncate text-[11px] text-white/65 sm:block">
-                Customer paid minus provider cost
+                {(data.referralCommissions ?? 0) > 0
+                  ? `Spread minus ${formatNaira(data.referralCommissions ?? 0, { compact: true })} referrals`
+                  : "After provider cost & referral payouts"}
               </p>
             </div>
             <span className="font-mono-num shrink-0 rounded-full border border-emerald-400/28 bg-emerald-400/16 px-2 py-0.5 text-[10px] font-semibold text-[#86efac]">

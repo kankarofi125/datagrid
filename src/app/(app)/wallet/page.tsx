@@ -906,7 +906,7 @@ export default function WalletPage() {
                 <div className="mt-3.5 flex items-center justify-between gap-3 border-t border-white/12 pt-3">
                   <div>
                     <p className="font-mono-num text-[9.5px] uppercase tracking-wider text-white/60">
-                      Cashback ready
+                      Referral rewards
                     </p>
                     <p className="font-num text-sm font-bold text-[#86efac]">
                       {formatNaira(commission)}
@@ -1025,7 +1025,7 @@ export default function WalletPage() {
                   <div className="app-card flex items-center justify-between gap-4 p-5">
                     <div>
                       <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48">
-                        Cashback &amp; Commission
+                        Referral Rewards
                       </p>
                       <p className="font-num mt-1 text-2xl font-bold tracking-[-0.03em] text-green">
                         {formatNaira(commission)}

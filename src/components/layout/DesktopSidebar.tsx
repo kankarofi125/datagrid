@@ -89,7 +89,7 @@ const SIDEBAR_GROUPS: { label: string; items: SidebarItem[] }[] = [
     items: [
       {
         href: "/referrals",
-        label: "Referrals & Cashback",
+        label: "Referrals & Rewards",
         icon: "referrals",
         matchPath: "/referrals",
       },

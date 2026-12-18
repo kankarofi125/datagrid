@@ -113,7 +113,7 @@ export function txTitle(tx: DashboardTx): string {
   if (tx.service === "ELECTRICITY") return "Electricity Token";
   if (tx.service === "CABLE") return "Cable TV Renewal";
   if (tx.service === "EXAM_PIN") return "Exam Result PIN";
-  if (tx.service === "COMMISSION_PAYOUT") return "Cashback Payout";
+  if (tx.service === "COMMISSION_PAYOUT") return "Referral Payout";
   return formatServiceLabel(tx.service);
 }
 

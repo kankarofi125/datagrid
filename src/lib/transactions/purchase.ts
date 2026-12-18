@@ -384,7 +384,7 @@ export async function purchaseWithWallet(input: PurchaseInput) {
       token: vtuResult.token,
       deliveredAt: new Date(),
       statusTrail: trail(steps),
-      cost: vtuResult.costNgn ?? amount * 0.92,
+      cost: vtuResult.costNgn ?? null,
     },
   });
 
@@ -393,6 +393,7 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     buyerId: input.userId,
     amount,
     transactionId: delivered.id,
+    cost: delivered.cost != null ? Number(delivered.cost) : null,
   });
   await maybeSignupBonus({ userId: input.userId, transactionId: delivered.id });
 

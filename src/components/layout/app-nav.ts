@@ -6,7 +6,7 @@ export const APP_NAV = [
   { href: "/analytics", label: "Analytics", mono: "04", group: "Overview" },
   { href: "/services", label: "Services", mono: "05", group: "Services" },
   { href: "/schedules", label: "Auto-Pay Schedules", mono: "06", group: "Services" },
-  { href: "/referrals", label: "Referrals & Cashback", mono: "07", group: "Account" },
+  { href: "/referrals", label: "Referrals & Rewards", mono: "07", group: "Account" },
   { href: "/agent", label: "Agent & API", mono: "08", group: "Account" },
   { href: "/settings", label: "Profile & Security", mono: "09", group: "Account" },
 ] as const;

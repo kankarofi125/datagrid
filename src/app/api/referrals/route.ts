@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getSettingNumber } from "@/lib/settings";
+import { isReferralSignupBonusEnabled } from "@/lib/features";
 import { isAgentRole } from "@/lib/commissions";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
@@ -59,8 +60,11 @@ export async function GET() {
         1_000,
         await getSettingNumber("agent.volume_threshold_ngn")
       );
-      const signupBonus = await getSettingNumber("referral.signup_bonus_ngn");
+      const signupBonus = isReferralSignupBonusEnabled()
+        ? await getSettingNumber("referral.signup_bonus_ngn")
+        : 0;
       const purchaseBps = await getSettingNumber("referral.purchase_pct_bps");
+      const windowMonths = await getSettingNumber("referral.window_months");
 
       return {
         referralCode: user.referralCode,
@@ -78,6 +82,7 @@ export async function GET() {
         totalEarned: earned,
         signupBonus,
         purchasePct: purchaseBps / 100,
+        windowMonths,
         referrals: user.referrals.map((referral) => ({
           id: referral.id,
           phone: maskLocalPhone(referral.phoneLocal),
@@ -100,5 +105,9 @@ export async function GET() {
   );
 
   if (!data) return privateJson({ error: "Not found" }, { status: 404 });
-  return privateJson(data);
+  const signupBonusEnabled = isReferralSignupBonusEnabled();
+  return privateJson({
+    ...data,
+    signupBonus: signupBonusEnabled ? data.signupBonus : 0,
+  });
 }

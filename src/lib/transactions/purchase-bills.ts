@@ -366,7 +366,7 @@ async function runWalletPurchase(opts: {
       customerName: result.customerName || opts.fields.customerName,
       deliveredAt: new Date(),
       statusTrail: trail(steps),
-      cost: result.costNgn ?? amount * 0.95,
+      cost: result.costNgn ?? null,
     },
   });
 
@@ -375,6 +375,7 @@ async function runWalletPurchase(opts: {
     buyerId: opts.userId,
     amount,
     transactionId: delivered.id,
+    cost: delivered.cost != null ? Number(delivered.cost) : null,
   });
   await maybeSignupBonus({ userId: opts.userId, transactionId: delivered.id });
 

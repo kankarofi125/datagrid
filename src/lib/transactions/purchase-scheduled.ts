@@ -280,7 +280,7 @@ export async function purchaseScheduled(input: {
       providerId: provider?.id,
       providerRef: vtuResult.providerRef,
       providerMeta,
-      cost: vtuResult.costNgn ?? amount * 0.92,
+      cost: vtuResult.costNgn ?? null,
       deliveredAt: new Date(),
       statusTrail: JSON.stringify([
         ...steps,
@@ -298,6 +298,7 @@ export async function purchaseScheduled(input: {
     buyerId: input.userId,
     amount,
     transactionId: delivered.id,
+    cost: delivered.cost != null ? Number(delivered.cost) : null,
   });
   await maybeSignupBonus({ userId: input.userId, transactionId: delivered.id });
 

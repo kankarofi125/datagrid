@@ -156,7 +156,7 @@ export function DashboardMobile({
                 className="font-num inline-flex items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-[3px] text-[11px] font-semibold text-[#86efac]"
               >
                 <span aria-hidden>↗</span>+{formatNaira(spend.commissionBalance, { compact: true })}{" "}
-                cashback ready
+                rewards ready
               </Link>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/22 bg-emerald-400/14 px-2.5 py-[3px] text-[11px] font-semibold text-[#86efac]">

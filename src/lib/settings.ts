@@ -2,7 +2,7 @@ import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 
 const defaults = {
-  "referral.signup_bonus_ngn": 100,
+  "referral.signup_bonus_ngn": 0,
   "referral.purchase_pct_bps": 50, // 0.5%
   "referral.window_months": 12,
   "agent.volume_threshold_ngn": 500_000,

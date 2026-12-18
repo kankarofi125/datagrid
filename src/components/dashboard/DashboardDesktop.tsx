@@ -96,7 +96,7 @@ export function DashboardDesktop({
                   href="/referrals"
                   className="font-mono-num rounded-full border border-emerald-400/28 bg-emerald-400/16 px-3 py-1 text-[11px] font-semibold text-[#86efac] transition hover:bg-emerald-400/24"
                 >
-                  +{formatNaira(spend.commissionBalance, { compact: true })} cashback
+                  +{formatNaira(spend.commissionBalance, { compact: true })} rewards
                 </Link>
               ) : (
                 <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-emerald-400/28 bg-emerald-400/16 px-3 py-1 text-[11px] font-semibold text-[#86efac]">
@@ -355,7 +355,7 @@ export function DashboardDesktop({
               </div>
               <span className="font-num inline-flex items-center rounded-full bg-green/[0.09] px-2.5 py-1 text-[11px] font-semibold text-green">
                 {spend.commissionBalance > 0
-                  ? `Saved ${formatNaira(spend.commissionBalance, { compact: true })}`
+                  ? `Earned ${formatNaira(spend.commissionBalance, { compact: true })}`
                   : "Analytics →"}
               </span>
             </div>

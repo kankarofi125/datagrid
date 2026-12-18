@@ -105,6 +105,8 @@ export async function GET(req: Request) {
         newUsers,
         openDisputes,
         railSummary,
+        commissionsInWindow,
+        prevCommissionsAgg,
       ] = await Promise.all([
         prisma.transaction.findMany({
           where: { createdAt: { gte: since } },
@@ -165,6 +167,14 @@ export async function GET(req: Request) {
           where: { status: { in: ["OPEN", "INVESTIGATING"] } },
         }),
         getAdminRailTelemetry(),
+        prisma.commission.findMany({
+          where: { createdAt: { gte: since } },
+          select: { amount: true, createdAt: true },
+        }),
+        prisma.commission.aggregate({
+          where: { createdAt: { gte: prevSince, lt: since } },
+          _sum: { amount: true },
+        }),
       ]);
 
       const vtuTx = allTx.filter((t) => VTU_SERVICES.has(t.service));
@@ -264,7 +274,22 @@ export async function GET(req: Request) {
 
       gmv = round2(gmv);
       cost = round2(cost);
-      const revenue = round2(gmv - cost);
+      const grossSpread = round2(gmv - cost);
+
+      let referralCommissions = 0;
+      let todayCommissions = 0;
+      for (const c of commissionsInWindow) {
+        const amt = Number(c.amount);
+        if (!Number.isFinite(amt) || amt <= 0) continue;
+        referralCommissions += amt;
+        if (lagosDayKey(new Date(c.createdAt)) === todayKey) {
+          todayCommissions += amt;
+        }
+      }
+      referralCommissions = round2(referralCommissions);
+      todayCommissions = round2(todayCommissions);
+
+      const revenue = round2(grossSpread - referralCommissions);
       const marginPct = gmv > 0 ? round2((revenue / gmv) * 100) : 0;
       const avgOrder = deliveredVtu.length > 0 ? round2(gmv / deliveredVtu.length) : 0;
       const avgProfitPerOrder =
@@ -272,7 +297,7 @@ export async function GET(req: Request) {
 
       todaySales = round2(todaySales);
       todayCost = round2(todayCost);
-      const todayProfit = round2(todaySales - todayCost);
+      const todayProfit = round2(todaySales - todayCost - todayCommissions);
 
       const byStatus: Record<string, number> = {};
       for (const t of vtuTx) {
@@ -308,6 +333,15 @@ export async function GET(req: Request) {
           row.failed += 1;
         }
       }
+      for (const c of commissionsInWindow) {
+        const k = lagosDayKey(new Date(c.createdAt));
+        const row = dailyMap.get(k);
+        if (!row) continue;
+        const amt = Number(c.amount);
+        if (Number.isFinite(amt) && amt > 0) {
+          row.revenue = round2(row.revenue - amt);
+        }
+      }
       const daily = Array.from(dailyMap.entries()).map(([date, v]) => ({
         date,
         label: date.slice(5),
@@ -321,7 +355,8 @@ export async function GET(req: Request) {
 
       const prevGmv = Number(prevAgg._sum.amount ?? 0);
       const prevCost = Number(prevAgg._sum.cost ?? prevGmv);
-      const prevProfit = round2(prevGmv - prevCost);
+      const prevCommissions = Number(prevCommissionsAgg._sum.amount ?? 0);
+      const prevProfit = round2(prevGmv - prevCost - prevCommissions);
       const gmvDeltaPct =
         prevGmv > 0 ? round2(((gmv - prevGmv) / prevGmv) * 100) : gmv > 0 ? 100 : 0;
       const profitDeltaPct =
@@ -364,6 +399,9 @@ export async function GET(req: Request) {
       return {
         windowDays: days,
         gmv,
+        grossSpread,
+        referralCommissions,
+        todayCommissions,
         revenue,
         netProfit: revenue,
         cost,

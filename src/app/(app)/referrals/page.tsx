@@ -24,6 +24,7 @@ type RefData = {
   totalEarned: number;
   signupBonus: number;
   purchasePct: number;
+  windowMonths?: number;
   referrals: { id: string; phone: string; joinedAt: string; volume: number }[];
   commissions: { id: string; kind: string; amount: number; createdAt: string }[];
 };
@@ -102,7 +103,7 @@ export default function ReferralsPage() {
             Your Referral Code
           </p>
           <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
-            {data.purchasePct}% Cashback
+            Up to {data.purchasePct}% Referral Reward
           </span>
         </div>
         <p className="font-num mt-2.5 text-3xl font-bold tracking-[-0.03em] text-white lg:text-[42px]">
@@ -196,16 +197,23 @@ export default function ReferralsPage() {
 
       <div className="surface p-4 text-sm text-ink/72 sm:p-5">
         <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/55">
-          How rewards work
+          How referral rewards work
         </p>
         <ul className="mt-2.5 list-disc space-y-1.5 pl-4">
+          {data.signupBonus > 0 && (
+            <li>
+              ₦{data.signupBonus.toLocaleString("en-NG")} one-time bonus after a
+              referred user spends ₦500+ on services
+            </li>
+          )}
           <li>
-            ₦{data.signupBonus} when a referred user funds their wallet (once)
+            Earn up to {data.purchasePct}% commission on delivered VTU purchases
+            made by people you invite for {data.windowMonths ?? 12} months
           </li>
           <li>
-            {data.purchasePct}% of their purchases for 12 months
+            Rewards credit your commission wallet and can be moved to your main
+            wallet anytime
           </li>
-          <li>Commissions credit the commission wallet (payout to main anytime)</li>
         </ul>
       </div>
 
@@ -261,7 +269,7 @@ export default function ReferralsPage() {
     <>
       <MobileOnly>
         <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Rewards" title="Referrals & Cashback" />
+          <MotionMobileHeader kicker="Rewards" title="Referrals & Rewards" />
           <Reveal delay={60}>{body}</Reveal>
         </div>
       </MobileOnly>
@@ -269,8 +277,8 @@ export default function ReferralsPage() {
         <div className="px-7 py-6 xl:px-9">
           <PageHeader
             kicker="Rewards & Growth"
-            title="Referrals & Cashback"
-            description="Earn instant bonuses and ongoing purchase commissions. Unlock Agent wholesale + API automatically."
+            title="Referrals & Rewards"
+            description="Invite friends and earn ongoing referral commissions whenever they buy data, airtime, or bills."
           />
           <Reveal delay={100}>
             <div className="max-w-3xl">{body}</div>

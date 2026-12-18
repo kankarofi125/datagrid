@@ -100,11 +100,11 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "referrals",
-    label: "Referrals & Cashback",
-    subtitle: "Share your code and earn commission rewards",
+    label: "Referrals & Rewards",
+    subtitle: "Invite friends and earn referral commissions",
     group: "Account",
     href: "/referrals",
-    keywords: "referrals cashback bonus commission invite link",
+    keywords: "referrals rewards bonus commission invite link",
   },
   {
     id: "agent",
