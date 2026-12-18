@@ -11,6 +11,7 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { PinSettings } from "@/components/auth/PinSettings";
 import { Email2faSettings } from "@/components/auth/Email2faSettings";
 import { DedicatedAccountCard } from "@/components/settings/DedicatedAccountCard";
+import { HapticsToggle } from "@/components/settings/HapticsToggle";
 import { LowDataToggle } from "@/components/settings/LowDataToggle";
 import { MobileProfileHub } from "@/components/settings/MobileProfileHub";
 import { ProfileEditor } from "@/components/settings/ProfileEditor";
@@ -267,8 +268,9 @@ function ProfileContent({
           }
           preferences={
             <section className="surface p-4">
-              <SectionTitle kicker="Data usage" title="Experience controls" />
-              <div className="mt-4">
+              <SectionTitle kicker="Data & feel" title="Experience controls" />
+              <div className="mt-4 space-y-3">
+                <HapticsToggle />
                 <LowDataToggle />
               </div>
             </section>
@@ -398,7 +400,8 @@ function ProfileContent({
             <Reveal delay={220}>
               <section className="surface p-6">
                 <SectionTitle kicker="Preferences" title="Experience controls" />
-                <div className="mt-4">
+                <div className="mt-4 space-y-3">
+                  <HapticsToggle />
                   <LowDataToggle />
                 </div>
               </section>

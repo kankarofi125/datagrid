@@ -374,6 +374,7 @@ export function ReceiptCard({
                   <button
                     type="button"
                     onClick={copyRef}
+                    data-haptic="selection"
                     aria-label="Copy transaction reference"
                     className="pressable font-mono-num shrink-0 rounded-md border border-ink/12 bg-[#f5f4ef] px-2 py-0.5 text-[10px] font-semibold text-green transition hover:border-green/35 hover:bg-white"
                   >
@@ -431,6 +432,7 @@ export function ReceiptCard({
                 <button
                   type="button"
                   onClick={copyToken}
+                  data-haptic="selection"
                   aria-label={`Copy ${tokenLabel}`}
                   className="pressable font-mono-num min-h-8 shrink-0 rounded-lg border border-white/15 bg-white/10 px-3 text-[10.5px] font-semibold text-white transition hover:bg-white/16"
                 >

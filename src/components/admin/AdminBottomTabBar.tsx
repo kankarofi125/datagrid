@@ -66,6 +66,7 @@ export function AdminBottomTabBar({
             <Link
               key={item.href}
               href={item.href}
+              data-haptic="navigation"
               aria-current={active ? "page" : undefined}
               className={cn(
                 "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
@@ -90,6 +91,7 @@ export function AdminBottomTabBar({
         <button
           type="button"
           onClick={onOpenMenu}
+          data-haptic="navigation"
           aria-label="Open admin menu"
           aria-expanded={menuOpen}
           aria-controls={drawerId}
