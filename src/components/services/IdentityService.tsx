@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
+import {
+  MobileCredentialDeck,
+  type DeckPassVisual,
+} from "@/components/services/MobileCredentialDeck";
 import { DesktopOnly, MobileOnly } from "@/components/layout/Responsive";
 import { Reveal } from "@/components/motion/Reveal";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
@@ -64,13 +68,10 @@ const CAC_TYPES = ["RC", "BN", "IT", "LP", "LLP"] as const;
 
 const SERVICE_META: Record<
   string,
-  {
-    registry: string;
+  DeckPassVisual & {
     expectedLen?: number;
     desktopHeading: string;
     studioHeading: string;
-    cardGradient: string;
-    accentPill: string;
   }
 > = {
   NIN_VERIFY: {
@@ -81,6 +82,8 @@ const SERVICE_META: Record<
     cardGradient:
       "radial-gradient(circle at 86% 18%, rgba(28,178,110,0.44), transparent 50%), linear-gradient(148deg, #0d4b34 0%, #072f21 56%, #041d14 100%)",
     accentPill: "text-[#86efac]",
+    stripColor: "#168653",
+    dotColor: "#168653",
   },
   NIN_PHONE: {
     registry: "NIMC",
@@ -90,6 +93,8 @@ const SERVICE_META: Record<
     cardGradient:
       "radial-gradient(circle at 86% 18%, rgba(20,184,166,0.40), transparent 50%), linear-gradient(148deg, #0c4842 0%, #072e2a 56%, #041c19 100%)",
     accentPill: "text-teal-200",
+    stripColor: "#0f766e",
+    dotColor: "#14b8a6",
   },
   BVN_VERIFY: {
     registry: "NIBSS",
@@ -99,6 +104,8 @@ const SERVICE_META: Record<
     cardGradient:
       "radial-gradient(circle at 86% 18%, rgba(242,166,61,0.34), transparent 50%), linear-gradient(148deg, #0f432e 0%, #08291d 56%, #051b13 100%)",
     accentPill: "text-amber-200",
+    stripColor: "#d9942a",
+    dotColor: "#e6a844",
   },
   NIN_TIN: {
     registry: "FIRS",
@@ -108,6 +115,8 @@ const SERVICE_META: Record<
     cardGradient:
       "radial-gradient(circle at 86% 18%, rgba(56,189,248,0.32), transparent 50%), linear-gradient(148deg, #0c3d46 0%, #072830 56%, #04191f 100%)",
     accentPill: "text-sky-200",
+    stripColor: "#0284c7",
+    dotColor: "#0ea5e9",
   },
   CAC_CHECK: {
     registry: "CAC",
@@ -116,6 +125,8 @@ const SERVICE_META: Record<
     cardGradient:
       "radial-gradient(circle at 86% 18%, rgba(167,139,250,0.30), transparent 50%), linear-gradient(148deg, #1b3b36 0%, #0d2724 56%, #061917 100%)",
     accentPill: "text-emerald-200",
+    stripColor: "#6d28d9",
+    dotColor: "#8b5cf6",
   },
   VEHICLE_PLATE: {
     registry: "FRSC",
@@ -124,6 +135,8 @@ const SERVICE_META: Record<
     cardGradient:
       "radial-gradient(circle at 86% 18%, rgba(52,211,153,0.34), transparent 50%), linear-gradient(148deg, #163b2f 0%, #0b261d 56%, #051812 100%)",
     accentPill: "text-emerald-200",
+    stripColor: "#334155",
+    dotColor: "#475569",
   },
 };
 
@@ -145,29 +158,6 @@ function formatGroupedDigits(raw?: string, code?: string): string {
     return `${digits.slice(0, 4)} ${digits.slice(4)}`;
   }
   return raw;
-}
-
-function EmvChipSvg() {
-  return (
-    <svg
-      width="38"
-      height="28"
-      viewBox="0 0 38 28"
-      fill="none"
-      className="shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
-      aria-hidden
-    >
-      <defs>
-        <linearGradient id="dgEmvGold" x1="0" y1="0" x2="38" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#f5d58c" />
-          <stop offset="48%" stopColor="#d9a441" />
-          <stop offset="100%" stopColor="#b98124" />
-        </linearGradient>
-      </defs>
-      <rect x="0.75" y="0.75" width="36.5" height="26.5" rx="5.5" fill="url(#dgEmvGold)" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
-      <path d="M12.5 1V27M25.5 1V27M1 9.5H12.5M25.5 9.5H37M1 18.5H12.5M25.5 18.5H37M12.5 14H25.5" stroke="rgba(78,49,9,0.55)" strokeWidth="1" />
-    </svg>
-  );
 }
 
 function RegistrySealEmblem({ light = false, size = 34 }: { light?: boolean; size?: number }) {
@@ -299,12 +289,6 @@ export default function IdentityService({
     [services, selectedCode]
   );
   const activeMeta = activeService ? SERVICE_META[activeService.code] : undefined;
-
-  // Ordered inactive passes peeking behind the active wallet pass on Mobile
-  const stackedBackPasses = useMemo(() => {
-    if (!activeService) return [];
-    return services.filter((s) => s.code !== activeService.code).reverse();
-  }, [services, activeService]);
 
   function selectService(code: string) {
     if (code === selectedCode) return;
@@ -1313,90 +1297,15 @@ export default function IdentityService({
             <Reveal delay={20}>{renderSlipStudio({ alwaysShowPreview: false })}</Reveal>
           )}
 
-          {/* Stacked Apple-Wallet Credential Pass Deck */}
-          <section aria-label="Credential pass deck" className="relative pt-1">
-            {/* Back Peeking Passes — tap any pass to bring it to the front */}
-            <div className="relative space-y-0">
-              {stackedBackPasses.map((pass, idx) => {
-                const pMeta = SERVICE_META[pass.code];
-                return (
-                  <button
-                    key={pass.code}
-                    type="button"
-                    onClick={() => selectService(pass.code)}
-                    style={{ zIndex: idx + 1 }}
-                    className={cn(
-                      "pressable relative flex h-[48px] w-full items-start justify-between rounded-t-[20px] border border-ink/[0.09] bg-gradient-to-b from-white to-[#f9f8f4] px-4 pt-2.5 text-left shadow-[0_-4px_14px_-8px_rgba(6,28,20,0.12)] transition-transform duration-200 active:translate-y-0.5",
-                      idx > 0 && "-mt-[12px]"
-                    )}
-                  >
-                    <span className="truncate text-[13px] font-bold tracking-[-0.015em] text-ink">
-                      {pass.shortName}{" "}
-                      <span className="font-mono-num font-semibold text-ink/55">
-                        · {formatNaira(pass.price, { compact: true })}
-                      </span>
-                    </span>
-                    <span className="font-mono-num shrink-0 rounded-full bg-ink/[0.05] px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-ink/55">
-                      {pMeta?.registry || "ID"}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* Front Active Radiant Forest-Emerald Pass */}
-              <motion.div
-                key={activeService.code}
-                initial={prefersReduced ? { opacity: 0.9 } : { opacity: 0.85, y: -10, scale: 0.985 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                style={{
-                  zIndex: stackedBackPasses.length + 2,
-                  background: activeMeta?.cardGradient,
-                }}
-                className="relative -mt-[14px] overflow-hidden rounded-[22px] border border-white/16 p-4 text-white shadow-[0_22px_44px_-22px_rgba(5,32,22,0.88)]"
-              >
-                {/* Top pass title strip */}
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[13px] font-bold tracking-[-0.01em] text-white">
-                    {activeService.name}{" "}
-                    <span className={cn("font-mono-num font-semibold", activeMeta?.accentPill)}>
-                      · {formatNaira(activeService.price, { compact: true })} ·{" "}
-                      {activeMeta?.registry}
-                    </span>
-                  </p>
-                </div>
-
-                {/* Middle EMV Gold Chip + Live Number + Seal */}
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <EmvChipSvg />
-                    <div className="min-w-0">
-                      <p className="font-mono-num text-[9px] uppercase tracking-[0.14em] text-white/55">
-                        {activeService.inputLabel}
-                      </p>
-                      <p className="font-mono-num mt-0.5 truncate text-[15px] font-bold tracking-[0.07em] text-white">
-                        {activeIdentifierPreview}
-                      </p>
-                    </div>
-                  </div>
-                  <RegistrySealEmblem light size={36} />
-                </div>
-
-                {/* Bottom White Barcode + Output Badge */}
-                <div className="mt-5 flex items-end justify-between gap-3">
-                  <MicroBarcode
-                    seed={`${activeService.code}:${identifier || "DATAGRID"}`}
-                    light
-                    count={26}
-                    heightClass="h-6"
-                  />
-                  <span className="font-mono-num rounded-full border border-white/18 bg-white/10 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-white/85">
-                    {sandboxMode ? "Sandbox · PDF/PNG" : "PDF · PNG Slip"}
-                  </span>
-                </div>
-              </motion.div>
-            </div>
-          </section>
+          {/* True ISO ID-1 (1.586:1) Stacked Credential Deck with Physical Shuffle Animation */}
+          <MobileCredentialDeck
+            services={services}
+            activeCode={activeService.code}
+            visuals={SERVICE_META}
+            activeIdentifierPreview={activeIdentifierPreview}
+            sandboxMode={sandboxMode}
+            onSelect={selectService}
+          />
 
           {/* Clean White Verification Card right underneath the Wallet Deck */}
           <Reveal delay={50}>{renderVerificationCard(true)}</Reveal>
