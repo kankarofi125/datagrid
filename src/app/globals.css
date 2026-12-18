@@ -1126,3 +1126,58 @@ html.low-data .reveal-base {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* Native top-layer modal dialog for verified identity slips */
+dialog.dg-slip-modal {
+  margin: auto auto 0 auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  max-width: 34rem;
+  max-height: min(92dvh, calc(100dvh - 12px));
+  overflow: visible;
+}
+
+@media (min-width: 640px) {
+  dialog.dg-slip-modal {
+    margin: auto;
+    max-width: 38rem;
+    max-height: min(90dvh, 840px);
+  }
+}
+
+dialog.dg-slip-modal[open] {
+  display: flex;
+  flex-direction: column;
+  animation: dgSlipModalIn 260ms var(--ease-out-expo) both;
+}
+
+dialog.dg-slip-modal:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.dg-slip-modal::backdrop {
+  background: rgba(6, 28, 20, 0.56);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@keyframes dgSlipModalIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.dg-slip-modal[open] {
+    animation: none;
+  }
+}

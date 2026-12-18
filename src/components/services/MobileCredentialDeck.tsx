@@ -144,6 +144,8 @@ export function MobileCredentialDeck({
   visuals,
   activeIdentifierPreview,
   sandboxMode,
+  savedCount = 0,
+  onOpenSaved,
   onSelect,
 }: {
   services: DeckPassItem[];
@@ -151,6 +153,8 @@ export function MobileCredentialDeck({
   visuals: Record<string, DeckPassVisual>;
   activeIdentifierPreview: string;
   sandboxMode: boolean;
+  savedCount?: number;
+  onOpenSaved?: () => void;
   onSelect: (code: string) => void;
 }) {
   const prefersReduced = useReducedMotion();
@@ -271,36 +275,61 @@ export function MobileCredentialDeck({
         <span className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/48">
           Pass {activeIndexDisplay}/{services.length} · Tap or swipe
         </span>
-        <button
-          type="button"
-          onClick={() => shuffleNext(flipDirRef.current)}
-          className="pressable inline-flex items-center gap-1 rounded-full border border-ink/[0.09] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-ink/70 shadow-[0_1px_3px_rgba(6,28,20,0.05)] transition hover:border-green/40 hover:text-green"
-        >
-          <motion.svg
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-            animate={
-              shuffling && !prefersReduced
-                ? { rotate: shuffling.dir * 180 }
-                : { rotate: 0 }
-            }
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+        <div className="flex items-center gap-1.5">
+          {onOpenSaved && (
+            <button
+              type="button"
+              onClick={onOpenSaved}
+              className="pressable inline-flex items-center gap-1 rounded-full border border-green/25 bg-green/[0.07] px-2.5 py-1 text-[10.5px] font-semibold text-green transition hover:bg-green/14"
+            >
+              <svg
+                width="11"
+                height="11"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 7v5l3 2" />
+              </svg>
+              <span>Saved{savedCount > 0 ? ` (${savedCount})` : ""}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => shuffleNext(flipDirRef.current)}
+            className="pressable inline-flex items-center gap-1 rounded-full border border-ink/[0.09] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-ink/70 shadow-[0_1px_3px_rgba(6,28,20,0.05)] transition hover:border-green/40 hover:text-green"
           >
-            <path d="M16 3h5v5" />
-            <path d="M4 20 21 3" />
-            <path d="M21 16v5h-5" />
-            <path d="M15 15 21 21" />
-            <path d="M4 4l5 5" />
-          </motion.svg>
-          <span>Shuffle</span>
-        </button>
+            <motion.svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+              animate={
+                shuffling && !prefersReduced
+                  ? { rotate: shuffling.dir * 180 }
+                  : { rotate: 0 }
+              }
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            >
+              <path d="M16 3h5v5" />
+              <path d="M4 20 21 3" />
+              <path d="M21 16v5h-5" />
+              <path d="M15 15 21 21" />
+              <path d="M4 4l5 5" />
+            </motion.svg>
+            <span>Shuffle</span>
+          </button>
+        </div>
       </div>
 
       {/* True ISO/IEC 7810 ID-1 (1.586:1 — 85.6mm x 53.98mm) Layered Wallet Card Deck

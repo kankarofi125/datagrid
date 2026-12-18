@@ -26,6 +26,7 @@ import {
   isPremblyConfigured,
   type IdentityVerificationResult,
 } from "@/lib/identity/prembly";
+import { encryptIdentityRecord } from "@/lib/identity/vault-crypto";
 
 type TrailStep = { at: string; status: string; note?: string };
 
@@ -326,6 +327,37 @@ export async function purchaseIdentityVerification(input: {
     },
   });
 
+  // Save verified slip in the user's encrypted Retrieval Vault so they can reprint,
+  // download PDF/PNG, or share again anytime without paying twice.
+  // Never unique on (userId, serviceCode, identifier) — re-verifying the same number
+  // is always permitted without duplicate rejection.
+  let savedToVault = false;
+  if (result.verified) {
+    try {
+      await prisma.identityRetrieval.upsert({
+        where: { orderRef: delivered.orderRef },
+        update: {},
+        create: {
+          userId: user.id,
+          orderRef: delivered.orderRef,
+          serviceCode: result.serviceCode,
+          serviceName: result.serviceName,
+          maskedIdentifier: validated.masked,
+          subjectName: result.subjectName,
+          reference: result.reference,
+          verified: true,
+          sandboxMode: result.sandboxMode,
+          supportsPremium: service.supportsPremiumSlip,
+          amountPaid: amount,
+          encryptedPayload: encryptIdentityRecord(result.record),
+        },
+      });
+      savedToVault = true;
+    } catch {
+      /* non-fatal: user still receives the live verified slip */
+    }
+  }
+
   await trackVolumeAndMaybePromote({ userId: user.id, amount });
   await awardPurchaseCommission({
     buyerId: user.id,
@@ -393,6 +425,7 @@ export async function purchaseIdentityVerification(input: {
       reference: result.reference,
       supportsPremiumSlip: service.supportsPremiumSlip,
       subjectName: result.subjectName,
+      savedToVault,
       record: result.record,
     },
   };

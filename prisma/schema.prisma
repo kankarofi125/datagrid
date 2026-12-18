@@ -155,8 +155,9 @@ model User {
   schedules       ScheduledTopUp[]
   auditLogs       AuditLog[]
   tickets         SupportTicket[]
-  otpChallenges   OtpChallenge[]
-  sessions        Session[]
+  otpChallenges      OtpChallenge[]
+  sessions           Session[]
+  identityRetrievals IdentityRetrieval[]
 
   @@index([referredById])
   @@index([createdAt])
@@ -592,4 +593,26 @@ model WalletCreditRequest {
 
   @@index([status, createdAt])
   @@index([userId])
+}
+
+/** Encrypted per-user vault of paid identity verification slips for free reprints & downloads */
+model IdentityRetrieval {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderRef         String   @unique
+  serviceCode      String
+  serviceName      String
+  maskedIdentifier String
+  subjectName      String?
+  reference        String?
+  verified         Boolean  @default(true)
+  sandboxMode      Boolean  @default(false)
+  supportsPremium  Boolean  @default(false)
+  amountPaid       Decimal  @db.Decimal(18, 2)
+  encryptedPayload String
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([userId, serviceCode, createdAt])
 }

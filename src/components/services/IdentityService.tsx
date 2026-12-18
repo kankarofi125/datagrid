@@ -5,10 +5,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
+import { IdentitySlipModal } from "@/components/services/IdentitySlipModal";
 import {
   MobileCredentialDeck,
   type DeckPassVisual,
 } from "@/components/services/MobileCredentialDeck";
+import {
+  SavedRetrievalsCard,
+  type SavedRetrievalSummary,
+} from "@/components/services/SavedRetrievalsCard";
 import { DesktopOnly, MobileOnly } from "@/components/layout/Responsive";
 import { Reveal } from "@/components/motion/Reveal";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
@@ -17,6 +22,7 @@ import { SkeletonPage } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import {
   downloadIdentitySlip,
+  printIdentitySlip,
   shareIdentitySlip,
   type IdentitySlipData,
   type SlipTemplate,
@@ -60,9 +66,18 @@ type VerifyResponse = {
     reference: string | null;
     supportsPremiumSlip: boolean;
     subjectName: string | null;
+    savedToVault?: boolean;
     record: IdentitySlipData["record"];
   };
 };
+
+function makeClientAttemptKey(): string {
+  const rand =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().replace(/-/g, "").slice(0, 14)
+      : `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 8)}`;
+  return `idv_${Date.now()}_${rand}`;
+}
 
 const CAC_TYPES = ["RC", "BN", "IT", "LP", "LLP"] as const;
 
@@ -237,6 +252,8 @@ export default function IdentityService({
   const hintId = useId();
   const fieldErrorId = useId();
   const slipAnchorRef = useRef<HTMLDivElement | null>(null);
+  const savedAnchorRef = useRef<HTMLDivElement | null>(null);
+  const attemptKeyRef = useRef<string>("");
 
   const [services, setServices] = useState<IdentityCatalogItem[]>([]);
   const [configured, setConfigured] = useState(true);
@@ -258,18 +275,28 @@ export default function IdentityService({
   const [trail, setTrail] = useState<{ at: string; status: string; note?: string }[]>([]);
   const [pending, start] = useTransition();
 
-  // Verified result + slip export studio state
+  // Verified result + slip export studio & native modal state
   const [slipResult, setSlipResult] = useState<IdentitySlipData | null>(null);
   const [slipTemplate, setSlipTemplate] = useState<SlipTemplate>("premium");
+  const [slipModalOpen, setSlipModalOpen] = useState(false);
+  const [modalFromVault, setModalFromVault] = useState(false);
   const [exportBusy, setExportBusy] = useState<string | null>(null);
   const [exportNote, setExportNote] = useState<string | null>(null);
+
+  // Persisted per-user Saved Retrievals history vault
+  const [savedItems, setSavedItems] = useState<SavedRetrievalSummary[]>([]);
+  const [openingSavedRef, setOpeningSavedRef] = useState<string | null>(null);
+  const [savedError, setSavedError] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
       fetch("/api/identity/catalog").then((r) => r.json()),
       fetch("/api/wallet").then((r) => r.json()),
+      fetch("/api/identity/history")
+        .then((r) => (r.ok ? r.json() : { items: [] }))
+        .catch(() => ({ items: [] })),
     ])
-      .then(([cat, wallet]) => {
+      .then(([cat, wallet, hist]) => {
         const list: IdentityCatalogItem[] = cat.services || [];
         setServices(list);
         setConfigured(cat.configured !== false);
@@ -279,6 +306,7 @@ export default function IdentityService({
         if (match) setSelectedCode(match.code);
         else if (list[0]) setSelectedCode(list[0].code);
         if (wallet.balance != null) setBalance(Number(wallet.balance));
+        if (Array.isArray(hist?.items)) setSavedItems(hist.items);
       })
       .catch(() => {})
       .finally(() => setLoading(false));
@@ -397,6 +425,10 @@ export default function IdentityService({
       setError("Insufficient wallet balance — fund your wallet to continue.");
       return;
     }
+    // Mint a brand-new per-attempt idempotency key so re-verifying the exact same
+    // NIN/BVN/TIN/CAC/Plate is never flagged as a duplicate, while accidental double-taps
+    // inside the same PIN prompt remain safely deduplicated.
+    attemptKeyRef.current = makeClientAttemptKey();
     setError(null);
     setPin("");
     setStatus("idle");
@@ -409,6 +441,9 @@ export default function IdentityService({
     const code = pinCode ?? pin;
     if (code.length < 4) return;
     if (pinCode) setPin(pinCode);
+
+    const idempotencyKey = attemptKeyRef.current || makeClientAttemptKey();
+    attemptKeyRef.current = idempotencyKey;
 
     start(async () => {
       await runBlocking(async () => {
@@ -425,6 +460,7 @@ export default function IdentityService({
             companyType: activeService.requiresCompanyType ? companyType : undefined,
             consent,
             pin: code,
+            idempotencyKey,
           }),
         });
         const data = (await res.json().catch(() => ({}))) as VerifyResponse;
@@ -433,13 +469,17 @@ export default function IdentityService({
           setStatus("failed");
           setError(data.error || "Verification could not be completed");
           if (data.balance != null) setBalance(data.balance);
+          // Rotate key after a failed/refunded attempt so the user can retry cleanly
+          attemptKeyRef.current = makeClientAttemptKey();
           return;
         }
 
         if (data.balance != null) setBalance(data.balance);
         setTrail(data.transaction.statusTrail || []);
         setStatus("delivered");
+        attemptKeyRef.current = "";
 
+        const issuedAt = data.transaction.deliveredAt || new Date().toISOString();
         const nextSlip: IdentitySlipData = {
           orderRef: data.transaction.orderRef,
           reference: data.verification.reference,
@@ -447,22 +487,110 @@ export default function IdentityService({
           serviceName: data.verification.serviceName,
           sandboxMode: data.verification.sandboxMode,
           verified: data.verification.verified,
-          issuedAt: data.transaction.deliveredAt || new Date().toISOString(),
+          issuedAt,
           subjectName: data.verification.subjectName,
           record: data.verification.record,
         };
         setSlipResult(nextSlip);
         setSlipTemplate(data.verification.supportsPremiumSlip ? "premium" : "standard");
+        setModalFromVault(false);
+
+        if (data.verification.verified) {
+          const summary: SavedRetrievalSummary = {
+            id: data.transaction.orderRef,
+            orderRef: data.transaction.orderRef,
+            serviceCode: data.verification.serviceCode,
+            serviceName: data.verification.serviceName,
+            maskedIdentifier: data.transaction.maskedIdentifier,
+            subjectName: data.verification.subjectName,
+            reference: data.verification.reference,
+            verified: true,
+            sandboxMode: data.verification.sandboxMode,
+            supportsPremium: data.verification.supportsPremiumSlip,
+            amountPaid: data.transaction.amount,
+            createdAt: issuedAt,
+          };
+          setSavedItems((prev) => [
+            summary,
+            ...prev.filter((item) => item.orderRef !== summary.orderRef),
+          ]);
+        }
+
         setOpen(false);
         router.refresh();
-        window.setTimeout(() => {
-          slipAnchorRef.current?.scrollIntoView({
-            behavior: prefersReduced ? "auto" : "smooth",
-            block: "start",
-          });
-        }, 120);
+
+        // Mobile (<lg): present freshly paid retrieval inside the native top-layer Slip Modal
+        // right after the PIN sheet finishes closing. Desktop keeps the split-studio live view.
+        const isMobileViewport =
+          typeof window !== "undefined" && window.innerWidth < 1024;
+        if (isMobileViewport) {
+          window.setTimeout(() => setSlipModalOpen(true), 120);
+        } else {
+          window.setTimeout(() => {
+            slipAnchorRef.current?.scrollIntoView({
+              behavior: prefersReduced ? "auto" : "smooth",
+              block: "start",
+            });
+          }, 120);
+        }
       });
     });
+  }
+
+  async function openSavedRetrieval(orderRef: string) {
+    if (openingSavedRef) return;
+    setOpeningSavedRef(orderRef);
+    setSavedError(null);
+    try {
+      const res = await fetch(
+        `/api/identity/history/${encodeURIComponent(orderRef)}`,
+        { cache: "no-store" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.ok || !data?.slip) {
+        setSavedError(data?.error || "Could not open saved retrieval.");
+        return;
+      }
+      const loaded = data.slip as IdentitySlipData;
+      setSlipResult(loaded);
+      setSlipTemplate(data.supportsPremium ? "premium" : "standard");
+      setModalFromVault(true);
+      setSlipModalOpen(true);
+    } catch {
+      setSavedError("Network error while opening saved slip.");
+    } finally {
+      setOpeningSavedRef(null);
+    }
+  }
+
+  async function deleteSavedRetrieval(orderRef: string) {
+    setSavedError(null);
+    setSavedItems((prev) => prev.filter((item) => item.orderRef !== orderRef));
+    try {
+      await fetch(`/api/identity/history/${encodeURIComponent(orderRef)}`, {
+        method: "DELETE",
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function handlePrintDesktop() {
+    if (!slipResult || exportBusy) return;
+    setExportBusy("print");
+    setExportNote(null);
+    try {
+      const outcome = await printIdentitySlip(slipResult, slipTemplate);
+      setExportNote(
+        outcome === "printed"
+          ? "Print dialog opened."
+          : "Downloaded PDF slip for printing."
+      );
+    } catch {
+      setExportNote("Could not prepare print slip. Try Download PDF.");
+    } finally {
+      setExportBusy(null);
+    }
   }
 
   async function handleExport(
@@ -1160,8 +1288,22 @@ export default function IdentityService({
               </div>
             )}
 
-            {/* Option A Clean PDF / PNG / Share Action Strip (strictly image & PDF — zero plain text) */}
-            <div className="mt-4 grid grid-cols-3 gap-2">
+            {/* Option A Clean Print / PDF / PNG / Share Action Strip (strictly image & PDF — zero plain text) */}
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <button
+                type="button"
+                disabled={!isVerified || Boolean(exportBusy)}
+                onClick={handlePrintDesktop}
+                className="pressable inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#083826] bg-[#083826] px-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <polyline points="6 9 6 2 18 2 18 9" />
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                  <rect x="6" y="14" width="12" height="8" />
+                </svg>
+                <span>{exportBusy === "print" ? "Print…" : "Print Slip"}</span>
+              </button>
+
               <button
                 type="button"
                 disabled={!isVerified || Boolean(exportBusy)}
@@ -1171,7 +1313,7 @@ export default function IdentityService({
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
                 </svg>
-                <span>{exportBusy === "download-pdf" ? "PDF…" : "Download PDF"}</span>
+                <span>{exportBusy === "download-pdf" ? "PDF…" : "PDF"}</span>
               </button>
 
               <button
@@ -1198,7 +1340,7 @@ export default function IdentityService({
                   <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
                   <path d="m16 6-4-4-4 4M12 2v13" />
                 </svg>
-                <span>{exportBusy === "share-image" ? "Sharing…" : "Share Image"}</span>
+                <span>{exportBusy === "share-image" ? "Sharing…" : "Share"}</span>
               </button>
             </div>
 
@@ -1292,11 +1434,6 @@ export default function IdentityService({
       {/* ── MOBILE (<lg): Option A Apple Wallet Stacked Credential Pass Deck ── */}
       <MobileOnly>
         <div className="space-y-4 px-4 pb-6 pt-3 sm:px-5">
-          {/* Verified Slip Result appears prominently at top once completed */}
-          {slipResult && (
-            <Reveal delay={20}>{renderSlipStudio({ alwaysShowPreview: false })}</Reveal>
-          )}
-
           {/* True ISO ID-1 (1.586:1) Stacked Credential Deck with Physical Shuffle Animation */}
           <MobileCredentialDeck
             services={services}
@@ -1304,11 +1441,32 @@ export default function IdentityService({
             visuals={SERVICE_META}
             activeIdentifierPreview={activeIdentifierPreview}
             sandboxMode={sandboxMode}
+            savedCount={savedItems.length}
+            onOpenSaved={() => {
+              savedAnchorRef.current?.scrollIntoView({
+                behavior: prefersReduced ? "auto" : "smooth",
+                block: "start",
+              });
+            }}
             onSelect={selectService}
           />
 
           {/* Clean White Verification Card right underneath the Wallet Deck */}
-          <Reveal delay={50}>{renderVerificationCard(true)}</Reveal>
+          <Reveal delay={40}>{renderVerificationCard(true)}</Reveal>
+
+          {/* Persisted Saved Retrievals History — reprint or re-save anytime for free */}
+          <div ref={savedAnchorRef}>
+            <Reveal delay={70}>
+              <SavedRetrievalsCard
+                items={savedItems}
+                openingRef={openingSavedRef}
+                onOpen={openSavedRetrieval}
+                onDelete={deleteSavedRetrieval}
+                error={savedError}
+                compact
+              />
+            </Reveal>
+          </div>
         </div>
       </MobileOnly>
 
@@ -1370,11 +1528,32 @@ export default function IdentityService({
                 {renderSlipStudio({ alwaysShowPreview: true })}
               </Reveal>
             </div>
+
+            {/* Persisted Saved Retrievals History Vault */}
+            <Reveal delay={120}>
+              <SavedRetrievalsCard
+                items={savedItems}
+                openingRef={openingSavedRef}
+                onOpen={openSavedRetrieval}
+                onDelete={deleteSavedRetrieval}
+                error={savedError}
+              />
+            </Reveal>
           </div>
         </div>
       </DesktopOnly>
 
       {sheet}
+
+      {/* Native top-layer Modal for freshly paid slips (mobile) & Saved Retrieval reprints */}
+      <IdentitySlipModal
+        open={slipModalOpen}
+        slip={slipResult}
+        template={slipTemplate}
+        onTemplateChange={setSlipTemplate}
+        fromVault={modalFromVault}
+        onClose={() => setSlipModalOpen(false)}
+      />
     </>
   );
 }

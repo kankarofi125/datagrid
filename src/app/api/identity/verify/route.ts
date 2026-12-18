@@ -10,7 +10,7 @@ export async function POST(req: Request) {
   }
 
   const rl = await checkRateLimit(`identity:${session.userId}`, {
-    limit: 15,
+    limit: 30,
     windowSec: 300,
   });
   if (!rl.allowed) {

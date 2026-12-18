@@ -759,3 +759,123 @@ export async function shareIdentitySlip(
   downloadBlob(blob, filename);
   return { outcome: "downloaded", filename };
 }
+
+/**
+ * Print the high-resolution rendered slip directly via an isolated print iframe
+ * (falls back to downloading/opening the PDF slip if native print is blocked).
+ */
+export async function printIdentitySlip(
+  slip: IdentitySlipData,
+  template: SlipTemplate
+): Promise<"printed" | "pdf_fallback"> {
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return "pdf_fallback";
+  }
+
+  const canvas = await renderSlipCanvas(slip, template);
+  const dataUrl = canvas.toDataURL("image/png", 1);
+
+  return new Promise<"printed" | "pdf_fallback">((resolve) => {
+    try {
+      const iframe = document.createElement("iframe");
+      iframe.setAttribute("aria-hidden", "true");
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      iframe.style.visibility = "hidden";
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      const win = iframe.contentWindow;
+      if (!doc || !win) {
+        iframe.remove();
+        void downloadIdentitySlip(slip, template, "pdf");
+        resolve("pdf_fallback");
+        return;
+      }
+
+      const cleanup = () => {
+        window.setTimeout(() => {
+          if (iframe.parentNode) iframe.remove();
+        }, 400);
+      };
+
+      const safeTitle = `DataGrid ${slip.serviceName} (${slip.orderRef})`.replace(
+        /[<>"]/g,
+        ""
+      );
+
+      doc.open();
+      doc.write(`<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${safeTitle}</title>
+<style>
+  @page { size: auto; margin: 10mm; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #ffffff;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+  }
+  img {
+    display: block;
+    max-width: 100%;
+    max-height: 100vh;
+    width: auto;
+    height: auto;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+</style>
+</head>
+<body>
+  <img id="slip-img" alt="Verified Slip" />
+</body>
+</html>`);
+      doc.close();
+
+      const img = doc.getElementById("slip-img") as HTMLImageElement | null;
+      if (!img) {
+        cleanup();
+        resolve("pdf_fallback");
+        return;
+      }
+
+      let printed = false;
+      const triggerPrint = () => {
+        if (printed) return;
+        printed = true;
+        try {
+          win.addEventListener("afterprint", cleanup, { once: true });
+          win.focus();
+          win.print();
+          // Safety cleanup for mobile browsers that do not fire afterprint
+          window.setTimeout(cleanup, 20_000);
+          resolve("printed");
+        } catch {
+          cleanup();
+          void downloadIdentitySlip(slip, template, "pdf");
+          resolve("pdf_fallback");
+        }
+      };
+
+      img.onload = triggerPrint;
+      img.onerror = () => {
+        cleanup();
+        void downloadIdentitySlip(slip, template, "pdf");
+        resolve("pdf_fallback");
+      };
+      img.src = dataUrl;
+    } catch {
+      void downloadIdentitySlip(slip, template, "pdf");
+      resolve("pdf_fallback");
+    }
+  });
+}
