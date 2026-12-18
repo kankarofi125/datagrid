@@ -75,6 +75,14 @@ const COMMAND_ACTIONS: CommandAction[] = [
     keywords: "exam pins waec neco nabteb jamb education result checker",
   },
   {
+    id: "identity-verify",
+    label: "Identity Verification (NIN, BVN & CAC)",
+    subtitle: "Verify NIN slip, retrieve NIN by phone, BVN, TIN & CAC",
+    group: "Services",
+    href: "/services?service=identity",
+    keywords: "nin bvn tin cac identity verification slip nimc frsc plate prembly",
+  },
+  {
     id: "schedules",
     label: "Auto-Pay Schedules",
     subtitle: "Automate daily, weekly or monthly top-ups",

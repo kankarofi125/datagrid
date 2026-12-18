@@ -90,6 +90,7 @@ const SERVICE_FILTERS = [
   "ELECTRICITY",
   "CABLE",
   "EXAM_PIN",
+  "IDENTITY",
 ] as const;
 
 type ChartMetric = "profit" | "sales" | "orders" | "failed";
@@ -113,6 +114,7 @@ function wholesalerLabel(code: string): string {
     easyaccess: "Easy Access",
     vtpass: "VTpass",
     clubkonnect: "ClubKonnect",
+    prembly: "Prembly",
     router_data: "Router Engine",
     direct: "Direct",
   };

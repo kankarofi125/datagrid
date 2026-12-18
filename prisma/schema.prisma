@@ -43,6 +43,7 @@ enum TxService {
   CABLE
   BETTING // Legacy records only; the product is retired and unavailable.
   EXAM_PIN
+  IDENTITY
   WALLET_FUND
   WALLET_TRANSFER
   WITHDRAWAL

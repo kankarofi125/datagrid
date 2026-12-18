@@ -7,6 +7,7 @@ export type DashboardIconName =
   | "data"
   | "exam"
   | "history"
+  | "identity"
   | "power"
   | "referrals"
   | "settings"
@@ -71,6 +72,14 @@ export function DashboardIcon({
         <>
           <path d="m12 3 9 4-9 4-9-4 9-4Z" />
           <path d="M5 9v6c3.5 2.5 10.5 2.5 14 0V9" />
+        </>
+      )}
+      {name === "identity" && (
+        <>
+          <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+          <circle cx="8.5" cy="10.5" r="2.2" />
+          <path d="M5.5 16c.6-1.7 1.8-2.5 3-2.5s2.4.8 3 2.5" />
+          <path d="M14 9.5h4.5M14 13h3.5" />
         </>
       )}
       {name === "calendar" && (

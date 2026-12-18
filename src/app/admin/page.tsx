@@ -65,6 +65,7 @@ const SERVICE_BAR_COLORS: Record<string, { bar: string; dot: string; label: stri
   CABLE: { bar: "bg-[#38bdf8]", dot: "bg-[#38bdf8]", label: "Cable" },
   AIRTIME: { bar: "bg-[#a7f3d0]", dot: "bg-[#a7f3d0]", label: "Airtime" },
   EXAM_PIN: { bar: "bg-[#c084fc]", dot: "bg-[#c084fc]", label: "Pins" },
+  IDENTITY: { bar: "bg-[#14b8a6]", dot: "bg-[#14b8a6]", label: "Identity" },
 };
 
 function maskPhoneShort(raw: string | null): string {

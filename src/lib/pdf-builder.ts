@@ -48,6 +48,7 @@ function humanizeService(value: string): string {
     ELECTRICITY: "Electricity Bill",
     CABLE: "Cable TV Subscription",
     EXAM_PIN: "Education PIN",
+    IDENTITY: "Identity Verification",
     WALLET_FUND: "Wallet Deposit",
     WALLET_TRANSFER: "Wallet Transfer",
     COMMISSION_PAYOUT: "Commission Payout",

@@ -16,6 +16,7 @@ const VTU_SERVICES = new Set<TxService>([
   "ELECTRICITY",
   "CABLE",
   "EXAM_PIN",
+  "IDENTITY",
   "BETTING",
 ]);
 

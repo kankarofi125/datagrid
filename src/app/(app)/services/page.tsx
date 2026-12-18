@@ -3,6 +3,7 @@ import CableService from "@/components/services/CableService";
 import DataService from "@/components/services/DataService";
 import ElectricityService from "@/components/services/ElectricityService";
 import ExamPinsService from "@/components/services/ExamPinsService";
+import IdentityService from "@/components/services/IdentityService";
 import { ServiceHubNav } from "@/components/services/ServiceHubNav";
 import {
   SERVICE_OPTIONS,
@@ -23,6 +24,7 @@ export default async function ServicesPage({
     phone?: string;
     planId?: string;
     amount?: string;
+    code?: string;
   }>;
 }) {
   const params = await searchParams;
@@ -52,6 +54,9 @@ export default async function ServicesPage({
       {active === "electricity" && <ElectricityService />}
       {active === "cable" && <CableService />}
       {active === "pins" && <ExamPinsService />}
+      {active === "identity" && (
+        <IdentityService selfPhone={selfPhone} initialCode={params.code} />
+      )}
     </>
   );
 }

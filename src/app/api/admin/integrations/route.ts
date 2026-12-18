@@ -6,6 +6,7 @@ import { isBrevoConfigured } from "@/lib/email/brevo";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { redisEnabled } from "@/lib/redis";
 import { isSendchampLive } from "@/lib/sendchamp";
+import { getPremblyMode } from "@/lib/identity/prembly";
 import { getRouterDiagnostics } from "@/lib/vtu/router-data";
 
 /** Live integration health for ERP dashboard */
@@ -106,6 +107,21 @@ export async function GET() {
             status: process.env.ALRAHUZ_TOKEN?.trim() ? "ACTIVE" : "OFF",
             detail: `https://api.datagrid-ng.com/webhooks/alrahuz${process.env.ALRAHUZ_WEBHOOK_SECRET?.trim() ? " · secret enforced" : " · server-requery verified"}`,
           },
+          (() => {
+            const mode = getPremblyMode();
+            return {
+              id: "prembly-identity",
+              name: "Prembly (Identity & Verification)",
+              category: "Identity / KYC",
+              status: mode === "LIVE" ? "LIVE" : mode === "SANDBOX" ? "SIMULATE" : "OFF",
+              detail:
+                mode === "LIVE"
+                  ? "Live NIN, BVN, TIN, CAC & FRSC checks"
+                  : mode === "SANDBOX"
+                    ? "Sandbox test key active (test_sk_)"
+                    : "PREMBLY_API_KEY not configured",
+            };
+          })(),
           ...providers.map((provider) => {
             const isRouter = provider.code === "ROUTER_DATA";
             const routerSummary = isRouter

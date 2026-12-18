@@ -1,4 +1,5 @@
 import { getRouterDiagnostics, type WholesalerStatus } from "@/lib/vtu/router-data";
+import { getPremblyWalletStatus } from "@/lib/identity/prembly";
 
 export type AdminRailRow = {
   id: string;
@@ -28,7 +29,10 @@ export type AdminRailSummary = {
  */
 export async function getAdminRailTelemetry(): Promise<AdminRailSummary> {
   try {
-    const diag = await getRouterDiagnostics({ autoProbeIfCold: false });
+    const [diag, prembly] = await Promise.all([
+      getRouterDiagnostics({ autoProbeIfCold: false }),
+      getPremblyWalletStatus({ forceRefresh: false }).catch(() => null),
+    ]);
     const byId = new Map<string, AdminRailRow>();
 
     for (const d of diag.data) {
@@ -77,6 +81,21 @@ export async function getAdminRailTelemetry(): Promise<AdminRailSummary> {
           lastError: b.error,
         });
       }
+    }
+
+    if (prembly?.configured) {
+      byId.set("prembly", {
+        id: "prembly",
+        label: prembly.mode === "SANDBOX" ? "Prembly (Sandbox)" : "Prembly Identity",
+        role: "AUTO",
+        status: prembly.status,
+        enabled: true,
+        balanceNgn: prembly.balanceNgn,
+        planCount: 6,
+        latencyMs: prembly.latencyMs,
+        domains: ["nin", "bvn", "tin", "cac"],
+        lastError: prembly.error,
+      });
     }
 
     const orderWeight = (r: AdminRailRow) =>

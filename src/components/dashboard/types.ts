@@ -82,6 +82,9 @@ export function repeatHref(tx: DashboardTx): string {
   if (tx.service === "CABLE") {
     return "/services?service=cable";
   }
+  if (tx.service === "IDENTITY") {
+    return "/services?service=identity";
+  }
   return "/services";
 }
 
@@ -113,6 +116,7 @@ export function txTitle(tx: DashboardTx): string {
   if (tx.service === "ELECTRICITY") return "Electricity Token";
   if (tx.service === "CABLE") return "Cable TV Renewal";
   if (tx.service === "EXAM_PIN") return "Exam Result PIN";
+  if (tx.service === "IDENTITY") return tx.planName || "Identity Verification";
   if (tx.service === "COMMISSION_PAYOUT") return "Referral Payout";
   return formatServiceLabel(tx.service);
 }

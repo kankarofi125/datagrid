@@ -157,6 +157,18 @@ async function main() {
     },
   });
 
+  await prisma.provider.upsert({
+    where: { code: "PREMBLY" },
+    update: { isActive: true, priority: 20, role: ProviderRole.PRIMARY },
+    create: {
+      code: "PREMBLY",
+      name: "Prembly Identity",
+      role: ProviderRole.PRIMARY,
+      priority: 20,
+      isActive: true,
+    },
+  });
+
   // Settings
   const settings: Record<string, unknown> = {
     "referral.signup_bonus_ngn": 0,

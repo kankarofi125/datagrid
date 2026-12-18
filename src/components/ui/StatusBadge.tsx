@@ -53,6 +53,7 @@ export function formatServiceLabel(service: string): string {
     ELECTRICITY: "Electricity",
     CABLE: "Cable TV",
     EXAM_PIN: "Exam Pin",
+    IDENTITY: "Identity",
     WALLET_FUND: "Wallet Fund",
     WALLET_TRANSFER: "Transfer",
     COMMISSION_PAYOUT: "Commission",

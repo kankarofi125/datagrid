@@ -455,6 +455,42 @@ export function MobileAppMenu({
             </p>
             <div className="divide-y divide-ink/[0.06] overflow-hidden rounded-[20px] border border-ink/[0.07] bg-white shadow-[0_2px_10px_-6px_rgba(6,28,20,0.1)]">
               <Link
+                href="/services?service=identity"
+                onClick={requestClose}
+                className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]"
+              >
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#0f6b43]">
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden
+                  >
+                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
+                    <circle cx="8.5" cy="10.5" r="2" />
+                    <path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4" />
+                    <path d="M14 9.5h4.5M14 13h3.5" />
+                  </svg>
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13.5px] font-semibold text-ink">
+                    Identity Verification
+                  </p>
+                  <p className="truncate text-[11px] text-ink/48">
+                    NIN slip, BVN, TIN &amp; CAC checks
+                  </p>
+                </div>
+                <span className="rounded-full bg-green/12 px-2 py-0.5 text-[10px] font-semibold text-green">
+                  New
+                </span>
+              </Link>
+
+              <Link
                 href="/settings"
                 onClick={requestClose}
                 aria-current={isPathActive("/settings") ? "page" : undefined}

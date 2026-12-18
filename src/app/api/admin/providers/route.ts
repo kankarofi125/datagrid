@@ -8,6 +8,7 @@ import {
   getRouterDiagnostics,
   testDataRouteQuote,
 } from "@/lib/vtu/router-data";
+import { getPremblyWalletStatus } from "@/lib/identity/prembly";
 
 export async function GET(req: Request) {
   const { error } = await adminGate();
@@ -16,7 +17,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const probe = url.searchParams.get("probe") === "1";
 
-  const [dbData, engine] = await Promise.all([
+  const [dbData, engine, prembly] = await Promise.all([
     cached(
       CacheKeys.adminProviders(),
       async () => {
@@ -84,9 +85,10 @@ export async function GET(req: Request) {
         ? { refreshData: true, probeBills: true }
         : { autoProbeIfCold: true }
     ),
+    getPremblyWalletStatus({ forceRefresh: probe }),
   ]);
 
-  return privateJson({ ...dbData, engine });
+  return privateJson({ ...dbData, engine, prembly });
 }
 
 export async function PATCH(req: Request) {
@@ -159,9 +161,12 @@ export async function POST(req: Request) {
 
   if (action === "health") {
     const { runProviderHealthChecks } = await import("@/lib/provider-health");
-    const result = await runProviderHealthChecks();
-    const engine = await getRouterDiagnostics();
-    return privateJson({ ok: true, ...result, engine });
+    const [result, engine, prembly] = await Promise.all([
+      runProviderHealthChecks(),
+      getRouterDiagnostics(),
+      getPremblyWalletStatus({ forceRefresh: true }),
+    ]);
+    return privateJson({ ok: true, ...result, engine, prembly });
   }
 
   if (action === "refresh_catalogs") {

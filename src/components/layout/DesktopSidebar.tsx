@@ -25,6 +25,7 @@ type SidebarItem = {
     | "airtime"
     | "power"
     | "cable"
+    | "identity"
     | "schedules"
     | "referrals"
     | "agent"
@@ -75,6 +76,14 @@ const SIDEBAR_GROUPS: { label: string; items: SidebarItem[] }[] = [
         icon: "cable",
         matchPath: "/services",
         matchService: ["cable", "pins"],
+      },
+      {
+        href: "/services?service=identity",
+        label: "Identity (NIN & BVN)",
+        icon: "identity",
+        badge: "New",
+        matchPath: "/services",
+        matchService: "identity",
       },
       {
         href: "/schedules",
@@ -411,6 +420,15 @@ function NavIcon({ name }: { name: SidebarItem["icon"] }) {
         <svg {...props}>
           <rect x="3" y="6" width="18" height="12" rx="2" />
           <path d="M8 21h8" strokeLinecap="round" />
+        </svg>
+      );
+    case "identity":
+      return (
+        <svg {...props}>
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <circle cx="8.5" cy="10.5" r="2" />
+          <path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4" strokeLinecap="round" />
+          <path d="M14 9.5h4.5M14 13h3.5" strokeLinecap="round" />
         </svg>
       );
     case "schedules":

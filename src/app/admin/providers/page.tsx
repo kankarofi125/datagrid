@@ -73,6 +73,20 @@ type EngineDiagnostics = {
   };
 };
 
+type PremblyTelemetry = {
+  configured: boolean;
+  mode: "SANDBOX" | "LIVE" | "UNCONFIGURED";
+  status: WholesalerStatus;
+  organisationName: string | null;
+  balanceNgn: number | null;
+  currency: string;
+  isActive: boolean;
+  isLocked: boolean;
+  latencyMs: number | null;
+  error: string | null;
+  checkedAt: string;
+};
+
 type SamplePlan = {
   id: string;
   code: string;
@@ -139,6 +153,7 @@ export default function AdminProvidersPage() {
   const [providers, setProviders] = useState<Provider[]>([]);
   const [logs, setLogs] = useState<Log[]>([]);
   const [engine, setEngine] = useState<EngineDiagnostics | null>(null);
+  const [prembly, setPrembly] = useState<PremblyTelemetry | null>(null);
   const [samplePlans, setSamplePlans] = useState<SamplePlan[]>([]);
   const [selectedNetwork, setSelectedNetwork] = useState<string>("ALL");
   const [selectedPlanId, setSelectedPlanId] = useState<string>("");
@@ -162,6 +177,7 @@ export default function AdminProvidersPage() {
         setProviders(d.providers || []);
         setLogs(d.logs || []);
         if (!keepEngine && d.engine) setEngine(d.engine);
+        if (d.prembly) setPrembly(d.prembly);
         const plans: SamplePlan[] = d.samplePlans || [];
         setSamplePlans(plans);
         setSelectedPlanId((prev) =>
@@ -227,6 +243,7 @@ export default function AdminProvidersPage() {
         return;
       }
       if (data.engine) setEngine(data.engine);
+      if (data.prembly) setPrembly(data.prembly);
       if (act === "refresh_catalogs") {
         setNotice(
           `Catalogs refreshed (${data.engine?.summary?.totalPlansCached ?? 0} plans across ${data.engine?.summary?.dataHealthy ?? 0}/${data.engine?.summary?.dataEnabled ?? 0} data rails)`
@@ -255,6 +272,7 @@ export default function AdminProvidersPage() {
       }
       setQuoteResult(data);
       if (data.engine) setEngine(data.engine);
+      if (data.prembly) setPrembly(data.prembly);
     } catch {
       setError("Network error running route test");
     } finally {
@@ -406,6 +424,75 @@ export default function AdminProvidersPage() {
               </div>
             );
           })()}
+        </Reveal>
+      )}
+
+      {prembly && (
+        <Reveal delay={80}>
+          <section className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-mono-num text-[11px] font-semibold tracking-widest text-ink/55 lg:text-xs">
+                IDENTITY VERIFICATION RAIL (PREMBLY)
+              </h2>
+              <span className="text-xs text-ink/50">
+                NIN · NIN by Phone · BVN · TIN · CAC · FRSC Plate
+              </span>
+            </div>
+            <Card className="p-4 sm:p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-ink">
+                      {prembly.organisationName || "Prembly Identitypass"}
+                    </p>
+                    <span
+                      className={`font-mono-num rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusPillClass(prembly.status)}`}
+                    >
+                      {prembly.status}
+                    </span>
+                    <span
+                      className={
+                        prembly.mode === "LIVE"
+                          ? "font-mono-num rounded-full border border-green/25 bg-green/10 px-2 py-0.5 text-[10px] font-semibold text-green"
+                          : "font-mono-num rounded-full border border-amber-500/30 bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                      }
+                    >
+                      {prembly.mode}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-ink/58">
+                    {prembly.error
+                      ? prembly.error
+                      : prembly.mode === "SANDBOX"
+                        ? "Connected to Prembly Sandbox (test_sk_). Swap to live_sk_ in Vercel when ready for live billing."
+                        : "Live verification wallet connected — billing_info cost auto-tracked per lookup."}
+                  </p>
+                </div>
+                <div className="flex items-center gap-4 sm:text-right">
+                  <div>
+                    <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/48">
+                      Prembly Wallet
+                    </p>
+                    <p className="font-num text-lg font-bold tracking-[-0.03em] text-ink">
+                      {prembly.balanceNgn != null
+                        ? fmtNgn(prembly.balanceNgn)
+                        : "—"}
+                    </p>
+                  </div>
+                  {prembly.latencyMs != null && (
+                    <div>
+                      <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/48">
+                        Latency
+                      </p>
+                      <p className="font-mono-num text-xs font-semibold text-ink/75">
+                        {prembly.latencyMs}ms
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </Card>
+          </section>
         </Reveal>
       )}
 

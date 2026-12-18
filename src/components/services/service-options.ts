@@ -6,6 +6,7 @@ export const SERVICE_OPTIONS = [
   { key: "electricity", label: "Power", detail: "Meter tokens", icon: "power" },
   { key: "cable", label: "Cable TV", detail: "DStv & GOtv", icon: "cable" },
   { key: "pins", label: "Exam pins", detail: "WAEC & more", icon: "exam" },
+  { key: "identity", label: "Identity", detail: "NIN, BVN & CAC", icon: "identity" },
 ] as const satisfies ReadonlyArray<{
   key: string;
   label: string;
