@@ -24,8 +24,8 @@ export type DeckPassVisual = {
 };
 
 // True ISO/IEC 7810 ID-1 proportions (85.60mm x 53.98mm => 1.586:1)
-const PEEK_Y = 36;
-const SHUFFLE_SWAP_MS = 195;
+const PEEK_Y = 33;
+const SHUFFLE_SWAP_MS = 210;
 
 function reconcileDeckOrder(
   prev: string[],
@@ -88,8 +88,8 @@ function EmvChipSvg() {
 function SealMark({ light }: { light?: boolean }) {
   return (
     <svg
-      width="34"
-      height="34"
+      width="36"
+      height="36"
       viewBox="0 0 40 40"
       fill="none"
       aria-hidden
@@ -99,14 +99,14 @@ function SealMark({ light }: { light?: boolean }) {
         cx="20"
         cy="20"
         r="17"
-        stroke={light ? "rgba(255,255,255,0.28)" : "rgba(11,64,44,0.16)"}
+        stroke={light ? "rgba(255,255,255,0.28)" : "rgba(11,64,44,0.14)"}
         strokeWidth="1.2"
         strokeDasharray="3 2.2"
       />
       <path
         d="M20 7.5 11 11.5v7c0 5.5 3.8 9.7 9 11.2 5.2-1.5 9-5.7 9-11.2v-7L20 7.5Z"
-        fill={light ? "rgba(255,255,255,0.12)" : "rgba(22,134,83,0.08)"}
-        stroke={light ? "rgba(242,184,75,0.78)" : "rgba(22,134,83,0.4)"}
+        fill={light ? "rgba(255,255,255,0.12)" : "rgba(22,134,83,0.06)"}
+        stroke={light ? "rgba(242,184,75,0.78)" : "rgba(22,134,83,0.34)"}
         strokeWidth="1.3"
       />
       <path
@@ -129,7 +129,7 @@ function DeckBarcode({ seed, light }: { seed: string; light?: boolean }) {
           key={i}
           className={cn(
             "h-full rounded-[0.5px]",
-            light ? "bg-white/85" : "bg-ink/25"
+            light ? "bg-white/85" : "bg-ink/20"
           )}
           style={{ width: `${w * 1.35}px` }}
         />
@@ -179,7 +179,7 @@ export function MobileCredentialDeck({
     };
   }, []);
 
-  // Derive valid reconciled order without calling setState inside an effect.
+  // Derive valid reconciled order cleanly without calling setState inside an effect.
   const effectiveOrder = useMemo(
     () => reconcileDeckOrder(deckOrder, services, activeCode),
     [deckOrder, services, activeCode]
@@ -236,7 +236,7 @@ export function MobileCredentialDeck({
 
   function shuffleNext(dir: 1 | -1 = 1) {
     if (effectiveOrder.length < 2) return;
-    // Deal the pass right behind the front card so swiping / shuffling cycles through all cards.
+    // Deal the pass right behind the front card so swiping / shuffling cycles through every pass.
     const nextCode = effectiveOrder[effectiveOrder.length - 2];
     triggerShuffleTo(nextCode, { dir, sendOutgoingToBack: true });
   }
@@ -245,7 +245,7 @@ export function MobileCredentialDeck({
     _: MouseEvent | TouchEvent | PointerEvent,
     info: PanInfo
   ) {
-    if (Math.abs(info.offset.x) > 52 || Math.abs(info.velocity.x) > 340) {
+    if (Math.abs(info.offset.x) > 48 || Math.abs(info.velocity.x) > 320) {
       const swipeDir: 1 | -1 = info.offset.x >= 0 ? 1 : -1;
       shuffleNext(swipeDir);
     }
@@ -264,24 +264,21 @@ export function MobileCredentialDeck({
   return (
     <section
       aria-label="Identity credential pass deck"
-      className="-mx-4 space-y-2.5 overflow-x-clip px-4 pb-2 pt-0.5 sm:-mx-5 sm:px-5"
+      className="-mx-4 space-y-2 overflow-x-clip px-4 pb-1 sm:-mx-5 sm:px-5"
     >
-      {/* Subtle Deck Control Header */}
-      <div className="mx-auto flex w-full max-w-[364px] items-center justify-between gap-2 px-0.5">
-        <div className="flex items-center gap-2">
-          <span className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.14em] text-ink/52">
-            ID Pass Deck · {activeIndexDisplay}/{services.length}
-          </span>
-          <span className="text-[10.5px] text-ink/42">Tap or swipe</span>
-        </div>
+      {/* Minimal Deck Control Whisper */}
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/48">
+          Pass {activeIndexDisplay}/{services.length} · Tap or swipe
+        </span>
         <button
           type="button"
           onClick={() => shuffleNext(flipDirRef.current)}
-          className="pressable inline-flex items-center gap-1 rounded-full border border-ink/[0.1] bg-white px-2.5 py-1 text-[11px] font-semibold text-ink/75 shadow-[0_1px_3px_rgba(6,28,20,0.06)] transition hover:border-green/40 hover:text-green"
+          className="pressable inline-flex items-center gap-1 rounded-full border border-ink/[0.09] bg-white px-2.5 py-1 text-[10.5px] font-semibold text-ink/70 shadow-[0_1px_3px_rgba(6,28,20,0.05)] transition hover:border-green/40 hover:text-green"
         >
           <motion.svg
-            width="12"
-            height="12"
+            width="11"
+            height="11"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -294,7 +291,7 @@ export function MobileCredentialDeck({
                 ? { rotate: shuffling.dir * 180 }
                 : { rotate: 0 }
             }
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             <path d="M16 3h5v5" />
             <path d="M4 20 21 3" />
@@ -306,12 +303,16 @@ export function MobileCredentialDeck({
         </button>
       </div>
 
-      {/* True ISO/IEC 7810 ID-1 (1.586:1 — 85.6mm x 53.98mm) Layered Physical Card Deck */}
-      <div className="relative mx-auto w-full max-w-[364px] select-none">
-        {/* Exact flow-height spacer: (N - 1) * PEEK_Y + true 1.586:1 ID card height */}
+      {/* True ISO/IEC 7810 ID-1 (1.586:1 — 85.6mm x 53.98mm) Layered Wallet Card Deck
+          IMPORTANT: paddingTop (NOT marginTop on child) prevents CSS margin collapsing so
+          the wrapper height is EXACTLY (N - 1) * PEEK_Y + cardHeight with zero gap and zero overlap. */}
+      <div
+        className="relative w-full select-none"
+        style={{ paddingTop: `${Math.max(0, cardCount - 1) * PEEK_Y}px` }}
+      >
+        {/* In-flow ID-1 aspect spacer defining exact bottom edge of the front card */}
         <div
           className="pointer-events-none w-full aspect-[1.586/1]"
-          style={{ marginTop: `${Math.max(0, cardCount - 1) * PEEK_Y}px` }}
           aria-hidden
         />
 
@@ -322,7 +323,7 @@ export function MobileCredentialDeck({
           const baseY = stackIdx * PEEK_Y;
           const baseScale = isFront
             ? 1
-            : Math.max(0.915, 1 - depthFromFront * 0.016);
+            : Math.max(0.92, 1 - depthFromFront * 0.015);
 
           const isIncoming = shuffling?.incoming === pass.code;
           const isOutgoing = shuffling?.outgoing === pass.code;
@@ -331,11 +332,11 @@ export function MobileCredentialDeck({
 
           // Physical 2-stage card-shuffle choreography:
           // Stage 1 (pull & fan):
-          //   - Incoming card pulls sideways from the deck with wrist-flick tilt & slight lift
+          //   - Incoming pass pulls laterally out of the deck with thumb-flick tilt & slight lift
           //   - Outgoing front card slides & tilts opposite to clear the front slot
-          //   - Remaining cards subtly ripple so the whole stack reacts physically
+          //   - Remaining passes subtly ripple so the whole stack feels physical
           // Stage 2 (deal & settle):
-          //   - Reordered deck springs incoming over the top onto front while outgoing tucks underneath
+          //   - Reordered deck springs incoming over the top onto front while outgoing tucks behind
           let targetX = 0;
           let targetY = baseY;
           let targetRotate = 0;
@@ -344,22 +345,22 @@ export function MobileCredentialDeck({
 
           if (shuffling) {
             if (isIncoming) {
-              targetX = dir * 48;
-              targetY = Math.max(0, baseY - 22);
+              targetX = dir * 38;
+              targetY = Math.max(0, baseY - 18);
               targetRotate = dir * 5.8;
-              targetScale = 1.025;
+              targetScale = 1.024;
               zIndex = cardCount + 12;
             } else if (isOutgoing) {
-              targetX = -dir * 34;
-              targetY = baseY + 12;
+              targetX = -dir * 28;
+              targetY = baseY + 10;
               targetRotate = -dir * 3.8;
-              targetScale = 0.945;
+              targetScale = 0.95;
               zIndex = cardCount + 4;
             } else {
               const rippleDir = stackIdx % 2 === 0 ? -1 : 1;
-              targetX = rippleDir * 5;
-              targetY = baseY + 3;
-              targetRotate = rippleDir * 1.1;
+              targetX = rippleDir * 4;
+              targetY = baseY + 2;
+              targetRotate = rippleDir * 1.0;
             }
           }
 
@@ -399,8 +400,8 @@ export function MobileCredentialDeck({
                 prefersReduced
                   ? { duration: 0.12 }
                   : shuffling
-                    ? { duration: 0.19, ease: [0.22, 1, 0.36, 1] }
-                    : { type: "spring", stiffness: 320, damping: 25, mass: 0.85 }
+                    ? { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+                    : { type: "spring", stiffness: 310, damping: 25, mass: 0.85 }
               }
               style={{
                 zIndex,
@@ -411,58 +412,45 @@ export function MobileCredentialDeck({
                 willChange: "transform",
               }}
               className={cn(
-                "absolute w-full aspect-[1.586/1] rounded-[18px] transition-shadow duration-200",
+                "absolute w-full aspect-[1.586/1] rounded-[20px] transition-shadow duration-200",
                 showRadiantFace
                   ? "shadow-[0_22px_42px_-16px_rgba(4,28,19,0.58),0_6px_14px_-6px_rgba(4,28,19,0.28)]"
-                  : "shadow-[0_-3px_14px_-8px_rgba(6,28,20,0.18),0_10px_22px_-14px_rgba(6,28,20,0.24)]",
+                  : "shadow-[0_-3px_12px_-6px_rgba(6,28,20,0.14),0_8px_18px_-14px_rgba(6,28,20,0.18)]",
                 isFront
                   ? "touch-pan-y cursor-grab active:cursor-grabbing"
                   : "cursor-pointer"
               )}
             >
-              {/* Layer 1: Back Stacked Full ID-1 Card (always mounted for smooth crossfade) */}
+              {/* Layer 1: Clean Option-A Warm-Ivory Stacked Pass (mounted for smooth crossfade) */}
               <div
                 aria-hidden={showRadiantFace}
                 className={cn(
-                  "absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden rounded-[18px] border border-ink/[0.11] bg-gradient-to-b from-white via-[#fcfbf8] to-[#f1efe8] px-4 pb-3.5 pt-2.5 transition-opacity duration-200",
+                  "absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden rounded-[20px] border border-ink/[0.09] bg-gradient-to-b from-white via-[#fcfbf8] to-[#f2f0ea] px-4 pb-3.5 pt-2 transition-opacity duration-200",
                   showRadiantFace ? "opacity-0" : "opacity-100"
                 )}
               >
-                {/* Registry accent top hairline */}
-                <div
-                  className="absolute inset-x-0 top-0 h-[3px]"
-                  style={{ backgroundColor: visual?.stripColor || "#168653" }}
-                />
-
-                {/* Peeking Top Header Strip */}
+                {/* Peeking Top Strip — clean Option A luxury typography */}
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: visual?.dotColor || "#168653" }}
-                    />
-                    <span className="truncate text-[13px] font-bold tracking-[-0.015em] text-ink">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate text-[12.5px] font-bold tracking-[-0.015em] text-ink">
                       {pass.shortName}
                     </span>
-                    <span className="font-mono-num shrink-0 text-[11.5px] font-semibold text-ink/52">
+                    <span className="font-mono-num shrink-0 text-[11.5px] font-semibold text-ink/48">
                       · {formatNaira(pass.price, { compact: true })}
                     </span>
                   </div>
-                  <span className="font-mono-num shrink-0 rounded-full border border-ink/[0.08] bg-[#f5f4ef] px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-ink/60">
+                  <span className="font-mono-num shrink-0 rounded-full bg-ink/[0.045] px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-ink/52">
                     {visual?.registry || "ID"}
                   </span>
                 </div>
 
-                {/* Subtle ID Card interior visible as cards fan & shuffle */}
-                <div className="flex items-center justify-between opacity-55">
-                  <div className="h-6 w-9 rounded-md border border-ink/10 bg-ink/[0.04]" />
+                {/* Subtle embossed ID card interior visible as cards fan & shuffle */}
+                <div className="flex items-center justify-between opacity-45">
+                  <div className="h-6 w-9 rounded-md border border-ink/10 bg-ink/[0.035]" />
                   <SealMark />
                 </div>
-                <div className="flex items-end justify-between opacity-45">
+                <div className="flex items-end justify-between opacity-35">
                   <DeckBarcode seed={pass.code} />
-                  <span className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/50">
-                    {pass.name}
-                  </span>
                 </div>
               </div>
 
@@ -471,20 +459,28 @@ export function MobileCredentialDeck({
                 aria-hidden={!showRadiantFace}
                 style={{ background: visual?.cardGradient }}
                 className={cn(
-                  "absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden rounded-[18px] border border-white/18 p-4 text-white transition-opacity duration-200",
+                  "absolute inset-0 flex h-full w-full flex-col justify-between overflow-hidden rounded-[20px] border border-white/16 p-4 text-white transition-opacity duration-200",
                   showRadiantFace ? "opacity-100" : "opacity-0"
                 )}
               >
-                {/* Specular glass top sheen */}
+                {/* Subtle specular sheen & concentric security ring watermark */}
                 <div
-                  className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.08] to-transparent"
+                  className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/[0.07] to-transparent"
+                  aria-hidden
+                />
+                <div
+                  className="pointer-events-none absolute -right-10 -bottom-12 h-44 w-44 rounded-full border border-white/[0.07]"
+                  aria-hidden
+                />
+                <div
+                  className="pointer-events-none absolute -right-4 -bottom-6 h-32 w-32 rounded-full border border-white/[0.06]"
                   aria-hidden
                 />
 
-                {/* Top Row: Official Registry Header + Price Pill */}
+                {/* Top Row: Official Pass Title + Price Pill */}
                 <div className="relative z-10 flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.16em] text-[#f2b84b]">
+                    <p className="font-mono-num text-[9px] font-semibold uppercase tracking-[0.15em] text-[#f2b84b]">
                       Federal Republic of Nigeria · {visual?.registry || "Registry"}
                     </p>
                     <p className="mt-0.5 truncate text-[14px] font-bold tracking-[-0.015em] text-white">
@@ -493,7 +489,7 @@ export function MobileCredentialDeck({
                   </div>
                   <span
                     className={cn(
-                      "font-mono-num shrink-0 rounded-full border border-white/18 bg-white/12 px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-xs",
+                      "font-mono-num shrink-0 rounded-full border border-white/16 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold",
                       visual?.accentPill || "text-[#86efac]"
                     )}
                   >
@@ -523,7 +519,7 @@ export function MobileCredentialDeck({
                     seed={`${pass.code}:${isFront ? activeIdentifierPreview : "CARD"}`}
                     light
                   />
-                  <span className="font-mono-num shrink-0 rounded-full border border-white/18 bg-white/10 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-white/85">
+                  <span className="font-mono-num shrink-0 rounded-full border border-white/16 bg-white/10 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-white/82">
                     {sandboxMode ? "Sandbox · PDF/PNG" : "PDF · PNG Slip"}
                   </span>
                 </div>
