@@ -23,6 +23,7 @@ import { AdminIcon } from "@/components/admin/AdminNavIcon";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { AdminProviders } from "@/components/providers/AppProviders";
+import { useMobileScrollChrome } from "@/hooks/useMobileScrollChrome";
 import {
   RealtimeDot,
   useRealtimeStatus,
@@ -138,6 +139,17 @@ function AdminShellContent({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+
+  const { scrolled, condensed, tucked } = useMobileScrollChrome({
+    floatThreshold: 14,
+    tuckThreshold: 380,
+    forceVisible: bellOpen || drawerOpen || cmdOpen,
+    resetKey: pathname,
+  });
+  const adminPillSurface = scrolled
+    ? "floating-glass-pill-elevated"
+    : "floating-glass-pill";
   const { connected } = useRealtimeStatus();
 
   const drawerRef = useRef<HTMLDialogElement>(null);
@@ -503,37 +515,59 @@ function AdminShellContent({
 
       {/* ── Main Workspace Column ── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile Frosted Alabaster Topbar */}
+        {/* Mobile Isolated Floating Liquid-Glass Header Pills (Desktop lg:flex untouched) */}
         <header
-          className="sticky top-0 z-30 border-b border-ink/[0.07] bg-[#f5f4ef]/92 backdrop-blur-xl lg:hidden"
-          style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}
+          className="pointer-events-none sticky top-0 z-30 pb-1.5 lg:hidden"
+          style={{ paddingTop: "max(10px, env(safe-area-inset-top, 10px))" }}
         >
-          <div className="mx-auto flex h-[56px] w-full max-w-lg items-center justify-between gap-2 px-3.5 sm:max-w-2xl sm:px-5 md:max-w-4xl">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <Link
-                href="/admin"
-                aria-label="DataGrid ERP home"
-                className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-ink/[0.09] bg-white p-1 shadow-[0_2px_8px_-4px_rgba(6,28,20,0.16)]"
-              >
+          <div
+            className={cn(
+              "mx-auto flex h-[44px] w-full max-w-lg items-center justify-between gap-2 px-3.5 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:max-w-2xl sm:px-5 md:max-w-4xl",
+              "motion-reduce:transition-none",
+              "focus-within:translate-y-0 focus-within:opacity-100",
+              tucked && "-translate-y-[calc(100%+24px)] opacity-0"
+            )}
+          >
+            {/* Left Isolated Brand + Section Pill */}
+            <Link
+              href="/admin"
+              aria-label={`${activeItem.shortLabel || activeItem.label} — DataGrid ERP home`}
+              className={cn(
+                "pressable pointer-events-auto inline-flex h-10 min-w-0 items-center rounded-full transition-[padding,box-shadow,background-color] duration-250 ease-out",
+                adminPillSurface,
+                condensed
+                  ? "gap-1.5 pl-1.5 pr-2.5"
+                  : "max-w-[60vw] gap-2 pl-1.5 pr-3.5"
+              )}
+            >
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white p-0.5 shadow-[0_1px_4px_-1px_rgba(6,28,20,0.16)]">
                 <BrandLogo variant="mark" tone="default" priority alt="" className="w-full" />
-              </Link>
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold leading-tight tracking-[-0.02em] text-ink">
-                  {activeItem.shortLabel || activeItem.label}
-                </p>
-                <p className="font-mono-num flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-green">
-                  <RealtimeDot />
-                  {connected ? "ERP LIVE · WAT" : "SYNCING"}
-                </p>
-              </div>
-            </div>
+              </span>
+              {condensed ? (
+                <RealtimeDot />
+              ) : (
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-bold leading-tight tracking-[-0.02em] text-ink">
+                    {activeItem.shortLabel || activeItem.label}
+                  </p>
+                  <p className="font-mono-num flex items-center gap-1 text-[8.5px] font-semibold uppercase tracking-[0.12em] text-green">
+                    <RealtimeDot />
+                    {connected ? "ERP LIVE" : "SYNCING"}
+                  </p>
+                </div>
+              )}
+            </Link>
 
+            {/* Right Isolated Floating Action Orbs */}
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setCmdOpen(true)}
                 aria-label="Quick search"
-                className="pressable grid h-9 w-9 place-items-center rounded-full border border-ink/[0.09] bg-white text-ink/70 shadow-[0_1px_2px_rgba(6,28,20,0.04)]"
+                className={cn(
+                  "pressable pointer-events-auto grid h-10 w-10 place-items-center rounded-full text-ink/75 transition hover:text-green active:scale-95",
+                  adminPillSurface
+                )}
               >
                 <svg
                   className="h-4 w-4"
@@ -548,7 +582,13 @@ function AdminShellContent({
                   <path d="m20 20-3.5-3.5" />
                 </svg>
               </button>
-              <NotificationBell historyHref="/admin/transactions" />
+              <div className="pointer-events-auto">
+                <NotificationBell
+                  tone="floating"
+                  historyHref="/admin/transactions"
+                  onOpenChange={setBellOpen}
+                />
+              </div>
             </div>
           </div>
         </header>

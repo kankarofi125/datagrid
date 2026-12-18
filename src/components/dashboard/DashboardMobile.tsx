@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
+import { useMobileScrollChrome } from "@/hooks/useMobileScrollChrome";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
@@ -35,6 +36,16 @@ export function DashboardMobile({
 }: DashboardProps) {
   const { hidden } = useBalanceHidden();
   const [copiedId, setCopiedId] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+
+  const { scrollY, condensed, tucked } = useMobileScrollChrome({
+    floatThreshold: 14,
+    tuckThreshold: 440,
+    forceVisible: bellOpen,
+  });
+
+  // Switch floating header pills from dark hero glass → frosted alabaster glass once past the hero.
+  const overLightSheet = scrollY >= 210;
 
   const networkRows = networks.length ? networks : FALLBACK_NETWORKS;
   const operational = networkRows.filter((n) => n.status === "OPERATIONAL").length;
@@ -54,42 +65,70 @@ export function DashboardMobile({
 
   return (
     <div className="min-h-screen bg-[#f5f4ef]">
-      {/* ── Option A: Full-Bleed Radiant Forest-Green Hero ── */}
-      <section
-        className="app-hero-radiant relative px-4 pb-9 text-white sm:px-5"
-        style={{ paddingTop: "max(14px, env(safe-area-inset-top, 14px))" }}
+      {/* ── Isolated Floating Mobile Header Pills (adaptive hero glass → light glass on scroll) ── */}
+      <header
+        className="pointer-events-none fixed inset-x-0 top-0 z-30 lg:hidden"
+        style={{ paddingTop: "max(10px, env(safe-area-inset-top, 10px))" }}
       >
-        {/* Integrated Hero Top Bar: DataGrid Brand Logo | Search + Eye + Bell */}
-        <div className="flex items-center justify-between gap-2.5">
+        <div
+          className={cn(
+            "mx-auto flex h-[44px] max-w-lg items-center justify-between gap-2 px-4 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:px-5",
+            "motion-reduce:transition-none",
+            "focus-within:translate-y-0 focus-within:opacity-100",
+            tucked && "-translate-y-[calc(100%+24px)] opacity-0"
+          )}
+        >
+          {/* Isolated Brand Pill */}
           <Link
             href="/dashboard"
-            className="flex min-w-0 items-center gap-2.5"
             aria-label="DataGrid home"
+            className={cn(
+              "pressable pointer-events-auto inline-flex h-10 min-w-0 items-center rounded-full transition-[padding,background-color,box-shadow,color] duration-250 ease-out",
+              overLightSheet
+                ? "floating-glass-pill-elevated text-ink"
+                : "floating-glass-pill-hero text-white",
+              condensed ? "w-10 justify-center p-1.5" : "gap-2 pl-1.5 pr-3.5"
+            )}
           >
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-white/18 bg-white/[0.11] p-1 shadow-[0_8px_18px_-10px_rgba(0,0,0,0.45)] backdrop-blur-md">
+            <span
+              className={cn(
+                "grid h-7 w-7 shrink-0 place-items-center rounded-full p-0.5 transition-colors",
+                overLightSheet
+                  ? "bg-white shadow-[0_1px_4px_-1px_rgba(6,28,20,0.16)]"
+                  : "bg-white/[0.12]"
+              )}
+            >
               <BrandLogo
                 variant="mark"
-                tone="inverse"
+                tone={overLightSheet ? "default" : "inverse"}
                 priority
                 alt=""
                 className="w-full"
               />
             </span>
-            <span className="truncate text-[16px] font-bold tracking-[-0.025em] text-white">
-              DataGrid
-            </span>
+            {!condensed && (
+              <span className="truncate text-[14.5px] font-bold tracking-[-0.025em]">
+                DataGrid
+              </span>
+            )}
           </Link>
 
+          {/* Isolated Utility Orbs: Search | Eye | Bell */}
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={openCustomerCommandPalette}
               aria-label="Quick search"
-              className="pressable grid h-9 w-9 place-items-center rounded-full border border-white/16 bg-white/[0.11] text-white backdrop-blur-md transition hover:bg-white/[0.18]"
+              className={cn(
+                "pressable pointer-events-auto grid h-10 w-10 place-items-center rounded-full transition active:scale-95",
+                overLightSheet
+                  ? "floating-glass-pill-elevated text-ink/80 hover:text-green"
+                  : "floating-glass-pill-hero text-white hover:bg-white/20"
+              )}
             >
               <svg
-                width="15"
-                height="15"
+                width="16"
+                height="16"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -100,13 +139,35 @@ export function DashboardMobile({
                 <path d="m20 20-3.5-3.5" strokeLinecap="round" />
               </svg>
             </button>
-            <BalanceEyeButton className="h-9 w-9 rounded-full border border-white/16 bg-white/[0.11] text-white backdrop-blur-md hover:bg-white/[0.18] hover:text-white" />
-            <NotificationBell tone="glass" />
+
+            <BalanceEyeButton
+              className={cn(
+                "pointer-events-auto h-10 w-10 rounded-full opacity-100 transition active:scale-95",
+                overLightSheet
+                  ? "floating-glass-pill-elevated text-ink/80 hover:text-green"
+                  : "floating-glass-pill-hero text-white hover:bg-white/20 hover:text-white"
+              )}
+            />
+
+            <div className="pointer-events-auto">
+              <NotificationBell
+                tone={overLightSheet ? "floating" : "glass"}
+                onOpenChange={setBellOpen}
+              />
+            </div>
           </div>
         </div>
+      </header>
 
+      {/* ── Option A: Full-Bleed Radiant Forest-Green Hero ── */}
+      <section
+        className="app-hero-radiant relative px-4 pb-9 text-white sm:px-5"
+        style={{
+          paddingTop: "calc(max(10px, env(safe-area-inset-top, 10px)) + 52px)",
+        }}
+      >
         {/* Centered Compact Wallet Balance */}
-        <div className="mt-4 text-center">
+        <div className="mt-2 text-center">
           {formattedPhone ? (
             <button
               type="button"

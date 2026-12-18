@@ -16,15 +16,21 @@ export function NotificationBell({
   className,
   tone = "default",
   historyHref = "/history",
+  onOpenChange,
 }: {
   className?: string;
-  tone?: "default" | "inverse" | "glass";
+  tone?: "default" | "inverse" | "glass" | "floating";
   historyHref?: string;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const { unread, items, loading, error, reload, markAll, dismissNote } =
     useNotifications();
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -62,10 +68,12 @@ export function NotificationBell({
         className={cn(
           "relative flex items-center justify-center transition active:scale-95",
           tone === "glass"
-            ? "h-9 w-9 rounded-full border border-white/18 bg-white/11 text-white backdrop-blur-md hover:bg-white/18"
-            : tone === "inverse"
-              ? "h-10 w-10 rounded-xl border border-white/15 bg-white/[0.08] text-paper hover:bg-white/[0.14]"
-              : "h-9 w-9 rounded-xl border border-ink/[0.09] bg-white text-ink hover:border-ink/20"
+            ? "floating-glass-pill-hero h-10 w-10 rounded-full text-white hover:bg-white/20"
+            : tone === "floating"
+              ? "floating-glass-pill h-10 w-10 rounded-full text-ink hover:text-green"
+              : tone === "inverse"
+                ? "h-10 w-10 rounded-xl border border-white/15 bg-white/[0.08] text-paper hover:bg-white/[0.14]"
+                : "h-9 w-9 rounded-xl border border-ink/[0.09] bg-white text-ink hover:border-ink/20"
         )}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-haspopup="dialog"
@@ -95,7 +103,7 @@ export function NotificationBell({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed right-2.5 top-[74px] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_24px_60px_rgba(7,31,23,.26)] sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px] sm:rounded-[18px]"
+            className="fixed right-2.5 top-[calc(max(10px,env(safe-area-inset-top,10px))+56px)] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_24px_60px_rgba(7,31,23,.26)] sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px] sm:rounded-[18px]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-line bg-white px-3.5 py-3 sm:gap-3 sm:px-4">
               <div>

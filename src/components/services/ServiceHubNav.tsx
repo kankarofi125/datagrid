@@ -21,7 +21,7 @@ export function ServiceHubNav({ active }: { active: ServiceKey }) {
   }, [active]);
 
   return (
-    <section className="sticky top-[56px] z-20 border-b border-ink/[0.07] bg-[#f5f4ef]/92 px-3.5 py-2.5 backdrop-blur-xl lg:static lg:border-b-0 lg:bg-transparent lg:px-7 lg:pb-0 lg:pt-6 xl:px-9">
+    <section className="relative z-10 px-3.5 pb-1 pt-2 lg:static lg:px-7 lg:pb-0 lg:pt-6 xl:px-9">
       <div className="mb-4 hidden items-end justify-between gap-4 lg:flex">
         <div>
           <p className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.15em] text-green">
