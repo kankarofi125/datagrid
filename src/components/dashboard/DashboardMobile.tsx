@@ -415,6 +415,34 @@ export function DashboardMobile({
                 </svg>
                 <span>Auto-Pay</span>
               </Link>
+              <Link
+                href="/services?service=identity"
+                className="pressable col-span-2 flex items-center justify-between gap-2 rounded-[12px] border border-green/20 bg-emerald-50/75 px-2.5 py-2 text-[11.5px] font-semibold text-[#072d20] transition hover:border-green/40 hover:bg-emerald-50"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <svg
+                    width="13"
+                    height="13"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#0f6b43"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="shrink-0"
+                    aria-hidden
+                  >
+                    <rect x="2.5" y="4.5" width="19" height="15" rx="2.5" />
+                    <circle cx="8.5" cy="10.5" r="2" />
+                    <path d="M5.5 16c.6-1.5 1.7-2.2 3-2.2s2.4.7 3 2.2" />
+                    <path d="M14 10h4.5M14 13.2h3.2" />
+                  </svg>
+                  <span className="truncate">NIN, BVN &amp; CAC</span>
+                </span>
+                <span className="font-mono-num shrink-0 rounded-full bg-green/14 px-1.5 py-0.5 text-[9px] font-bold uppercase text-green">
+                  New
+                </span>
+              </Link>
             </div>
           </div>
 

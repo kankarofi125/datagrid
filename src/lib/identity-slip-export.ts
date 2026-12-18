@@ -173,6 +173,16 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   ctx.fillStyle = "#e6a844";
   ctx.fillRect(cx, cy + 118, cw, 4);
 
+  // Subtle security micro-dot pattern in body
+  ctx.fillStyle = "rgba(7, 45, 32, 0.03)";
+  for (let gx = cx + 26; gx < cx + cw - 20; gx += 22) {
+    for (let gy = cy + 138; gy < cy + ch - 26; gy += 22) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   // Diagonal subtle background watermark
   ctx.save();
   ctx.translate(cx + cw / 2, cy + ch / 2 + 45);

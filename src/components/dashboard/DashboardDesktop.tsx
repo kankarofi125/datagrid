@@ -117,7 +117,7 @@ export function DashboardDesktop({
             <p className="mt-2.5 flex items-center gap-2 text-xs text-white/62">
               <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80] shadow-[0_0_0_4px_rgba(74,222,128,0.18)]" />
               <span>
-                Available balance · Instant Monnify funding &amp; auto-refund protection
+                Available balance · Instant Payrant funding &amp; auto-refund protection
               </span>
             </p>
           </div>
@@ -143,6 +143,13 @@ export function DashboardDesktop({
             >
               <span aria-hidden>⇄</span>
               Wallet &amp; Ledger
+            </Link>
+            <Link
+              href="/services?service=identity"
+              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] border border-emerald-400/28 bg-emerald-400/14 px-4 text-[13px] font-semibold text-[#bbf7d0] transition hover:bg-emerald-400/22"
+            >
+              <span aria-hidden>✦</span>
+              NIN &amp; BVN Slip
             </Link>
           </div>
         </section>

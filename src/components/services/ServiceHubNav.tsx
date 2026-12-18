@@ -32,11 +32,11 @@ export function ServiceHubNav({ active }: { active: ServiceKey }) {
           </h1>
         </div>
         <p className="max-w-sm text-right text-xs leading-relaxed text-ink/52">
-          Instant VTU delivery with automatic refund protection if any provider fails.
+          Instant VTU delivery &amp; official identity verification with automatic refund protection.
         </p>
       </div>
 
-      <div className="no-scrollbar -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 lg:mx-0 lg:grid lg:grid-cols-5 lg:gap-2.5 lg:overflow-visible lg:px-0">
+      <div className="no-scrollbar scroll-fade-x -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 lg:mx-0 lg:grid lg:grid-cols-6 lg:gap-2 lg:overflow-visible lg:px-0">
         {SERVICE_OPTIONS.map((service) => (
           <ServiceNavLink
             key={service.key}
@@ -66,7 +66,7 @@ function ServiceNavLink({
       prefetch
       aria-current={active ? "page" : undefined}
       className={cn(
-        "pressable relative flex min-h-[42px] shrink-0 snap-center items-center gap-2 rounded-full border px-3.5 py-2 transition lg:min-h-[54px] lg:min-w-0 lg:gap-2.5 lg:rounded-[16px] lg:px-3.5 lg:py-2.5",
+        "pressable relative flex min-h-[42px] shrink-0 snap-center items-center gap-2 rounded-full border px-3.5 py-2 transition lg:min-h-[54px] lg:min-w-0 lg:gap-2 lg:rounded-[16px] lg:px-3 lg:py-2.5",
         active
           ? "border-[#0b3e2b] bg-gradient-to-br from-[#104833] to-[#072d20] text-white shadow-[0_10px_22px_-14px_rgba(7,45,32,0.8)]"
           : "border-ink/[0.08] bg-white text-ink hover:border-green/35 hover:bg-white"
