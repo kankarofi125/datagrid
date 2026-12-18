@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
+import { LayoutGroup, motion, useReducedMotion } from "framer-motion";
 import { DashboardIcon } from "@/components/dashboard/DashboardIcon";
 import { cn } from "@/lib/cn";
 import {
@@ -10,15 +11,45 @@ import {
 } from "@/components/services/service-options";
 
 export function ServiceHubNav({ active }: { active: ServiceKey }) {
+  const prefersReduced = useReducedMotion();
   const activeRef = useRef<HTMLAnchorElement | null>(null);
+  const [optimistic, setOptimistic] = useState<{
+    key: ServiceKey;
+    fromActive: ServiceKey;
+  } | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+
+  const displayActive =
+    optimistic && optimistic.fromActive === active ? optimistic.key : active;
 
   useEffect(() => {
     activeRef.current?.scrollIntoView({
-      behavior: "smooth",
+      behavior: prefersReduced ? "auto" : "smooth",
       inline: "center",
       block: "nearest",
     });
-  }, [active]);
+  }, [displayActive, prefersReduced]);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current != null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  function handleSelect(key: ServiceKey) {
+    if (key === active) {
+      setOptimistic(null);
+      return;
+    }
+    setOptimistic({ key, fromActive: active });
+    if (resetTimerRef.current != null) window.clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = window.setTimeout(() => {
+      resetTimerRef.current = null;
+      setOptimistic(null);
+    }, 2400);
+  }
 
   return (
     <section className="relative z-10 px-3.5 pb-1 pt-2 lg:static lg:px-7 lg:pb-0 lg:pt-6 xl:px-9">
@@ -36,16 +67,23 @@ export function ServiceHubNav({ active }: { active: ServiceKey }) {
         </p>
       </div>
 
-      <div className="no-scrollbar scroll-fade-x -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 lg:mx-0 lg:grid lg:grid-cols-6 lg:gap-2 lg:overflow-visible lg:px-0">
-        {SERVICE_OPTIONS.map((service) => (
-          <ServiceNavLink
-            key={service.key}
-            service={service}
-            active={active === service.key}
-            activeRef={active === service.key ? activeRef : undefined}
-          />
-        ))}
-      </div>
+      <LayoutGroup id="service-hub-plate">
+        <div className="no-scrollbar scroll-fade-x -mx-3.5 flex snap-x gap-2 overflow-x-auto px-3.5 lg:mx-0 lg:grid lg:grid-cols-6 lg:gap-2 lg:overflow-visible lg:px-0">
+          {SERVICE_OPTIONS.map((service) => {
+            const isSelected = displayActive === service.key;
+            return (
+              <ServiceNavLink
+                key={service.key}
+                service={service}
+                active={isSelected}
+                prefersReduced={Boolean(prefersReduced)}
+                onSelect={() => handleSelect(service.key)}
+                activeRef={isSelected ? activeRef : undefined}
+              />
+            );
+          })}
+        </div>
+      </LayoutGroup>
     </section>
   );
 }
@@ -53,40 +91,62 @@ export function ServiceHubNav({ active }: { active: ServiceKey }) {
 function ServiceNavLink({
   service,
   active,
+  prefersReduced,
+  onSelect,
   activeRef,
 }: {
   service: (typeof SERVICE_OPTIONS)[number];
   active: boolean;
+  prefersReduced: boolean;
+  onSelect: () => void;
   activeRef?: React.RefObject<HTMLAnchorElement | null>;
 }) {
   return (
     <Link
       ref={activeRef}
       href={`/services?service=${service.key}`}
+      onClick={onSelect}
       prefetch
+      data-haptic="selection"
       aria-current={active ? "page" : undefined}
       className={cn(
-        "pressable relative flex min-h-[42px] shrink-0 snap-center items-center gap-2 rounded-full border px-3.5 py-2 transition lg:min-h-[54px] lg:min-w-0 lg:gap-2 lg:rounded-[16px] lg:px-3 lg:py-2.5",
+        "pressable relative flex min-h-[42px] shrink-0 snap-center items-center gap-2 overflow-hidden rounded-full border px-3.5 py-2 transition-colors duration-200 lg:min-h-[54px] lg:min-w-0 lg:gap-2 lg:rounded-[16px] lg:px-3 lg:py-2.5",
         active
-          ? "border-[#0b3e2b] bg-gradient-to-br from-[#104833] to-[#072d20] text-white shadow-[0_10px_22px_-14px_rgba(7,45,32,0.8)]"
+          ? "border-[#0b3e2b] text-white"
           : "border-ink/[0.08] bg-white text-ink hover:border-green/35 hover:bg-white"
       )}
     >
-      <span
+      {active && (
+        <motion.span
+          layoutId="service-hub-active-pill"
+          transition={
+            prefersReduced
+              ? { duration: 0.12 }
+              : { type: "spring", stiffness: 420, damping: 33, mass: 0.78 }
+          }
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-br from-[#104833] to-[#072d20] shadow-[0_10px_22px_-14px_rgba(7,45,32,0.8)] lg:rounded-[15px]"
+        />
+      )}
+
+      <motion.span
+        initial={false}
+        animate={prefersReduced ? undefined : { scale: active ? 1.06 : 1 }}
+        transition={{ type: "spring", stiffness: 460, damping: 24 }}
         className={cn(
-          "grid h-7 w-7 shrink-0 place-items-center rounded-full lg:h-8 lg:w-8 lg:rounded-[10px]",
+          "relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors duration-200 lg:h-8 lg:w-8 lg:rounded-[10px]",
           active ? "bg-white/14 text-[#86efac]" : "bg-[#f5f4ef] text-[#0b4a33]"
         )}
       >
         <DashboardIcon name={service.icon} className="h-4 w-4" />
-      </span>
-      <span className="min-w-0">
+      </motion.span>
+      <span className="relative z-10 min-w-0">
         <span className="block whitespace-nowrap text-xs font-semibold">
           {service.label}
         </span>
         <span
           className={cn(
-            "hidden truncate text-[10.5px] lg:block",
+            "hidden truncate text-[10.5px] transition-colors duration-200 lg:block",
             active ? "text-white/62" : "text-ink/48"
           )}
         >
@@ -105,7 +165,7 @@ function PendingIndicator({ active }: { active: boolean }) {
   return (
     <span
       className={cn(
-        "absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
+        "absolute right-2 top-2 z-10 h-2 w-2 animate-spin rounded-full border-[1.5px]",
         active
           ? "border-white/25 border-t-[#86efac]"
           : "border-green/20 border-t-green"

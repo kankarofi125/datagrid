@@ -2,7 +2,8 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useId, useState, type ComponentType } from "react";
+import { useEffect, useId, useRef, useState, type ComponentType } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
 import { cn } from "@/lib/cn";
 
@@ -34,6 +35,8 @@ const CUSTOMER_TABS: ShellMobileTab[] = [
   { href: "/history", label: "Activity", icon: "history" },
 ];
 
+const MENU_TAB_INDEX = CUSTOMER_TABS.length; // 4
+
 function isTabActive(path: string, tab: ShellMobileTab): boolean {
   if (tab.exact) return path === tab.href;
   if (tab.matchPrefixes) {
@@ -54,11 +57,50 @@ export function BottomTabBar({
   kycTier?: string;
 }) {
   const path = usePathname();
+  const prefersReduced = useReducedMotion();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const isMenuRoute = !CUSTOMER_TABS.some((tab) => isTabActive(path, tab));
-  const menuActive = menuOpen || isMenuRoute;
+  // Instant optimistic tab index so the liquid pill begins gliding on touch
+  // before the Next.js route transition finishes; auto-expires as soon as `path` changes.
+  const [optimistic, setOptimistic] = useState<{
+    index: number;
+    fromPath: string;
+  } | null>(null);
+  const resetTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (resetTimerRef.current != null) {
+        window.clearTimeout(resetTimerRef.current);
+      }
+    };
+  }, []);
+
+  const routeTabIndex = CUSTOMER_TABS.findIndex((tab) => isTabActive(path, tab));
+  const resolvedRouteIndex = routeTabIndex >= 0 ? routeTabIndex : MENU_TAB_INDEX;
+
+  const activeIndex = menuOpen
+    ? MENU_TAB_INDEX
+    : optimistic && optimistic.fromPath === path
+      ? optimistic.index
+      : resolvedRouteIndex;
+
+  const menuActive = activeIndex === MENU_TAB_INDEX;
+
+  function beginOptimisticSwitch(index: number) {
+    if (menuOpen) setMenuOpen(false);
+    if (index === resolvedRouteIndex) {
+      setOptimistic(null);
+      return;
+    }
+    setOptimistic({ index, fromPath: path });
+    if (resetTimerRef.current != null) window.clearTimeout(resetTimerRef.current);
+    resetTimerRef.current = window.setTimeout(() => {
+      resetTimerRef.current = null;
+      setOptimistic(null);
+    }, 2600);
+  }
 
   return (
     <>
@@ -67,25 +109,58 @@ export function BottomTabBar({
         style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
         aria-label="Primary mobile"
       >
-        <div className="app-liquid-dock pointer-events-auto mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]">
-          {CUSTOMER_TABS.map((tab) => {
-            const active = !menuOpen && isTabActive(path, tab);
+        <div className="app-liquid-dock pointer-events-auto relative mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]">
+          {/* Gliding GPU-composited Liquid-Emerald Active Capsule */}
+          <motion.div
+            aria-hidden
+            initial={false}
+            animate={{ x: `${activeIndex * 100}%` }}
+            transition={
+              prefersReduced
+                ? { duration: 0.12 }
+                : { type: "spring", stiffness: 430, damping: 32, mass: 0.78 }
+            }
+            style={{
+              width: "calc((100% - 10px) / 5)",
+              willChange: "transform",
+            }}
+            className="app-liquid-dock-active pointer-events-none absolute bottom-[5px] left-[5px] top-[5px] overflow-hidden rounded-full"
+          >
+            {/* Specular liquid glass top glint */}
+            <span className="pointer-events-none absolute inset-x-1.5 top-0 h-1/2 rounded-full bg-gradient-to-b from-white/[0.18] to-transparent" />
+          </motion.div>
+
+          {CUSTOMER_TABS.map((tab, idx) => {
+            const active = activeIndex === idx;
             const Icon = NAV_ICONS[tab.icon];
 
             return (
               <Link
                 key={tab.href}
                 href={tab.href}
+                onClick={() => beginOptimisticSwitch(idx)}
                 data-haptic="navigation"
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
-                  active
-                    ? "app-liquid-dock-active text-white"
-                    : "text-ink/52 hover:text-ink/82"
+                  "pressable relative z-10 flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-colors duration-200",
+                  active ? "text-white" : "text-ink/52 hover:text-ink/82"
                 )}
               >
-                <Icon active={active} />
+                <motion.span
+                  initial={false}
+                  animate={
+                    prefersReduced
+                      ? undefined
+                      : {
+                          scale: active ? 1.1 : 1,
+                          y: active ? -1.5 : 0,
+                        }
+                  }
+                  transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                  className="inline-flex"
+                >
+                  <Icon active={active} />
+                </motion.span>
                 <span className="leading-none tracking-tight">{tab.label}</span>
                 <NavPendingIndicator active={active} />
               </Link>
@@ -94,19 +169,35 @@ export function BottomTabBar({
 
           <button
             type="button"
-            onClick={() => setMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setOptimistic(null);
+              setMenuOpen((prev) => !prev);
+            }}
             data-haptic="navigation"
             aria-label="Open menu and account navigation"
             aria-expanded={menuOpen}
             aria-controls={menuId}
             className={cn(
-              "pressable relative flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-all duration-200",
-              menuActive
-                ? "app-liquid-dock-active text-white"
-                : "text-ink/52 hover:text-ink/82"
+              "pressable relative z-10 flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-colors duration-200",
+              menuActive ? "text-white" : "text-ink/52 hover:text-ink/82"
             )}
           >
-            <MenuIcon active={menuActive} open={menuOpen} />
+            <motion.span
+              initial={false}
+              animate={
+                prefersReduced
+                  ? undefined
+                  : {
+                      scale: menuActive ? 1.1 : 1,
+                      y: menuActive ? -1.5 : 0,
+                      rotate: menuOpen ? 90 : 0,
+                    }
+              }
+              transition={{ type: "spring", stiffness: 460, damping: 24 }}
+              className="inline-flex"
+            >
+              <MenuIcon active={menuActive} open={menuOpen} />
+            </motion.span>
             <span className="leading-none tracking-tight">Menu</span>
           </button>
         </div>
