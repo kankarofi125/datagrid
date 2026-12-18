@@ -380,7 +380,7 @@ function ProfileContent({
                   <QuickLink href="/analytics" label="My analytics" detail="Spending insights" />
                   <QuickLink href="/schedules" label="Schedules" detail="Automated top-ups" />
                   <QuickLink href="/referrals" label="Referrals" detail="Invite & earn" />
-                  <QuickLink href="/agent" label="Agent / API" detail="Keys & integration" />
+                  <QuickLink href="/agent" label="Agent / API" detail="Coming soon" />
                   <QuickLink href="/support" label="Support" detail="Get help" />
                   <QuickLink href="/history" label="Receipts" detail="Order records" />
                 </div>

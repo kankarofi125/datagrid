@@ -54,7 +54,7 @@ const BENTO_TILES: readonly MenuTile[] = [
   {
     href: "/agent",
     label: "Agent & API",
-    caption: "Reseller & keys",
+    caption: "Coming soon",
     icon: "agent",
     tone: "bg-[#072d20]/[0.08] text-[#072d20] ring-[#072d20]/12",
   },

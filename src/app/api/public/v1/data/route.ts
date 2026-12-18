@@ -3,6 +3,7 @@ import { purchaseWithWallet } from "@/lib/transactions/purchase";
 import { prisma } from "@/lib/db";
 import { isAgentRole } from "@/lib/commissions";
 import { privateJson } from "@/lib/http-cache";
+import { AGENT_API_DISABLED_MESSAGE, isAgentApiEnabled } from "@/lib/features";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 /**
@@ -14,6 +15,9 @@ import { checkRateLimit } from "@/lib/rate-limit";
  * Agents may automate with a dedicated automation pin set on their account.
  */
 export async function POST(req: Request) {
+  if (!isAgentApiEnabled()) {
+    return privateJson({ error: AGENT_API_DISABLED_MESSAGE }, { status: 503 });
+  }
   const auth = await resolveApiKey(req.headers.get("authorization"));
   if (!auth) {
     return privateJson({ error: "Invalid API key" }, { status: 401 });

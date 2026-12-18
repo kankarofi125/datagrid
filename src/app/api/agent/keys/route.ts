@@ -4,11 +4,15 @@ import { prisma } from "@/lib/db";
 import { createApiKey } from "@/lib/api-keys";
 import { isAgentRole } from "@/lib/commissions";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
+import { AGENT_API_DISABLED_MESSAGE, isAgentApiEnabled } from "@/lib/features";
 import { privateJson } from "@/lib/http-cache";
 
 const MAX_ACTIVE_KEYS = 5;
 
 export async function GET() {
+  if (!isAgentApiEnabled()) {
+    return privateJson({ error: AGENT_API_DISABLED_MESSAGE }, { status: 503 });
+  }
   const session = await requireUser();
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
@@ -48,6 +52,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  if (!isAgentApiEnabled()) {
+    return privateJson({ error: AGENT_API_DISABLED_MESSAGE }, { status: 503 });
+  }
   const session = await requireUser();
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
@@ -112,6 +119,9 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE(req: Request) {
+  if (!isAgentApiEnabled()) {
+    return privateJson({ error: AGENT_API_DISABLED_MESSAGE }, { status: 503 });
+  }
   const session = await requireUser();
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });

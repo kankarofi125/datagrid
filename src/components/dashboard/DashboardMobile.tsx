@@ -569,10 +569,12 @@ export function DashboardMobile({
             </Link>
             <Link
               href="/agent"
-              className="pressable flex items-center justify-between rounded-xl bg-[#f6f5f0] px-3 py-2 text-xs font-semibold text-ink"
+              className="pressable flex items-center justify-between rounded-xl bg-[#f6f5f0] px-3 py-2 text-xs font-semibold text-ink/60"
             >
               <span>Agent &amp; API</span>
-              <span className="text-ink/40" aria-hidden>→</span>
+              <span className="font-mono-num rounded-full bg-amber/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#8a5608]">
+                Soon
+              </span>
             </Link>
           </div>
         </section>

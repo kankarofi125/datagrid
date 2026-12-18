@@ -1,10 +1,14 @@
 import { resolveApiKey, hasScope } from "@/lib/api-keys";
 import { prisma } from "@/lib/db";
 import { privateJson } from "@/lib/http-cache";
+import { AGENT_API_DISABLED_MESSAGE, isAgentApiEnabled } from "@/lib/features";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 /** GET /api/public/v1/status?orderRef=DG-... (requires status:read) or wallet balance (requires wallet:read) */
 export async function GET(req: Request) {
+  if (!isAgentApiEnabled()) {
+    return privateJson({ error: AGENT_API_DISABLED_MESSAGE }, { status: 503 });
+  }
   const auth = await resolveApiKey(req.headers.get("authorization"));
   if (!auth) {
     return privateJson({ error: "Invalid API key" }, { status: 401 });

@@ -93,7 +93,7 @@ const SIDEBAR_GROUPS: { label: string; items: SidebarItem[] }[] = [
         icon: "referrals",
         matchPath: "/referrals",
       },
-      { href: "/agent", label: "Agent & API", icon: "agent", matchPath: "/agent" },
+      { href: "/agent", label: "Agent & API", icon: "agent", badge: "Soon", matchPath: "/agent" },
       { href: "/settings", label: "Settings & Security", icon: "settings", matchPath: "/settings" },
     ],
   },

@@ -12,6 +12,7 @@ import { formatNaira } from "@/lib/money";
 import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
 import { Card, CardHeading } from "@/components/ui/Card";
 import { API_ORIGIN } from "@/lib/domains";
+import { isAgentApiEnabled } from "@/lib/features";
 
 type KeyRow = {
   id: string;
@@ -23,6 +24,144 @@ type KeyRow = {
 };
 
 export default function AgentPage() {
+  if (!isAgentApiEnabled()) {
+    return <AgentComingSoonView />;
+  }
+  return <AgentConsoleView />;
+}
+
+function AgentComingSoonView() {
+  const blurredPreview = (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none select-none space-y-5 opacity-55 blur-[6px]"
+    >
+      <div className="wallet-card rounded-[24px] p-6 text-white">
+        <div className="flex items-center justify-between gap-2">
+          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
+            Wholesale + Developer API
+          </p>
+          <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
+            Reseller Tier
+          </span>
+        </div>
+        <p className="mt-3 text-sm text-white/80">
+          Automated wholesale VTU pricing, live bearer API keys, and dedicated webhook settlement.
+        </p>
+        <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/14">
+          <div className="h-full w-2/3 rounded-full bg-[#4ade80]" />
+        </div>
+      </div>
+
+      <Card className="p-5">
+        <CardHeading kicker="Agent tools" title="Create API key" />
+        <div className="mt-4 space-y-3">
+          <div className="h-11 rounded-xl border border-ink/10 bg-[#f8f7f3]" />
+          <div className="grid grid-cols-4 gap-2">
+            <div className="h-11 rounded-xl border border-ink/10 bg-[#f8f7f3]" />
+            <div className="h-11 rounded-xl border border-ink/10 bg-[#f8f7f3]" />
+            <div className="h-11 rounded-xl border border-ink/10 bg-[#f8f7f3]" />
+            <div className="h-11 rounded-xl border border-ink/10 bg-[#f8f7f3]" />
+          </div>
+          <div className="h-10 w-36 rounded-xl bg-[#072d20]" />
+        </div>
+      </Card>
+
+      <section className="surface-deep p-5">
+        <p className="font-mono-num text-[10px] tracking-widest text-amber">
+          PUBLIC API · v1
+        </p>
+        <pre className="mt-3 overflow-hidden font-mono-num text-[11px] leading-relaxed text-paper/80">
+{`POST ${API_ORIGIN}/v1/data
+POST ${API_ORIGIN}/v1/airtime
+GET  ${API_ORIGIN}/v1/status
+
+Authorization: Bearer dg_live_••••••••`}
+        </pre>
+      </section>
+    </div>
+  );
+
+  const lockCard = (
+    <div className="w-full max-w-md rounded-[24px] border border-ink/[0.11] bg-white/92 p-6 text-center shadow-[0_28px_70px_-24px_rgba(4,24,16,0.34)] backdrop-blur-xl sm:p-7">
+      <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-[#104833] to-[#072d20] text-[#86efac] shadow-[0_10px_24px_-12px_rgba(7,45,32,0.8)]">
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <rect x="4" y="11" width="16" height="10" rx="2.5" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      </div>
+
+      <span className="font-mono-num mt-4 inline-flex items-center gap-1.5 rounded-full border border-amber/35 bg-amber/12 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-[#8a5608]">
+        Coming Soon
+      </span>
+
+      <h2 className="mt-3 text-xl font-bold tracking-[-0.025em] text-ink">
+        Agent &amp; Developer API
+      </h2>
+      <p className="mt-2 text-sm leading-relaxed text-ink/60">
+        Wholesale reseller pricing and programmatic API keys are not active yet. We’re preparing this console for an upcoming release.
+      </p>
+
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
+        <Link
+          href="/dashboard"
+          className="pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-[#072d20] px-5 text-xs font-semibold text-white shadow-[0_10px_20px_-12px_rgba(7,45,32,0.75)] transition hover:bg-[#0e4230]"
+        >
+          Back to Dashboard
+        </Link>
+        <Link
+          href="/services"
+          className="pressable inline-flex min-h-11 items-center justify-center rounded-xl border border-ink/12 bg-[#f5f4ef] px-5 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink"
+        >
+          Explore Services
+        </Link>
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <MobileOnly>
+        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
+          <MotionMobileHeader kicker="Reseller tier" title="Agent & API" />
+          <div className="relative overflow-hidden rounded-[26px]">
+            {blurredPreview}
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-4">
+              {lockCard}
+            </div>
+          </div>
+        </div>
+      </MobileOnly>
+      <DesktopOnly>
+        <div className="px-7 py-6 xl:px-9">
+          <PageHeader
+            kicker="Reseller Console"
+            title="Agent & Developer API"
+            description="Wholesale VTU rates, live API keys, and programmatic endpoints."
+          />
+          <div className="relative max-w-2xl overflow-hidden rounded-[26px]">
+            {blurredPreview}
+            <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
+              {lockCard}
+            </div>
+          </div>
+        </div>
+      </DesktopOnly>
+    </>
+  );
+}
+
+function AgentConsoleView() {
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [keys, setKeys] = useState<KeyRow[]>([]);
   const [name, setName] = useState("Production");

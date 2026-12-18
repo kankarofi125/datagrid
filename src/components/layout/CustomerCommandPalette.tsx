@@ -109,7 +109,7 @@ const COMMAND_ACTIONS: CommandAction[] = [
   {
     id: "agent",
     label: "Agent & Developer API",
-    subtitle: "Wholesale pricing tier and API key management",
+    subtitle: "Coming soon — wholesale tier & API keys",
     group: "Account",
     href: "/agent",
     keywords: "agent api reseller wholesale keys developer",
