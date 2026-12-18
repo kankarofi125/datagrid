@@ -12,11 +12,10 @@ import { formatNaira } from "@/lib/money";
 import { formatPhoneDisplay } from "@/lib/phone";
 import {
   buildBarcodeWeights,
-  buildReceiptSummaryText,
-  buildSocialShareUrls,
   downloadReceiptFile,
   formatReceiptIssuedAt,
   humanizeReceiptService,
+  preloadReceiptAssets,
   resolveReceiptChannel,
   resolveReceiptStatus,
   shareReceiptFile,
@@ -145,6 +144,10 @@ export function ReceiptCard({
     () => buildBarcodeWeights(orderRef, 26),
     [orderRef]
   );
+
+  useEffect(() => {
+    preloadReceiptAssets();
+  }, []);
 
   useEffect(() => {
     if (
@@ -522,7 +525,7 @@ export function ReceiptCard({
           onClick={() => setShareOpen(true)}
           disabled={busy !== null}
           className="pressable flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-[#072d20] px-2 py-2 text-[11px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(7,45,32,0.8)] transition hover:bg-[#0e4230] disabled:opacity-55"
-          aria-label="Share receipt as image, PDF, email, or social media"
+          aria-label="Share receipt as image or PDF"
         >
           <ShareIcon />
           <span>Share</span>
@@ -541,7 +544,6 @@ export function ReceiptCard({
           busy={busy}
           onShareFile={handleShare}
           onDownloadFile={handleDownload}
-          onCopiedSummary={() => flash("ok", "Receipt summary copied to clipboard")}
           onClose={() => setShareOpen(false)}
         />
       ) : null}
@@ -554,20 +556,17 @@ function ReceiptShareDialog({
   busy,
   onShareFile,
   onDownloadFile,
-  onCopiedSummary,
   onClose,
 }: {
   receipt: ReceiptExportInput;
   busy: BusyAction;
   onShareFile: (format: "image" | "pdf") => Promise<void>;
   onDownloadFile: (format: "image" | "pdf") => Promise<void>;
-  onCopiedSummary: () => void;
   onClose: () => void;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
-  const [copiedSummary, setCopiedSummary] = useState(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -628,26 +627,14 @@ function ReceiptShareDialog({
     };
   }, []);
 
-  const urls = useMemo(() => buildSocialShareUrls(receipt), [receipt]);
   const encodedRef = encodeURIComponent(receipt.orderRef);
-
-  async function copySummary() {
-    try {
-      await navigator.clipboard.writeText(buildReceiptSummaryText(receipt));
-      setCopiedSummary(true);
-      onCopiedSummary();
-      window.setTimeout(() => setCopiedSummary(false), 1800);
-    } catch {
-      /* ignore */
-    }
-  }
 
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="m-auto max-h-[90dvh] w-[min(94vw,27rem)] flex-col overflow-hidden rounded-[22px] border border-ink/12 bg-white p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] open:flex"
+      className="modal-animated m-auto max-h-[90dvh] w-[min(94vw,26rem)] flex-col overflow-hidden rounded-[22px] border border-ink/12 bg-white p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] open:flex"
     >
       <header className="flex items-start justify-between gap-3 border-b border-ink/[0.08] px-5 py-4">
         <div className="min-w-0">
@@ -655,7 +642,7 @@ function ReceiptShareDialog({
             id={titleId}
             className="text-base font-bold tracking-[-0.02em] text-ink"
           >
-            Share or Export Receipt
+            Share Receipt
           </h1>
           <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/52">
             {receipt.orderRef} · {formatNaira(receipt.amount)}
@@ -672,10 +659,10 @@ function ReceiptShareDialog({
       </header>
 
       <div className="space-y-4 overflow-y-auto p-5">
-        {/* Primary File Share Options (Native OS Share Sheet on mobile / direct file export on desktop) */}
+        {/* Image & PDF File Share Options Only */}
         <div className="space-y-2.5">
           <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-            Share Receipt File
+            Choose Receipt Format
           </p>
 
           <button
@@ -693,7 +680,7 @@ function ReceiptShareDialog({
                   Share as Image (PNG)
                 </p>
                 <p className="mt-0.5 text-xs text-ink/55">
-                  High-resolution card · WhatsApp, Instagram, X, Telegram
+                  Send crisp receipt image to WhatsApp, Email &amp; social apps
                 </p>
               </div>
             </div>
@@ -717,7 +704,7 @@ function ReceiptShareDialog({
                   Share as PDF Document
                 </p>
                 <p className="mt-0.5 text-xs text-ink/55">
-                  Official A4 receipt · Email, accounting &amp; archiving
+                  Send official PDF file to WhatsApp, Email &amp; archiving
                 </p>
               </div>
             </div>
@@ -727,50 +714,7 @@ function ReceiptShareDialog({
           </button>
         </div>
 
-        {/* Direct Social & Email Shortcuts */}
-        <div className="space-y-2.5">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-            Send via Apps &amp; Email
-          </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <a
-              href={urls.whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pressable flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-ink/10 bg-white px-2 py-2 text-[11px] font-semibold text-ink/80 transition hover:border-green/40 hover:text-green"
-            >
-              <span className="text-xs font-bold text-[#16a34a]">WA</span>
-              <span>WhatsApp</span>
-            </a>
-            <a
-              href={urls.email}
-              className="pressable flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-ink/10 bg-white px-2 py-2 text-[11px] font-semibold text-ink/80 transition hover:border-green/40 hover:text-green"
-            >
-              <MailIcon />
-              <span>Email</span>
-            </a>
-            <a
-              href={urls.twitter}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pressable flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-ink/10 bg-white px-2 py-2 text-[11px] font-semibold text-ink/80 transition hover:border-green/40 hover:text-green"
-            >
-              <span className="font-mono-num text-xs font-bold text-ink">𝕏</span>
-              <span>X / Post</span>
-            </a>
-            <a
-              href={urls.telegram}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="pressable flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-ink/10 bg-white px-2 py-2 text-[11px] font-semibold text-ink/80 transition hover:border-green/40 hover:text-green"
-            >
-              <span className="font-mono-num text-xs font-bold text-[#0284c7]">TG</span>
-              <span>Telegram</span>
-            </a>
-          </div>
-        </div>
-
-        {/* Utility Row: Direct Save, Print, Copy */}
+        {/* Direct Download & Print Row (Image / PDF Only) */}
         <div className="grid grid-cols-3 gap-2 border-t border-ink/[0.08] pt-3.5">
           <button
             type="button"
@@ -780,6 +724,14 @@ function ReceiptShareDialog({
           >
             Save PNG
           </button>
+          <button
+            type="button"
+            disabled={busy !== null}
+            onClick={() => void onDownloadFile("pdf")}
+            className="pressable min-h-9 rounded-xl border border-ink/10 bg-[#f8f7f3] px-2 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink disabled:opacity-50"
+          >
+            Save PDF
+          </button>
           <a
             href={`/api/receipts/${encodedRef}?format=html&print=1`}
             target="_blank"
@@ -788,13 +740,6 @@ function ReceiptShareDialog({
           >
             Print
           </a>
-          <button
-            type="button"
-            onClick={() => void copySummary()}
-            className="pressable min-h-9 rounded-xl border border-ink/10 bg-[#f8f7f3] px-2 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink"
-          >
-            {copiedSummary ? "Copied ✓" : "Copy text"}
-          </button>
         </div>
       </div>
     </dialog>
@@ -939,29 +884,6 @@ function ShareIcon() {
         stroke="currentColor"
         strokeWidth="1.7"
         strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function MailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <rect
-        x="3.5"
-        y="5.5"
-        width="17"
-        height="13"
-        rx="2"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      />
-      <path
-        d="m4.5 7 7.5 5.5L19.5 7"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
       />
     </svg>
   );

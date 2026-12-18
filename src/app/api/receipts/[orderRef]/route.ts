@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/auth/session";
 import { privateJson } from "@/lib/http-cache";
 import { buildVectorReceiptPdf } from "@/lib/pdf-builder";
-import { receiptHtml, receiptPlainText, type ReceiptData } from "@/lib/receipt";
+import { receiptHtml, type ReceiptData } from "@/lib/receipt";
 
 function resolveChannelName(
   service: string,
@@ -100,16 +100,11 @@ export async function GET(
     });
   }
 
-  if (format === "txt") {
-    return new NextResponse(receiptPlainText(data), {
-      headers: {
-        "Content-Type": "text/plain; charset=utf-8",
-        "Content-Disposition": `attachment; filename="DataGrid-Receipt-${safeFilename}.txt"`,
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "private, no-store, max-age=0",
-        Vary: "Cookie, Authorization",
-      },
-    });
+  if (format === "txt" || format === "text") {
+    return privateJson(
+      { error: "Receipts are available as PDF or image only." },
+      { status: 400 }
+    );
   }
 
   const encodedRef = encodeURIComponent(tx.orderRef);
@@ -117,7 +112,6 @@ export async function GET(
     receiptHtml(data, {
       autoPrint,
       pdfUrl: `/api/receipts/${encodedRef}?format=pdf`,
-      txtUrl: `/api/receipts/${encodedRef}?format=txt`,
     }),
     {
       headers: {

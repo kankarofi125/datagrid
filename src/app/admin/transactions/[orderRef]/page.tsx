@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminReceiptActions } from "@/components/admin/AdminReceiptActions";
 import { Card } from "@/components/ui/Card";
 import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 import { getAdminSession, isStaffRole } from "@/lib/auth/session";
@@ -98,28 +99,23 @@ export default async function AdminTransactionDetailPage({
         >
           ← Back to transactions
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          <a
-            href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=pdf`}
-            className="inline-flex min-h-9 items-center rounded-xl bg-[#072d20] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e4230] lg:text-[13px]"
-          >
-            Download PDF
-          </a>
-          <a
-            href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=html`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
-          >
-            View Receipt
-          </a>
-          <a
-            href={`/api/receipts/${encodeURIComponent(tx.orderRef)}?format=txt`}
-            className="inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
-          >
-            TXT
-          </a>
-        </div>
+        <AdminReceiptActions
+          receipt={{
+            orderRef: tx.orderRef,
+            service: tx.service,
+            status: tx.status,
+            amount,
+            phone: tx.phone,
+            networkCode: tx.networkCode,
+            meterNumber: tx.meterNumber,
+            smartCardNumber: tx.smartCardNumber,
+            customerName: tx.customerName,
+            payerName: tx.user?.name || tx.user?.phoneLocal || null,
+            token: tx.token,
+            planName,
+            issuedAt: (tx.deliveredAt || tx.createdAt).toISOString(),
+          }}
+        />
       </div>
 
       <AdminPageHeader

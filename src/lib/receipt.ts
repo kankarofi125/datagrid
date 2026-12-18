@@ -98,40 +98,10 @@ function buildSvgBarcode(orderRef: string): string {
   return `<svg width="104" height="28" viewBox="0 0 104 28" fill="rgba(7,36,25,0.72)" aria-hidden="true">${rects}</svg>`;
 }
 
-export function receiptPlainText(r: ReceiptData) {
-  const st = resolveStatusMeta(r.status);
-  const service = humanize(r.service);
-  const issuedAt = r.deliveredAt || r.createdAt;
-  const lines = [
-    "DATAGRID — OFFICIAL TRANSACTION RECEIPT",
-    "========================================",
-    `Status:      ${st.label}`,
-    `Amount:      ${formatNaira(r.amount)}`,
-    `Service:     ${service}`,
-  ];
-  if (r.meta?.planName) lines.push(`Product:     ${r.meta.planName}`);
-  if (r.phone) lines.push(`Recipient:   ${r.phone}`);
-  if (r.networkCode) lines.push(`Provider:    ${r.networkCode}`);
-  if (r.meterNumber) lines.push(`Meter No.:   ${r.meterNumber}`);
-  if (r.smartCardNumber) lines.push(`Smart Card:  ${r.smartCardNumber}`);
-  if (r.customerName) lines.push(`Beneficiary: ${r.customerName}`);
-  if (r.payerName) lines.push(`Account:     ${r.payerName}`);
-  if (r.token) lines.push(`Token / PIN: ${r.token}`);
-  lines.push(`Reference:   ${r.orderRef}`);
-  lines.push(`Channel:     ${resolveChannel(r)}`);
-  if (issuedAt) lines.push(`Date (WAT):  ${formatReceiptDate(issuedAt)}`);
-  lines.push(
-    "----------------------------------------",
-    "Verified by DataGrid · datagrid-ng.com",
-    "Electronically generated official record. Quote your reference for support."
-  );
-  return lines.join("\n");
-}
-
 /** Matured, bank-grade HTML receipt view with clean print-to-PDF and direct download toolbar. */
 export function receiptHtml(
   r: ReceiptData,
-  opts?: { autoPrint?: boolean; pdfUrl?: string; txtUrl?: string }
+  opts?: { autoPrint?: boolean; pdfUrl?: string }
 ) {
   const plan = r.meta?.planName || "";
   const st = resolveStatusMeta(r.status);
@@ -224,7 +194,6 @@ export function receiptHtml(
   <div class="toolbar-actions">
    ${opts?.pdfUrl ? `<a class="btn btn-primary" href="${escapeHtml(opts.pdfUrl)}">Download PDF</a>` : ""}
    <button type="button" class="btn" onclick="window.print()">Print</button>
-   ${opts?.txtUrl ? `<a class="btn" href="${escapeHtml(opts.txtUrl)}">TXT</a>` : ""}
   </div>
  </div>
  <article class="receipt">

@@ -115,31 +115,6 @@ export function formatReceiptIssuedAt(value: string | Date | null | undefined): 
   return `${formatNigeriaDateTime(d)} WAT`;
 }
 
-export function buildReceiptSummaryText(r: ReceiptExportInput): string {
-  const st = resolveReceiptStatus(r.status);
-  const service = humanizeReceiptService(r.service);
-  const lines = [
-    "DataGrid — Official Transaction Receipt",
-    "────────────────────────────────",
-    `Status: ${st.label}`,
-    `Amount: ${formatNaira(r.amount)}`,
-    `Service: ${service}`,
-  ];
-  if (r.planName) lines.push(`Product: ${r.planName}`);
-  if (r.phone) lines.push(`Recipient: ${formatPhoneDisplay(r.phone)}`);
-  if (r.networkCode) lines.push(`Provider: ${r.networkCode}`);
-  if (r.meterNumber) lines.push(`Meter No.: ${r.meterNumber}`);
-  if (r.smartCardNumber) lines.push(`Smart Card / IUC: ${r.smartCardNumber}`);
-  if (r.customerName) lines.push(`Beneficiary: ${r.customerName}`);
-  if (r.token) lines.push(`${r.tokenLabel || "Token / PIN"}: ${r.token}`);
-  lines.push(`Reference: ${r.orderRef}`);
-  lines.push(`Date: ${formatReceiptIssuedAt(r.issuedAt)}`);
-  lines.push(`Channel: ${resolveReceiptChannel(r)}`);
-  lines.push("────────────────────────────────");
-  lines.push("Verified by DataGrid · datagrid-ng.com");
-  return lines.join("\n");
-}
-
 function safeFileStem(orderRef: string): string {
   const clean = (orderRef || "receipt").replace(/[^\w.-]/g, "");
   return `DataGrid-Receipt-${clean || "tx"}`;
@@ -162,14 +137,27 @@ export function buildBarcodeWeights(orderRef: string, count = 28): number[] {
   return bars;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
+let cachedBrandLogo: Promise<HTMLImageElement | null> | null = null;
+
+function loadBrandLogo(): Promise<HTMLImageElement | null> {
+  if (typeof window === "undefined") return Promise.resolve(null);
+  if (cachedBrandLogo) return cachedBrandLogo;
+  cachedBrandLogo = new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
-    img.onerror = () => resolve(null);
-    img.src = src;
+    img.onerror = () => {
+      cachedBrandLogo = null;
+      resolve(null);
+    };
+    img.src = brandMark.src;
   });
+  return cachedBrandLogo;
+}
+
+/** Pre-decodes the brand mark so Canvas PNG/PDF export finishes quickly inside a share gesture. */
+export function preloadReceiptAssets(): void {
+  void loadBrandLogo();
 }
 
 function roundedRectPath(
@@ -312,7 +300,7 @@ export async function renderReceiptCanvas(
 
   // ── Masthead ──
   let y = padOuter + 52;
-  const logoImg = await loadImage(brandMark.src);
+  const logoImg = await loadBrandLogo();
   if (logoImg) {
     ctx.save();
     roundedRectPath(ctx, innerX, y, 64, 64, 14);
@@ -610,6 +598,11 @@ export async function downloadReceiptFile(
   return filename;
 }
 
+/**
+ * Shares strictly the generated PNG image or PDF file (never plain text).
+ * Uses the native OS share sheet (WhatsApp, Email, Telegram, X, etc.) when file
+ * sharing is supported, and falls back to downloading the PNG/PDF file directly.
+ */
 export async function shareReceiptFile(
   r: ReceiptExportInput,
   format: "image" | "pdf"
@@ -625,15 +618,13 @@ export async function shareReceiptFile(
   if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
     try {
       const file = new File([blob], filename, { type: mime });
+      const fileShareData: ShareData = { files: [file] };
       const canShareFiles =
-        typeof navigator.canShare === "function" &&
-        navigator.canShare({ files: [file] });
+        typeof navigator.canShare === "function"
+          ? navigator.canShare(fileShareData)
+          : true;
       if (canShareFiles) {
-        await navigator.share({
-          files: [file],
-          title: `DataGrid Receipt · ${r.orderRef}`,
-          text: buildReceiptSummaryText(r),
-        });
+        await navigator.share(fileShareData);
         return { outcome: "shared", filename };
       }
     } catch (error) {
@@ -645,19 +636,6 @@ export async function shareReceiptFile(
 
   downloadBlob(blob, filename);
   return { outcome: "downloaded", filename };
-}
-
-export function buildSocialShareUrls(r: ReceiptExportInput) {
-  const summary = buildReceiptSummaryText(r);
-  const subject = `DataGrid Receipt · ${r.orderRef} (${formatNaira(r.amount)})`;
-  return {
-    whatsapp: `https://wa.me/?text=${encodeURIComponent(summary)}`,
-    email: `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(summary)}`,
-    twitter: `https://twitter.com/intent/tweet?text=${encodeURIComponent(
-      `DataGrid Receipt · ${humanizeReceiptService(r.service)} (${formatNaira(r.amount)}) · Ref: ${r.orderRef}`
-    )}`,
-    telegram: `https://t.me/share/url?url=${encodeURIComponent("https://datagrid-ng.com")}&text=${encodeURIComponent(summary)}`,
-  };
 }
 
 export function toReceiptExportInput(r: ReceiptData): ReceiptExportInput {
