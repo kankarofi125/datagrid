@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackButton } from "@/components/ui/BackButton";
 import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import { RateBoard } from "@/components/landing/RateBoard";
 import { MarginCalculator } from "@/components/landing/MarginCalculator";
@@ -24,12 +24,11 @@ export function NetworkRateClient({ network }: { network: string }) {
       <main id="main" className="flex-1">
         <section className="mx-auto max-w-7xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
           <HeroEnter delay={0}>
-            <Link
-              href="/rates"
-              className="inline-flex min-h-9 items-center font-mono-num text-xs font-semibold uppercase tracking-wider text-green hover:underline"
-            >
-              ← All network rates
-            </Link>
+            <BackButton
+              variant="inline"
+              fallbackHref="/rates"
+              label="Back to all network rates"
+            />
             <h1 className="font-display mt-3 text-[clamp(2.25rem,6vw,4rem)] leading-[0.94] text-ink">
               BUY <span className="text-green">{network}</span> DATA NIGERIA.
             </h1>

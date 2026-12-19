@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { DigitField } from "@/components/ui/DigitField";
 import { Input } from "@/components/ui/Input";
 import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
@@ -113,12 +114,11 @@ Authorization: Bearer dg_live_••••••••`}
       </p>
 
       <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:justify-center">
-        <Link
-          href="/dashboard"
-          className="pressable inline-flex min-h-11 items-center justify-center rounded-xl bg-[#072d20] px-5 text-xs font-semibold text-white shadow-[0_10px_20px_-12px_rgba(7,45,32,0.75)] transition hover:bg-[#0e4230]"
-        >
-          Back to Dashboard
-        </Link>
+        <BackButton
+          fallbackHref="/dashboard"
+          label="Back to previous page"
+          className="h-11 justify-center border-[#072d20] bg-[#072d20] px-5 text-white hover:bg-[#0e4230] hover:text-white"
+        />
         <Link
           href="/services"
           className="pressable inline-flex min-h-11 items-center justify-center rounded-xl border border-ink/12 bg-[#f5f4ef] px-5 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink"

@@ -69,6 +69,7 @@ const CLIENT_APP_PREFIXES = [
   "/settings",
   "/analytics",
   "/services",
+  "/help",
 ];
 
 const MARKETING_ONLY_PREFIXES = [
@@ -435,6 +436,13 @@ export function proxy(request: NextRequest) {
       );
       return NextResponse.redirect(
         new URL(`${pathname}${search}`, authOrigin),
+        307
+      );
+    }
+
+    if (pathname === "/support" || pathname.startsWith("/support/")) {
+      return NextResponse.redirect(
+        new URL(`/help${search}`, request.url),
         307
       );
     }

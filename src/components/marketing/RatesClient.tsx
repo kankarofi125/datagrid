@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackButton } from "@/components/ui/BackButton";
 import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import { MarginCalculator } from "@/components/landing/MarginCalculator";
 import {
@@ -24,6 +25,9 @@ export function RatesClient({ children }: { children: ReactNode }) {
       <main id="main" className="flex-1">
         <section className="mx-auto max-w-7xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
           <HeroEnter delay={0}>
+            <div className="mb-4">
+              <BackButton fallbackHref="/" label="Back to previous page" />
+            </div>
             <div className="max-w-2xl">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.2em] text-green">
                 Live catalogue · Nigeria

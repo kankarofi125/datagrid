@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackButton } from "@/components/ui/BackButton";
 import { Button } from "@/components/ui/Button";
 import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import {
@@ -39,6 +40,9 @@ export function AboutClient() {
       <main id="main" className="flex-1">
         <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
           <HeroEnter delay={0}>
+            <div className="mb-4">
+              <BackButton fallbackHref="/" label="Back to previous page" />
+            </div>
             <div className="wallet-card relative overflow-hidden rounded-[28px] border border-white/10 p-6 text-paper sm:p-10 lg:p-12">
               <div className="grid items-end gap-8 lg:grid-cols-12">
                 <div className="lg:col-span-7">

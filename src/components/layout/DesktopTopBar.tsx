@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import { APP_NAV } from "@/components/layout/app-nav";
+import { BackButton } from "@/components/ui/BackButton";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
@@ -50,11 +51,28 @@ export function DesktopTopBar({
       : greetingByNigeriaHour()
     : path.startsWith("/buy")
       ? "Services"
-      : navItem?.label || "DataGrid";
+      : path.startsWith("/history/")
+        ? "Order Receipt"
+        : path === "/help" || path.startsWith("/help/")
+          ? "Help & Support"
+          : navItem?.label || "DataGrid";
+
+  const fallbackHref = path.startsWith("/history/")
+    ? "/history"
+    : path.startsWith("/buy/")
+      ? "/services"
+      : "/dashboard";
 
   return (
     <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-ink/[0.075] bg-white/82 px-7 backdrop-blur-xl lg:flex xl:px-9">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-3">
+        {!isHome && (
+          <BackButton
+            fallbackHref={fallbackHref}
+            label="Back"
+            ariaLabel={`Go back from ${heading}`}
+          />
+        )}
         <p className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">
           {heading}
         </p>

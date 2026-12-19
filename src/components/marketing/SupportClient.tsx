@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { BackButton } from "@/components/ui/BackButton";
 import { Input } from "@/components/ui/Input";
 import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import {
@@ -17,7 +18,7 @@ const GUIDES = [
   },
   {
     q: "Wallet funding not reflecting?",
-    a: "Bank transfers credit automatically once Monnify confirms settlement. Open Wallet and pull to refresh, or send your reference on WhatsApp.",
+    a: "Bank transfers to your dedicated PalmPay account credit automatically once settlement clears. Open Wallet and refresh, or send your reference on WhatsApp.",
   },
   {
     q: "Need an electricity token again?",
@@ -40,6 +41,9 @@ export function SupportClient({ phone }: { phone: string }) {
       <main id="main" className="flex-1">
         <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
           <HeroEnter delay={0}>
+            <div className="mb-4">
+              <BackButton fallbackHref="/" label="Back to previous page" />
+            </div>
             <div className="max-w-2xl">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.2em] text-green">
                 Customer support · WAT

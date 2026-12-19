@@ -18,6 +18,7 @@ import {
   type AdminNavItem,
 } from "@/components/admin/admin-nav";
 import { AdminBottomTabBar } from "@/components/admin/AdminBottomTabBar";
+import { BackButton } from "@/components/ui/BackButton";
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
 import { AdminIcon } from "@/components/admin/AdminNavIcon";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -528,35 +529,51 @@ function AdminShellContent({
               tucked && "-translate-y-[calc(100%+24px)] opacity-0"
             )}
           >
-            {/* Left Isolated Brand + Section Pill */}
-            <Link
-              href="/admin"
-              aria-label={`${activeItem.shortLabel || activeItem.label} — DataGrid ERP home`}
-              className={cn(
-                "pressable pointer-events-auto inline-flex h-10 min-w-0 items-center rounded-full transition-[padding,box-shadow,background-color] duration-250 ease-out",
-                adminPillSurface,
-                condensed
-                  ? "gap-1.5 pl-1.5 pr-2.5"
-                  : "max-w-[60vw] gap-2 pl-1.5 pr-3.5"
+            {/* Left Isolated Brand + Section Pill (with circular Back button on sub-pages) */}
+            <div className="flex min-w-0 items-center gap-1.5">
+              {pathname !== "/admin" && (
+                <BackButton
+                  variant="floating"
+                  condensed
+                  fallbackHref={
+                    pathname.startsWith("/admin/transactions/")
+                      ? "/admin/transactions"
+                      : "/admin"
+                  }
+                  label="Back"
+                  ariaLabel="Go back to previous admin page"
+                  className={adminPillSurface}
+                />
               )}
-            >
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white p-0.5 shadow-[0_1px_4px_-1px_rgba(6,28,20,0.16)]">
-                <BrandLogo variant="mark" tone="default" priority alt="" className="w-full" />
-              </span>
-              {condensed ? (
-                <RealtimeDot />
-              ) : (
-                <div className="min-w-0">
-                  <p className="truncate text-[13px] font-bold leading-tight tracking-[-0.02em] text-ink">
-                    {activeItem.shortLabel || activeItem.label}
-                  </p>
-                  <p className="font-mono-num flex items-center gap-1 text-[8.5px] font-semibold uppercase tracking-[0.12em] text-green">
-                    <RealtimeDot />
-                    {connected ? "ERP LIVE" : "SYNCING"}
-                  </p>
-                </div>
-              )}
-            </Link>
+              <Link
+                href="/admin"
+                aria-label={`${activeItem.shortLabel || activeItem.label} — DataGrid ERP home`}
+                className={cn(
+                  "pressable pointer-events-auto inline-flex h-10 min-w-0 items-center rounded-full transition-[padding,box-shadow,background-color] duration-250 ease-out",
+                  adminPillSurface,
+                  condensed
+                    ? "gap-1.5 pl-1.5 pr-2.5"
+                    : "max-w-[52vw] gap-2 pl-1.5 pr-3.5"
+                )}
+              >
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white p-0.5 shadow-[0_1px_4px_-1px_rgba(6,28,20,0.16)]">
+                  <BrandLogo variant="mark" tone="default" priority alt="" className="w-full" />
+                </span>
+                {condensed ? (
+                  <RealtimeDot />
+                ) : (
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-bold leading-tight tracking-[-0.02em] text-ink">
+                      {activeItem.shortLabel || activeItem.label}
+                    </p>
+                    <p className="font-mono-num flex items-center gap-1 text-[8.5px] font-semibold uppercase tracking-[0.12em] text-green">
+                      <RealtimeDot />
+                      {connected ? "ERP LIVE" : "SYNCING"}
+                    </p>
+                  </div>
+                )}
+              </Link>
+            </div>
 
             {/* Right Isolated Floating Action Orbs */}
             <div className="flex shrink-0 items-center gap-1.5">
@@ -618,6 +635,17 @@ function AdminShellContent({
                 <path d="M9 4v16" />
               </svg>
             </button>
+            {pathname !== "/admin" && (
+              <BackButton
+                fallbackHref={
+                  pathname.startsWith("/admin/transactions/")
+                    ? "/admin/transactions"
+                    : "/admin"
+                }
+                label="Back"
+                ariaLabel="Go back to previous admin page"
+              />
+            )}
             <h2 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">
               {activeItem.label}
             </h2>

@@ -6,11 +6,7 @@ import { Suspense, useState, useTransition } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/cn";
 import { performClientLogout } from "@/lib/auth/client-logout";
-import {
-  MARKETING_ORIGIN,
-  isSubdomainRoutingActive,
-  resolveAuthDestination,
-} from "@/lib/domains";
+import { resolveAuthDestination } from "@/lib/domains";
 import { formatKycTierLabel, getUserInitials } from "@/components/layout/app-nav";
 
 type SidebarItem = {
@@ -122,9 +118,6 @@ export function DesktopSidebar({
   const initials = getUserInitials(name, phone);
   const displayName = name?.trim() || phone || "DataGrid Member";
   const tierLabel = formatKycTierLabel(kycTier);
-  const supportHref = isSubdomainRoutingActive()
-    ? `${MARKETING_ORIGIN}/support`
-    : "/support";
 
   return (
     <aside
@@ -249,13 +242,13 @@ export function DesktopSidebar({
         </div>
 
         {!collapsed && (
-          <a
-            href={supportHref}
+          <Link
+            href="/help"
             className="mt-2.5 flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 font-mono-num text-[10px] font-medium tracking-wide text-white/55 transition hover:bg-white/[0.08] hover:text-white"
           >
             <span>Help &amp; Support</span>
-            <span aria-hidden>↗</span>
-          </a>
+            <span aria-hidden>→</span>
+          </Link>
         )}
       </div>
     </aside>

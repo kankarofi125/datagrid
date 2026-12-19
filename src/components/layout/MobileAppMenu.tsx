@@ -14,11 +14,7 @@ import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandP
 import { formatKycTierLabel, getUserInitials } from "@/components/layout/app-nav";
 import { performClientLogout } from "@/lib/auth/client-logout";
 import { cn } from "@/lib/cn";
-import {
-  MARKETING_ORIGIN,
-  isSubdomainRoutingActive,
-  resolveAuthDestination,
-} from "@/lib/domains";
+import { resolveAuthDestination } from "@/lib/domains";
 import { formatPhoneDisplay } from "@/lib/phone";
 
 type MenuTile = {
@@ -95,8 +91,6 @@ export function MobileAppMenu({
   const displayName = name?.trim() || "DataGrid Member";
   const formattedPhone = phone ? formatPhoneDisplay(phone) : "";
   const tierLabel = formatKycTierLabel(kycTier);
-  const subdomainActive = isSubdomainRoutingActive();
-  const supportHref = subdomainActive ? `${MARKETING_ORIGIN}/support` : "/support";
 
   const requestClose = useCallback(() => {
     const dialog = dialogRef.current;
@@ -555,10 +549,14 @@ export function MobileAppMenu({
                 <RowChevron />
               </button>
 
-              <a
-                href={supportHref}
+              <Link
+                href="/help"
                 onClick={requestClose}
-                className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]"
+                aria-current={isPathActive("/help") ? "page" : undefined}
+                className={cn(
+                  "flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]",
+                  isPathActive("/help") && "bg-green/[0.05]"
+                )}
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f4ef] text-ink/75">
                   <svg
@@ -582,11 +580,11 @@ export function MobileAppMenu({
                     Help &amp; Support
                   </p>
                   <p className="truncate text-[11px] text-ink/48">
-                    Disputes, FAQs &amp; customer care
+                    Tickets, disputes &amp; live desk
                   </p>
                 </div>
-                <RowChevron />
-              </a>
+                <RowChevron active={isPathActive("/help")} />
+              </Link>
             </div>
           </div>
         </div>

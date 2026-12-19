@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { BackButton } from "@/components/ui/BackButton";
 
 /**
  * Static legal document layout (no client animation).
@@ -66,6 +67,9 @@ export function LegalClient({
       </header>
 
       <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+        <div className="mb-5">
+          <BackButton fallbackHref="/" label="Back to previous page" />
+        </div>
         <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.16em] text-green">
           {documentLabel}
         </p>

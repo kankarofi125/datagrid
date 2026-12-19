@@ -321,7 +321,7 @@ export function MobileProfileHub({
             Quick access
           </p>
           <Link
-            href="/support"
+            href="/help"
             className="inline-flex min-h-8 items-center text-xs font-semibold text-green"
           >
             Get help →

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { DisputeForm } from "@/components/support/DisputeForm";
 import { MotionPageHeader } from "@/components/motion/PageChrome";
 import { Reveal, HeroEnter } from "@/components/motion/Reveal";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
+import { BackButton } from "@/components/ui/BackButton";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatNigeriaDateTime } from "@/lib/time";
 
@@ -110,12 +110,7 @@ export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
       <MobileOnly>
         <div className="space-y-5 px-4 py-6">
           <HeroEnter delay={0}>
-            <Link
-              href="/history"
-              className="link-draw inline-flex min-h-10 items-center text-sm font-medium text-green"
-            >
-              ← Back to history
-            </Link>
+            <BackButton variant="inline" fallbackHref="/history" label="Back to previous page" />
           </HeroEnter>
           <Reveal delay={80}>{body}</Reveal>
           <Reveal delay={160}>
@@ -130,9 +125,7 @@ export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
             title={tx.orderRef}
             description="Official verified receipt and delivery audit trail for this order."
             actions={
-              <Link href="/history" className="link-draw text-sm font-medium text-green">
-                ← Back to activity
-              </Link>
+              <BackButton fallbackHref="/history" label="Back to previous page" />
             }
           />
           <div className="grid max-w-4xl gap-6 lg:grid-cols-5">

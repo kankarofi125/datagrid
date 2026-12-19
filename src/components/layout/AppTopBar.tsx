@@ -4,14 +4,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { BrandLogo } from "@/components/brand/BrandLogo";
 import { APP_NAV } from "@/components/layout/app-nav";
 import { isShellNavActive } from "@/components/layout/shell-nav";
+import { BackButton } from "@/components/ui/BackButton";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { useMobileScrollChrome } from "@/hooks/useMobileScrollChrome";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
 import { cn } from "@/lib/cn";
+
+function resolveFallbackHref(path: string): string {
+  if (path.startsWith("/history/")) return "/history";
+  if (path.startsWith("/buy/")) return "/services";
+  return "/dashboard";
+}
 
 export function AppTopBar({
   balance,
@@ -41,7 +47,9 @@ export function AppTopBar({
     ? "Services"
     : path.startsWith("/history/")
       ? "Receipt"
-      : activeItem?.label || "DataGrid";
+      : path === "/help" || path.startsWith("/help/")
+        ? "Help & Support"
+        : activeItem?.label || "DataGrid";
   const showBalancePill = path !== "/wallet";
   const pillSurface = scrolled
     ? "floating-glass-pill-elevated"
@@ -60,26 +68,15 @@ export function AppTopBar({
           tucked && "-translate-y-[calc(100%+24px)] opacity-0"
         )}
       >
-        {/* Left Isolated Pill: Brand Mark + Page Title (condenses cleanly on scroll) */}
-        <Link
-          href="/dashboard"
-          aria-label={`${title} — DataGrid home`}
-          data-haptic="navigation"
-          className={cn(
-            "pressable pointer-events-auto inline-flex h-10 min-w-0 items-center rounded-full transition-[padding,box-shadow,background-color] duration-250 ease-out",
-            pillSurface,
-            condensed ? "w-10 justify-center p-1.5" : "max-w-[48vw] gap-2 pl-1.5 pr-3.5"
-          )}
-        >
-          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white p-0.5 shadow-[0_1px_4px_-1px_rgba(6,28,20,0.16)]">
-            <BrandLogo variant="mark" tone="default" priority alt="" className="w-full" />
-          </span>
-          {!condensed && (
-            <span className="truncate text-[13.5px] font-bold tracking-[-0.02em] text-ink">
-              {title}
-            </span>
-          )}
-        </Link>
+        {/* Left Isolated Floating Back + Page Title Pill (condenses cleanly to ← orb on scroll) */}
+        <BackButton
+          variant="floating"
+          fallbackHref={resolveFallbackHref(path)}
+          label={title}
+          ariaLabel={`Back from ${title}`}
+          condensed={condensed}
+          className={pillSurface}
+        />
 
         {/* Right Isolated Floating Controls (transparent gaps let page content breathe through) */}
         <div className="flex shrink-0 items-center gap-1.5">
