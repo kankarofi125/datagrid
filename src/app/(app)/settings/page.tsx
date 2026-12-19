@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   getRequestHostFromHeaders,
@@ -7,17 +6,15 @@ import {
 import { resolveAuthDestination } from "@/lib/domains";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys } from "@/lib/cache";
-import { LogoutButton } from "@/components/auth/LogoutButton";
 import { PinSettings } from "@/components/auth/PinSettings";
 import { Email2faSettings } from "@/components/auth/Email2faSettings";
 import { DedicatedAccountCard } from "@/components/settings/DedicatedAccountCard";
+import { DesktopProfileView } from "@/components/settings/DesktopProfileView";
 import { HapticsToggle } from "@/components/settings/HapticsToggle";
 import { LowDataToggle } from "@/components/settings/LowDataToggle";
 import { MobileProfileView } from "@/components/settings/MobileProfileView";
 import { ProfileEditor } from "@/components/settings/ProfileEditor";
-import { MobileOnly, DesktopOnly, PageHeader } from "@/components/layout/Responsive";
-import { Reveal } from "@/components/motion/Reveal";
-import { formatNaira } from "@/lib/money";
+import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 
 async function loadProfile(userId: string) {
   const [user, activeApiKeys] = await Promise.all([
@@ -83,8 +80,6 @@ export default async function SettingsPage() {
   const loginDest = resolveAuthDestination("/login", host);
   if (!session.userId) redirect(loginDest);
 
-  // Short TTL + low stale so email/2FA changes show immediately after save.
-  // Long stale-if-error was keeping empty email for ~15 minutes after updates.
   const profile = await cached(
     CacheKeys.userProfile(session.userId),
     () => loadProfile(session.userId!),
@@ -96,327 +91,136 @@ export default async function SettingsPage() {
     Boolean(profile.name),
     Boolean(profile.email),
     profile.pinHash,
-    profile.kycStatus === "APPROVED",
+    profile.kycStatus === "APPROVED" || Boolean(profile.virtualAccount),
     profile.totpEnabled,
   ];
   const completion = Math.round(
     (completionParts.filter(Boolean).length / completionParts.length) * 100
   );
 
+  const personalNode = (
+    <ProfileEditor
+      initialName={profile.name || ""}
+      initialEmail={profile.email || ""}
+      embedded
+    />
+  );
+
+  const bankingNode = (
+    <DedicatedAccountCard
+      initialAccount={profile.virtualAccount}
+      initialName={profile.name || ""}
+      initialEmail={profile.email || ""}
+      embedded
+    />
+  );
+
+  const pinNode = (
+    <section className="surface p-4">
+      <PinSettings hasPin={profile.pinHash} />
+    </section>
+  );
+
+  const twofaNode = (
+    <section className="surface p-4">
+      <Email2faSettings enabled={profile.totpEnabled} email={profile.email} />
+    </section>
+  );
+
+  const preferencesNode = (
+    <section className="surface p-4">
+      <div className="space-y-3">
+        <HapticsToggle />
+        <LowDataToggle />
+      </div>
+    </section>
+  );
+
+  const accountNode = (
+    <div className="space-y-4">
+      <section className="surface p-4">
+        <SectionTitle kicker="Account standing" title="Verification status" />
+        <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
+          <StatusRow
+            label="KYC tier"
+            value={profile.kycTier}
+            good={profile.kycTier !== "T0"}
+          />
+          <StatusRow
+            label="KYC status"
+            value={profile.kycStatus}
+            good={profile.kycStatus === "APPROVED"}
+          />
+          <StatusRow
+            label="Transaction PIN"
+            value={profile.pinHash ? "Protected" : "Not set"}
+            good={profile.pinHash}
+          />
+          <StatusRow
+            label="Email 2FA"
+            value={profile.totpEnabled ? "Enabled" : "Not enabled"}
+            good={profile.totpEnabled}
+          />
+        </div>
+      </section>
+
+      <section className="surface p-4">
+        <SectionTitle kicker="Account record" title="Your details" />
+        <dl className="mt-3 divide-y divide-line border-t border-line text-xs">
+          <DetailRow label="Referral code" value={profile.referralCode} mono />
+          <DetailRow label="Member since" value={formatDate(profile.createdAt)} />
+          <DetailRow
+            label="Last sign-in"
+            value={
+              profile.lastLoginAt
+                ? formatDateTime(profile.lastLoginAt)
+                : "Not recorded"
+            }
+          />
+          <DetailRow
+            label="Open support tickets"
+            value={String(profile._count.tickets)}
+          />
+          <DetailRow
+            label="Active API keys"
+            value={String(profile.activeApiKeys)}
+          />
+        </dl>
+      </section>
+    </div>
+  );
+
   return (
     <>
-      {/* ── MOBILE (<lg): Hybrid C + B Profile (Curved Emerald Aurora Canopy + Clean Grouped Cards) ── */}
+      {/* ── MOBILE (<lg): Unified Floating AppTopBar + C + B Hybrid Profile ── */}
       <MobileOnly>
         <MobileProfileView
           profile={profile}
           completion={completion}
-          personalSheet={
-            <ProfileEditor
-              initialName={profile.name || ""}
-              initialEmail={profile.email || ""}
-              embedded
-            />
-          }
-          pinSheet={
-            <section className="surface p-4">
-              <SectionTitle kicker="Purchase security" title="Transaction PIN" />
-              <div className="mt-4">
-                <PinSettings hasPin={profile.pinHash} />
-              </div>
-            </section>
-          }
-          twofaSheet={
-            <section className="surface p-4">
-              <SectionTitle kicker="Sign-in security" title="Email two-factor" />
-              <div className="mt-4">
-                <Email2faSettings
-                  enabled={profile.totpEnabled}
-                  email={profile.email}
-                />
-              </div>
-            </section>
-          }
-          bankingSheet={
-            <DedicatedAccountCard
-              initialAccount={profile.virtualAccount}
-              initialName={profile.name || ""}
-              initialEmail={profile.email || ""}
-              embedded
-            />
-          }
-          preferencesSheet={
-            <section className="surface p-4">
-              <SectionTitle kicker="Data & feel" title="Experience controls" />
-              <div className="mt-4 space-y-3">
-                <HapticsToggle />
-                <LowDataToggle />
-              </div>
-            </section>
-          }
-          accountSheet={
-            <div className="space-y-3">
-              <section className="surface p-4">
-                <SectionTitle kicker="Account standing" title="Verification status" />
-                <div className="mt-4 grid gap-2">
-                  <StatusRow
-                    label="KYC tier"
-                    value={profile.kycTier}
-                    good={profile.kycTier !== "T0"}
-                  />
-                  <StatusRow
-                    label="KYC status"
-                    value={profile.kycStatus}
-                    good={profile.kycStatus === "APPROVED"}
-                  />
-                  <StatusRow
-                    label="Transaction PIN"
-                    value={profile.pinHash ? "Protected" : "Not set"}
-                    good={profile.pinHash}
-                  />
-                  <StatusRow
-                    label="Email 2FA"
-                    value={profile.totpEnabled ? "Enabled" : "Not enabled"}
-                    good={profile.totpEnabled}
-                  />
-                </div>
-              </section>
-              <section className="surface p-4">
-                <SectionTitle kicker="Account record" title="Your details" />
-                <dl className="mt-3 divide-y divide-line border-t border-line text-xs">
-                  <DetailRow label="Referral code" value={profile.referralCode} mono />
-                  <DetailRow label="Member since" value={formatDate(profile.createdAt)} />
-                  <DetailRow
-                    label="Last sign-in"
-                    value={
-                      profile.lastLoginAt
-                        ? formatDateTime(profile.lastLoginAt)
-                        : "Not recorded"
-                    }
-                  />
-                  <DetailRow
-                    label="Open support tickets"
-                    value={String(profile._count.tickets)}
-                  />
-                  <DetailRow
-                    label="Active API keys"
-                    value={String(profile.activeApiKeys)}
-                  />
-                </dl>
-              </section>
-            </div>
-          }
+          personalSheet={personalNode}
+          pinSheet={pinNode}
+          twofaSheet={twofaNode}
+          bankingSheet={bankingNode}
+          preferencesSheet={preferencesNode}
+          accountSheet={accountNode}
         />
       </MobileOnly>
 
-      {/* ── DESKTOP (lg+): Preserved Split Profile & Security Workspace ── */}
+      {/* ── DESKTOP (lg+): Matching C + B Aurora Profile & Interactive Studio ── */}
       <DesktopOnly>
-        <div className="space-y-3.5 px-7 py-6 xl:px-9">
-          <PageHeader
-            kicker="Identity · Security · Preferences"
-            title="Profile & Security"
-            description="Manage your personal details, transaction PIN, email 2FA, and account controls."
-            actions={
-              <span className="inline-flex h-9 items-center gap-2 rounded-full border border-green/20 bg-green/[0.08] px-3.5 font-mono-num text-[10.5px] font-semibold text-green">
-                <span className="h-1.5 w-1.5 rounded-full bg-green" />
-                {profile.isActive ? "Account Active" : "Restricted"}
-              </span>
-            }
-          />
-          <DesktopProfileContent profile={profile} completion={completion} />
-        </div>
+        <DesktopProfileView
+          profile={profile}
+          completion={completion}
+          memberSince={formatDate(profile.createdAt)}
+          personalPanel={personalNode}
+          pinPanel={pinNode}
+          twofaPanel={twofaNode}
+          bankingPanel={bankingNode}
+          preferencesPanel={preferencesNode}
+          accountPanel={accountNode}
+        />
       </DesktopOnly>
     </>
-  );
-}
-
-type ProfileData = NonNullable<Awaited<ReturnType<typeof loadProfile>>>;
-
-function DesktopProfileContent({
-  profile,
-  completion,
-}: {
-  profile: ProfileData;
-  completion: number;
-}) {
-  const displayName = profile.name || "DataGrid customer";
-  const initials = displayName
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
-
-  return (
-    <div className="space-y-5">
-      <Reveal delay={60}>
-        <section className="wallet-card overflow-hidden rounded-[24px] p-6 text-white">
-          <div className="flex items-center gap-3.5">
-            <span className="font-mono-num grid h-14 w-14 shrink-0 place-items-center rounded-full border border-emerald-300/30 bg-emerald-400/20 text-base font-bold text-[#86efac]">
-              {initials}
-            </span>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate text-xl font-bold tracking-[-0.02em] text-white">
-                {displayName}
-              </h2>
-              <p className="font-mono-num mt-0.5 text-xs text-white/68">
-                {profile.phoneLocal} · {profile.kycTier} · {profile.role}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-mono-num text-[10px] uppercase tracking-wider text-white/50">
-                Member since
-              </p>
-              <p className="mt-1 text-xs font-semibold text-white">
-                {formatDate(profile.createdAt)}
-              </p>
-            </div>
-          </div>
-          <div className="mt-4 border-t border-white/12 pt-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <p className="font-mono-num text-[10px] uppercase tracking-wider text-white/62">
-                Profile strength
-              </p>
-              <p className="font-num text-xs font-bold text-[#86efac]">{completion}%</p>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/14">
-              <div
-                className="h-full rounded-full bg-[#4ade80] transition-[width]"
-                style={{ width: `${completion}%` }}
-              />
-            </div>
-          </div>
-        </section>
-      </Reveal>
-
-      <div className="grid grid-cols-5 gap-3">
-          <AccountMetric label="Transactions" value={profile._count.transactions} />
-          <AccountMetric label="Beneficiaries" value={profile._count.beneficiaries} />
-          <AccountMetric label="Schedules" value={profile._count.schedules} />
-          <AccountMetric label="Referrals" value={profile._count.referrals} />
-          <AccountMetric
-            label="Lifetime volume"
-            value={formatNaira(profile.lifetimeVolume, { compact: true })}
-          />
-        </div>
-
-        <div className="mt-5 grid items-start gap-5 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-7">
-            <Reveal delay={110}>
-              <DedicatedAccountCard
-                initialAccount={profile.virtualAccount}
-                initialName={profile.name || ""}
-                initialEmail={profile.email || ""}
-              />
-            </Reveal>
-            <Reveal delay={130}>
-              <ProfileEditor
-                initialName={profile.name || ""}
-                initialEmail={profile.email || ""}
-              />
-            </Reveal>
-            <Reveal delay={190}>
-              <section className="surface p-6">
-                <SectionTitle kicker="Account standing" title="Identity & verification" />
-                <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                  <StatusRow label="KYC tier" value={profile.kycTier} good={profile.kycTier !== "T0"} />
-                  <StatusRow
-                    label="KYC status"
-                    value={profile.kycStatus}
-                    good={profile.kycStatus === "APPROVED"}
-                  />
-                  <StatusRow
-                    label="Transaction PIN"
-                    value={profile.pinHash ? "Protected" : "Not set"}
-                    good={profile.pinHash}
-                  />
-                  <StatusRow
-                    label="Email 2FA"
-                    value={profile.totpEnabled ? "Enabled" : "Not enabled"}
-                    good={profile.totpEnabled}
-                  />
-                </div>
-                <div className="mt-5 border-t border-line pt-5">
-                  <Email2faSettings
-                    enabled={profile.totpEnabled}
-                    email={profile.email}
-                  />
-                </div>
-                <dl className="mt-4 divide-y divide-line border-t border-line text-xs">
-                  <DetailRow label="Referral code" value={profile.referralCode} mono />
-                  <DetailRow
-                    label="Last sign-in"
-                    value={profile.lastLoginAt ? formatDateTime(profile.lastLoginAt) : "Not recorded"}
-                  />
-                  <DetailRow label="Open support tickets" value={String(profile._count.tickets)} />
-                  <DetailRow label="Active API keys" value={String(profile.activeApiKeys)} />
-                </dl>
-              </section>
-            </Reveal>
-            <Reveal delay={240}>
-              <section className="surface p-6">
-                <SectionTitle kicker="Shortcuts" title="Account tools" />
-                <div className="mt-4 grid grid-cols-3 gap-2">
-                  <QuickLink href="/analytics" label="My analytics" detail="Spending insights" />
-                  <QuickLink href="/schedules" label="Schedules" detail="Automated top-ups" />
-                  <QuickLink href="/referrals" label="Referrals" detail="Invite & earn" />
-                  <QuickLink href="/agent" label="Agent / API" detail="Coming soon" />
-                  <QuickLink href="/help" label="Support" detail="Get help" />
-                  <QuickLink href="/history" label="Receipts" detail="Order records" />
-                </div>
-              </section>
-            </Reveal>
-          </div>
-
-          <div className="space-y-5 lg:col-span-5">
-            <Reveal delay={160}>
-              <section className="surface p-6">
-                <SectionTitle kicker="Security" title="Purchase protection" />
-                <div className="mt-4">
-                  <PinSettings hasPin={profile.pinHash} />
-                </div>
-              </section>
-            </Reveal>
-            <Reveal delay={220}>
-              <section className="surface p-6">
-                <SectionTitle kicker="Preferences" title="Experience controls" />
-                <div className="mt-4 space-y-3">
-                  <HapticsToggle />
-                  <LowDataToggle />
-                </div>
-              </section>
-            </Reveal>
-            <Reveal delay={280}>
-              <section className="surface p-6">
-                <SectionTitle kicker="Session" title="Account access" />
-                <p className="mt-2 text-xs leading-relaxed text-ink/50">
-                  Logging out removes this device session. Your wallet and transaction records
-                  remain protected.
-                </p>
-                <div className="mt-4">
-                  <LogoutButton />
-                </div>
-              </section>
-            </Reveal>
-          </div>
-        </div>
-    </div>
-  );
-}
-
-function AccountMetric({
-  label,
-  value,
-  wide,
-}: {
-  label: string;
-  value: string | number;
-  wide?: boolean;
-}) {
-  return (
-    <div className={`surface min-w-0 p-3.5 ${wide ? "col-span-2 lg:col-span-1" : ""}`}>
-      <p className="font-mono-num text-[10px] uppercase tracking-wider text-ink/55">{label}</p>
-      <p className="mt-1 truncate text-base font-semibold tabular-nums text-ink">{value}</p>
-    </div>
   );
 }
 
@@ -443,7 +247,11 @@ function StatusRow({
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-3.5 py-2.5">
       <span className="text-xs font-medium text-ink/65">{label}</span>
-      <span className={`font-mono-num text-[11px] font-semibold ${good ? "text-green" : "text-amber-ink"}`}>
+      <span
+        className={`font-mono-num text-[11px] font-semibold ${
+          good ? "text-green" : "text-amber-ink"
+        }`}
+      >
         {value}
       </span>
     </div>
@@ -462,30 +270,14 @@ function DetailRow({
   return (
     <div className="flex items-center justify-between gap-4 py-3">
       <dt className="text-ink/58">{label}</dt>
-      <dd className={`text-right font-medium ${mono ? "font-mono-num text-green" : ""}`}>{value}</dd>
+      <dd
+        className={`text-right font-medium ${
+          mono ? "font-mono-num text-green" : ""
+        }`}
+      >
+        {value}
+      </dd>
     </div>
-  );
-}
-
-function QuickLink({
-  href,
-  label,
-  detail,
-}: {
-  href: string;
-  label: string;
-  detail: string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group rounded-xl border border-line bg-paper px-3 py-3 transition hover:border-green/25 hover:bg-white"
-    >
-      <span className="block text-xs font-semibold group-hover:text-green">{label}</span>
-      <span className="mt-1 block font-mono-num text-[10px] uppercase tracking-wide text-ink/50">
-        {detail}
-      </span>
-    </Link>
   );
 }
 

@@ -12,19 +12,21 @@ import {
 } from "framer-motion";
 
 /**
- * Water-droplet Liquid Glass indicator for mobile floating button plates.
+ * Slim, luminous water-droplet Liquid Glass indicator for mobile floating button plates.
  *
  * Physics model:
- * 1. Measures its own `inset-[5px]` track (`clientWidth` / `clientHeight`) so
- *    every slot aligns to the exact sub-pixel with the parent 5-column grid.
- * 2. Three coupled spring beads (lead, mid, trail) inside an isotropic SVG
- *    metaball + 3D specular-lighting filter (`feGaussianBlur` + `feColorMatrix` +
- *    `feSpecularLighting`) so the droplet organically elongates into a teardrop,
- *    necks with real surface tension across hops, reflects overhead light smoothly
- *    along its live morphing liquid contour, and settles with an incompressible bounce.
- * 3. Imperative GPU-only dual concentric water-ripple rings + sweeping surface glint
- *    on arrival — zero React re-renders during flight, 100% interruptible on rapid taps.
+ * 1. Measures its own `inset-[5px]` track (`clientWidth` / `clientHeight`) and insets the
+ *    water bead vertically & horizontally (`insetY = 4px`, `insetX = 3px`) so the droplet
+ *    is slender, airy, and framed cleanly inside the white liquid-glass dock.
+ * 2. Three coupled spring beads (lead, mid, trail) inside an isotropic SVG metaball +
+ *    3D specular-lighting filter (`feGaussianBlur` + `feColorMatrix` + `feSpecularLighting`)
+ *    rendered in a lighter, clear emerald-jade water gradient so it stretches into a
+ *    translucent teardrop on tab switches and rebounds with surface-tension bounce.
+ * 3. Imperative GPU-only concentric water-ripple rings + sweeping surface glint on arrival.
  */
+const INSET_Y = 4;
+const INSET_X = 3;
+
 export function LiquidDockIndicator({
   activeIndex,
   count,
@@ -38,7 +40,6 @@ export function LiquidDockIndicator({
   const gradId = `dg-liquid-grad-${rawId}`;
 
   const trackRef = useRef<HTMLDivElement>(null);
-  // Default matches standard 390px viewport (`366px - 12px = 354px`, `62px - 12px = 50px`)
   const [dims, setDims] = useState({ w: 354, h: 50 });
   const prevIdxRef = useRef(activeIndex);
   const hasInitializedRef = useRef(false);
@@ -57,31 +58,33 @@ export function LiquidDockIndicator({
   }, []);
 
   const slotW = dims.w / count;
-  const pillH = dims.h;
+  // Slimmer, lighter water bead centered cleanly inside each tab slot
+  const pillW = Math.max(44, slotW - INSET_X * 2);
+  const pillH = Math.max(36, dims.h - INSET_Y * 2);
+  const pillY = (dims.h - pillH) / 2;
   const pillR = pillH / 2;
-  const targetLeft = activeIndex * slotW;
+  const targetLeft = activeIndex * slotW + (slotW - pillW) / 2;
 
-  // Source pixel target for isotropic SVG coordinates
   const targetX = useMotionValue(targetLeft);
 
-  // Three coupled under-damped springs for organic liquid teardrop cohesion & brisk slosh settle
+  // Three coupled under-damped springs for organic liquid teardrop cohesion & crisp settle
   const leadX = useSpring(
     targetX,
     prefersReduced
       ? { stiffness: 700, damping: 55 }
-      : { stiffness: 325, damping: 22, mass: 0.84 }
+      : { stiffness: 330, damping: 22, mass: 0.82 }
   );
   const midX = useSpring(
     targetX,
     prefersReduced
       ? { stiffness: 700, damping: 55 }
-      : { stiffness: 245, damping: 21, mass: 0.94 }
+      : { stiffness: 245, damping: 21, mass: 0.92 }
   );
   const trailX = useSpring(
     targetX,
     prefersReduced
       ? { stiffness: 700, damping: 55 }
-      : { stiffness: 175, damping: 20, mass: 1.06 }
+      : { stiffness: 175, damping: 20, mass: 1.04 }
   );
 
   // Live velocity drives incompressible vertical pinch (volume conservation)
@@ -89,25 +92,25 @@ export function LiquidDockIndicator({
   const leadScaleY = useTransform(leadVelocity, (v) => {
     if (prefersReduced) return 1;
     const speed = Math.min(Math.abs(v), 1800);
-    return 1 - (speed / 1800) * 0.13;
+    return 1 - (speed / 1800) * 0.14;
   });
 
   // Trailing beads taper smoothly as they stretch away from the leading water head
   const separation = useTransform([leadX, trailX], ([l, t]: number[]) =>
     Math.min(Math.abs(l - t), slotW * 1.4)
   );
-  const midScaleY = useTransform(separation, [0, slotW * 1.05], [0.94, 0.74]);
-  const trailScaleY = useTransform(separation, [0, slotW * 1.15], [0.86, 0.56]);
+  const midScaleY = useTransform(separation, [0, slotW * 1.05], [0.92, 0.72]);
+  const trailScaleY = useTransform(separation, [0, slotW * 1.15], [0.84, 0.54]);
 
-  // Imperative arrival splash ripples & traveling liquid glint (zero React re-renders)
+  // Imperative arrival splash ripples & traveling liquid glint
   const rippleX = useMotionValue(targetLeft);
-  const rippleScale = useMotionValue(0.58);
+  const rippleScale = useMotionValue(0.62);
   const rippleOpacity = useMotionValue(0);
 
-  const ripple2Scale = useMotionValue(0.64);
+  const ripple2Scale = useMotionValue(0.68);
   const ripple2Opacity = useMotionValue(0);
 
-  const glintOffsetX = useMotionValue(-120);
+  const glintOffsetX = useMotionValue(-100);
   const glintOpacity = useMotionValue(0);
 
   // Incompressible liquid jelly bounce on impact
@@ -139,56 +142,53 @@ export function LiquidDockIndicator({
 
       if (prefersReduced) return;
 
-      // Primary + secondary concentric water ripples in the destination slot
       rippleX.jump(targetLeft);
-      rippleScale.jump(0.56);
-      rippleOpacity.jump(0.52);
+      rippleScale.jump(0.62);
+      rippleOpacity.jump(0.45);
       const a1 = animate(rippleScale, 1.16, {
-        duration: 0.54,
+        duration: 0.52,
         ease: [0.16, 1, 0.3, 1],
       });
       const a2 = animate(rippleOpacity, 0, {
-        duration: 0.54,
+        duration: 0.52,
         ease: "easeOut",
       });
 
-      ripple2Scale.jump(0.64);
-      ripple2Opacity.jump(0.35);
+      ripple2Scale.jump(0.68);
+      ripple2Opacity.jump(0.3);
       const a3 = animate(ripple2Scale, 1.26, {
-        duration: 0.68,
+        duration: 0.65,
         delay: 0.08,
         ease: [0.16, 1, 0.3, 1],
       });
       const a4 = animate(ripple2Opacity, 0, {
-        duration: 0.68,
+        duration: 0.65,
         delay: 0.08,
         ease: "easeOut",
       });
 
-      // Specular caustic light sheen sweeping across the droplet surface
-      glintOffsetX.jump(dir > 0 ? -slotW * 0.95 : slotW * 0.95);
-      glintOpacity.jump(0.72);
+      glintOffsetX.jump(dir > 0 ? -pillW * 0.95 : pillW * 0.95);
+      glintOpacity.jump(0.7);
       const a5 = animate(
         glintOffsetX,
-        dir > 0 ? slotW * 1.25 : -slotW * 1.25,
-        { duration: 0.48, ease: [0.22, 1, 0.36, 1] }
+        dir > 0 ? pillW * 1.25 : -pillW * 1.25,
+        { duration: 0.46, ease: [0.22, 1, 0.36, 1] }
       );
       const a6 = animate(glintOpacity, 0, {
-        duration: 0.48,
+        duration: 0.46,
         ease: "easeOut",
       });
 
-      // Incompressible liquid wobble on impact (scales with jump distance)
-      const wobble = Math.min(0.1, 0.05 + dist * 0.014);
+      const wobble = Math.min(0.095, 0.048 + dist * 0.013);
       const a7 = animate(
         plumpScaleX,
-        [1, 1 + wobble * 1.15, 1 - wobble * 0.85, 1 + wobble * 0.32, 1],
-        { duration: 0.5, times: [0, 0.28, 0.58, 0.8, 1], ease: "easeInOut" }
+        [1, 1 + wobble * 1.15, 1 - wobble * 0.85, 1 + wobble * 0.3, 1],
+        { duration: 0.48, times: [0, 0.28, 0.58, 0.8, 1], ease: "easeInOut" }
       );
       const a8 = animate(
         plumpScaleY,
-        [1, 1 - wobble * 0.85, 1 + wobble * 0.9, 1 - wobble * 0.28, 1],
-        { duration: 0.5, times: [0, 0.28, 0.58, 0.8, 1], ease: "easeInOut" }
+        [1, 1 - wobble * 0.85, 1 + wobble * 0.88, 1 - wobble * 0.26, 1],
+        { duration: 0.48, times: [0, 0.28, 0.58, 0.8, 1], ease: "easeInOut" }
       );
 
       return () => {
@@ -205,7 +205,7 @@ export function LiquidDockIndicator({
   }, [
     activeIndex,
     targetLeft,
-    slotW,
+    pillW,
     targetX,
     leadX,
     midX,
@@ -228,7 +228,7 @@ export function LiquidDockIndicator({
       aria-hidden
       className="pointer-events-none absolute inset-[5px] z-0 overflow-visible"
     >
-      {/* Layer 1: Dual Concentric Water-Splash Ripples on Destination Slot */}
+      {/* Layer 1: Light Concentric Water-Splash Ripples on Destination Slot */}
       {!prefersReduced && (
         <>
           <motion.span
@@ -236,76 +236,79 @@ export function LiquidDockIndicator({
               x: rippleX,
               scale: rippleScale,
               opacity: rippleOpacity,
-              width: `${slotW}px`,
+              top: `${pillY}px`,
+              width: `${pillW}px`,
               height: `${pillH}px`,
               willChange: "transform, opacity",
             }}
-            className="pointer-events-none absolute left-0 top-0 rounded-full border-[1.5px] border-[#168653]/52 bg-[#168653]/[0.1]"
+            className="pointer-events-none absolute left-0 rounded-full border border-[#22a06b]/45 bg-[#22a06b]/[0.09]"
           />
           <motion.span
             style={{
               x: rippleX,
               scale: ripple2Scale,
               opacity: ripple2Opacity,
-              width: `${slotW}px`,
+              top: `${pillY}px`,
+              width: `${pillW}px`,
               height: `${pillH}px`,
               willChange: "transform, opacity",
             }}
-            className="pointer-events-none absolute left-0 top-0 rounded-full border border-[#34d399]/48"
+            className="pointer-events-none absolute left-0 rounded-full border border-[#6ee7b7]/45"
           />
         </>
       )}
 
-      {/* Layer 2: Organic 3D Specular-Lit SVG Liquid Metaball Water Droplet */}
+      {/* Layer 2: Slim, Luminous 3D Specular-Lit SVG Liquid Metaball Water Droplet */}
       <svg
         width={dims.w}
-        height={pillH}
-        viewBox={`0 0 ${dims.w} ${pillH}`}
+        height={dims.h}
+        viewBox={`0 0 ${dims.w} ${dims.h}`}
         className="pointer-events-none absolute inset-0 overflow-visible"
         style={{
-          filter: "drop-shadow(0 6px 13px rgba(6, 36, 25, 0.4))",
+          filter: "drop-shadow(0 4px 10px rgba(22, 134, 83, 0.28))",
         }}
       >
         <defs>
+          {/* Lighter, clearer emerald-jade liquid gradient (5.5:1+ white text contrast) */}
           <linearGradient id={gradId} x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#166849" />
-            <stop offset="50%" stopColor="#0d4631" />
-            <stop offset="100%" stopColor="#06271b" />
+            <stop offset="0%" stopColor="#26ad74" stopOpacity="0.92" />
+            <stop offset="52%" stopColor="#178756" stopOpacity="0.92" />
+            <stop offset="100%" stopColor="#106b43" stopOpacity="0.95" />
           </linearGradient>
 
           {!prefersReduced && (
             <filter
               id={filterId}
-              x="-28"
-              y="-28"
-              width={dims.w + 56}
-              height={pillH + 56}
+              x="-24"
+              y="-24"
+              width={dims.w + 48}
+              height={dims.h + 48}
               filterUnits="userSpaceOnUse"
               colorInterpolationFilters="sRGB"
             >
-              {/* Fuse the three spring-coupled droplets into one cohesive liquid contour */}
+              {/* Crisp slim metaball threshold (-10.4 prevents outward bloat) */}
               <feGaussianBlur
                 in="SourceGraphic"
-                stdDeviation="5.5"
+                stdDeviation="4.6"
                 result="blur"
               />
               <feColorMatrix
                 in="blur"
                 mode="matrix"
-                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9.5"
+                values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10.4"
                 result="goo"
               />
-              {/* Single seamless 3D liquid meniscus specular highlight curving along the water body */}
-              <feGaussianBlur in="goo" stdDeviation="2.6" result="gooSmooth" />
+              {/* Soft overhead liquid glass specular reflection */}
+              <feGaussianBlur in="goo" stdDeviation="2.2" result="gooSmooth" />
               <feSpecularLighting
                 in="gooSmooth"
-                surfaceScale="2.4"
-                specularConstant="0.46"
-                specularExponent="22"
-                lightingColor="#d4ffec"
+                surfaceScale="2.1"
+                specularConstant="0.48"
+                specularExponent="24"
+                lightingColor="#ebfff6"
                 result="spec"
               >
-                <fePointLight x={dims.w / 2} y={-82} z={145} />
+                <fePointLight x={dims.w / 2} y={-80} z={145} />
               </feSpecularLighting>
               <feComposite
                 in="spec"
@@ -322,12 +325,11 @@ export function LiquidDockIndicator({
         </defs>
 
         <g filter={prefersReduced ? undefined : `url(#${filterId})`}>
-          {/* Trailing meniscus droplet — lags behind and tapers into a cohesive water wake */}
           {!prefersReduced && (
             <motion.rect
               x={trailX}
-              y={0}
-              width={slotW}
+              y={pillY}
+              width={pillW}
               height={pillH}
               rx={pillR}
               ry={pillR}
@@ -341,12 +343,11 @@ export function LiquidDockIndicator({
             />
           )}
 
-          {/* Mid fluid bridge — keeps the water stream plump across multi-tab hops */}
           {!prefersReduced && (
             <motion.rect
               x={midX}
-              y={0}
-              width={slotW}
+              y={pillY}
+              width={pillW}
               height={pillH}
               rx={pillR}
               ry={pillR}
@@ -360,11 +361,10 @@ export function LiquidDockIndicator({
             />
           )}
 
-          {/* Leading primary liquid droplet with velocity pinch + impact jelly wobble */}
           <motion.rect
             x={leadX}
-            y={0}
-            width={slotW}
+            y={pillY}
+            width={pillW}
             height={pillH}
             rx={pillR}
             ry={pillR}
@@ -379,23 +379,24 @@ export function LiquidDockIndicator({
         </g>
       </svg>
 
-      {/* Layer 3: Subtle Bottom Mint Caustic Underglow & Traveling Surface Glint */}
+      {/* Layer 3: Airy Mint Caustic Underglow & Traveling Surface Glint */}
       <motion.div
         style={{
           x: leadX,
-          width: `${slotW}px`,
+          top: `${pillY}px`,
+          width: `${pillW}px`,
           height: `${pillH}px`,
           scaleX: prefersReduced ? 1 : plumpScaleX,
           scaleY: prefersReduced ? 1 : combinedLeadScaleY,
           willChange: "transform",
         }}
-        className="pointer-events-none absolute left-0 top-0 overflow-hidden rounded-full"
+        className="pointer-events-none absolute left-0 overflow-hidden rounded-full"
       >
         <span
-          className="pointer-events-none absolute inset-x-2 bottom-0 h-[40%] rounded-full"
+          className="pointer-events-none absolute inset-x-2 bottom-0 h-[38%] rounded-full"
           style={{
             background:
-              "radial-gradient(ellipse at 50% 110%, rgba(134, 239, 172, 0.3) 0%, rgba(134, 239, 172, 0.05) 56%, transparent 80%)",
+              "radial-gradient(ellipse at 50% 110%, rgba(167, 243, 208, 0.34) 0%, rgba(167, 243, 208, 0.06) 56%, transparent 80%)",
           }}
         />
 
@@ -406,7 +407,7 @@ export function LiquidDockIndicator({
               opacity: glintOpacity,
               willChange: "transform, opacity",
             }}
-            className="pointer-events-none absolute inset-y-0 left-0 w-[62%] -skew-x-12 bg-gradient-to-r from-transparent via-white/32 to-transparent"
+            className="pointer-events-none absolute inset-y-0 left-0 w-[62%] -skew-x-12 bg-gradient-to-r from-transparent via-white/36 to-transparent"
           />
         )}
       </motion.div>

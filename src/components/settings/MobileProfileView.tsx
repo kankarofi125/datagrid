@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { BackButton } from "@/components/ui/BackButton";
 import { performClientLogout } from "@/lib/auth/client-logout";
 import { cn } from "@/lib/cn";
 import { resolveAuthDestination } from "@/lib/domains";
@@ -215,163 +214,147 @@ export function MobileProfileView({
   const closedByProps = { closedby: "any" } as Record<string, string>;
 
   return (
-    <div className="pb-8">
-      {/* ── CONCEPT C TOP: Deep Curved Radiant Forest-Emerald Aurora Canopy ── */}
-      <section
-        aria-label="Profile overview"
-        className="relative overflow-hidden rounded-b-[34px] px-4 pb-12 text-white shadow-[0_22px_50px_-28px_rgba(4,28,19,0.85)] sm:px-5"
-        style={{
-          paddingTop: "max(14px, env(safe-area-inset-top, 14px))",
-          background:
-            "radial-gradient(circle at 84% 12%, rgba(28, 178, 110, 0.34), transparent 48%), radial-gradient(circle at 12% 76%, rgba(16, 134, 83, 0.22), transparent 52%), linear-gradient(168deg, #073323 0%, #05251a 58%, #031911 100%)",
-        }}
-      >
-        {/* Subtle decorative concentric aurora rings */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full border border-white/[0.06]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-6 -top-6 h-36 w-36 rounded-full border border-white/[0.05]"
-        />
-
-        {/* Canopy Header Row: Frosted Back Button | Centered "Profile" | Status Pill */}
-        <div className="relative z-10 flex items-center justify-between gap-2">
-          <BackButton
-            variant="floating"
-            condensed
-            fallbackHref="/dashboard"
-            label="Profile"
-            ariaLabel="Go back to previous page"
-            className="border border-white/16 bg-white/[0.1] text-white shadow-none backdrop-blur-md hover:bg-white/[0.16] hover:text-white [&_span]:bg-transparent [&_span]:text-white"
+    <div className="space-y-5 px-4 pb-8 pt-2.5 sm:px-5">
+      {/* ── CONCEPT C HERO + OVERLAPPING DEDICATED ACCOUNT (under unified AppTopBar) ── */}
+      <div>
+        <section
+          aria-label="Profile overview"
+          className="relative overflow-hidden rounded-[26px] px-4 pb-11 pt-5 text-white shadow-[0_20px_44px_-24px_rgba(4,28,19,0.8)] sm:px-5"
+          style={{
+            background:
+              "radial-gradient(circle at 86% 14%, rgba(28, 178, 110, 0.34), transparent 50%), radial-gradient(circle at 10% 80%, rgba(16, 134, 83, 0.22), transparent 52%), linear-gradient(164deg, #083726 0%, #05251a 58%, #031911 100%)",
+          }}
+        >
+          {/* Subtle decorative concentric aurora rings */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-14 -top-14 h-48 w-48 rounded-full border border-white/[0.06]"
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -right-6 -top-6 h-32 w-32 rounded-full border border-white/[0.05]"
           />
 
-          <h1 className="text-[16px] font-bold tracking-[-0.02em] text-white">
-            Profile
-          </h1>
+          {/* Identity Row: Sculpted Gold-Emerald Avatar + Name/Phone + Active & Edit */}
+          <div className="relative z-10 flex items-center gap-3.5">
+            <span className="font-mono-num grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full border-2 border-[#4ade80]/55 bg-gradient-to-br from-[#eab85c] via-[#d89d3a] to-[#b87b1e] text-[16px] font-bold text-white shadow-[0_0_22px_-4px_rgba(74,222,128,0.5)]">
+              {initials}
+            </span>
 
-          <span
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold backdrop-blur-md",
-              profile.isActive
-                ? "border-emerald-300/25 bg-white/[0.09] text-white"
-                : "border-amber-300/35 bg-amber-400/15 text-amber-100"
-            )}
-          >
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                profile.isActive ? "bg-[#4ade80]" : "bg-amber-400"
-              )}
-            />
-            {profile.isActive ? "Active" : "Restricted"}
-          </span>
-        </div>
-
-        {/* Identity Row: Sculpted Gold-Emerald Avatar + Name/Phone + Edit Button */}
-        <div className="relative z-10 mt-5 flex items-center gap-3.5">
-          <span className="font-mono-num grid h-[54px] w-[54px] shrink-0 place-items-center rounded-full border-2 border-[#4ade80]/55 bg-gradient-to-br from-[#eab85c] via-[#d89d3a] to-[#b87b1e] text-[17px] font-bold text-white shadow-[0_0_24px_-4px_rgba(74,222,128,0.55)]">
-            {initials}
-          </span>
-
-          <div className="min-w-0 flex-1">
-            <h2 className="truncate text-[19px] font-bold leading-tight tracking-[-0.02em] text-white">
-              {displayName}
-            </h2>
-            <p className="font-mono-num mt-1 truncate text-[12px] text-white/68">
-              {formattedPhone} · {tierBadgeShort(profile.kycTier)}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setActiveSheet("personal")}
-            aria-label="Edit personal details"
-            className="pressable grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/16 bg-white/[0.1] text-white/90 backdrop-blur-md transition hover:bg-white/[0.18]"
-          >
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
-            </svg>
-          </button>
-        </div>
-
-        {/* Frosted Dark-Glass Security Health Strip (tappable status chips + strength meter) */}
-        <div className="relative z-10 mt-4 flex items-center justify-between gap-2.5 rounded-[16px] border border-white/12 bg-white/[0.07] px-3 py-2.5 backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setActiveSheet("pin")}
-              className={cn(
-                "pressable font-mono-num inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition",
-                profile.pinHash
-                  ? "border-emerald-300/25 bg-emerald-400/12 text-[#bbf7d0]"
-                  : "border-amber-300/30 bg-amber-400/15 text-amber-200"
-              )}
-            >
-              <span>PIN</span>
-              <span>{profile.pinHash ? "✓" : "!"}</span>
-            </button>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="truncate text-[18px] font-bold leading-tight tracking-[-0.02em] text-white">
+                  {displayName}
+                </h1>
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-semibold backdrop-blur-md",
+                    profile.isActive
+                      ? "border-emerald-300/25 bg-white/[0.1] text-[#bbf7d0]"
+                      : "border-amber-300/35 bg-amber-400/15 text-amber-100"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      profile.isActive ? "bg-[#4ade80]" : "bg-amber-400"
+                    )}
+                  />
+                  {profile.isActive ? "Active" : "Restricted"}
+                </span>
+              </div>
+              <p className="font-mono-num mt-1 truncate text-[11.5px] text-white/68">
+                {formattedPhone} · {tierBadgeShort(profile.kycTier)}
+              </p>
+            </div>
 
             <button
               type="button"
-              onClick={() => setActiveSheet("twofa")}
-              className={cn(
-                "pressable font-mono-num inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition",
-                profile.totpEnabled
-                  ? "border-emerald-300/25 bg-emerald-400/12 text-[#bbf7d0]"
-                  : "border-white/16 bg-white/[0.06] text-white/70"
-              )}
+              onClick={() => setActiveSheet("personal")}
+              aria-label="Edit personal details"
+              className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-full border border-white/16 bg-white/[0.1] text-white/90 backdrop-blur-md transition hover:bg-white/[0.18]"
             >
-              <span>2FA</span>
-              <span>{profile.totpEnabled ? "✓" : "Off"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveSheet("banking")}
-              className={cn(
-                "pressable font-mono-num inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10.5px] font-semibold transition",
-                ninLinked
-                  ? "border-emerald-300/25 bg-emerald-400/12 text-[#bbf7d0]"
-                  : "border-amber-300/30 bg-amber-400/15 text-amber-200"
-              )}
-            >
-              <span>NIN</span>
-              <span>{ninLinked ? "✓" : "!"}</span>
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
             </button>
           </div>
 
-          <div className="w-[88px] shrink-0 text-right">
-            <p className="font-mono-num text-[10.5px] font-bold text-[#86efac]">
-              {completion}% {completion >= 80 ? "Strong" : "Setup"}
-            </p>
-            <div className="mt-1 h-[4px] overflow-hidden rounded-full bg-white/16">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#22c55e] to-[#86efac] transition-[width] duration-500"
-                style={{ width: `${Math.max(12, completion)}%` }}
-              />
+          {/* Frosted Dark-Glass Security Health Strip (tappable status chips + strength meter) */}
+          <div className="relative z-10 mt-4 flex items-center justify-between gap-2.5 rounded-[15px] border border-white/12 bg-white/[0.07] px-3 py-2.5 backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setActiveSheet("pin")}
+                className={cn(
+                  "pressable font-mono-num inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition",
+                  profile.pinHash
+                    ? "border-emerald-300/25 bg-emerald-400/12 text-[#bbf7d0]"
+                    : "border-amber-300/30 bg-amber-400/15 text-amber-200"
+                )}
+              >
+                <span>PIN</span>
+                <span>{profile.pinHash ? "✓" : "!"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSheet("twofa")}
+                className={cn(
+                  "pressable font-mono-num inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition",
+                  profile.totpEnabled
+                    ? "border-emerald-300/25 bg-emerald-400/12 text-[#bbf7d0]"
+                    : "border-white/16 bg-white/[0.06] text-white/70"
+                )}
+              >
+                <span>2FA</span>
+                <span>{profile.totpEnabled ? "✓" : "Off"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveSheet("banking")}
+                className={cn(
+                  "pressable font-mono-num inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition",
+                  ninLinked
+                    ? "border-emerald-300/25 bg-emerald-400/12 text-[#bbf7d0]"
+                    : "border-amber-300/30 bg-amber-400/15 text-amber-200"
+                )}
+              >
+                <span>NIN</span>
+                <span>{ninLinked ? "✓" : "!"}</span>
+              </button>
+            </div>
+
+            <div className="w-[84px] shrink-0 text-right">
+              <p className="font-mono-num text-[10px] font-bold text-[#86efac]">
+                {completion}% {completion >= 80 ? "Strong" : "Setup"}
+              </p>
+              <div className="mt-1 h-[4px] overflow-hidden rounded-full bg-white/16">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#22c55e] to-[#86efac] transition-[width] duration-500"
+                  style={{ width: `${Math.max(12, completion)}%` }}
+                />
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── CONCEPT C OVERLAP: Elevated Dedicated Funding Account & Live Summary Card ── */}
-      <div className="relative z-10 -mt-7 space-y-5 px-4 sm:px-5">
+        {/* Overlapping Floating Dedicated Funding Account & Live Summary Card */}
         <section
           aria-label="Dedicated funding account"
-          className="rounded-[22px] border border-ink/[0.08] bg-white p-4 shadow-[0_18px_40px_-22px_rgba(4,28,19,0.28)]"
+          className="relative z-10 mx-2.5 -mt-6 rounded-[22px] border border-ink/[0.08] bg-white p-4 shadow-[0_18px_40px_-22px_rgba(4,28,19,0.28)]"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-[13px] font-bold tracking-[-0.015em] text-ink">
@@ -477,8 +460,9 @@ export function MobileProfileView({
             </Link>
           </div>
         </section>
+      </div>
 
-        {/* ── CONCEPT B DETAILS: "ACCOUNT & SECURITY" Grouped Card ── */}
+      {/* ── CONCEPT B DETAILS: "ACCOUNT & SECURITY" Grouped Card ── */}
         <section aria-labelledby="profile-group-account">
           <p
             id="profile-group-account"
@@ -598,7 +582,6 @@ export function MobileProfileView({
             </button>
           </div>
         </section>
-      </div>
 
       {/* Native Top-Layer Bottom Sheet Modal for each Profile Setting */}
       <dialog

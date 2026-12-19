@@ -37,8 +37,8 @@ export function AppTopBar({
     resetKey: path,
   });
 
-  // Dashboard & Profile mobile render their own integrated top canopies / floating controls.
-  if (path === "/dashboard" || path === "/settings") {
+  // Dashboard mobile renders its own adaptive floating hero/sheet header pills.
+  if (path === "/dashboard") {
     return null;
   }
 
@@ -47,9 +47,19 @@ export function AppTopBar({
     ? "Services"
     : path.startsWith("/history/")
       ? "Receipt"
-      : path === "/help" || path.startsWith("/help/")
-        ? "Help & Support"
-        : activeItem?.label || "DataGrid";
+      : path === "/settings" || path.startsWith("/settings/")
+        ? "Profile"
+        : path === "/help" || path.startsWith("/help/")
+          ? "Support"
+          : path === "/wallet"
+            ? "Wallet"
+            : path === "/history"
+              ? "Activity"
+              : path === "/schedules"
+                ? "Auto-Pay"
+                : path === "/referrals"
+                  ? "Referrals"
+                  : activeItem?.label || "DataGrid";
   const showBalancePill = path !== "/wallet";
   const pillSurface = scrolled
     ? "floating-glass-pill-elevated"

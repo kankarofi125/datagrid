@@ -127,9 +127,9 @@ function ServiceNavLink({
           aria-hidden
           style={{
             boxShadow:
-              "inset 0 1px 1.5px rgba(255,255,255,0.34), inset 0 -1.5px 3px rgba(134,239,172,0.24), 0 10px 22px -14px rgba(7,45,32,0.85)",
+              "inset 0 1px 1.5px rgba(255,255,255,0.34), inset 0 -1.5px 3px rgba(167,243,208,0.28), 0 8px 18px -12px rgba(22,134,83,0.65)",
           }}
-          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-gradient-to-br from-[#146044] via-[#0c432e] to-[#06271c] lg:rounded-[15px]"
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-gradient-to-br from-[#219c67] via-[#168653] to-[#0f6b43] lg:rounded-[15px]"
         >
           <span className="pointer-events-none absolute inset-x-1.5 top-[1px] h-[44%] rounded-full bg-gradient-to-b from-white/[0.24] to-transparent" />
           {!prefersReduced && (

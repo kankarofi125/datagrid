@@ -186,13 +186,13 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
       .length || 0);
 
   return (
-    <div className="space-y-4 px-4 pb-8 pt-3 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+    <div className="w-full max-w-full space-y-4 overflow-x-clip px-4 pb-8 pt-3 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
       <MobileOnly>
         <MotionMobileHeader
           kicker="In-App Support Desk"
           title="Help & Support"
           trailing={
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-semibold text-green">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-semibold text-green">
               <span className="h-1.5 w-1.5 rounded-full bg-green" />
               07:00–22:00 WAT
             </span>
@@ -225,23 +225,23 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-6">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
         {/* Left Column: Live Desk + Ticket Composer */}
-        <div className="space-y-4 lg:col-span-7">
+        <div className="min-w-0 space-y-4 lg:col-span-7">
           {/* Radiant Forest-Emerald Live WhatsApp Desk Card */}
-          <Reveal delay={30}>
-            <section className="wallet-card relative overflow-hidden rounded-[24px] p-5 text-white sm:p-6">
+          <Reveal delay={30} className="min-w-0">
+            <section className="wallet-card relative min-w-0 max-w-full overflow-hidden rounded-[24px] p-4 text-white sm:p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#25D366]/35 bg-[#25D366]/15 px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#86efac]">
+                <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#25D366]/35 bg-[#25D366]/15 px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#86efac]">
                   <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[#25D366]" />
                   Live Human Desk
                 </span>
-                <span className="font-mono-num text-[10px] text-white/60">
+                <span className="font-mono-num min-w-0 truncate text-[10px] text-white/60">
                   Signed in as {userPhone || userName}
                 </span>
               </div>
 
-              <h2 className="mt-3.5 text-lg font-bold tracking-[-0.02em] text-white sm:text-xl">
+              <h2 className="mt-3.5 text-[17px] font-bold leading-snug tracking-[-0.02em] text-white sm:text-xl">
                 Need fast resolution on an order?
               </h2>
               <p className="mt-1 text-xs leading-relaxed text-white/72 sm:text-sm">
@@ -251,11 +251,11 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
 
               {/* Quick Recent Order Chips */}
               {data && data.recentOrders.length > 0 && (
-                <div className="mt-4">
+                <div className="mt-4 min-w-0 max-w-full">
                   <p className="font-mono-num mb-2 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#f2b84b]">
                     Attach a recent order (optional)
                   </p>
-                  <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+                  <div className="no-scrollbar flex w-full max-w-full gap-2 overflow-x-auto pb-1">
                     {data.recentOrders.slice(0, 8).map((ord) => {
                       const active = selectedOrderRef === ord.orderRef;
                       return (
@@ -300,12 +300,12 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
                 </div>
               )}
 
-              <div className="mt-4 flex flex-wrap gap-2.5">
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
                 <a
                   href={waHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="pressable inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[#22c55e] px-5 text-xs font-bold text-[#032312] shadow-[0_12px_24px_-12px_rgba(34,197,94,0.8)] transition hover:bg-[#16a34a] hover:text-white sm:flex-none"
+                  className="pressable inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#22c55e] px-5 text-xs font-bold text-[#032312] shadow-[0_12px_24px_-12px_rgba(34,197,94,0.8)] transition hover:bg-[#16a34a] hover:text-white"
                 >
                   <span>Chat on WhatsApp</span>
                   <span aria-hidden>↗</span>
@@ -321,10 +321,10 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
           </Reveal>
 
           {/* In-App Support Ticket Composer */}
-          <Reveal delay={70}>
+          <Reveal delay={70} className="min-w-0">
             <form
               onSubmit={submitTicket}
-              className="space-y-4 rounded-[24px] border border-ink/[0.08] bg-white p-5 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6"
+              className="min-w-0 space-y-4 rounded-[24px] border border-ink/[0.08] bg-white p-4 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6"
             >
               <div>
                 <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
@@ -422,10 +422,10 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
         </div>
 
         {/* Right Column: Active Tickets & Disputes + Instant Answers */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
           {/* User's Tickets & Order Disputes */}
-          <Reveal delay={90}>
-            <section className="rounded-[24px] border border-ink/[0.08] bg-white p-5 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6">
+          <Reveal delay={90} className="min-w-0">
+            <section className="min-w-0 rounded-[24px] border border-ink/[0.08] bg-white p-4 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
@@ -462,14 +462,14 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
                       <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink/65">
                         {t.body}
                       </p>
-                      <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] text-ink/48">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-ink/48">
                         <span className="font-mono-num">
                           {formatNigeriaDateTime(t.createdAt)}
                         </span>
                         {t.orderRef && (
                           <Link
                             href={`/history/${encodeURIComponent(t.orderRef)}`}
-                            className="font-mono-num font-semibold text-green hover:underline"
+                            className="font-mono-num truncate font-semibold text-green hover:underline"
                           >
                             {t.orderRef} →
                           </Link>
@@ -517,8 +517,8 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
           </Reveal>
 
           {/* Updated Quick Answers */}
-          <Reveal delay={120}>
-            <section className="rounded-[24px] border border-ink/[0.08] bg-white p-5 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6">
+          <Reveal delay={120} className="min-w-0">
+            <section className="min-w-0 rounded-[24px] border border-ink/[0.08] bg-white p-4 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6">
               <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
                 Instant Answers
               </p>
