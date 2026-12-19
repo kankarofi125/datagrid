@@ -1,31 +1,9 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
-
-function canGoBackInApp(): boolean {
-  if (typeof window === "undefined") return false;
-  const state = window.history.state as { idx?: unknown } | null;
-  if (state && typeof state.idx === "number" && state.idx > 0) {
-    return true;
-  }
-  if (window.history.length > 1 && document.referrer) {
-    try {
-      const refHost = new URL(document.referrer).hostname.toLowerCase();
-      const curHost = window.location.hostname.toLowerCase();
-      if (
-        refHost === curHost ||
-        refHost === "datagrid-ng.com" ||
-        refHost.endsWith(".datagrid-ng.com")
-      ) {
-        return true;
-      }
-    } catch {
-      return false;
-    }
-  }
-  return false;
-}
+import { canSafelyGoBackInApp } from "@/lib/navigation-history";
 
 export function BackButton({
   fallbackHref = "/dashboard",
@@ -43,10 +21,53 @@ export function BackButton({
   className?: string;
 }) {
   const router = useRouter();
+  const fallbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (fallbackTimerRef.current != null) {
+        window.clearTimeout(fallbackTimerRef.current);
+        fallbackTimerRef.current = null;
+      }
+    };
+  }, []);
 
   function handleBack() {
-    if (canGoBackInApp()) {
+    if (fallbackTimerRef.current != null) {
+      window.clearTimeout(fallbackTimerRef.current);
+      fallbackTimerRef.current = null;
+    }
+
+    // Belt-and-suspenders: ensure no lingering mobile nav drawer blocks navigation.
+    if (typeof document !== "undefined") {
+      document
+        .querySelectorAll<HTMLDialogElement>(
+          "dialog.customer-menu-sheet[open], dialog.admin-drawer[open]"
+        )
+        .forEach((dlg) => {
+          dlg.removeAttribute("data-closing");
+          dlg.close();
+        });
+    }
+
+    if (canSafelyGoBackInApp()) {
+      const beforeHref = window.location.href;
+      const clearFallback = () => {
+        if (fallbackTimerRef.current != null) {
+          window.clearTimeout(fallbackTimerRef.current);
+          fallbackTimerRef.current = null;
+        }
+        window.removeEventListener("popstate", clearFallback);
+      };
+      window.addEventListener("popstate", clearFallback, { once: true });
       router.back();
+      fallbackTimerRef.current = window.setTimeout(() => {
+        window.removeEventListener("popstate", clearFallback);
+        fallbackTimerRef.current = null;
+        if (window.location.href === beforeHref) {
+          router.push(fallbackHref);
+        }
+      }, 450);
       return;
     }
     router.push(fallbackHref);

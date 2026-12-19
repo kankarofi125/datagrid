@@ -60,6 +60,36 @@ const DISMISS_PX = 84;
 const DISMISS_VELOCITY = 0.45;
 const CLOSE_ANIMATION_MS = 230;
 
+let cachedDisplayTransition: boolean | undefined;
+
+function canTransitionDisplay(): boolean {
+  if (cachedDisplayTransition !== undefined) return cachedDisplayTransition;
+  if (
+    typeof window === "undefined" ||
+    !window.CSS?.supports?.("transition-behavior", "allow-discrete") ||
+    !document.body
+  ) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  void getComputedStyle(probe).display;
+  probe.style.display = "none";
+  cachedDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return cachedDisplayTransition;
+}
+
+function supportsTopLayerExit(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean(window.CSS?.supports?.("overlay", "auto")) &&
+    canTransitionDisplay()
+  );
+}
+
 export function MobileAppMenu({
   id,
   open,
@@ -79,6 +109,8 @@ export function MobileAppMenu({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const closingRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  const prevPathRef = useRef(pathname);
   const startYRef = useRef(0);
   const startTRef = useRef(0);
   const draggingRef = useRef(false);
@@ -87,50 +119,82 @@ export function MobileAppMenu({
   const [draggingUi, setDraggingUi] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   const initials = getUserInitials(name, phone);
   const displayName = name?.trim() || "DataGrid Member";
   const formattedPhone = phone ? formatPhoneDisplay(phone) : "";
   const tierLabel = formatKycTierLabel(kycTier);
 
+  const forceCloseDialogDom = useCallback(() => {
+    if (closeTimerRef.current != null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    closingRef.current = false;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.removeAttribute("data-closing");
+    if (dialog.open) {
+      dialog.close();
+    }
+  }, []);
+
+  /**
+   * Synchronously closes the native top-layer <dialog> with zero timer delay.
+   * Used on every navigation <Link> tap so the modal top layer never lingers
+   * over the destination page or intercepts clicks during client transitions.
+   */
+  const closeImmediately = useCallback(() => {
+    const dialog = dialogRef.current;
+    const wasOpen = Boolean(dialog?.open);
+    forceCloseDialogDom();
+    setDragY(0);
+    setDraggingUi(false);
+    // If dialog.open was true, dialog.close() dispatches the native `close`
+    // event which calls onCloseRef.current(). Call directly only if already closed.
+    if (!wasOpen) {
+      onCloseRef.current();
+    }
+  }, [forceCloseDialogDom]);
+
   const requestClose = useCallback(() => {
     const dialog = dialogRef.current;
     if (!dialog || !dialog.open) {
-      onClose();
+      forceCloseDialogDom();
+      onCloseRef.current();
       return;
     }
     if (closingRef.current) return;
-    closingRef.current = true;
 
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (prefersReduced) {
-      dialog.removeAttribute("data-closing");
-      dialog.close();
-      closingRef.current = false;
-      onClose();
+    // Browsers supporting CSS `overlay` + discrete `display` transitions animate
+    // top-layer exits natively after dialog.close(), releasing top-layer inertness
+    // immediately with no JS timer needed.
+    if (prefersReduced || supportsTopLayerExit()) {
+      forceCloseDialogDom();
       return;
     }
 
+    closingRef.current = true;
     dialog.setAttribute("data-closing", "true");
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
-      dialog.removeAttribute("data-closing");
-      if (dialog.open) {
-        dialog.close();
-      }
-      closingRef.current = false;
-      onClose();
+      forceCloseDialogDom();
     }, CLOSE_ANIMATION_MS);
-  }, [onClose]);
+  }, [forceCloseDialogDom]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open) {
-      if (closeTimerRef.current) {
+      if (closeTimerRef.current != null) {
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
@@ -139,32 +203,53 @@ export function MobileAppMenu({
       if (!dialog.open) {
         dialog.showModal();
       }
-    } else if (dialog.open && !closingRef.current) {
-      dialog.removeAttribute("data-closing");
-      dialog.close();
+    } else if (dialog.open || closingRef.current || closeTimerRef.current != null) {
+      forceCloseDialogDom();
     }
-  }, [open]);
+  }, [open, forceCloseDialogDom]);
+
+  // Safety net: any route transition (Link click, Back button, or programmatic nav)
+  // immediately dismisses the top-layer dialog so it can never strand invisibly.
+  useEffect(() => {
+    if (prevPathRef.current === pathname) return;
+    prevPathRef.current = pathname;
+    if (
+      dialogRef.current?.open ||
+      closingRef.current ||
+      closeTimerRef.current != null
+    ) {
+      forceCloseDialogDom();
+    }
+  }, [pathname, forceCloseDialogDom]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     const onCancel = (e: Event) => {
-      if (e.cancelable) {
+      if (e.cancelable && !supportsTopLayerExit()) {
         e.preventDefault();
         requestClose();
       }
     };
 
     const onCloseEvent = () => {
+      if (closeTimerRef.current != null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
       closingRef.current = false;
       dialog.removeAttribute("data-closing");
       setDragY(0);
       setDraggingUi(false);
-      onClose();
+      onCloseRef.current();
     };
 
-    // Light-dismiss fallback for browsers without native `closedby="any"` (and smooth animated close)
+    // Light-dismiss fallback only for browsers without native `closedby="any"` (e.g. Safari)
+    const supportsClosedBy =
+      typeof HTMLDialogElement !== "undefined" &&
+      "closedBy" in HTMLDialogElement.prototype;
+
     const onDialogClick = (e: MouseEvent) => {
       if (e.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
@@ -181,27 +266,27 @@ export function MobileAppMenu({
     const desktopMq = window.matchMedia("(min-width: 1024px)");
     const onViewportChange = (e: MediaQueryListEvent) => {
       if (e.matches && dialog.open) {
-        dialog.removeAttribute("data-closing");
-        dialog.close();
+        forceCloseDialogDom();
       }
     };
 
     dialog.addEventListener("cancel", onCancel);
     dialog.addEventListener("close", onCloseEvent);
-    dialog.addEventListener("click", onDialogClick);
+    if (!supportsClosedBy) {
+      dialog.addEventListener("click", onDialogClick);
+    }
     desktopMq.addEventListener("change", onViewportChange);
 
     return () => {
       dialog.removeEventListener("cancel", onCancel);
       dialog.removeEventListener("close", onCloseEvent);
-      dialog.removeEventListener("click", onDialogClick);
-      desktopMq.removeEventListener("change", onViewportChange);
-      if (closeTimerRef.current) {
-        window.clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = null;
+      if (!supportsClosedBy) {
+        dialog.removeEventListener("click", onDialogClick);
       }
+      desktopMq.removeEventListener("change", onViewportChange);
+      forceCloseDialogDom();
     };
-  }, [onClose, requestClose]);
+  }, [requestClose, forceCloseDialogDom]);
 
   function onTouchStart(e: TouchEvent) {
     const target = e.target as HTMLElement;
@@ -238,7 +323,7 @@ export function MobileAppMenu({
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
-    requestClose();
+    closeImmediately();
     await performClientLogout(
       "/api/auth/logout",
       resolveAuthDestination("/login")
@@ -246,8 +331,8 @@ export function MobileAppMenu({
   }
 
   function openSearch() {
-    requestClose();
-    window.setTimeout(() => openCustomerCommandPalette(), CLOSE_ANIMATION_MS + 20);
+    closeImmediately();
+    window.setTimeout(() => openCustomerCommandPalette(), 40);
   }
 
   const isPathActive = (href: string) =>
@@ -287,7 +372,7 @@ export function MobileAppMenu({
           <div className="flex items-center justify-between gap-3">
             <Link
               href="/dashboard"
-              onClick={requestClose}
+              onClick={closeImmediately}
               className="flex min-w-0 items-center gap-2.5"
               aria-label="DataGrid home"
             >
@@ -336,7 +421,7 @@ export function MobileAppMenu({
           {/* Compact Account Identity Card (no wallet balance card) */}
           <Link
             href="/settings"
-            onClick={requestClose}
+            onClick={closeImmediately}
             className="pressable flex items-center justify-between gap-3 rounded-[20px] border border-ink/[0.07] bg-white p-3.5 shadow-[0_2px_10px_-6px_rgba(6,28,20,0.14)] transition hover:border-green/30"
           >
             <div className="flex min-w-0 items-center gap-3">
@@ -386,7 +471,7 @@ export function MobileAppMenu({
                   <Link
                     key={tile.href}
                     href={tile.href}
-                    onClick={requestClose}
+                    onClick={closeImmediately}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "pressable group relative flex flex-col justify-between gap-3 rounded-[20px] border p-3.5 transition",
@@ -450,7 +535,7 @@ export function MobileAppMenu({
             <div className="divide-y divide-ink/[0.06] overflow-hidden rounded-[20px] border border-ink/[0.07] bg-white shadow-[0_2px_10px_-6px_rgba(6,28,20,0.1)]">
               <Link
                 href="/services?service=identity"
-                onClick={requestClose}
+                onClick={closeImmediately}
                 className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]"
               >
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#0f6b43]">
@@ -486,7 +571,7 @@ export function MobileAppMenu({
 
               <Link
                 href="/settings"
-                onClick={requestClose}
+                onClick={closeImmediately}
                 aria-current={isPathActive("/settings") ? "page" : undefined}
                 className={cn(
                   "flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]",
@@ -551,7 +636,7 @@ export function MobileAppMenu({
 
               <Link
                 href="/help"
-                onClick={requestClose}
+                onClick={closeImmediately}
                 aria-current={isPathActive("/help") ? "page" : undefined}
                 className={cn(
                   "flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]",

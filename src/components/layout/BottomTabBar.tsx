@@ -2,7 +2,7 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ComponentType } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import { LiquidDockIndicator } from "@/components/layout/LiquidDockIndicator";
 import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
@@ -61,6 +61,7 @@ export function BottomTabBar({
   const prefersReduced = useReducedMotion();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   // Instant optimistic tab index so the water droplet starts flowing on tap
   // before Next.js completes route navigation; auto-resets once `path` changes.
@@ -220,7 +221,7 @@ export function BottomTabBar({
       <MobileAppMenu
         id={menuId}
         open={menuOpen}
-        onClose={() => setMenuOpen(false)}
+        onClose={closeMenu}
         name={name}
         phone={phone}
         kycTier={kycTier}

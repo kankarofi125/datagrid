@@ -739,6 +739,11 @@ dialog.modal-animated::backdrop {
   }
 }
 
+dialog.modal-animated[data-closing],
+dialog.customer-menu-sheet[data-closing] {
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   dialog.modal-animated,
   dialog.modal-animated::backdrop,

@@ -3,6 +3,7 @@ import { Anton, Instrument_Sans, IBM_Plex_Mono } from "next/font/google";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { ApiFetchBridge } from "@/components/providers/ApiFetchBridge";
+import { NavigationHistoryTracker } from "@/components/providers/NavigationHistoryTracker";
 import { BlockingLoaderProvider } from "@/components/ui/BlockingLoader";
 import { HapticFeedback } from "@/components/ui/HapticFeedback";
 import {
@@ -219,6 +220,7 @@ export default function RootLayout({
       </head>
       <body className="flex min-h-dvh flex-col bg-paper text-ink">
         <ApiFetchBridge />
+        <NavigationHistoryTracker />
         <BlockingLoaderProvider>
           <HapticFeedback />
           <a href="#main" className="skip-link">

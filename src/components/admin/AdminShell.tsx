@@ -156,6 +156,7 @@ function AdminShellContent({
   const drawerRef = useRef<HTMLDialogElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
+  const prevPathRef = useRef(pathname);
 
   const identity = name || username || phone || "Administrator";
   const initials =
@@ -202,6 +203,14 @@ function AdminShellContent({
     setDrawerOpen(true);
   }, [reduced]);
 
+  const closeMobileDrawerImmediate = useCallback(() => {
+    const drawer = drawerRef.current;
+    if (drawer?.open) {
+      drawer.close();
+    }
+    setDrawerOpen(false);
+  }, []);
+
   const closeMobileDrawer = useCallback(() => {
     const drawer = drawerRef.current;
     const scroller = scrollerRef.current;
@@ -216,6 +225,15 @@ function AdminShellContent({
 
     scroller.scrollTo({ left: sheet.offsetWidth, behavior: "auto" });
   }, [reduced]);
+
+  // Safety guard: immediately close admin drawer on route transitions so top-layer never lingers.
+  useEffect(() => {
+    if (prevPathRef.current === pathname) return;
+    prevPathRef.current = pathname;
+    if (drawerRef.current?.open) {
+      drawerRef.current.close();
+    }
+  }, [pathname]);
 
   // Wire IntersectionObserver, backdrop scroll fallback, Escape & outside click on mobile <dialog> drawer
   useEffect(() => {
@@ -738,7 +756,7 @@ function AdminShellContent({
               <AdminNavList
                 pathname={pathname}
                 compact={false}
-                onSelect={closeMobileDrawer}
+                onSelect={closeMobileDrawerImmediate}
                 layoutScope="admin-mobile-nav-active"
                 reduced={Boolean(reduced)}
                 openDisputes={openDisputes}
@@ -749,7 +767,7 @@ function AdminShellContent({
               <div className="space-y-2 border-t border-white/[0.08] p-3">
                 <Link
                   href="/admin/providers"
-                  onClick={closeMobileDrawer}
+                  onClick={closeMobileDrawerImmediate}
                   className="block rounded-xl border border-white/[0.08] bg-white/[0.05] px-3 py-2.5 transition hover:bg-white/[0.08]"
                 >
                   <div className="flex items-center justify-between gap-2">
