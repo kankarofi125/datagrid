@@ -37,8 +37,8 @@ export function AppTopBar({
     resetKey: path,
   });
 
-  // Dashboard mobile renders its own adaptive floating hero/sheet header pills.
-  if (path === "/dashboard") {
+  // Dashboard & Profile mobile render their own integrated top canopies / floating controls.
+  if (path === "/dashboard" || path === "/settings") {
     return null;
   }
 
