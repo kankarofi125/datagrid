@@ -122,17 +122,42 @@ function ServiceNavLink({
           transition={
             prefersReduced
               ? { duration: 0.12 }
-              : { type: "spring", stiffness: 420, damping: 33, mass: 0.78 }
+              : { type: "spring", stiffness: 290, damping: 21, mass: 0.9 }
           }
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-full bg-gradient-to-br from-[#104833] to-[#072d20] shadow-[0_10px_22px_-14px_rgba(7,45,32,0.8)] lg:rounded-[15px]"
-        />
+          style={{
+            boxShadow:
+              "inset 0 1px 1.5px rgba(255,255,255,0.34), inset 0 -1.5px 3px rgba(134,239,172,0.24), 0 10px 22px -14px rgba(7,45,32,0.85)",
+          }}
+          className="pointer-events-none absolute inset-0 overflow-hidden rounded-full bg-gradient-to-br from-[#146044] via-[#0c432e] to-[#06271c] lg:rounded-[15px]"
+        >
+          <span className="pointer-events-none absolute inset-x-1.5 top-[1px] h-[44%] rounded-full bg-gradient-to-b from-white/[0.24] to-transparent" />
+          {!prefersReduced && (
+            <motion.span
+              key={`service-glint-${service.key}`}
+              initial={{ x: "-115%", opacity: 0.75 }}
+              animate={{ x: "140%", opacity: 0 }}
+              transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute inset-y-0 left-0 w-[62%] -skew-x-12 bg-gradient-to-r from-transparent via-white/32 to-transparent"
+            />
+          )}
+        </motion.span>
       )}
 
       <motion.span
         initial={false}
-        animate={prefersReduced ? undefined : { scale: active ? 1.06 : 1 }}
-        transition={{ type: "spring", stiffness: 460, damping: 24 }}
+        animate={
+          prefersReduced
+            ? undefined
+            : active
+              ? { scale: [1, 1.16, 0.97, 1.05], y: [0, -2, 0.4, 0] }
+              : { scale: 1, y: 0 }
+        }
+        transition={
+          active
+            ? { duration: 0.44, times: [0, 0.36, 0.7, 1], ease: "easeOut" }
+            : { type: "spring", stiffness: 360, damping: 24 }
+        }
         className={cn(
           "relative z-10 grid h-7 w-7 shrink-0 place-items-center rounded-full transition-colors duration-200 lg:h-8 lg:w-8 lg:rounded-[10px]",
           active ? "bg-white/14 text-[#86efac]" : "bg-[#f5f4ef] text-[#0b4a33]"

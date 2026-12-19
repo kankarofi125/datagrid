@@ -3,7 +3,8 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type ComponentType } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
+import { LiquidDockIndicator } from "@/components/layout/LiquidDockIndicator";
 import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
 import { cn } from "@/lib/cn";
 
@@ -61,8 +62,8 @@ export function BottomTabBar({
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Instant optimistic tab index so the liquid pill begins gliding on touch
-  // before the Next.js route transition finishes; auto-expires as soon as `path` changes.
+  // Instant optimistic tab index so the water droplet starts flowing on tap
+  // before Next.js completes route navigation; auto-resets once `path` changes.
   const [optimistic, setOptimistic] = useState<{
     index: number;
     fromPath: string;
@@ -88,6 +89,22 @@ export function BottomTabBar({
 
   const menuActive = activeIndex === MENU_TAB_INDEX;
 
+  // Subtle physical dock micro-slosh in the direction of water travel
+  const dockSloshX = useMotionValue(0);
+  const prevActiveRef = useRef(activeIndex);
+  useEffect(() => {
+    if (prevActiveRef.current === activeIndex) return;
+    const dir = activeIndex >= prevActiveRef.current ? 1 : -1;
+    prevActiveRef.current = activeIndex;
+    if (prefersReduced) return;
+    const ctrl = animate(dockSloshX, [0, dir * 3.2, -dir * 1.1, 0], {
+      duration: 0.48,
+      times: [0, 0.32, 0.68, 1],
+      ease: "easeInOut",
+    });
+    return () => ctrl.stop();
+  }, [activeIndex, dockSloshX, prefersReduced]);
+
   function beginOptimisticSwitch(index: number) {
     if (menuOpen) setMenuOpen(false);
     if (index === resolvedRouteIndex) {
@@ -109,26 +126,11 @@ export function BottomTabBar({
         style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
         aria-label="Primary mobile"
       >
-        <div className="app-liquid-dock pointer-events-auto relative mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]">
-          {/* Gliding GPU-composited Liquid-Emerald Active Capsule */}
-          <motion.div
-            aria-hidden
-            initial={false}
-            animate={{ x: `${activeIndex * 100}%` }}
-            transition={
-              prefersReduced
-                ? { duration: 0.12 }
-                : { type: "spring", stiffness: 430, damping: 32, mass: 0.78 }
-            }
-            style={{
-              width: "calc((100% - 10px) / 5)",
-              willChange: "transform",
-            }}
-            className="app-liquid-dock-active pointer-events-none absolute bottom-[5px] left-[5px] top-[5px] overflow-hidden rounded-full"
-          >
-            {/* Specular liquid glass top glint */}
-            <span className="pointer-events-none absolute inset-x-1.5 top-0 h-1/2 rounded-full bg-gradient-to-b from-white/[0.18] to-transparent" />
-          </motion.div>
+        <motion.div
+          style={{ x: prefersReduced ? 0 : dockSloshX }}
+          className="app-liquid-dock pointer-events-auto relative mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]"
+        >
+          <LiquidDockIndicator activeIndex={activeIndex} count={5} />
 
           {CUSTOMER_TABS.map((tab, idx) => {
             const active = activeIndex === idx;
@@ -151,12 +153,18 @@ export function BottomTabBar({
                   animate={
                     prefersReduced
                       ? undefined
-                      : {
-                          scale: active ? 1.1 : 1,
-                          y: active ? -1.5 : 0,
-                        }
+                      : active
+                        ? {
+                            scale: [1, 1.2, 0.96, 1.08],
+                            y: [0, -4, 0.8, -1.5],
+                          }
+                        : { scale: 1, y: 0 }
                   }
-                  transition={{ type: "spring", stiffness: 500, damping: 24 }}
+                  transition={
+                    active
+                      ? { duration: 0.46, times: [0, 0.35, 0.68, 1], ease: "easeOut" }
+                      : { type: "spring", stiffness: 360, damping: 24 }
+                  }
                   className="inline-flex"
                 >
                   <Icon active={active} />
@@ -187,20 +195,26 @@ export function BottomTabBar({
               animate={
                 prefersReduced
                   ? undefined
-                  : {
-                      scale: menuActive ? 1.1 : 1,
-                      y: menuActive ? -1.5 : 0,
-                      rotate: menuOpen ? 90 : 0,
-                    }
+                  : menuActive
+                    ? {
+                        scale: [1, 1.2, 0.96, 1.08],
+                        y: [0, -4, 0.8, -1.5],
+                        rotate: menuOpen ? 90 : 0,
+                      }
+                    : { scale: 1, y: 0, rotate: 0 }
               }
-              transition={{ type: "spring", stiffness: 460, damping: 24 }}
+              transition={
+                menuActive
+                  ? { duration: 0.46, times: [0, 0.35, 0.68, 1], ease: "easeOut" }
+                  : { type: "spring", stiffness: 360, damping: 24 }
+              }
               className="inline-flex"
             >
               <MenuIcon active={menuActive} open={menuOpen} />
             </motion.span>
             <span className="leading-none tracking-tight">Menu</span>
           </button>
-        </div>
+        </motion.div>
       </nav>
 
       <MobileAppMenu
