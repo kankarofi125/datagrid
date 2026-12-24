@@ -70,7 +70,7 @@ export function ChartLegend({
         <li key={s.label} className="inline-flex items-center gap-1.5">
           <span
             aria-hidden
-            className={cn("shrink-0", shape === "line" ? "h-0.5 w-3.5 rounded-full" : "h-2.5 w-2.5 rounded-[3px]")}
+            className={cn("shrink-0", shape === "line" ? "h-0.5 w-3.5 rounded-[1px]" : "h-2.5 w-2.5 rounded-[3px]")}
             style={{ background: s.color }}
           />
           <span>{s.label}</span>
@@ -210,7 +210,7 @@ export function TrendChart({
                   strokeWidth="1"
                   shapeRendering="crispEdges"
                 />
-                <text x={padL - 8} y={y(t) + 4} textAnchor="end" className="num fill-ink/60 text-[11px]">
+                <text x={padL - 8} y={y(t) + 4} textAnchor="end" className="num fill-ink/65 text-[11px]">
                   {axis(t)}
                 </text>
               </g>
@@ -277,7 +277,7 @@ export function TrendChart({
                   x={x(i)}
                   y={height - 7}
                   textAnchor={kind === "line" && n > 1 && i === n - 1 ? "end" : kind === "line" && n > 1 && i === 0 ? "start" : "middle"}
-                  className="num fill-ink/60 text-[11px]"
+                  className="num fill-ink/65 text-[11px]"
                 >
                   {p.label}
                 </text>
@@ -287,15 +287,15 @@ export function TrendChart({
         ) : null}
 
         {!hasData ? (
-          <p className="absolute inset-0 grid place-items-center pb-6 text-center text-[13px] text-ink/60">
-            <span className="rounded-full bg-well px-3 py-1.5">{emptyLabel}</span>
+          <p className="absolute inset-0 grid place-items-center pb-6 text-center text-[13px] text-ink/65">
+            <span className="rounded-control bg-well px-3 py-1.5">{emptyLabel}</span>
           </p>
         ) : null}
 
         {hasData && current != null ? (
           <div
             aria-hidden
-            className="pointer-events-none absolute top-1 z-10 w-max max-w-[220px] rounded-control bg-forest px-3 py-2 text-white shadow-lift"
+            className="on-forest pointer-events-none absolute top-1 z-10 w-max max-w-[220px] rounded-control bg-forest px-3 py-2 shadow-lift"
             style={
               width < 480
                 ? // No room beside the line: slides along with it instead, never past an edge.
@@ -305,22 +305,22 @@ export function TrendChart({
                   : { left: tipLeft + 12 }
             }
           >
-            <p className="text-[11px] text-moss-light">{points[current].fullLabel ?? points[current].label}</p>
+            <p className="text-[11px] text-ink/72">{points[current].fullLabel ?? points[current].label}</p>
             <ul className="mt-1 space-y-0.5">
               {series.map((s) => (
                 <li key={s.label} className="flex items-center gap-2 text-xs">
-                  <span className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: s.color }} />
+                  <span className="h-0.5 w-3 shrink-0 rounded-[1px]" style={{ background: s.color === "var(--chart-1)" ? "var(--moss-light)" : s.color }} />
                   <strong className="num text-[13px] font-semibold">
                     {s.values[current] == null ? "No sales" : format(s.values[current]!)}
                   </strong>
-                  <span className="text-moss-light">{s.label}</span>
+                  <span className="text-ink/72">{s.label}</span>
                 </li>
               ))}
               {extra?.map((e) => (
                 <li key={e.label} className="flex items-center gap-2 text-xs">
                   <span className="w-3 shrink-0" />
                   <strong className="num text-[13px] font-semibold">{e.values[current]}</strong>
-                  <span className="text-moss-light">{e.label}</span>
+                  <span className="text-ink/72">{e.label}</span>
                 </li>
               ))}
             </ul>
@@ -330,11 +330,11 @@ export function TrendChart({
       <p className="sr-only" aria-live="polite">{readout}</p>
 
       <details className="smooth-details group mt-1">
-        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-xs font-semibold text-ink/60 hover:text-ink lg:min-h-8 [&::-webkit-details-marker]:hidden">
+        <summary className="inline-flex min-h-11 cursor-pointer list-none items-center text-xs font-semibold text-ink/65 hover:text-ink lg:min-h-8 [&::-webkit-details-marker]:hidden">
           <span className="group-open:hidden">View as table</span>
           <span className="hidden group-open:inline">Hide table</span>
         </summary>
-        <div className="max-h-64 overflow-auto rounded-control border border-line" tabIndex={0} role="region" aria-label={`${ariaLabel} table`}>
+        <div className="max-h-64 overflow-auto rounded-control bg-well [&_th]:!bg-well" tabIndex={0} role="region" aria-label={`${ariaLabel} table`}>
           <table className="data-table">
             <thead className="sticky top-0">
               <tr>
@@ -350,7 +350,7 @@ export function TrendChart({
             <tbody>
               {points.map((p, i) => (
                 <tr key={p.key}>
-                  <th scope="row" className="!bg-card">{p.fullLabel ?? p.label}</th>
+                  <th scope="row">{p.fullLabel ?? p.label}</th>
                   {series.map((s) => (
                     <td key={s.label} className="amount num">
                       {s.values[i] == null ? "No sales" : format(s.values[i]!)}
@@ -387,7 +387,7 @@ export function ShareBar({
   const summary = parts.map((p) => `${p.label} ${format(p.value)} (${share(p.value).toFixed(0)}%)`).join(", ");
   return (
     <div className={className}>
-      <div role="img" aria-label={summary} className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-well">
+      <div role="img" aria-label={summary} className="flex h-3 w-full gap-0.5 overflow-hidden rounded-[4px] bg-well">
         {parts.map((p) =>
           p.value > 0 ? (
             <span
@@ -405,7 +405,7 @@ export function ShareBar({
             <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: p.color }} />
             <span className="min-w-0 flex-1 truncate text-ink/72">{p.label}</span>
             <span className="num shrink-0 font-semibold text-ink">{format(p.value)}</span>
-            <span className="num w-10 shrink-0 text-right text-ink/60">{share(p.value).toFixed(0)}%</span>
+            <span className="num w-10 shrink-0 text-right text-ink/65">{share(p.value).toFixed(0)}%</span>
           </li>
         ))}
       </ul>
@@ -424,7 +424,7 @@ export function BarList({
   emptyLabel?: string;
 }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
-  if (!rows.length) return <p className="py-6 text-center text-[13px] text-ink/60">{emptyLabel}</p>;
+  if (!rows.length) return <p className="py-6 text-center text-[13px] text-ink/65">{emptyLabel}</p>;
   return (
     <ul className="space-y-3.5">
       {rows.map((r, i) => (
@@ -433,12 +433,12 @@ export function BarList({
             <span className="min-w-0 truncate text-ink">{r.label}</span>
             <span className="shrink-0">
               <strong className="num font-semibold text-ink">{format(r.value)}</strong>
-              {r.note != null ? <span className="num ml-2 text-xs text-ink/60">{r.note}</span> : null}
+              {r.note != null ? <span className="num ml-2 text-xs text-ink/65">{r.note}</span> : null}
             </span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-well" aria-hidden>
+          <div className="h-2 overflow-hidden rounded-[3px] bg-well" aria-hidden>
             <div
-              className="grow-x h-full rounded-full"
+              className="grow-x h-full rounded-r-[4px]"
               style={{
                 "--i": i,
                 width: `${(Math.max(0, r.value) / max) * 100}%`,
@@ -473,8 +473,8 @@ export function Sparkline({
   const last = pts[pts.length - 1];
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden className="grow-x block">
-      <path d={toD(pts)} fill="none" stroke="var(--moss-light)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last.x} cy={last.y} r="3" fill={inverse ? "white" : "var(--chart-1)"} />
+      <path d={toD(pts)} fill="none" stroke={inverse ? "var(--moss-light)" : "var(--chart-1)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last.x} cy={last.y} r="3.5" fill={inverse ? "white" : "var(--chart-1)"} />
     </svg>
   );
 }

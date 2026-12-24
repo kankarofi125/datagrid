@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AdminAccessSheet, type AccessRequest } from "@/components/admin/AdminAccessSheet";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { TeamSkeleton } from "@/components/admin/ConfigSkeletons";
 import { PasswordField } from "@/components/admin/PasswordField";
 import {
   ConfirmDialog,
   LoadError,
   Notice,
-  PageSkeleton,
   type ConfirmRequest,
 } from "@/components/admin/tables";
 import { AdminPanel } from "@/components/admin/ui";
@@ -66,21 +66,23 @@ export default function AdminTeamPage() {
         onRetry={load}
       />
     ) : (
-      <PageSkeleton rows={4} />
+      <TeamSkeleton />
     );
   }
 
   return (
-    <div className="rise-group max-w-4xl space-y-4">
-      <AdminPageHeader
-        description={
-          team.admins
-            ? "Your password, and who else can open this admin area."
-            : "Your password for this admin area."
-        }
-      />
-      <OwnPassword me={team.me} onChanged={load} />
-      {team.admins ? <AdminList admins={team.admins} meId={team.me.id} onChanged={load} /> : null}
+    <div className="rise-group">
+      <AdminPageHeader title="Admin access" />
+      <div className="bento items-start xl:grid-cols-12">
+        <div className={team.admins ? "min-w-0 xl:col-span-4" : "min-w-0 xl:col-span-6"}>
+          <OwnPassword me={team.me} onChanged={load} />
+        </div>
+        {team.admins ? (
+          <div className="min-w-0 xl:col-span-8">
+            <AdminList admins={team.admins} meId={team.me.id} onChanged={load} />
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -144,7 +146,7 @@ function OwnPassword({ me, onChanged }: { me: Admin; onChanged: () => void }) {
         ) : null}
         {/* Tells password managers which account this is. */}
         <input type="text" name="username" autoComplete="username" value={me.username ?? ""} readOnly hidden />
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3 xl:grid-cols-1">
           <PasswordField
             id="currentPassword"
             label="Current password"
@@ -175,7 +177,7 @@ function OwnPassword({ me, onChanged }: { me: Admin; onChanged: () => void }) {
         <Notice tone="success">
           {saved ? "Password changed. Your other devices are signed out." : null}
         </Notice>
-        <Button type="submit" loading={busy} disabled={busy || !current || !next || !repeat}>
+        <Button type="submit" variant="secondary" className="max-sm:w-full" loading={busy} disabled={busy || !current || !next || !repeat}>
           Change password
         </Button>
       </form>
@@ -232,7 +234,6 @@ function AdminList({
     <>
       <AdminPanel
         title="Admins"
-        description="Only super admins see this list."
         flush
         actions={
           <Button size="sm" className="max-lg:h-11" onClick={() => setRequest({ kind: "add" })}>
@@ -246,14 +247,14 @@ function AdminList({
           {admins.map((admin) => {
             const name = admin.name || admin.username || "Admin";
             return (
-              <li key={admin.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5 lg:px-5">
+              <li key={admin.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:px-5">
                 <div className="min-w-0 flex-1 basis-60">
                   <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
                     <span className="break-words">{name}</span>
-                    {admin.id === meId ? <span className="text-xs font-medium text-ink/60">You</span> : null}
+                    {admin.id === meId ? <span className="text-xs font-medium text-ink/65">You</span> : null}
                     {admin.isActive ? null : <StatusBadge status="SUSPENDED" size="xs" />}
                   </p>
-                  <p className="mt-0.5 break-words text-xs text-ink/60">
+                  <p className="mt-0.5 break-words text-xs text-ink/65">
                     {admin.username ?? "No username"} · {admin.role === "SUPER_ADMIN" ? "Super admin" : "Admin"} ·{" "}
                     {lastSeen(admin.lastLoginAt)}
                   </p>
@@ -266,7 +267,7 @@ function AdminList({
                     {admin.username ? (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="soft"
                         className="max-lg:h-11"
                         aria-label={`Reset password for ${name}`}
                         onClick={() => setRequest({ kind: "reset", id: admin.id, name })}

@@ -173,11 +173,11 @@ function AccessDetails({ access, onClose }: { access: Access; onClose: () => voi
       </Notice>
       <dl className="divide-y divide-line rounded-control bg-well px-4">
         <div className="py-3">
-          <dt className="text-xs text-ink/60">Username</dt>
+          <dt className="text-xs text-ink/65">Username</dt>
           <dd className="mt-0.5 break-all text-base font-semibold text-ink">{access.username}</dd>
         </div>
         <div className="py-3">
-          <dt className="text-xs text-ink/60">Starting password</dt>
+          <dt className="text-xs text-ink/65">Starting password</dt>
           <dd className="font-code mt-0.5 break-all text-lg font-semibold text-ink">{access.password}</dd>
         </div>
       </dl>

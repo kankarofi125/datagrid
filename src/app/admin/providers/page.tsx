@@ -2,7 +2,8 @@
 
 import { formatNigeriaDateTime } from "@/lib/time";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { LoadError, Notice, PageSkeleton, Switch } from "@/components/admin/tables";
+import { LoadError, Notice, Switch, TABLE_DENSE } from "@/components/admin/tables";
+import { ProvidersSkeleton } from "@/components/admin/ConfigSkeletons";
 import { AdminPanel, EmptyState } from "@/components/admin/ui";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -155,7 +156,7 @@ function HealthBadge({ status }: { status: WholesalerStatus }) {
 function Metric({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs text-ink/60">{label}</dt>
+      <dt className="text-xs text-ink/65">{label}</dt>
       <dd className="num mt-0.5 break-words text-[13px] font-semibold text-ink">{value}</dd>
     </div>
   );
@@ -301,7 +302,7 @@ export default function AdminProvidersPage() {
   }
 
   if (loading) {
-    return <PageSkeleton rows={6} />;
+    return <ProvidersSkeleton />;
   }
 
   if (loadError) {
@@ -345,9 +346,9 @@ export default function AdminProvidersPage() {
   }
 
   return (
-    <div className="rise-group space-y-4">
+    <div className="rise-group space-y-gutter">
       <AdminPageHeader
-        description="Provider balances, health checks and which route is cheapest."
+        title="Providers"
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -387,13 +388,13 @@ export default function AdminProvidersPage() {
       <Notice tone="success">{error ? null : notice}</Notice>
 
       {engine && (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          <section aria-label="Total provider balance" className="forest-card p-5 lg:col-span-5">
-            <p className="text-[13px] font-medium text-moss-light">Total provider balance</p>
-            <p className="num mt-1 break-words text-[30px] font-bold leading-10 tracking-[-0.03em] text-white">
+        <div className="bento grid-cols-1 lg:grid-cols-12">
+          <section aria-label="Total provider balance" className="forest-card grid-mark p-5 lg:col-span-5">
+            <p className="text-[13px] font-semibold text-ink/76">Total provider balance</p>
+            <p className="num display mt-1 break-words text-[40px] text-ink">
               {formatNaira(totalBalance)}
             </p>
-            <p className="mt-2 text-xs text-moss-light">
+            <p className="mt-2 text-xs text-ink/76">
               Across {balances.size} {balances.size === 1 ? "provider" : "providers"} reporting a balance
             </p>
           </section>
@@ -427,14 +428,14 @@ export default function AdminProvidersPage() {
                         {p.name}
                         <span
                           className={cn(
-                            "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                            "rounded-lg px-2 py-0.5 text-[11px] font-semibold",
                             p.role === "PRIMARY" ? "bg-forest text-white" : "bg-well text-ink/72"
                           )}
                         >
                           {p.role === "PRIMARY" ? "Primary" : p.role === "FALLBACK" ? "Fallback" : p.role}
                         </span>
                       </p>
-                      <p className="num text-xs text-ink/60">
+                      <p className="num text-xs text-ink/65">
                         {p.code} · priority {p.priority}
                         {p.lastHealth ? ` · checked ${formatNigeriaDateTime(p.lastHealth)}` : ""}
                       </p>
@@ -456,7 +457,7 @@ export default function AdminProvidersPage() {
                     </span>
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="soft"
                       className="max-lg:h-11"
                       onClick={() =>
                         patch(p.id, {
@@ -475,18 +476,18 @@ export default function AdminProvidersPage() {
       </AdminPanel>
 
       {engine && (
-        <section className="space-y-2.5">
-          <div>
-            <h2 className="text-[15px] font-semibold text-ink">Data providers</h2>
-            <p className="text-xs text-ink/60">The cheapest eligible price wins, with Alrahuz as the baseline.</p>
+        <section className="space-y-gutter">
+          <div className="px-1 pt-2">
+            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">Data providers</h2>
+            <p className="text-xs text-ink/65">The cheapest eligible price wins, with Alrahuz as the baseline.</p>
           </div>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="bento grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
             {sortedDataWholesalers.map((w) => (
               <li key={w.providerId} className="surface p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-ink">{w.label}</p>
-                    <p className="truncate text-xs text-ink/60">{w.providerId}</p>
+                    <p className="truncate text-xs text-ink/65">{w.providerId}</p>
                   </div>
                   <HealthBadge status={w.status} />
                 </div>
@@ -511,20 +512,20 @@ export default function AdminProvidersPage() {
       )}
 
       {engine && (
-        <section className="space-y-2.5">
-          <div>
-            <h2 className="text-[15px] font-semibold text-ink">Bills and airtime providers</h2>
-            <p className="text-xs text-ink/60">
+        <section className="space-y-gutter">
+          <div className="px-1 pt-2">
+            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">Bills and airtime providers</h2>
+            <p className="text-xs text-ink/65">
               Tried in order: {engine.bills.map((b) => b.label.split(" ")[0]).join(", then ")}.
             </p>
           </div>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="bento grid-cols-1 md:grid-cols-2 xl:grid-cols-3">
             {engine.bills.map((b) => (
               <li key={b.providerId} className="surface p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-ink">{b.label}</p>
-                    <p className="text-xs text-ink/60">
+                    <p className="text-xs text-ink/65">
                       #{b.priority} {b.priority === 1 ? "primary" : "fallback"}
                     </p>
                   </div>
@@ -534,7 +535,7 @@ export default function AdminProvidersPage() {
                   <Metric label="Balance" value={b.balanceNgn != null ? fmtNgn(b.balanceNgn) : "—"} />
                   <Metric label="Latency" value={b.latencyMs != null ? `${b.latencyMs}ms` : "—"} />
                 </dl>
-                <p className="mt-2.5 text-xs text-ink/60">Handles {b.domains.join(", ")}</p>
+                <p className="mt-2.5 text-xs text-ink/65">Handles {b.domains.join(", ")}</p>
                 {b.error && <ProviderError>{b.error}</ProviderError>}
               </li>
             ))}
@@ -564,7 +565,7 @@ export default function AdminProvidersPage() {
             <Metric label="Wallet balance" value={prembly.balanceNgn != null ? fmtNgn(prembly.balanceNgn) : "—"} />
             <Metric label="Latency" value={prembly.latencyMs != null ? `${prembly.latencyMs}ms` : "—"} />
           </dl>
-          <p className={cn("mt-3 break-words text-xs", prembly.error ? "text-danger" : "text-ink/60")}>
+          <p className={cn("mt-3 break-words text-xs", prembly.error ? "text-danger" : "text-ink/65")}>
             {prembly.error
               ? prembly.error
               : prembly.mode === "SANDBOX"
@@ -622,7 +623,7 @@ export default function AdminProvidersPage() {
                       <span className="text-danger">{quoteResult.error || "No eligible provider"}</span>
                     )}
                   </div>
-                  <span className="num text-xs text-ink/60">{quoteResult.latencyMs}ms</span>
+                  <span className="num text-xs text-ink/65">{quoteResult.latencyMs}ms</span>
                 </div>
 
                 {quoteResult.quote?.selected && quoteResult.retailPriceNgn != null && (
@@ -654,7 +655,7 @@ export default function AdminProvidersPage() {
                 )}
 
                 {quoteResult.quote && quoteResult.quote.candidates.length > 0 && (
-                  <ul aria-label="Route quote candidates" className="rounded-control border border-line">
+                  <ul aria-label="Route quote candidates" className="rounded-control bg-well">
                     {quoteResult.quote.candidates.map((c) => (
                       <li
                         key={`${c.providerId}-${c.planCode || "none"}`}
@@ -662,7 +663,7 @@ export default function AdminProvidersPage() {
                       >
                         <span className="min-w-0">
                           <span className="block font-semibold text-ink">{c.providerId}</span>
-                          <span className="block break-words text-xs text-ink/60">
+                          <span className="block break-words text-xs text-ink/65">
                             {c.planCode || "No plan code"}
                             {c.reason ? ` · ${c.reason}` : ""}
                           </span>
@@ -671,7 +672,7 @@ export default function AdminProvidersPage() {
                           <span className="num block font-semibold text-ink">
                             {Number.isFinite(c.priceNgn) ? fmtNgn(c.priceNgn) : "—"}
                           </span>
-                          <span className={cn("block text-xs", c.eligible ? "text-success" : "text-ink/60")}>
+                          <span className={cn("block text-xs", c.eligible ? "text-success" : "text-ink/65")}>
                             {c.eligible ? "Eligible" : "Not eligible"}
                           </span>
                         </span>
@@ -688,12 +689,12 @@ export default function AdminProvidersPage() {
       <details className="smooth-details surface group overflow-hidden">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 px-4 lg:px-5">
           <span>
-            <span className="block text-[15px] font-semibold text-ink">Provider logs</span>
-            <span className="block text-xs text-ink/60">
+            <span className="block text-[17px] font-bold tracking-[-0.02em] text-ink">Provider logs</span>
+            <span className="block text-xs text-ink/65">
               {logs.length} recent, {failedLogs} failed
             </span>
           </span>
-          <Icon name="chevron-down" size={18} className="text-ink/60 transition-transform group-open:rotate-180" />
+          <Icon name="chevron-down" size={18} className="text-ink/65 transition-transform group-open:rotate-180" />
         </summary>
         {logs.length === 0 ? (
           <EmptyState icon="activity" title="No logs yet" className="border-t border-line" />
@@ -702,7 +703,7 @@ export default function AdminProvidersPage() {
             role="region"
             aria-label="Provider logs"
             tabIndex={0}
-            className="max-h-96 overflow-y-auto border-t border-line"
+            className={cn("max-h-96 overflow-y-auto border-t border-line [&_th]:bg-card", TABLE_DENSE)}
           >
             <table className="data-table table-fixed">
               <thead>
@@ -718,7 +719,7 @@ export default function AdminProvidersPage() {
                   <tr key={l.id}>
                     <td className="break-words">
                       <span className="font-semibold text-ink">{l.provider}</span> {l.action}
-                      <span className="num block text-xs text-ink/60 md:hidden">
+                      <span className="num block text-xs text-ink/65 md:hidden">
                         {formatNigeriaDateTime(l.createdAt)}
                         {l.latencyMs != null ? ` · ${l.latencyMs}ms` : ""}
                       </span>

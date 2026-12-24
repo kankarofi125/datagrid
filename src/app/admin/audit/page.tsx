@@ -3,7 +3,7 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { LoadError, PageSkeleton, SearchForm, TABLE_SCROLL } from "@/components/admin/tables";
+import { FilterBar, LoadError, PageSkeleton, SearchForm, TABLE_SCROLL } from "@/components/admin/tables";
 import { EmptyState, ROWS_IN } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
@@ -48,8 +48,8 @@ const hasChanges = (log: Log) =>
 function Snapshot({ title, value }: { title: string; value: unknown }) {
   return (
     <div className="min-w-0">
-      <p className="mb-1 text-xs font-medium text-ink/60">{title}</p>
-      <pre className="font-code max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-control border border-line bg-card p-2.5 text-xs leading-relaxed text-ink">
+      <p className="mb-1 text-xs font-medium text-ink/65">{title}</p>
+      <pre className="font-code max-h-56 overflow-auto whitespace-pre-wrap break-all rounded-control bg-well p-2.5 text-xs leading-relaxed text-ink">
         {value == null ? "Nothing recorded" : typeof value === "string" ? value : JSON.stringify(value, null, 2)}
       </pre>
     </div>
@@ -59,7 +59,7 @@ function Snapshot({ title, value }: { title: string; value: unknown }) {
 function PriceChanges({ before, after }: { before: object; after: object }) {
   const old = new Map(Object.entries(before));
   return (
-    <dl className="max-h-80 overflow-auto rounded-control border border-line bg-card px-3.5 text-[13px]">
+    <dl className="max-h-80 overflow-auto rounded-control bg-well px-3.5 text-[13px]">
       {Object.entries(after).map(([name, price]) => (
         <div
           key={name}
@@ -68,7 +68,7 @@ function PriceChanges({ before, after }: { before: object; after: object }) {
           <dt className="font-medium text-ink">{name}</dt>
           <dd className="num mt-0.5 text-ink/72 md:mt-0 md:text-right">
             {String(old.get(name) ?? "Not recorded")}
-            <Icon name="arrow-right" size={13} className="mx-1.5 inline text-ink/60" />
+            <Icon name="arrow-right" size={13} className="mx-1.5 inline text-ink/65" />
             <span className="sr-only">changed to</span>
             <span className="font-semibold text-ink">{String(price)}</span>
           </dd>
@@ -97,7 +97,7 @@ function Changes({ log }: { log: Log }) {
 
 function ToggleButton({ open, onClick, controls }: { open: boolean; onClick: () => void; controls: string }) {
   return (
-    <Button size="sm" variant="ghost" className="max-lg:h-11" onClick={onClick} aria-expanded={open} aria-controls={controls}>
+    <Button size="sm" variant="soft" className="max-lg:h-11 lg:h-8" onClick={onClick} aria-expanded={open} aria-controls={controls}>
       {open ? "Hide" : "Changes"}
       <Icon name={open ? "chevron-up" : "chevron-down"} size={15} />
     </Button>
@@ -160,15 +160,17 @@ export default function AdminAuditPage() {
   const toggle = (id: string) => setOpenId((current) => (current === id ? null : id));
 
   return (
-    <div className="rise-group space-y-4">
-      <AdminPageHeader description="Who did what, and when. Entries cannot be edited." />
-      <SearchForm
-        value={query}
-        onChange={setQuery}
-        label="Search the audit log"
-        placeholder="Filter by action, person or target"
-        className="lg:max-w-md"
-      />
+    <div className="rise-group space-y-gutter">
+      <AdminPageHeader title="Audit trail" />
+      <FilterBar>
+        <SearchForm
+          value={query}
+          onChange={setQuery}
+          label="Search the audit log"
+          placeholder="Filter by action, person or target"
+          className="lg:max-w-md"
+        />
+      </FilterBar>
 
       {visible.length === 0 ? (
         <div className="surface">
@@ -195,8 +197,8 @@ export default function AdminAuditPage() {
                     <p className="text-xs text-ink/72">
                       {l.actorName || l.actorPhone || "System"}
                     </p>
-                    <p className="num break-all text-xs text-ink/60">{targetOf(l)}</p>
-                    <p className="num text-xs text-ink/60">{formatNigeriaDateTime(l.createdAt)}</p>
+                    <p className="num break-all text-xs text-ink/65">{targetOf(l)}</p>
+                    <p className="num text-xs text-ink/65">{formatNigeriaDateTime(l.createdAt)}</p>
                   </div>
                   {hasChanges(l) ? (
                     <ToggleButton open={openId === l.id} onClick={() => toggle(l.id)} controls={`m-${l.id}`} />
@@ -234,7 +236,7 @@ export default function AdminAuditPage() {
                       <td className="num whitespace-nowrap text-ink/72">{formatNigeriaDateTime(l.createdAt)}</td>
                       <td>
                         <span className="block font-medium text-ink">{l.actorName || "System"}</span>
-                        {l.actorPhone ? <span className="num block text-xs text-ink/60">{l.actorPhone}</span> : null}
+                        {l.actorPhone ? <span className="num block text-xs text-ink/65">{l.actorPhone}</span> : null}
                       </td>
                       <td className="font-semibold text-ink">{actionLabel(l.action)}</td>
                       <td className="num break-all text-ink/72">{targetOf(l)}</td>
@@ -242,13 +244,13 @@ export default function AdminAuditPage() {
                         {hasChanges(l) ? (
                           <ToggleButton open={openId === l.id} onClick={() => toggle(l.id)} controls={`d-${l.id}`} />
                         ) : (
-                          <span className="text-ink/60">—</span>
+                          <span className="text-base font-bold text-ink/72">—</span>
                         )}
                       </td>
                     </tr>
                     {openId === l.id ? (
                       <tr id={`d-${l.id}`}>
-                        <td colSpan={5} className="bg-well!">
+                        <td colSpan={5} className="py-3!">
                           <div className="rise [--i:0]">
                             <Changes log={l} />
                           </div>
@@ -260,7 +262,7 @@ export default function AdminAuditPage() {
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-ink/60">
+          <p className="px-1 text-xs text-ink/65">
             {logs.length >= 100 ? "Showing the latest 100 events." : `${logs.length} events`}
           </p>
         </>

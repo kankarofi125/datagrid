@@ -111,7 +111,7 @@ export function AdjustPricesSheet({
 
         <div aria-live="polite" className="rounded-control bg-well px-3.5 py-3 text-[13px]">
           {!how ? (
-            <p className="text-ink/60">Choose what to change to see the new prices.</p>
+            <p className="text-ink/65">Choose what to change to see the new prices.</p>
           ) : (
             <>
               <ul className="space-y-2">
@@ -142,7 +142,7 @@ export function AdjustPricesSheet({
         <Button type="submit" variant="secondary" size="lg" fullWidth disabled={moving.length === 0}>
           Fill in new prices
         </Button>
-        <p className="text-center text-xs text-ink/60">Nothing is saved until you press Save.</p>
+        <p className="text-center text-xs text-ink/65">Nothing is saved until you press Save.</p>
       </form>
     </Sheet>
   );

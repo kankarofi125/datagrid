@@ -111,9 +111,10 @@ export default async function AdminLayout({
         role={effectiveRole}
         telemetry={{
           openDisputes,
-          providerFloatNgn: railSummary.totalFloatNgn,
+          providerFloatNgn: railSummary.knownBalanceCount > 0 ? railSummary.totalFloatNgn : null,
           healthyRails: railSummary.healthyCount,
-          enabledRails: railSummary.enabledCount,
+          // One that has not been asked yet is not a sick one.
+          checkedRails: railSummary.rails.filter((rail) => rail.status !== "IDLE").length,
         }}
       >
         {children}

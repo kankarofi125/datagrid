@@ -3,11 +3,10 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { ChipFilter, ConfirmDialog, type ConfirmRequest, Fact, LoadError, Notice, PageSkeleton, TABLE_SCROLL } from "@/components/admin/tables";
+import { ChipFilter, ConfirmDialog, type ConfirmRequest, Fact, FilterBar, LoadError, Notice, PageSkeleton, TABLE_SCROLL } from "@/components/admin/tables";
 import { EmptyState, ServiceTile, ROWS_IN } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
-import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -24,12 +23,16 @@ type Dispute = {
   userPhone: string;
   orderRef: string;
   amount: number;
+  /** What "Resolve with refund" would pay right now. */
+  refundable: number;
   service: string;
   createdAt: string;
   txStatus?: string;
   resolution?: string | null;
 };
 
+/** Orders that should have been paid back by themselves. */
+const ENDED = ["FAILED", "REFUNDED", "CANCELLED"];
 const isOpenStatus = (status: string) => status === "OPEN" || status === "INVESTIGATING";
 
 export default function AdminDisputesPage() {
@@ -88,6 +91,7 @@ export default function AdminDisputesPage() {
     start(async () => {
       await runBlocking(async () => {
         setError(null);
+        setMsg(null);
         const res = await fetch("/api/admin/disputes", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -101,8 +105,11 @@ export default function AdminDisputesPage() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           setError(data.error || "Could not update dispute");
+          // Someone else, or the automatic checks, can have changed the order since this list was read.
+          if (res.status === 409) await load();
           return;
         }
+        if (data.refunded) setMsg(`${formatNaira(data.amount)} is back in the customer's wallet`);
         await load();
       });
     });
@@ -112,7 +119,7 @@ export default function AdminDisputesPage() {
   const rowsIn = useEntrance(rowsKey) ? ROWS_IN : undefined;
 
   if (loading) {
-    return <PageSkeleton rows={4} />;
+    return <PageSkeleton rows={4} chips />;
   }
 
   if (loadError) {
@@ -139,8 +146,12 @@ export default function AdminDisputesPage() {
       refund
         ? {
             title: "Resolve with refund?",
-            message: `${formatNaira(d.amount)} goes back to the wallet of ${d.userPhone} for order ${d.orderRef}. The dispute is closed.`,
-            confirmLabel: `Refund ${formatNaira(d.amount)}`,
+            message: `${formatNaira(d.refundable)} goes back to the wallet of ${d.userPhone} for order ${d.orderRef}. The dispute is closed.${
+              ENDED.includes(d.txStatus ?? "")
+                ? " This order ended without paying the customer back. If a wallet adjustment already covered it, resolve without refund instead."
+                : ""
+            }`,
+            confirmLabel: `Refund ${formatNaira(d.refundable)}`,
             onConfirm: () => resolve(d.id, true),
           }
         : {
@@ -158,9 +169,9 @@ export default function AdminDisputesPage() {
   }
 
   return (
-    <div className="rise-group space-y-4">
+    <div className="rise-group space-y-gutter">
       <AdminPageHeader
-        description="Investigate customer complaints, resolve them or refund to the wallet."
+        title="Disputes"
         actions={
           <Button
             size="sm"
@@ -176,16 +187,18 @@ export default function AdminDisputesPage() {
         }
       />
 
-      <ChipFilter
-        label="Dispute status"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "ALL", label: "All", count: disputes.length },
-          { value: "OPEN", label: "Needs action", count: openCount },
-          { value: "CLOSED", label: "Closed", count: disputes.length - openCount },
-        ]}
-      />
+      <FilterBar>
+        <ChipFilter
+          label="Dispute status"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "ALL", label: "All", count: disputes.length },
+            { value: "OPEN", label: "Needs action", count: openCount },
+            { value: "CLOSED", label: "Closed", count: disputes.length - openCount },
+          ]}
+        />
+      </FilterBar>
       <Notice tone="success">{msg}</Notice>
 
       {visible.length === 0 ? (
@@ -196,7 +209,7 @@ export default function AdminDisputesPage() {
             message={disputes.length === 0 ? "Disputed orders appear here." : undefined}
             action={
               disputes.length > 0 ? (
-                <Button variant="ghost" onClick={() => setFilter("ALL")}>
+                <Button variant="soft" onClick={() => setFilter("ALL")}>
                   Show all
                 </Button>
               ) : null
@@ -212,10 +225,10 @@ export default function AdminDisputesPage() {
                   <ServiceTile service={d.service} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold text-ink">{d.reason}</span>
-                    <span className="num block truncate text-xs text-ink/60">
+                    <span className="num block truncate text-xs text-ink/65">
                       {d.userPhone} · {d.orderRef}
                     </span>
-                    <span className="num block truncate text-xs text-ink/60">
+                    <span className="num block truncate text-xs text-ink/65">
                       {formatNigeriaDateTime(d.createdAt)}
                     </span>
                   </span>
@@ -258,7 +271,8 @@ export default function AdminDisputesPage() {
                     <td className="amount">
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="soft"
+                        className="xl:h-8"
                         onClick={(e) => {
                           e.stopPropagation();
                           review(d.id);
@@ -303,7 +317,7 @@ export default function AdminDisputesPage() {
         {selected ? (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <p className="num text-2xl font-bold tracking-[-0.03em] text-ink">{formatNaira(selected.amount)}</p>
+              <p className="num display text-[32px] text-ink">{formatNaira(selected.amount)}</p>
               <StatusBadge status={selected.status} />
             </div>
             <p className="break-words rounded-control bg-well px-3.5 py-3 text-[13px] text-ink">{selected.reason}</p>
@@ -328,30 +342,23 @@ export default function AdminDisputesPage() {
             <Notice tone="danger">{error}</Notice>
             {isOpenStatus(selected.status) && (
               <div className="space-y-2">
-                {selected.txStatus !== "DELIVERED" ? (
+                {selected.refundable > 0 ? null : (
                   <Notice tone="warning">
                     <span id="refund-blocked">
-                      Refund is unavailable because this order is not marked delivered. If it is already
-                      refunded, resolve without refund. If the customer is still owed, use{" "}
-                      <Link
-                        href={`/admin/wallets?phone=${encodeURIComponent(selected.userPhone)}`}
-                        className="font-semibold underline"
-                      >
-                        Wallet adjustments
-                      </Link>
-                      .
+                      Nothing is owed on this order: the wallet was never charged for it, or the money
+                      is already back. Resolve it without a refund.
                     </span>
                   </Notice>
-                ) : null}
+                )}
                 <Button
                   fullWidth
                   onClick={() => askResolve(selected, true)}
-                  disabled={pending || selected.txStatus !== "DELIVERED"}
-                  aria-describedby={selected.txStatus !== "DELIVERED" ? "refund-blocked" : undefined}
+                  disabled={pending || !(selected.refundable > 0)}
+                  aria-describedby={selected.refundable > 0 ? undefined : "refund-blocked"}
                 >
                   Resolve with refund
                 </Button>
-                <Button fullWidth variant="ghost" onClick={() => askResolve(selected, false)} disabled={pending}>
+                <Button fullWidth variant="soft" onClick={() => askResolve(selected, false)} disabled={pending}>
                   Resolve without refund
                 </Button>
               </div>

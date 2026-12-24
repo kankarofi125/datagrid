@@ -6,6 +6,7 @@ import { privateJson } from "@/lib/http-cache";
 import { SETTING_BOUNDS, type NumericSettingKey } from "@/lib/settings";
 import { isReferralSignupBonusEnabled } from "@/lib/features";
 import { getClientIp } from "@/lib/rate-limit";
+import { companyNumber, whatsAppNumber } from "@/lib/support";
 
 const NUMERIC_KEYS = new Set<string>(Object.keys(SETTING_BOUNDS));
 const STRING_KEYS = new Set<string>(["support.whatsapp", "brand.cac_rc"]);
@@ -29,6 +30,9 @@ export async function GET() {
           settings[row.key] = row.value;
         }
       }
+      // The examples new installations start with are not shown to customers, so not here either.
+      if (!whatsAppNumber(settings["support.whatsapp"])) settings["support.whatsapp"] = "";
+      if (!companyNumber(settings["brand.cac_rc"])) settings["brand.cac_rc"] = "";
       return { settings };
     },
     { ttl: CacheTTL.settings, tags: [CacheTags.admin, CacheTags.settings] }
@@ -79,6 +83,12 @@ export async function PATCH(req: Request) {
       const s = String(rawValue ?? "").trim();
       if (s.length > 100) {
         return privateJson({ error: `${key} is too long` }, { status: 400 });
+      }
+      if (s && key === "support.whatsapp" && !whatsAppNumber(s)) {
+        return privateJson(
+          { error: "Enter the full WhatsApp number, for example 0803 123 4567." },
+          { status: 400 }
+        );
       }
       sanitized[key] = s;
     }

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Glyph, type GlyphName } from "@/components/ui/Glyph";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { formatServiceLabel } from "@/components/ui/StatusBadge";
 import { cn } from "@/lib/cn";
@@ -7,13 +8,13 @@ import { cn } from "@/lib/cn";
 /*
  * Shared presentational pieces for the admin console. No data fetching.
  * AdminPanel · SegmentedControl · StatTile · DeltaNote · EmptyState ·
- * PanelLink · ServiceTile · FIELD_SEARCH_CLASS
+ * PanelLink · ServiceTile
  */
 
-/** For a `tbody` or list: the first rows fade in turn. No rise, so a scroll area cannot overflow. */
-export const ROWS_IN = "rise-group [--rise-by:0px] [&>:nth-child(n+9)]:animate-none!";
+/** For a `tbody` or list: the rows fade in, the first ones in turn. No rise, so a scroll area cannot overflow. */
+export const ROWS_IN = "rise-group [--rise-by:0px]";
 
-/** White card with a title row. `flush` removes body padding (tables, lists). */
+/** White tile with a title row. `flush` removes body padding (tables, lists). */
 export function AdminPanel({
   title,
   description,
@@ -38,18 +39,18 @@ export function AdminPanel({
       {title || actions ? (
         <div
           className={cn(
-            "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-4 lg:px-5",
-            flush ? "border-b border-line pb-3" : "pb-0"
+            "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 pt-3.5 lg:px-5",
+            flush ? "border-b border-line pb-2.5" : "pb-0"
           )}
         >
           <div className="min-w-0">
             {title ? (
-              <h2 id={titleId} className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
+              <h2 id={titleId} className="text-[17px] font-bold tracking-[-0.02em] text-ink">
                 {title}
               </h2>
             ) : null}
             {description ? (
-              <p className="mt-0.5 text-xs text-ink/60">{description}</p>
+              <p className="mt-0.5 text-xs text-ink/65">{description}</p>
             ) : null}
           </div>
           {actions ? (
@@ -57,7 +58,7 @@ export function AdminPanel({
           ) : null}
         </div>
       ) : null}
-      <div className={cn("min-w-0 flex-1", !flush && "p-4 lg:p-5", bodyClassName)}>{children}</div>
+      <div className={cn("min-w-0 flex-1", !flush && "p-4 pt-3 lg:px-5 lg:pb-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -120,7 +121,7 @@ export function DeltaNote({
 }) {
   if (pct === null) {
     return (
-      <p className={cn("text-xs", inverse ? "text-moss-light" : "text-ink/60", className)}>
+      <p className={cn("text-xs", inverse ? "text-moss-light" : "text-ink/65", className)}>
         No earlier figure to compare
       </p>
     );
@@ -128,7 +129,7 @@ export function DeltaNote({
   const flat = !Number.isFinite(pct) || Math.abs(pct) < 0.05;
   const up = pct > 0;
   return (
-    <p className={cn("flex flex-wrap items-center gap-x-1 text-xs", inverse ? "text-moss-light" : "text-ink/60", className)}>
+    <p className={cn("flex flex-wrap items-center gap-x-1 text-xs", inverse ? "text-moss-light" : "text-ink/65", className)}>
       {flat ? (
         <span className="font-semibold">No change</span>
       ) : (
@@ -150,7 +151,10 @@ export function DeltaNote({
   );
 }
 
-/** Headline figure. Use one `tone="forest"` tile per view. */
+/**
+ * Headline figure. Use one `tone="forest"` tile per view. The trend sits beside
+ * the footer, so it has room at every width the figure does.
+ */
 export function StatTile({
   label,
   value,
@@ -179,37 +183,34 @@ export function StatTile({
   const body = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <p className={cn("text-[13px] font-medium", forest ? "text-moss-light" : "text-ink/72")}>
-          {label}
-        </p>
+        <p className="text-[13px] font-semibold text-ink/72">{label}</p>
         {badge}
       </div>
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <p
-          title={title}
-          className={cn(
-            "num min-w-0 truncate text-[22px] font-bold leading-8 tracking-[-0.03em] sm:text-[26px] xl:text-[28px]",
-            forest ? "text-white" : "text-ink"
-          )}
-        >
-          {compactValue != null ? (
-            <>
-              <span className="sm:hidden">{compactValue}</span>
-              <span className="hidden sm:inline">{value}</span>
-            </>
-          ) : (
-            value
-          )}
-        </p>
-        {spark ? <div className="hidden shrink-0 pb-1 sm:block lg:hidden min-[85rem]:block">{spark}</div> : null}
-      </div>
-      {footer ? <div className="mt-2 min-w-0">{footer}</div> : null}
+      <p
+        title={title}
+        className="num display mt-2 min-w-0 truncate text-[22px] leading-8! text-ink sm:text-[26px]"
+      >
+        {compactValue != null ? (
+          <>
+            <span className="sm:hidden">{compactValue}</span>
+            <span className="hidden sm:inline">{value}</span>
+          </>
+        ) : (
+          value
+        )}
+      </p>
+      {footer || spark ? (
+        <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5 pt-2">
+          <div className="min-w-0">{footer}</div>
+          {spark ? <div className="shrink-0">{spark}</div> : null}
+        </div>
+      ) : null}
     </>
   );
   const cls = cn(
-    "flex min-w-0 flex-col p-4 lg:p-5",
+    "flex min-w-0 flex-col p-4",
     forest ? "forest-card" : "surface",
-    href && "surface-interactive",
+    href && !forest && "surface-interactive",
     className
   );
   return href ? (
@@ -238,7 +239,7 @@ export function EmptyState({
         <Icon name={icon} size={20} />
       </span>
       <p className="mt-3 text-sm font-semibold text-ink">{title}</p>
-      {message ? <p className="mt-1 max-w-[36ch] text-xs text-ink/60">{message}</p> : null}
+      {message ? <p className="mt-1 max-w-[36ch] text-[13px] text-ink/65">{message}</p> : null}
       {action ? <div className="mt-3">{action}</div> : null}
     </div>
   );
@@ -257,15 +258,15 @@ export function PanelLink({ href, children }: { href: string; children: ReactNod
   );
 }
 
-const SERVICE_ICONS: Record<string, IconName> = {
+const SERVICE_GLYPHS: Record<string, GlyphName> = {
   DATA: "data",
-  AIRTIME: "phone",
-  ELECTRICITY: "bolt",
-  CABLE: "tv",
-  EXAM_PIN: "cap",
-  IDENTITY: "id-card",
-  WALLET_FUND: "arrow-down-left",
-  WALLET_TRANSFER: "arrow-up-right",
+  AIRTIME: "airtime",
+  ELECTRICITY: "electricity",
+  CABLE: "cable",
+  EXAM_PIN: "pins",
+  IDENTITY: "identity",
+  WALLET_FUND: "add",
+  WALLET_TRANSFER: "send",
 };
 
 function carrierOf(networkCode?: string | null): { dot: string; name: string } | null {
@@ -277,7 +278,7 @@ function carrierOf(networkCode?: string | null): { dot: string; name: string } |
   return null;
 }
 
-/** Service icon tile with a small carrier dot for data and airtime orders. */
+/** The service's picture, with a small carrier square for data and airtime orders. */
 export function ServiceTile({
   service,
   networkCode,
@@ -288,16 +289,16 @@ export function ServiceTile({
   const carrier = carrierOf(networkCode);
   const label = [carrier?.name, formatServiceLabel(service)].filter(Boolean).join(" ");
   return (
-    <span title={label} className="relative inline-grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-well text-ink">
-      <Icon name={SERVICE_ICONS[service] || "receipt"} size={17} />
+    <span title={label} className="relative inline-grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-well text-ink">
+      <Glyph name={SERVICE_GLYPHS[service] || "wallet"} size={19} cut="var(--well)" />
       <span className="sr-only">{label}</span>
       {carrier ? (
-        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card", carrier.dot)} />
+        <span aria-hidden className={cn("absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-[3px] ring-2 ring-card", carrier.dot)} />
       ) : null}
     </span>
   );
 }
 
-/** Compact search / filter input matching the foundation field styling. */
+/** Compact search / filter field, for use inside a white tile. */
 export const FIELD_SEARCH_CLASS =
-  "h-11 w-full min-w-0 rounded-control border border-line-strong bg-card px-3 text-base text-ink placeholder:text-ink/45 focus:border-forest focus:outline-none focus:ring-[3px] focus:ring-moss-light/40 lg:h-9 lg:text-[13px]";
+  "h-11 w-full min-w-0 rounded-control border border-transparent bg-well px-3 text-base text-ink placeholder:text-ink/65 focus:border-forest focus:bg-card focus:outline-none focus:ring-1 focus:ring-forest-line lg:h-10 lg:text-sm";

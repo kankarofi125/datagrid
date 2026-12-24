@@ -11,7 +11,7 @@ import { getAdminSession, isStaffRole } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { prisma } from "@/lib/db";
 import { formatNaira } from "@/lib/money";
-import { LIMIT, type CheckState } from "@/lib/orders/decide";
+import { isFromBefore, LIMIT, type CheckState } from "@/lib/orders/decide";
 import { ORDER_SERVICES } from "@/lib/orders/settle";
 import { faceValueOf, isWaiting, valueRows } from "@/lib/receipt-text";
 import { formatNigeriaDateTime } from "@/lib/time";
@@ -54,7 +54,9 @@ function waitingFacts(createdAt: Date, check: Partial<CheckState>) {
     { label: "Last answer", value: check.last ? LAST_ANSWER[check.last] : "Not asked yet" },
     { label: "Times asked", value: check.asked ?? 0, num: true },
     { label: "Next check", value: next && next.getTime() > Date.now() ? formatNigeriaDateTime(next) : "Due now", num: true },
-    { label: "Refunded at the latest", value: formatNigeriaDateTime(new Date(createdAt.getTime() + LIMIT)), num: true },
+    isFromBefore({ createdAt })
+      ? { label: "Refunded at the latest", value: "Not by itself: this order is from before automatic refunds" }
+      : { label: "Refunded at the latest", value: formatNigeriaDateTime(new Date(createdAt.getTime() + LIMIT)), num: true },
   ];
 }
 
@@ -127,7 +129,7 @@ export default async function AdminTransactionDetailPage({
   const waiting = isWaiting(tx.status) && ORDER_SERVICES.includes(tx.service);
 
   return (
-    <div className="rise-group space-y-4">
+    <div className="rise-group space-y-gutter">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <Link
           href="/admin/transactions"
@@ -156,11 +158,11 @@ export default async function AdminTransactionDetailPage({
         />
       </div>
 
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="surface flex min-w-0 flex-wrap items-center gap-3 px-4 py-3 lg:px-5">
         <ServiceTile service={tx.service} networkCode={tx.networkCode} />
-        <div className="min-w-0 flex-1">
-          <h1 className="num break-all text-base font-semibold text-ink lg:text-xl">{tx.orderRef}</h1>
-          <p className="text-[13px] text-ink/60">
+        <div className="min-w-0 flex-1 basis-48">
+          <h1 className="num break-all text-base font-bold text-ink lg:text-xl">{tx.orderRef}</h1>
+          <p className="text-[13px] text-ink/65">
             {formatServiceLabel(tx.service)}
             {planName ? ` · ${planName}` : ""} · {formatNigeriaDateTime(tx.createdAt)}
           </p>
@@ -178,25 +180,25 @@ export default async function AdminTransactionDetailPage({
         </div>
       ) : null}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <div className="min-w-0 space-y-4 lg:col-span-8">
-          <section aria-label="Amounts" className="navy-card p-5 lg:p-6">
+      <div className="bento grid-cols-1 items-start lg:grid-cols-12">
+        <div className="min-w-0 space-y-gutter lg:col-span-8">
+          <section aria-label="Amounts" className="forest-card p-5 lg:p-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="text-[13px] font-medium text-steel-light">Customer paid</p>
-                <p className="num mt-1 text-[32px] font-bold leading-10 tracking-[-0.03em] text-white lg:text-[40px] lg:leading-[48px]">
+                <p className="text-[13px] font-semibold text-ink/76">Customer paid</p>
+                <p className="num display mt-1 break-words text-[40px] text-ink lg:text-[52px]">
                   {formatNaira(amount)}
                 </p>
               </div>
-              <dl className="grid w-full grid-cols-3 gap-3 border-t border-white/12 pt-3 sm:w-auto sm:gap-7 sm:border-0 sm:pt-0">
+              <dl className="grid w-full grid-cols-3 gap-3 border-t border-line pt-3 sm:w-auto sm:gap-7 sm:border-0 sm:pt-0">
                 <div>
-                  <dt className="text-xs text-steel-light">Provider cost</dt>
-                  <dd className="num mt-0.5 text-sm font-semibold text-white">
+                  <dt className="text-xs text-ink/76">Provider cost</dt>
+                  <dd className="num mt-0.5 text-sm font-semibold text-ink">
                     {cost != null ? formatNaira(cost) : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-steel-light">Net profit</dt>
+                  <dt className="text-xs text-ink/76">Net profit</dt>
                   <dd
                     className={cn(
                       "num mt-0.5 text-sm font-semibold",
@@ -204,22 +206,22 @@ export default async function AdminTransactionDetailPage({
                         ? "text-success-bright"
                         : profit !== null && profit < 0
                           ? "text-danger-bright"
-                          : "text-white"
+                          : "text-ink"
                     )}
                   >
                     {profit !== null ? signed(profit) : "—"}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-xs text-steel-light">Margin</dt>
-                  <dd className="num mt-0.5 text-sm font-semibold text-white">
+                  <dt className="text-xs text-ink/76">Margin</dt>
+                  <dd className="num mt-0.5 text-sm font-semibold text-ink">
                     {marginPct !== null ? `${marginPct.toFixed(1)}%` : "—"}
                   </dd>
                 </div>
               </dl>
             </div>
             {marginPct === null ? (
-              <p className="mt-3 text-xs text-steel-light">
+              <p className="mt-3 text-xs text-ink/76">
                 Profit is counted only on delivered purchases.
               </p>
             ) : null}
@@ -263,13 +265,13 @@ export default async function AdminTransactionDetailPage({
                       key={`${a.providerId}-${index}`}
                       className="flex items-start gap-3 border-b border-line py-2.5 last:border-0 last:pb-0"
                     >
-                      <span className="num w-4 shrink-0 text-xs text-ink/60">{index + 1}</span>
+                      <span className="num w-4 shrink-0 text-xs text-ink/65">{index + 1}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-medium text-ink">
                           {wholesalerLabel(a.providerId)}
                         </span>
                         {a.message ? (
-                          <span className="block break-words text-xs text-ink/60">
+                          <span className="block break-words text-xs text-ink/65">
                             {String(a.message).slice(0, 200)}
                           </span>
                         ) : null}
@@ -287,7 +289,7 @@ export default async function AdminTransactionDetailPage({
           </AdminPanel>
         </div>
 
-        <div className="min-w-0 space-y-4 lg:col-span-4">
+        <div className="min-w-0 space-y-gutter lg:col-span-4">
           {waiting ? (
             <AdminPanel title="Waiting for the provider">
               <p className="text-[13px] text-ink/72">
@@ -313,14 +315,14 @@ export default async function AdminTransactionDetailPage({
                     <span
                       aria-hidden
                       className={cn(
-                        "mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-card",
+                        "mt-1.5 h-[11px] w-[11px] shrink-0 rounded-[3px] ring-4 ring-card",
                         step.status === "DELIVERED"
                           ? "bg-success"
                           : step.status === "FAILED"
                             ? "bg-danger"
                             : step.status === "PENDING" || step.status === "PROCESSING"
                               ? "bg-warning"
-                              : "bg-steel"
+                              : "bg-moss"
                       )}
                     />
                     <div className="min-w-0">
@@ -328,7 +330,7 @@ export default async function AdminTransactionDetailPage({
                       {step.note ? (
                         <p className="mt-1 break-words text-[13px] text-ink/72">{step.note}</p>
                       ) : null}
-                      <p className="num mt-0.5 text-xs text-ink/60">{formatNigeriaDateTime(step.at)}</p>
+                      <p className="num mt-0.5 text-xs text-ink/65">{formatNigeriaDateTime(step.at)}</p>
                     </div>
                   </li>
                 ))}
@@ -341,7 +343,7 @@ export default async function AdminTransactionDetailPage({
               <p className="text-[13px] text-ink/72">
                 Open a dispute with this reference to investigate it or refund the customer.
               </p>
-              <ButtonLink href="/admin/disputes" variant="ghost" fullWidth className="mt-3">
+              <ButtonLink href="/admin/disputes" variant="soft" fullWidth className="mt-3">
                 Go to disputes
               </ButtonLink>
             </AdminPanel>

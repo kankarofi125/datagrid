@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { LoadError, Notice, PageSkeleton, Switch } from "@/components/admin/tables";
+import { LoadError, Notice, Switch } from "@/components/admin/tables";
+import { GatewaysSkeleton } from "@/components/admin/ConfigSkeletons";
 
 type Gateway = {
   key: string;
@@ -83,7 +84,7 @@ export default function AdminGatewaysPage() {
   }
 
   if (loading) {
-    return <PageSkeleton rows={4} />;
+    return <GatewaysSkeleton />;
   }
 
   if (loadError) {
@@ -100,8 +101,8 @@ export default function AdminGatewaysPage() {
   }
 
   return (
-    <div className="rise-group space-y-4">
-      <AdminPageHeader description="Choose which gateways customers can use. API keys stay in the server environment." />
+    <div className="rise-group space-y-gutter">
+      <AdminPageHeader title="Payment gateways" />
 
       <Notice tone={paymentMode === "simulate" ? "warning" : "info"}>
         {paymentMode === "simulate"
@@ -111,15 +112,15 @@ export default function AdminGatewaysPage() {
       <Notice tone="danger">{error}</Notice>
       <Notice tone="success">{error ? null : msg}</Notice>
 
-      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      <ul className="bento grid-cols-1 md:grid-cols-2">
         {gateways.map((g) => {
           const info = CONSEQUENCES[g.code];
           return (
             <li key={g.key} className="surface flex flex-col p-4 lg:p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[15px] font-semibold text-ink">{g.name}</p>
-                  <p className="mt-0.5 text-[13px] text-ink/60">{info?.use}</p>
+                  <p className="display text-xl text-ink">{g.name}</p>
+                  <p className="mt-0.5 text-[13px] text-ink/65">{info?.use}</p>
                 </div>
                 <Switch
                   checked={g.enabled}
@@ -135,13 +136,13 @@ export default function AdminGatewaysPage() {
               </p>
               <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-xs">
                 <div className="flex gap-1.5">
-                  <dt className="text-ink/60">API keys</dt>
+                  <dt className="text-ink/65">API keys</dt>
                   <dd className={g.envConfigured ? "font-semibold text-success" : "font-semibold text-warning"}>
                     {g.envConfigured ? "Configured" : "Missing"}
                   </dd>
                 </div>
                 <div className="flex gap-1.5">
-                  <dt className="text-ink/60">Mode</dt>
+                  <dt className="text-ink/65">Mode</dt>
                   <dd className="font-semibold text-ink">{g.mode}</dd>
                 </div>
               </dl>

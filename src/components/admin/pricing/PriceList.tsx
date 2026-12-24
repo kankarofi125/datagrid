@@ -37,11 +37,13 @@ export function PriceList({
   return (
     <AdminPanel
       flush
+      // `clip` instead of `hidden`, so the column names can stay under the top bar.
+      className="overflow-clip!"
       title={
         group ? (
           <span className="flex items-center gap-2">
             {group.service === "DATA" ? (
-              <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", NETWORK_DOT[group.id] ?? "bg-moss")} />
+              <span aria-hidden className={cn("h-3 w-3 rounded-[4px]", NETWORK_DOT[group.id] ?? "bg-moss")} />
             ) : (
               <Icon name="tv" size={17} />
             )}
@@ -68,7 +70,7 @@ export function PriceList({
       <div
         aria-hidden
         className={cn(
-          "hidden border-b border-line bg-well px-5 py-2 text-xs font-medium text-ink/60 lg:grid",
+          "sticky top-16 z-10 hidden border-b border-line bg-well px-5 py-2 text-xs font-semibold text-ink/72 lg:grid",
           PRICE_COLUMNS
         )}
       >

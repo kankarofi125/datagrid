@@ -4,7 +4,7 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminUserDetailModal } from "@/components/admin/AdminUserDetailModal";
 import { activeCopy, roleCopy } from "@/components/admin/confirm-copy";
 import { formatCount } from "@/components/admin/format";
-import { ConfirmDialog, type ConfirmRequest, LoadError, Notice, PageSkeleton, SearchForm, TABLE_SCROLL } from "@/components/admin/tables";
+import { ConfirmDialog, type ConfirmRequest, FilterBar, LoadError, Notice, PageSkeleton, SearchForm, TABLE_SCROLL } from "@/components/admin/tables";
 import { EmptyState, ROWS_IN } from "@/components/admin/ui";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -51,7 +51,7 @@ function Avatar({ name, phone }: { name: string | null; phone: string }) {
   return (
     <span
       aria-hidden
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-info-soft text-xs font-semibold text-forest"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] bg-well text-xs font-bold text-ink"
     >
       {initials(name, phone)}
     </span>
@@ -123,8 +123,8 @@ export default function AdminUsersPage() {
   const roleButton = (u: User) => (
     <Button
       size="sm"
-      variant="ghost"
-      className="max-lg:h-11"
+      variant="soft"
+      className="max-lg:h-11 xl:h-8"
       onClick={() =>
         setConfirm({
           ...roleCopy(u),
@@ -140,7 +140,7 @@ export default function AdminUsersPage() {
     <Button
       size="sm"
       variant={u.isActive ? "danger" : "secondary"}
-      className="max-lg:h-11"
+      className="max-lg:h-11 xl:h-8"
       onClick={() =>
         setConfirm({
           ...activeCopy(u),
@@ -153,17 +153,19 @@ export default function AdminUsersPage() {
   );
 
   return (
-    <div className="rise-group space-y-4">
-      <AdminPageHeader description="Select a customer to see their profile, wallet, orders and security." />
-      <SearchForm
-        value={q}
-        onChange={setQ}
-        onSearch={() => load(q)}
-        label="Search customers"
-        placeholder="Name, phone or email"
-        pending={pending}
-        className="lg:max-w-lg"
-      />
+    <div className="rise-group space-y-gutter">
+      <AdminPageHeader title="Customers" />
+      <FilterBar>
+        <SearchForm
+          value={q}
+          onChange={setQ}
+          onSearch={() => load(q)}
+          label="Search customers"
+          placeholder="Name, phone or email"
+          pending={pending}
+          className="lg:max-w-lg"
+        />
+      </FilterBar>
       <Notice tone="danger">{error}</Notice>
 
       {loadError ? (
@@ -196,7 +198,7 @@ export default function AdminUsersPage() {
         </div>
       ) : (
         <>
-          <ul key={rowsKey} className={cn("animate-none! space-y-3 xl:hidden", rowsIn)}>
+          <ul key={rowsKey} className={cn("animate-none! space-y-gutter xl:hidden", rowsIn)}>
             {users.map((u) => (
               <li key={u.id} className="surface overflow-hidden">
                 <button
@@ -209,12 +211,12 @@ export default function AdminUsersPage() {
                     <span className="block truncate text-sm font-semibold text-ink">
                       {u.name || u.phone}
                     </span>
-                    <span className="num block truncate text-xs text-ink/60">{u.phone}</span>
-                    <span className="block truncate text-xs text-ink/60">
+                    <span className="num block truncate text-xs text-ink/65">{u.phone}</span>
+                    <span className="block truncate text-xs text-ink/65">
                       {ROLE_LABELS[u.role] || u.role} · KYC {u.kycTier}
                     </span>
                     {u.payrantAccount ? (
-                      <span className="num block truncate text-xs text-ink/60">
+                      <span className="num block truncate text-xs text-ink/65">
                         PalmPay {u.payrantAccount}
                       </span>
                     ) : null}
@@ -223,10 +225,10 @@ export default function AdminUsersPage() {
                     <span className="num text-sm font-semibold text-ink">{formatNaira(u.balance)}</span>
                     <StatusBadge status={u.isActive ? "ACTIVE" : "SUSPENDED"} size="xs" />
                   </span>
-                  <Icon name="chevron-right" size={16} className="mt-0.5 shrink-0 text-ink/45" />
+                  <Icon name="chevron-right" size={16} className="mt-0.5 shrink-0 text-ink/65" />
                 </button>
                 <div className="flex flex-wrap items-center gap-2 border-t border-line px-3.5 py-2.5">
-                  <p className="min-w-0 flex-1 text-xs text-ink/60">
+                  <p className="min-w-0 flex-1 text-xs text-ink/65">
                     Volume <span className="num font-medium text-ink">{formatNaira(u.lifetimeVolume, { compact: true })}</span>
                   </p>
                   {roleButton(u)}
@@ -271,7 +273,7 @@ export default function AdminUsersPage() {
                           <span className="block max-w-[220px] truncate font-semibold text-ink group-hover:text-brand">
                             {u.name || u.phone}
                           </span>
-                          <span className="num block max-w-[220px] truncate text-xs text-ink/60">
+                          <span className="num block max-w-[220px] truncate text-xs text-ink/65">
                             {u.phone}
                             {u.email ? ` · ${u.email}` : ` · ${u.referralCode}`}
                           </span>
@@ -284,7 +286,7 @@ export default function AdminUsersPage() {
                         {u.kycTier} · {u.kycStatus.charAt(0) + u.kycStatus.slice(1).toLowerCase()}
                       </span>
                       {u.payrantAccount ? (
-                        <span className="num block text-xs text-ink/60">PalmPay {u.payrantAccount}</span>
+                        <span className="num block text-xs text-ink/65">PalmPay {u.payrantAccount}</span>
                       ) : null}
                     </td>
                     <td className="amount num font-semibold">{formatNaira(u.balance)}</td>
@@ -302,7 +304,7 @@ export default function AdminUsersPage() {
             </table>
           </div>
 
-          <p className="text-xs text-ink/60">
+          <p className="px-1 text-xs text-ink/65">
             {formatCount(users.length)} {users.length === 1 ? "account" : "accounts"}
             {users.length >= 50 ? " shown. Search to find others." : ""}
           </p>

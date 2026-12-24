@@ -3,7 +3,8 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { ConfirmDialog, type ConfirmRequest, LoadError, Notice, PageSkeleton } from "@/components/admin/tables";
+import { WalletsSkeleton } from "@/components/admin/ConfigSkeletons";
+import { ConfirmDialog, type ConfirmRequest, LoadError, Notice } from "@/components/admin/tables";
 import { AdminPanel, EmptyState } from "@/components/admin/ui";
 import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState, useTransition } from "react";
@@ -110,7 +111,7 @@ export default function AdminWalletsPage() {
   }
 
   if (loading) {
-    return <PageSkeleton rows={4} />;
+    return <WalletsSkeleton />;
   }
 
   if (loadError) {
@@ -158,10 +159,10 @@ export default function AdminWalletsPage() {
   );
 
   return (
-    <div className="rise-group space-y-4">
-      <AdminPageHeader description="Manual credits take two admins: one requests, a different one approves." />
+    <div className="rise-group space-y-gutter">
+      <AdminPageHeader title="Wallet adjustments" />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      <div className="bento grid-cols-1 lg:grid-cols-12 lg:items-start">
         <AdminPanel title="New credit request" className="lg:col-span-5 xl:col-span-4">
           <form
             className="space-y-3"
@@ -179,20 +180,20 @@ export default function AdminWalletsPage() {
               onChange={(e) => setAmount(e.target.value)}
             />
             <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-            <Button type="submit" fullWidth disabled={pending}>
+            <Button type="submit" variant="secondary" fullWidth disabled={pending}>
               Send for approval
             </Button>
-            <p className="text-xs text-ink/60">No money moves until a second admin approves.</p>
+            <p className="text-[13px] text-ink/65">Two admins: no money moves until a second one approves.</p>
             {messageAt === "form" ? messages : null}
           </form>
         </AdminPanel>
 
-        <section className="min-w-0 space-y-3 lg:col-span-7 xl:col-span-8" aria-labelledby="queue-title">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id="queue-title" className="text-[15px] font-semibold text-ink">
+        <section className="min-w-0 space-y-gutter lg:col-span-7 xl:col-span-8" aria-labelledby="queue-title">
+          <div className="surface flex items-center justify-between gap-2 px-4 py-3 lg:px-5">
+            <h2 id="queue-title" className="text-[17px] font-bold tracking-[-0.02em] text-ink">
               Approval queue
             </h2>
-            <span className="text-xs text-ink/60">
+            <span className="num text-[13px] font-semibold text-ink/65">
               {waiting} waiting · {requests.length} total
             </span>
           </div>
@@ -206,29 +207,26 @@ export default function AdminWalletsPage() {
               />
             </div>
           ) : (
-            <ul className="space-y-3">
+            <ul className="surface divide-y divide-line overflow-hidden">
               {requests.map((r) => (
-                <li
-                  key={r.id}
-                  className={cn("surface overflow-hidden", r.status === "PENDING" && "border-warning!")}
-                >
-                  <div className="p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <p className="num text-2xl font-bold tracking-[-0.03em] text-ink">
-                        {formatNaira(r.amount)}
+                <li key={r.id} className={cn("px-4 py-3 lg:px-5", r.status === "PENDING" && "bg-warning-soft/40")}>
+                  <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                    <div className="min-w-0 flex-1 basis-52">
+                      <p className="num display text-2xl text-ink">{formatNaira(r.amount)}</p>
+                      <p className="mt-1 break-words text-[13px] text-ink">
+                        {r.name ? <span className="font-semibold">{r.name} · </span> : null}
+                        <span className="num">{r.phone}</span>
                       </p>
-                      <StatusBadge
-                        status={r.status}
-                        label={r.status === "PENDING" ? "Needs second approval" : undefined}
-                      />
+                      <p className="break-words text-[13px] text-ink/72">{r.reason}</p>
                     </div>
-                    <p className="mt-1 break-words text-[13px] text-ink">
-                      {r.name ? <span className="font-semibold">{r.name} · </span> : null}
-                      <span className="num">{r.phone}</span>
-                    </p>
-                    <p className="break-words text-[13px] text-ink/72">{r.reason}</p>
+                    <StatusBadge
+                      status={r.status}
+                      label={r.status === "PENDING" ? "Needs second approval" : undefined}
+                    />
+                  </div>
 
-                    <ol className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+                  <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+                    <ol className="flex flex-wrap gap-x-5 gap-y-2">
                       <Step
                         done
                         title="1. Requested"
@@ -242,39 +240,39 @@ export default function AdminWalletsPage() {
                         <Step done title="2. Approved" detail="The wallet was credited." />
                       )}
                     </ol>
-                  </div>
-                  {r.status === "PENDING" && (
-                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-well px-4 py-3">
-                      {isDev && (
+                    {r.status === "PENDING" && (
+                      <div className="flex flex-wrap items-center justify-end gap-2 max-sm:w-full">
+                        {isDev && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="mr-auto max-lg:h-11"
+                            onClick={() => askApprove(r, true)}
+                            disabled={pending}
+                          >
+                            Force (dev)
+                          </Button>
+                        )}
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="mr-auto max-lg:h-11"
-                          onClick={() => askApprove(r, true)}
+                          variant="danger"
+                          className="max-lg:h-11"
+                          onClick={() => askReject(r)}
                           disabled={pending}
                         >
-                          Force (dev)
+                          Reject
                         </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        className="max-lg:h-11"
-                        onClick={() => askReject(r)}
-                        disabled={pending}
-                      >
-                        Reject
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="max-lg:h-11"
-                        onClick={() => askApprove(r)}
-                        disabled={pending}
-                      >
-                        Approve credit
-                      </Button>
-                    </div>
-                  )}
+                        <Button
+                          size="sm"
+                          className="max-lg:h-11"
+                          onClick={() => askApprove(r)}
+                          disabled={pending}
+                        >
+                          Approve credit
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -302,7 +300,7 @@ function Step({
       <span
         aria-hidden
         className={cn(
-          "grid h-6 w-6 shrink-0 place-items-center rounded-full",
+          "grid h-6 w-6 shrink-0 place-items-center rounded-[7px]",
           done ? "bg-success-soft text-success" : failed ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"
         )}
       >
@@ -310,7 +308,7 @@ function Step({
       </span>
       <span className="min-w-0">
         <span className="block text-[13px] font-semibold text-ink">{title}</span>
-        <span className="block text-xs text-ink/60">{detail}</span>
+        <span className="block text-xs text-ink/65">{detail}</span>
       </span>
     </li>
   );

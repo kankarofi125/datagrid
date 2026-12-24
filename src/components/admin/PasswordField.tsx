@@ -46,7 +46,7 @@ export function PasswordField({
         aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
         aria-pressed={visible}
         // Level with the input: label line (20px) and gap (6px) above it.
-        className="absolute right-0.5 top-7 grid h-11 w-11 place-items-center rounded-control text-ink/60 transition-colors hover:text-ink"
+        className="absolute right-0.5 top-7 grid h-11 w-11 place-items-center rounded-control text-ink/65 transition-colors hover:text-ink"
       >
         <Icon name={visible ? "eye-off" : "eye"} size={18} />
       </button>

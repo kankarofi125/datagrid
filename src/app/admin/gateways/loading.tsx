@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/admin/tables";
+import { GatewaysSkeleton } from "@/components/admin/ConfigSkeletons";
 
 export default function Loading() {
-  return <PageSkeleton rows={4} />;
+  return <GatewaysSkeleton />;
 }

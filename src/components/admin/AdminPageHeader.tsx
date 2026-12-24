@@ -1,8 +1,8 @@
 import { cn } from "@/lib/cn";
 
 /**
- * Page intro under the top bar: optional eyebrow and title, one line of context
- * and the page's primary actions. Titles are shown as written (sentence case).
+ * The page's own actions under the top bar, which already shows its name. The
+ * heading is there for screen readers; `monoTitle` (a reference) is shown.
  */
 export function AdminPageHeader({
   kicker,
@@ -15,6 +15,7 @@ export function AdminPageHeader({
 }: {
   kicker?: string;
   title?: string;
+  /** Only for a line the page cannot do without. */
   description?: string;
   actions?: React.ReactNode;
   preserveCase?: boolean;
@@ -22,36 +23,34 @@ export function AdminPageHeader({
   className?: string;
 }) {
   const cleanTitle = title ? title.replace(/\.+$/, "") : "";
+  const visible = Boolean(kicker || description || (cleanTitle && monoTitle));
+  const heading = cleanTitle ? (
+    <h1
+      className={cn(
+        monoTitle ? "num display break-all text-xl text-ink lg:text-2xl" : "sr-only",
+        !preserveCase && !monoTitle && "first-letter:uppercase"
+      )}
+    >
+      {cleanTitle}
+    </h1>
+  ) : null;
+
+  if (!visible && !actions) return heading;
 
   return (
     <div
       className={cn(
-        "flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between",
         className
       )}
     >
       <div className="min-w-0">
         {kicker ? <p className="eyebrow">{kicker}</p> : null}
-        {cleanTitle ? (
-          <h1
-            className={cn(
-              "break-words text-lg font-semibold tracking-[-0.015em] text-ink lg:text-[22px]",
-              kicker && "mt-0.5",
-              monoTitle && "num break-all text-base sm:text-lg lg:text-xl",
-              !preserveCase && !monoTitle && "first-letter:uppercase"
-            )}
-          >
-            {cleanTitle}
-          </h1>
-        ) : null}
-        {description ? (
-          <p className="mt-0.5 text-[13px] leading-snug text-ink/60 lg:text-sm">
-            {description}
-          </p>
-        ) : null}
+        {heading}
+        {description ? <p className="text-[13px] text-ink/65">{description}</p> : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 sm:ml-auto">
           {actions}
         </div>
       ) : null}

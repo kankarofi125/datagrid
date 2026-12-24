@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { TABLE_DENSE } from "@/components/admin/tables";
 import { AdminAnalyticsSkeleton } from "@/components/admin/AdminSkeletons";
 import { BarList, ShareBar, Sparkline, TrendChart } from "@/components/admin/charts";
 import { compactNaira, formatCount, formatDayKey, orderTitle, wholesalerLabel } from "@/components/admin/format";
@@ -116,8 +117,8 @@ const TRENDS = {
 /** Status colours, not the categorical palette. */
 const STATUS_META: Record<string, { label: string; color: string }> = {
   DELIVERED: { label: "Delivered", color: "var(--success)" },
-  PROCESSING: { label: "Processing", color: "var(--warning)" },
-  PENDING: { label: "Pending", color: "var(--warning)" },
+  PROCESSING: { label: "Processing", color: "var(--info)" },
+  PENDING: { label: "Pending", color: "var(--info-bright)" },
   FAILED: { label: "Failed", color: "var(--danger)" },
   REFUNDED: { label: "Refunded", color: "var(--moss)" },
 };
@@ -242,11 +243,12 @@ export default function AdminAnalyticsPage() {
   const statusTotal = statusRows.reduce((sum, r) => sum + r.value, 0);
 
   return (
-    <div className="rise-group space-y-4">
+    <div className="rise-group space-y-gutter">
       <AdminPageHeader
-        description={`Sales, provider cost and profit for the last ${data.windowDays} days.`}
+        title="Analytics"
         actions={
           <SegmentedControl
+            className="bg-card!"
             label="Analytics window"
             value={days}
             onChange={setDays}
@@ -255,13 +257,13 @@ export default function AdminAnalyticsPage() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
+      <div className="bento grid-cols-2 xl:grid-cols-4">
         <StatTile
           tone="forest"
           label="Net profit"
           title={formatSignedNaira(data.netProfit)}
           value={compactNaira(data.netProfit)}
-          badge={<span className="num shrink-0 text-xs font-semibold text-moss-light">{data.marginPct.toFixed(1)}% margin</span>}
+          badge={<span className="num shrink-0 text-xs font-semibold text-ink/76">{data.marginPct.toFixed(1)}% margin</span>}
           spark={<Sparkline values={spark.map((d) => d.revenue)} inverse />}
           footer={<DeltaNote inverse pct={data.hasPriorProfit === false ? null : data.profitDeltaPct} versus={period} />}
         />
@@ -269,7 +271,7 @@ export default function AdminAnalyticsPage() {
           label="Sales"
           title={formatNaira(data.gmv)}
           value={compactNaira(data.gmv)}
-          badge={<span className="num shrink-0 text-xs text-ink/60">{formatCount(data.orders)} orders</span>}
+          badge={<span className="num shrink-0 text-xs text-ink/65">{formatCount(data.orders)} orders</span>}
           spark={<Sparkline values={spark.map((d) => d.gmv)} />}
           footer={<DeltaNote pct={data.hasPriorSales === false ? null : data.gmvDeltaPct} versus={period} />}
         />
@@ -279,7 +281,7 @@ export default function AdminAnalyticsPage() {
           value={compactNaira(data.cost)}
           spark={<Sparkline values={spark.map((d) => d.cost)} />}
           footer={
-            <p className="text-xs text-ink/60">
+            <p className="text-xs text-ink/65">
               <span className="num font-semibold text-ink">{costPctOfSales.toFixed(1)}%</span> of sales
             </p>
           }
@@ -288,16 +290,16 @@ export default function AdminAnalyticsPage() {
           label="Today's profit"
           title={formatSignedNaira(data.todayProfit)}
           value={compactNaira(data.todayProfit)}
-          badge={<span className="num shrink-0 text-xs text-ink/60">{data.todayOrders} orders</span>}
+          badge={<span className="num shrink-0 text-xs text-ink/65">{data.todayOrders} orders</span>}
           footer={
-            <p className="num text-xs text-ink/60">
+            <p className="num text-xs text-ink/65">
               Sales {compactNaira(data.todaySales)} · cost {compactNaira(data.todayCost)}
             </p>
           }
         />
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="bento xl:grid-cols-12">
         <AdminPanel
           title="Daily trend"
           description={trend.description}
@@ -342,11 +344,11 @@ export default function AdminAnalyticsPage() {
           />
           <dl className="grid grid-cols-2 gap-3 border-t border-line pt-4">
             <div>
-              <dt className="text-xs text-ink/60">Success rate</dt>
+              <dt className="text-xs text-ink/65">Success rate</dt>
               <dd className="num text-xl font-bold text-ink">{data.successRate.toFixed(1)}%</dd>
             </div>
             <div>
-              <dt className="text-xs text-ink/60">Failed or refunded</dt>
+              <dt className="text-xs text-ink/65">Failed or refunded</dt>
               <dd className={cn("num text-xl font-bold", data.failed > 0 ? "text-danger" : "text-ink")}>
                 {formatCount(data.failed)}
               </dd>
@@ -355,7 +357,7 @@ export default function AdminAnalyticsPage() {
         </AdminPanel>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-12">
+      <div className="bento xl:grid-cols-12">
         <AdminPanel
           title="Where sales go"
           description="Provider cost, referral payouts and what you keep"
@@ -381,7 +383,7 @@ export default function AdminAnalyticsPage() {
               Costs are above sales by {formatNaira(Math.abs(data.netProfit))}.
             </p>
           ) : null}
-          <p className="mt-3 border-t border-line pt-3 text-xs text-ink/60">
+          <p className="mt-3 border-t border-line pt-3 text-xs text-ink/65">
             Wallet deposits of <span className="num">{formatNaira(data.walletFunding)}</span> are not counted as sales.
           </p>
         </AdminPanel>
@@ -396,7 +398,7 @@ export default function AdminAnalyticsPage() {
               <div key={label} className="list-row justify-between border-t border-line !px-4 first:border-t-0 lg:!px-5">
                 <dt className="min-w-0">
                   <span className="block text-[13px] font-medium text-ink">{label}</span>
-                  <span className="num block text-xs text-ink/60">{hint}</span>
+                  <span className="num block text-xs text-ink/65">{hint}</span>
                 </dt>
                 <dd className="num shrink-0 text-base font-semibold text-ink">{value}</dd>
               </div>
@@ -405,7 +407,7 @@ export default function AdminAnalyticsPage() {
         </AdminPanel>
       </div>
 
-      <div className="grid items-start gap-4 xl:grid-cols-2">
+      <div className="bento items-start xl:grid-cols-2">
         <BreakdownCard
           title="Profit by service"
           subtitle="What you earned on each product"
@@ -467,7 +469,7 @@ export default function AdminAnalyticsPage() {
               </button>
             ))}
           </div>
-          <p className="text-xs text-ink/60">
+          <p className="text-xs text-ink/65">
             <span className="num">{filteredTransactions.length}</span> orders · paid{" "}
             <strong className="num text-ink">{formatNaira(filteredTotals.sales)}</strong> · cost{" "}
             <strong className="num text-ink">{formatNaira(filteredTotals.cost)}</strong> · profit{" "}
@@ -488,27 +490,27 @@ export default function AdminAnalyticsPage() {
                     <ServiceTile service={tx.service} networkCode={tx.networkCode} />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13px] font-semibold text-ink">{orderTitle(tx.planLabel, tx.service)}</span>
-                      <span className="num block truncate text-xs text-ink/60">
+                      <span className="num block truncate text-xs text-ink/65">
                         {tx.recipient ? `${tx.recipient} · ` : ""}
                         {wholesalerLabel(tx.wholesaler)}
                       </span>
-                      <span className="num block truncate text-xs text-ink/60">{formatNigeriaDateTime(tx.createdAt)}</span>
+                      <span className="num block truncate text-xs text-ink/65">{formatNigeriaDateTime(tx.createdAt)}</span>
                     </span>
                     <span className="shrink-0 text-right">
                       <span className="num block text-[13px] font-semibold text-ink">{formatNaira(tx.customerPaid)}</span>
                       <span className={cn("num block text-xs font-semibold", profitTone(tx.profit))}>
                         {formatSignedNaira(tx.profit)}
                       </span>
-                      <span className="num block text-[11px] text-ink/60">{tx.marginPct.toFixed(1)}%</span>
+                      <span className="num block text-[11px] text-ink/65">{tx.marginPct.toFixed(1)}%</span>
                     </span>
                   </Link>
                 </li>
               ))}
             </ul>
 
-            <div tabIndex={0} role="region" aria-labelledby="tx-profit-heading" className="hidden max-h-[540px] overflow-auto xl:block">
+            <div tabIndex={0} role="region" aria-labelledby="tx-profit-heading" className={cn("hidden max-h-[540px] overflow-auto xl:block", TABLE_DENSE)}>
               <table className="data-table">
-                <thead className="sticky top-0 z-10">
+                <thead className="sticky top-0 z-10 bg-card">
                   <tr>
                     <th scope="col">Order and time</th>
                     <th scope="col">Product and recipient</th>
@@ -526,11 +528,11 @@ export default function AdminAnalyticsPage() {
                         <Link href={`/admin/transactions/${tx.orderRef}`} className="num font-semibold text-ink hover:text-brand">
                           {tx.orderRef}
                         </Link>
-                        <span className="num block text-xs text-ink/60">{formatNigeriaDateTime(tx.createdAt)}</span>
+                        <span className="num block text-xs text-ink/65">{formatNigeriaDateTime(tx.createdAt)}</span>
                       </td>
                       <td>
                         <span className="block font-medium">{orderTitle(tx.planLabel, tx.service)}</span>
-                        <span className="num text-xs text-ink/60">
+                        <span className="num text-xs text-ink/65">
                           {formatServiceLabel(tx.service)}
                           {tx.recipient ? ` · ${tx.recipient}` : ""}
                         </span>
@@ -541,7 +543,7 @@ export default function AdminAnalyticsPage() {
                       <td className={cn("amount num font-semibold", profitTone(tx.profit))}>
                         {formatSignedNaira(tx.profit)}
                       </td>
-                      <td className="amount num text-ink/60">{tx.marginPct.toFixed(1)}%</td>
+                      <td className="amount num text-ink/65">{tx.marginPct.toFixed(1)}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -555,7 +557,7 @@ export default function AdminAnalyticsPage() {
 }
 
 function profitTone(value: number) {
-  return value > 0 ? "text-success" : value < 0 ? "text-danger" : "text-ink/60";
+  return value > 0 ? "text-success" : value < 0 ? "text-danger" : "text-ink/65";
 }
 
 function BreakdownCard({
@@ -587,7 +589,7 @@ function BreakdownCard({
             rows={rows.map((r) => ({ label: r.label, value: r.profit }))}
             format={(v) => formatSignedNaira(v)}
           />
-          <div role="region" aria-label={`${title} table`} tabIndex={0} className="mt-4 overflow-x-auto rounded-control border border-line">
+          <div role="region" aria-label={`${title} table`} tabIndex={0} className={cn("mt-4 overflow-x-auto rounded-control bg-well", TABLE_DENSE)}>
             <table className="data-table [&_td]:!px-2.5 [&_th]:!px-2.5">
               <thead>
                 <tr>

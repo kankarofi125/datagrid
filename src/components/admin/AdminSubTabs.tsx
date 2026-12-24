@@ -47,7 +47,7 @@ function useAdminPath() {
   return pathname.startsWith("/admin") ? pathname : `/admin${pathname}`;
 }
 
-/** Route tabs shared by a workspace's pages: well track, white active thumb. */
+/** Route tabs shared by a workspace's pages: one white tile, the chosen one forest. */
 export function AdminSubTabs({
   tabs,
   ariaLabel,
@@ -63,39 +63,35 @@ export function AdminSubTabs({
     <nav
       aria-label={ariaLabel}
       className={cn(
-        "slide-nav no-scrollbar flex w-full max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto rounded-control bg-well p-1 [--slide-bg:var(--thumb)] [--slide-radius:9px] [--slide-shadow:var(--shadow-soft)] sm:w-fit",
+        "no-scrollbar w-full max-w-full overflow-x-auto rounded-[16px] bg-card p-1 sm:w-fit",
         className
       )}
     >
-      {tabs.map((tab) => {
-        const active =
-          pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-        return (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "pressable flex min-h-11 flex-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[9px] px-3.5 text-[13px] transition-colors lg:min-h-8",
-              active
-                ? "bg-card font-semibold text-ink shadow-soft"
-                : "font-medium text-ink/72 hover:text-ink"
-            )}
-          >
-            <span>{tab.label}</span>
-            {typeof tab.count === "number" && (
-              <span
-                className={cn(
-                  "num rounded-full px-1.5 py-0.5 text-[11px]",
-                  active ? "bg-brand-soft text-brand-hover" : "bg-card text-ink/60"
-                )}
-              >
-                {tab.count}
-              </span>
-            )}
-          </Link>
-        );
-      })}
+      <div
+        className="slide-nav flex min-w-full items-center gap-1"
+        style={{ "--slide-bg": "var(--forest)", "--slide-radius": "12px" } as React.CSSProperties}
+      >
+        {tabs.map((tab) => {
+          const active =
+            pathname === tab.href || pathname.startsWith(`${tab.href}/`);
+          return (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "pressable flex min-h-11 flex-auto shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] px-3.5 text-[13px] font-semibold transition-colors lg:min-h-9",
+                active ? "bg-forest text-white" : "text-ink/72 hover:text-ink"
+              )}
+            >
+              <span>{tab.label}</span>
+              {typeof tab.count === "number" && (
+                <span className="num text-[13px] font-extrabold">{tab.count}</span>
+              )}
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

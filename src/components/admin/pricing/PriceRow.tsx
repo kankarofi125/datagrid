@@ -18,7 +18,7 @@ import { itemProblem, type Price, type PriceItem } from "@/lib/pricing/rules";
 
 /** Shared by the header line and each row, so the columns meet. */
 export const PRICE_COLUMNS =
-  "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_7.75rem_7.75rem_4.5rem] lg:gap-x-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_11rem_11rem_5rem] xl:gap-x-5";
+  "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.1fr)_9.5rem_9.5rem_4.5rem] lg:gap-x-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_12rem_12rem_5rem] xl:gap-x-5";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 /** A price read this long before the last check was not part of it. */
@@ -74,14 +74,14 @@ export const PriceRow = memo(function PriceRow({
     const profit = <Profit item={item} price={price} />;
     return (
       <div className="min-w-0">
-        <p aria-hidden className="mb-1 text-xs font-medium text-ink/60 lg:sr-only">
+        <p aria-hidden className="mb-1 text-xs font-medium text-ink/65 lg:sr-only">
           {label}
         </p>
         {editable ? (
           <span className="relative block">
             <span
               aria-hidden
-              className="num pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink/60"
+              className="num pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-ink/65"
             >
               ₦
             </span>
@@ -101,8 +101,8 @@ export const PriceRow = memo(function PriceRow({
               onBlur={() => actions.tidy(item)}
               onKeyDown={(event) => onFieldKey(event, () => actions.type(item, which, asTyped(saved)))}
               className={cn(
-                "num h-11 w-full min-w-0 scroll-mb-56 scroll-mt-32 rounded-control border pl-7 pr-2 text-base font-semibold text-ink placeholder:font-medium placeholder:text-ink/45 focus:border-forest focus:outline-none focus:ring-[3px] focus:ring-moss-light/40 lg:h-10 lg:text-sm",
-                altered ? "border-forest bg-info-soft" : "border-line-strong bg-card"
+                "num h-11 w-full min-w-0 scroll-mb-56 scroll-mt-32 rounded-control border-2 pl-7 pr-2 text-[17px] font-bold text-ink placeholder:font-medium placeholder:text-ink/65 focus:border-forest focus:bg-card focus:outline-none focus:ring-[3px] focus:ring-moss-light/40 lg:h-10 lg:text-[15px]",
+                altered ? "border-forest bg-card" : "border-transparent bg-well"
               )}
             />
           </span>
@@ -113,7 +113,7 @@ export const PriceRow = memo(function PriceRow({
         )}
         {profit}
         {altered ? (
-          <p className="mt-0.5 text-xs text-ink/60">
+          <p className="mt-0.5 text-xs font-semibold text-ink">
             {saved === null ? (
               "Was same as customers"
             ) : (
@@ -128,10 +128,10 @@ export const PriceRow = memo(function PriceRow({
   };
 
   return (
-    <li className={cn("grid grid-cols-2 items-start gap-x-3 gap-y-3 px-4 py-4 lg:px-5 lg:py-3.5", PRICE_COLUMNS)}>
+    <li className={cn("grid grid-cols-2 items-start gap-x-3 gap-y-2.5 px-3.5 py-3.5 lg:px-5 lg:py-2.5", change && "bg-info-soft", PRICE_COLUMNS)}>
       <div className="col-span-2 col-start-1 row-start-1 min-w-0 pr-20 lg:col-span-1 lg:pr-0">
-        <p className="break-words text-sm font-semibold leading-5 text-ink">{item.name}</p>
-        {item.detail ? <p className="mt-0.5 text-xs text-ink/60">{item.detail}</p> : null}
+        <p className="break-words text-[15px] font-bold leading-5 text-ink">{item.name}</p>
+        {item.detail ? <p className="mt-0.5 text-xs text-ink/65">{item.detail}</p> : null}
         {warning ? (
           <p className="mt-1 flex items-start gap-1 text-xs font-medium text-warning">
             <Icon name="alert" size={14} className="mt-px shrink-0" />
@@ -209,12 +209,17 @@ function IssueLine({ tone, children }: { tone: "danger" | "warning"; children: R
 function Profit({ item, price }: { item: PriceItem; price: number | null }) {
   if (price === null) return null;
   const profit = profitOn(item, price);
-  if (!profit) return <p className="mt-1 text-xs text-ink/60">Profit not known</p>;
+  if (!profit) return <p className="mt-1 text-xs text-ink/65">Profit not known</p>;
   const { naira, percent } = profit;
   const per = item.service === "AIRTIME" ? " per ₦100" : "";
-  if (naira === 0) return <p className="mt-1 text-xs text-ink/60">You keep nothing{per}</p>;
+  if (naira === 0) return <p className="mt-1 text-xs font-semibold text-warning">You keep nothing{per}</p>;
   return (
-    <p className={cn("mt-1 text-xs font-medium", naira > 0 ? "text-success" : "text-danger")}>
+    <p
+      className={cn(
+        "mt-1 inline-block max-w-full rounded-[7px] px-1.5 py-0.5 text-xs font-bold",
+        naira > 0 ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
+      )}
+    >
       You {naira > 0 ? "keep" : "lose"} <span className="num">{formatPrice(Math.abs(naira))}</span>
       {per}
       {naira > 0 && !per && percent !== null ? (
@@ -239,18 +244,18 @@ function Provider({
   const behind = at && checkedAt && Date.parse(checkedAt) - Date.parse(at) > BEHIND_MS;
 
   return (
-    <div className="col-span-2 min-w-0 text-xs text-ink/60 lg:col-span-1">
+    <div className="col-span-2 min-w-0 text-xs text-ink/65 lg:col-span-1">
       <p className="flex flex-wrap items-baseline gap-x-2">
         <span aria-hidden className="font-medium lg:sr-only">
           Provider price
         </span>
         <span className="sr-only max-lg:hidden">Provider price: </span>
         {known ? (
-          <span className="num text-sm font-semibold text-ink">
+          <span className="num text-[17px] font-bold text-ink lg:text-[15px] lg:leading-10">
             {item.service === "ELECTRICITY" && amount === 0 ? "Adds nothing" : formatPrice(amount)}
           </span>
         ) : (
-          <span className={cn("text-[13px]", state === "not_sold" && "font-medium text-warning")}>
+          <span className={cn("text-[13px] lg:leading-10", state === "not_sold" && "font-semibold text-warning")}>
             {state === "not_sold" ? "Not sold by the provider now" : "Not known yet"}
           </span>
         )}

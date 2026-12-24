@@ -56,11 +56,11 @@
   --glo: #3dae2b;
   --airtel: #e4002b;
   --ninemobile: #00a94f;
-  --chart-1: #0e6b48;
-  --chart-2: #e39a00;
-  --chart-3: #3f77c4;
-  --chart-4: #c4512d;
-  --chart-5: #7f5fc4;
+  --chart-1: #007a4d;
+  --chart-2: #c98500;
+  --chart-3: #3f74c4;
+  --chart-4: #c04f2e;
+  --chart-5: #7d5fc2;
 
   /* Parts of the recipes below */
   --label: rgba(7, 23, 15, 0.68);
@@ -113,7 +113,7 @@
     --info: #a9c6f8;
     --info-soft: #1a2c4a;
     --chart-1: #2f9d70;
-    --chart-2: #d99a1e;
+    --chart-2: #c98a12;
     --chart-3: #5a8fdb;
     --chart-4: #d9694a;
     --chart-5: #9a7ee0;
@@ -1270,91 +1270,6 @@ dialog.customer-menu-sheet::backdrop {
 
     @starting-style {
       background-color: rgba(7, 23, 15, 0);
-    }
-  }
-}
-
-/* Native top-layer swipeable mobile navigation drawer (scroll-snap + scroll-driven backdrop) */
-dialog.admin-drawer {
-  --drawer-width: min(19rem, 84dvw, 100dvw - 32px);
-  --drawer-backdrop: 0;
-  inset: 0;
-  width: auto;
-  height: auto;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  border: 0;
-  overflow: visible;
-}
-
-dialog.admin-drawer::backdrop {
-  background: rgb(var(--scrim-rgb, 7 23 15) / 0.92);
-  opacity: calc(var(--drawer-backdrop) * 0.68);
-}
-
-.admin-drawer-scroller {
-  position: relative;
-  display: grid;
-  grid-template-columns: var(--drawer-width) 100%;
-  overflow-x: scroll;
-  overscroll-behavior: none;
-  scrollbar-width: none;
-  scroll-snap-type: x mandatory;
-}
-
-.admin-drawer-scroller::-webkit-scrollbar {
-  display: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .admin-drawer-scroller {
-    scroll-behavior: smooth;
-  }
-}
-
-.admin-drawer-scroller::after {
-  content: "";
-  scroll-snap-align: end;
-  scroll-initial-target: nearest;
-}
-
-.admin-drawer-sheet {
-  height: 100svh;
-  overflow-y: auto;
-  scroll-snap-align: start;
-  scrollbar-width: none;
-}
-
-.admin-drawer-sheet::-webkit-scrollbar {
-  display: none;
-}
-
-@property --drawer-backdrop {
-  syntax: "<number>";
-  inherits: true;
-  initial-value: 0;
-}
-
-@supports (animation-timeline: scroll()) {
-  dialog.admin-drawer {
-    timeline-scope: --admin-drawer-fade;
-    animation: admin-drawer-fade-backdrop linear both;
-    animation-timeline: --admin-drawer-fade;
-  }
-
-  .admin-drawer-scroller {
-    scroll-timeline: --admin-drawer-fade x;
-  }
-
-  @keyframes admin-drawer-fade-backdrop {
-    0% {
-      --drawer-backdrop: 1;
-    }
-    100% {
-      --drawer-backdrop: 0;
     }
   }
 }

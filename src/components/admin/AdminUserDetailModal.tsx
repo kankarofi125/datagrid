@@ -142,10 +142,10 @@ function userInitials(name: string | null, phone: string): string {
         .split(/\s+/)
         .slice(0, 2)
         .map((p) => p[0]?.toUpperCase() || "")
-        .join("") || "IP"
+        .join("") || "DG"
     );
   }
-  return phone.slice(-2) || "IP";
+  return phone.slice(-2) || "DG";
 }
 
 interface AdminUserDetailModalProps {
@@ -428,48 +428,57 @@ function AdminUserDetailDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="modal-animated my-0 ml-auto mr-0 h-dvh max-h-dvh w-full max-w-full flex-col overflow-hidden border-l border-line bg-canvas p-0 text-ink shadow-lift open:flex sm:w-[38rem] sm:rounded-l-sheet"
+      className="modal-animated my-0 ml-auto mr-0 h-dvh max-h-dvh w-full max-w-full flex-col overflow-hidden border-0 bg-canvas p-0 text-ink shadow-lift open:flex sm:w-[38rem] sm:rounded-l-sheet"
     >
-      <header className="shrink-0 border-b border-line bg-card px-4 pt-4 sm:px-6 sm:pt-5">
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-info-soft text-sm font-semibold text-forest"
-          >
-            {u ? userInitials(u.name, u.phone) : <Icon name="user" size={20} />}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate text-base font-semibold text-ink">
-              {u ? u.name || u.phone : loading ? "Loading customer…" : "Customer"}
-            </h2>
-            <p className="num truncate text-xs text-ink/60">
-              {u
-                ? `${u.phone}${u.email ? ` · ${u.email}` : ""}`
-                : "Profile, wallet, orders and security"}
-            </p>
-            {u ? (
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+      <header className="shrink-0 space-y-gutter p-gutter pb-0 pt-[max(var(--gutter),env(safe-area-inset-top,0px))]">
+        <div className="forest-card p-4">
+          <div className="flex items-start gap-3">
+            <span
+              aria-hidden
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[13px] bg-well-2 text-sm font-bold text-ink"
+            >
+              {u ? userInitials(u.name, u.phone) : <Icon name="user" size={20} />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 id={titleId} className="display truncate text-[22px] leading-7! text-ink">
+                {u ? u.name || u.phone : loading ? "Loading customer…" : "Customer"}
+              </h2>
+              <p className="num truncate text-[13px] text-ink/76">
+                {u
+                  ? `${u.phone}${u.email ? ` · ${u.email}` : ""}`
+                  : "Profile, wallet, orders and security"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void requestAnimatedClose()}
+              aria-label="Close user details"
+              className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-control bg-well text-ink hover:bg-well-2"
+            >
+              <Icon name="x" size={18} />
+            </button>
+          </div>
+
+          {u && w ? (
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs text-ink/76">Wallet balance</p>
+                <p className="num display break-words text-[32px] text-ink">{formatNaira(w.mainBalance)}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={u.isActive ? "ACTIVE" : "SUSPENDED"} size="xs" />
-                <span className="rounded-full bg-well px-2 py-0.5 text-[11px] font-medium text-ink/72">
+                <span className="rounded-lg bg-well px-2 py-0.5 text-[11px] font-semibold text-ink">
                   {ROLE_LABELS[u.role] || u.role}
                 </span>
-                <span className="rounded-full bg-well px-2 py-0.5 text-[11px] font-medium text-ink/72">
+                <span className="rounded-lg bg-well px-2 py-0.5 text-[11px] font-semibold text-ink">
                   KYC {u.kycTier}
                 </span>
               </div>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            onClick={() => void requestAnimatedClose()}
-            aria-label="Close user details"
-            className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-well text-ink hover:bg-info-soft"
-          >
-            <Icon name="x" size={18} />
-          </button>
+            </div>
+          ) : null}
         </div>
 
-        <div role="tablist" aria-label="Customer information tabs" className="mt-3 flex">
+        <div role="tablist" aria-label="Customer information tabs" className="segmented flex w-full bg-card! [&>button]:min-h-11 [&>button]:px-1.5">
           {TABS.map((tab, idx) => {
             const selected = activeTab === tab.key;
             return (
@@ -485,28 +494,10 @@ function AdminUserDetailDialog({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => selectTab(tab.key)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={cn(
-                  "relative flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap px-1 text-[13px] transition-colors sm:flex-none sm:px-4",
-                  selected ? "font-semibold text-ink" : "font-medium text-ink/60 hover:text-ink"
-                )}
               >
                 <span>{tab.label}</span>
                 {tab.key === "transactions" && data ? (
-                  <span className="num rounded-full bg-well px-1.5 text-[11px] text-ink/60">
-                    {data.transactions.length}
-                  </span>
-                ) : null}
-                {selected ? (
-                  <motion.span
-                    layoutId={`${tabBaseId}-indicator`}
-                    transition={
-                      reduced
-                        ? { duration: 0.05 }
-                        : { type: "spring", stiffness: 460, damping: 36 }
-                    }
-                    className="absolute inset-x-1 bottom-0 h-[3px] rounded-t-full bg-brand"
-                    aria-hidden
-                  />
+                  <span className="num text-[11px] font-extrabold">{data.transactions.length}</span>
                 ) : null}
               </button>
             );
@@ -515,14 +506,14 @@ function AdminUserDetailDialog({
       </header>
 
       {actionError ? (
-        <Notice tone="danger" className="mx-4 mt-3 shrink-0 sm:mx-6">
+        <Notice tone="danger" className="mx-gutter mt-gutter shrink-0">
           {actionError}
         </Notice>
       ) : null}
 
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {loading && !data ? (
-          <div className="h-full space-y-3 overflow-y-auto p-4 sm:px-6" aria-busy="true">
+          <div className="h-full space-y-gutter overflow-y-auto p-gutter" aria-busy="true">
             <span className="sr-only">Loading customer</span>
             <Skeleton className="h-44 rounded-card" />
             <Skeleton className="h-20 rounded-card" />
@@ -549,45 +540,12 @@ function AdminUserDetailDialog({
                 duration: reduced ? 0.08 : 0.2,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              className="h-full space-y-3 overflow-y-auto overscroll-contain p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-6"
+              className="h-full space-y-gutter overflow-y-auto overscroll-contain p-gutter pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))]"
             >
               {activeTab === "overview" ? (
                 <>
-                  <dl className="surface grid grid-cols-3 gap-3 p-4">
-                    <Fact label="Wallet balance" num value={formatNaira(w.mainBalance)} />
-                    <Fact label="Commission" num value={formatNaira(w.commissionBalance)} />
-                    <Fact label="Lifetime volume" num value={formatNaira(u.lifetimeVolume)} />
-                  </dl>
-
                   <section className="surface p-4">
-                    <h3 className="text-[15px] font-semibold text-ink">Profile</h3>
-                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3.5">
-                      <Fact label="Full name" value={u.name || "Not set"} />
-                      <Fact label="Phone" value={u.phone} num />
-                      <Fact label="Email" value={<span className="break-all">{u.email || "Not set"}</span>} />
-                      <Fact label="Referral code" value={u.referralCode} num />
-                      <Fact label="KYC tier and status" value={`${u.kycTier} · ${u.kycStatus.charAt(0)}${u.kycStatus.slice(1).toLowerCase()}`} />
-                      <Fact
-                        label="Referred by"
-                        value={
-                          u.referredBy
-                            ? `${u.referredBy.name || "User"} (${u.referredBy.phoneLocal})`
-                            : "Direct signup"
-                        }
-                      />
-                      <Fact label="Joined" value={formatNigeriaDateTime(u.createdAt)} num />
-                    </dl>
-                  </section>
-
-                  <dl className="surface grid grid-cols-4 gap-2 p-4 text-center">
-                    <Fact label="Orders" value={u.counts.transactions} num />
-                    <Fact label="Referrals" value={u.counts.referrals} num />
-                    <Fact label="Disputes" value={u.counts.disputes} num />
-                    <Fact label="API keys" value={u.counts.apiKeys} num />
-                  </dl>
-
-                  <section className="surface p-4">
-                    <h3 className="text-[15px] font-semibold text-ink">Staff actions</h3>
+                    <h3 className="text-base font-bold tracking-[-0.02em] text-ink">Staff actions</h3>
                     <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
                       <ButtonLink
                         href={`/admin/wallets?phone=${encodeURIComponent(u.phone)}`}
@@ -597,7 +555,7 @@ function AdminUserDetailDialog({
                         Credit wallet
                       </ButtonLink>
                       <Button
-                        variant="ghost"
+                        variant="soft"
                         disabled={mutating}
                         onClick={() =>
                           setConfirm({
@@ -610,7 +568,7 @@ function AdminUserDetailDialog({
                         {u.role === "AGENT" ? "Demote to customer" : "Promote to agent"}
                       </Button>
                       <Button
-                        variant="ghost"
+                        variant="soft"
                         disabled={mutating}
                         onClick={() =>
                           setConfirm({
@@ -636,21 +594,47 @@ function AdminUserDetailDialog({
                       </Button>
                     </div>
                   </section>
+
+                  <dl className="surface grid grid-cols-2 gap-3 p-4">
+                    <Fact label="Commission" num value={formatNaira(w.commissionBalance)} />
+                    <Fact label="Lifetime volume" num value={formatNaira(u.lifetimeVolume)} />
+                  </dl>
+
+                  <section className="surface p-4">
+                    <h3 className="text-base font-bold tracking-[-0.02em] text-ink">Profile</h3>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3.5">
+                      <Fact label="Full name" value={u.name || "Not set"} />
+                      <Fact label="Phone" value={u.phone} num />
+                      <Fact label="Email" value={<span className="break-all">{u.email || "Not set"}</span>} />
+                      <Fact label="Referral code" value={u.referralCode} num />
+                      <Fact label="KYC tier and status" value={`${u.kycTier} · ${u.kycStatus.charAt(0)}${u.kycStatus.slice(1).toLowerCase()}`} />
+                      <Fact
+                        label="Referred by"
+                        value={
+                          u.referredBy
+                            ? `${u.referredBy.name || "User"} (${u.referredBy.phoneLocal})`
+                            : "Direct signup"
+                        }
+                      />
+                      <Fact label="Joined" value={formatNigeriaDateTime(u.createdAt)} num />
+                    </dl>
+                  </section>
+
+                  <dl className="surface grid grid-cols-4 gap-2 p-4 text-center">
+                    <Fact label="Orders" value={u.counts.transactions} num />
+                    <Fact label="Referrals" value={u.counts.referrals} num />
+                    <Fact label="Disputes" value={u.counts.disputes} num />
+                    <Fact label="API keys" value={u.counts.apiKeys} num />
+                  </dl>
+
                 </>
               ) : null}
 
               {activeTab === "wallet" ? (
                 <>
-                  <section className="forest-card p-5">
-                    <p className="text-[13px] font-medium text-moss-light">Spendable balance</p>
-                    <p className="num mt-1 break-words text-[32px] font-bold leading-10 tracking-[-0.03em] text-white">
-                      {formatNaira(w.mainBalance)}
-                    </p>
-                    <p className="mt-2 text-xs text-moss-light">
-                      Commission{" "}
-                      <span className="num font-semibold text-white">{formatNaira(w.commissionBalance)}</span>
-                    </p>
-                  </section>
+                  <dl className="surface p-4">
+                    <Fact label="Commission" num value={formatNaira(w.commissionBalance)} />
+                  </dl>
 
                   <dl className="surface grid grid-cols-3 gap-3 p-4">
                     <Fact
@@ -672,8 +656,8 @@ function AdminUserDetailDialog({
 
                   <section className="surface overflow-hidden">
                     <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                      <h3 className="text-[15px] font-semibold text-ink">Bank accounts</h3>
-                      <span className="text-xs text-ink/60">{data.virtualAccounts.length} linked</span>
+                      <h3 className="text-base font-bold tracking-[-0.02em] text-ink">Bank accounts</h3>
+                      <span className="text-xs text-ink/65">{data.virtualAccounts.length} linked</span>
                     </div>
                     {data.virtualAccounts.length === 0 ? (
                       <EmptyState
@@ -690,7 +674,7 @@ function AdminUserDetailDialog({
                               <p className="text-[13px] text-ink/72">
                                 {va.accountName} · {va.bankName}
                               </p>
-                              <p className="mt-0.5 break-all text-xs text-ink/60">
+                              <p className="mt-0.5 break-all text-xs text-ink/65">
                                 {va.provider}
                                 {va.isActive ? "" : " (inactive)"} · Ref {va.providerRef || "—"} · Created{" "}
                                 {formatNigeriaDateTime(va.createdAt)}
@@ -713,8 +697,8 @@ function AdminUserDetailDialog({
 
                   <section className="surface overflow-hidden">
                     <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                      <h3 className="text-[15px] font-semibold text-ink">Wallet ledger</h3>
-                      <span className="text-xs text-ink/60">Latest {w.ledger.length}</span>
+                      <h3 className="text-base font-bold tracking-[-0.02em] text-ink">Wallet ledger</h3>
+                      <span className="text-xs text-ink/65">Latest {w.ledger.length}</span>
                     </div>
                     {w.ledger.length === 0 ? (
                       <EmptyState icon="wallet" title="No wallet entries yet" />
@@ -731,7 +715,7 @@ function AdminUserDetailDialog({
                                 <p className="break-words text-[13px] font-medium text-ink">
                                   {row.memo || (isCredit ? "Credit" : "Debit")}
                                 </p>
-                                <p className="num mt-0.5 text-xs text-ink/60">
+                                <p className="num mt-0.5 text-xs text-ink/65">
                                   {formatNigeriaDateTime(row.createdAt)}
                                 </p>
                               </div>
@@ -740,7 +724,7 @@ function AdminUserDetailDialog({
                                   {isCredit ? "+" : "−"}
                                   {formatNaira(row.amount)}
                                 </p>
-                                <p className="num text-xs text-ink/60">
+                                <p className="num text-xs text-ink/65">
                                   Balance {formatNaira(row.balanceAfter)}
                                 </p>
                               </div>
@@ -761,7 +745,7 @@ function AdminUserDetailDialog({
                     onChange={setTxFilter}
                     options={TX_FILTERS}
                   />
-                  <p className="text-xs text-ink/60">
+                  <p className="text-xs text-ink/65">
                     Showing {filteredTransactions.length} of {data.transactions.length}
                   </p>
                   <div className="surface overflow-hidden">
@@ -781,11 +765,11 @@ function AdminUserDetailDialog({
                                 <span className="block truncate text-[13px] font-semibold text-ink">
                                   {tx.planLabel || formatServiceLabel(tx.service)}
                                 </span>
-                                <span className="num block truncate text-xs text-ink/60">
+                                <span className="num block truncate text-xs text-ink/65">
                                   {tx.recipient || tx.orderRef}
                                   {tx.wholesaler ? ` · ${wholesalerLabel(tx.wholesaler)}` : ""}
                                 </span>
-                                <span className="num block truncate text-xs text-ink/60">
+                                <span className="num block truncate text-xs text-ink/65">
                                   {formatNigeriaDateTime(tx.createdAt)}
                                 </span>
                               </span>
@@ -813,7 +797,7 @@ function AdminUserDetailDialog({
               {activeTab === "security" ? (
                 <>
                   <section className="surface overflow-hidden">
-                    <h3 className="border-b border-line px-4 py-3 text-[15px] font-semibold text-ink">
+                    <h3 className="border-b border-line px-4 py-3 text-base font-bold tracking-[-0.02em] text-ink">
                       Sign-in and protection
                     </h3>
                     <ul>
@@ -841,7 +825,7 @@ function AdminUserDetailDialog({
                   </section>
 
                   <section className="surface overflow-hidden">
-                    <h3 className="border-b border-line px-4 py-3 text-[15px] font-semibold text-ink">
+                    <h3 className="border-b border-line px-4 py-3 text-base font-bold tracking-[-0.02em] text-ink">
                       KYC records
                     </h3>
                     {data.kycDocuments.length === 0 ? (
@@ -856,12 +840,12 @@ function AdminUserDetailDialog({
                               </p>
                               <StatusBadge status={doc.status} size="xs" />
                             </div>
-                            <p className="mt-0.5 break-words text-xs text-ink/60">
+                            <p className="mt-0.5 break-words text-xs text-ink/65">
                               {doc.masked ? `ID ${doc.masked}` : "Verified record"}
                               {doc.provider ? ` · ${doc.provider}` : ""}
                               {doc.reviewNote ? ` · ${doc.reviewNote}` : ""}
                             </p>
-                            <p className="num text-xs text-ink/60">{formatNigeriaDateTime(doc.createdAt)}</p>
+                            <p className="num text-xs text-ink/65">{formatNigeriaDateTime(doc.createdAt)}</p>
                           </li>
                         ))}
                       </ul>

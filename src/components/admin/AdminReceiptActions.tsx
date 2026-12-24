@@ -13,7 +13,7 @@ import {
 const ACTION =
   "pressable inline-flex min-h-11 items-center gap-1.5 rounded-control px-3.5 text-[13px] font-semibold lg:min-h-9";
 const OUTLINE =
-  "border border-line-strong bg-card text-ink hover:border-forest/40 hover:bg-well disabled:cursor-not-allowed disabled:border-line disabled:bg-well disabled:text-ink/45";
+  "bg-card text-ink hover:bg-well disabled:cursor-not-allowed disabled:text-ink/65";
 
 export function AdminReceiptActions({
   receipt,

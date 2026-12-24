@@ -7,9 +7,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { formatCount, wholesalerLabel } from "@/components/admin/format";
-import { ChipFilter, LoadError, SearchForm, TABLE_SCROLL, TableSkeleton } from "@/components/admin/tables";
+import { ChipFilter, FilterBar, LoadError, SearchForm, TABLE_SCROLL, TableSkeleton } from "@/components/admin/tables";
 import { EmptyState, ServiceTile, ROWS_IN } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { Select } from "@/components/ui/Select";
 import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 import { formatNaira } from "@/lib/money";
@@ -24,7 +25,7 @@ const PAGE_LIMIT = 40;
 const statusLabel = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 
 function profitTone(profit: number) {
-  return profit > 0 ? "text-success" : profit < 0 ? "text-danger" : "text-ink/60";
+  return profit > 0 ? "text-success" : profit < 0 ? "text-danger" : "text-ink/65";
 }
 
 function signed(amount: number) {
@@ -59,11 +60,17 @@ export default function AdminTransactionsPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const urlQ = new URLSearchParams(window.location.search).get("q")?.trim();
-    if (urlQ) {
+    const params = new URLSearchParams(window.location.search);
+    const urlQ = params.get("q")?.trim();
+    const asked = params.get("status") ?? "";
+    const urlStatus = STATUSES.includes(asked) ? asked : "";
+    if (urlQ || urlStatus) {
       const frame = requestAnimationFrame(() => {
-        setQueryInput(urlQ);
-        setQ(urlQ);
+        if (urlQ) {
+          setQueryInput(urlQ);
+          setQ(urlQ);
+        }
+        if (urlStatus) setStatus(urlStatus);
       });
       return () => cancelAnimationFrame(frame);
     }
@@ -111,18 +118,11 @@ export default function AdminTransactionsPage() {
   }
 
   return (
-    <div className="rise-group space-y-4">
-      <AdminPageHeader
-        description="Every order and wallet movement, with provider cost and profit."
-        actions={
-          <Button variant="ghost" size="sm" className="max-lg:h-11" onClick={() => load(true)}>
-            Refresh
-          </Button>
-        }
-      />
+    <div className="rise-group space-y-gutter">
+      <AdminPageHeader title="Transactions" />
 
-      <div className="space-y-2.5">
-        <div className="flex flex-col gap-2 sm:flex-row">
+      <FilterBar>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <SearchForm
             value={queryInput}
             onChange={setQueryInput}
@@ -137,7 +137,7 @@ export default function AdminTransactionsPage() {
             onChange={(e) => setService(e.target.value)}
             fieldSize="sm"
             wrapperClassName="sm:w-48"
-            className="h-11! lg:h-9!"
+            className="h-11! lg:h-10!"
           >
             <option value="">All services</option>
             {SERVICES.map((s) => (
@@ -146,6 +146,10 @@ export default function AdminTransactionsPage() {
               </option>
             ))}
           </Select>
+          <Button variant="soft" size="sm" className="h-11 sm:ml-auto lg:h-10" onClick={() => load(true)}>
+            <Icon name="refresh" size={16} />
+            Refresh
+          </Button>
         </div>
         <ChipFilter
           label="Status"
@@ -160,7 +164,7 @@ export default function AdminTransactionsPage() {
             })),
           ]}
         />
-      </div>
+      </FilterBar>
 
       {loading ? (
         <TableSkeleton />
@@ -196,14 +200,14 @@ export default function AdminTransactionsPage() {
                     <span className="block truncate text-[13px] font-semibold text-ink">
                       {formatServiceLabel(t.service)}
                     </span>
-                    <span className="num block truncate text-xs text-ink/60">
+                    <span className="num block truncate text-xs text-ink/65">
                       {t.phone || "Wallet"}
                       {t.wholesaler || t.providerCode
                         ? ` · ${wholesalerLabel(t.wholesaler || t.providerCode || "")}`
                         : ""}
                     </span>
-                    <span className="num block truncate text-xs text-ink/60">{t.orderRef}</span>
-                    <span className="num block truncate text-xs text-ink/60">
+                    <span className="num block truncate text-xs text-ink/65">{t.orderRef}</span>
+                    <span className="num block truncate text-xs text-ink/65">
                       {formatNigeriaDateTime(t.createdAt)}
                     </span>
                   </span>
@@ -255,7 +259,7 @@ export default function AdminTransactionsPage() {
                       >
                         {t.orderRef}
                       </Link>
-                      <span className="num block text-xs text-ink/60">
+                      <span className="num block text-xs text-ink/65">
                         {formatNigeriaDateTime(t.createdAt)}
                       </span>
                     </td>
@@ -283,7 +287,7 @@ export default function AdminTransactionsPage() {
             </table>
           </div>
 
-          <p className="text-xs text-ink/60">
+          <p className="px-1 text-xs text-ink/65">
             {rows.length >= PAGE_LIMIT
               ? `Showing the latest ${PAGE_LIMIT}. Search or filter to find older orders.`
               : `${formatCount(rows.length)} ${rows.length === 1 ? "transaction" : "transactions"}`}

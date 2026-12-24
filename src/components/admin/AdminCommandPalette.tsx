@@ -203,14 +203,14 @@ export function AdminCommandPalette({
       ref={dialogRef}
       {...({ closedby: "any" } as Record<string, string>)}
       aria-labelledby="admin-cmd-title"
-      className="mx-auto mb-auto mt-[max(1rem,env(safe-area-inset-top))] w-[min(calc(100vw-24px),600px)] overflow-hidden rounded-card border border-line bg-card p-0 text-ink shadow-lift sm:mt-[12vh]"
+      className="float-card mx-auto mb-auto mt-[max(1rem,env(safe-area-inset-top))] w-[min(calc(100vw-24px),600px)] overflow-hidden p-0 text-ink sm:mt-[12vh]"
     >
       <h1 id="admin-cmd-title" className="sr-only">
         Admin quick command search
       </h1>
 
       <div className="flex items-center gap-2.5 border-b border-line px-3 py-2 sm:px-4">
-        <Icon name="search" size={18} className="shrink-0 text-ink/60" />
+        <Icon name="search" size={18} className="shrink-0 text-ink/65" />
         <input
           ref={inputRef}
           type="search"
@@ -233,13 +233,13 @@ export function AdminCommandPalette({
           }}
           aria-label="Search pages, order references or phone numbers"
           placeholder="Page, order ref (DG-…) or phone number"
-          className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink/45 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
+          className="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink/65 sm:text-sm [&::-webkit-search-cancel-button]:appearance-none"
         />
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close search"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/60 hover:bg-well hover:text-ink lg:h-8 lg:w-auto lg:border lg:border-line lg:px-2.5 lg:text-[11px] lg:font-semibold"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/72 hover:bg-well hover:text-ink lg:h-8 lg:w-auto lg:bg-well lg:px-2.5 lg:text-[11px] lg:font-semibold"
         >
           <Icon name="x" size={18} className="lg:hidden" />
           <span className="hidden lg:inline">Esc</span>
@@ -248,7 +248,7 @@ export function AdminCommandPalette({
 
       <ul className="max-h-[min(55dvh,440px)] overflow-y-auto p-2">
         {items.length === 0 ? (
-          <li className="px-3 py-8 text-center text-[13px] text-ink/60">
+          <li className="px-3 py-8 text-center text-[13px] text-ink/65">
             Nothing matches. Type at least 3 characters to search orders and customers.
           </li>
         ) : (
@@ -263,14 +263,14 @@ export function AdminCommandPalette({
                   aria-current={selected ? "true" : undefined}
                   className={cn(
                     "flex min-h-12 w-full items-center gap-3 rounded-control px-2.5 py-2 text-left transition-colors",
-                    selected ? "bg-brand-soft" : "hover:bg-well"
+                    selected ? "on-forest bg-forest" : "hover:bg-well"
                   )}
                 >
                   <span
                     aria-hidden
                     className={cn(
                       "grid h-9 w-9 shrink-0 place-items-center rounded-[10px]",
-                      selected ? "bg-card text-brand" : "bg-well text-ink"
+                      selected ? "bg-card text-ink" : "bg-well text-ink"
                     )}
                   >
                     <Icon
@@ -279,12 +279,12 @@ export function AdminCommandPalette({
                     />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={cn("block truncate text-sm font-semibold", selected ? "text-brand-hover" : "text-ink")}>
+                    <span className={cn("block truncate text-sm font-semibold", "text-ink")}>
                       {item.label}
                     </span>
-                    <span className="block truncate text-xs text-ink/60">{item.hint}</span>
+                    <span className="block truncate text-xs text-ink/65">{item.hint}</span>
                   </span>
-                  <span className="shrink-0 text-xs text-ink/60">{item.group}</span>
+                  <span className="shrink-0 text-xs text-ink/65">{item.group}</span>
                 </button>
               </li>
             );

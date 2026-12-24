@@ -39,9 +39,9 @@ const MOBILE_DOCK_ITEMS: readonly AdminNavItem[] = [
 const MENU_TAB_INDEX = MOBILE_DOCK_ITEMS.length; // 4
 
 const SLOT_CLASS =
-  "pressable relative flex h-full min-w-0 flex-col items-center justify-end gap-1 pb-2 text-[11px] leading-none transition-colors";
+  "pressable relative flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-[20px] text-[11px] font-semibold leading-none";
 
-/** Anchored white bottom bar, matching the customer app. */
+/** Phone navigation: the same forest dock as the customer app, with the menu in it. */
 export function AdminBottomTabBar({
   menuOpen = false,
   drawerId,
@@ -95,9 +95,12 @@ export function AdminBottomTabBar({
   return (
     <nav
       aria-label="Admin mobile navigation"
-      className="app-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
+      className="app-tabbar pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] lg:hidden"
     >
-      <div className="mx-auto grid h-(--tabbar-h) w-full max-w-lg grid-cols-5">
+      <div
+        className="on-forest slide-nav pointer-events-auto mx-auto grid max-w-md grid-cols-5 gap-1 rounded-[26px] bg-forest p-1.5 shadow-lift ring-1 ring-(--float-line)"
+        style={{ "--slide-bg": "rgb(255 255 255 / 0.14)", "--slide-radius": "20px" } as React.CSSProperties}
+      >
         {MOBILE_DOCK_ITEMS.map((item, idx) => {
           const active = activeIndex === idx;
           return (
@@ -107,9 +110,9 @@ export function AdminBottomTabBar({
               onClick={() => beginOptimisticSwitch(idx)}
               data-haptic="navigation"
               aria-current={active ? "page" : undefined}
-              className={cn(SLOT_CLASS, active ? "font-semibold text-brand" : "font-medium text-ink/60")}
+              className={cn(SLOT_CLASS, active ? "bg-white/14 text-white" : "text-white/72")}
             >
-              <AdminIcon name={item.icon} className="h-[22px] w-[22px]" />
+              <AdminIcon name={item.icon} size={22} lit={active} />
               <span className="max-w-full truncate">{item.label}</span>
               <DockPending />
             </Link>
@@ -124,11 +127,12 @@ export function AdminBottomTabBar({
           }}
           data-haptic="navigation"
           aria-label="Open admin menu"
+          aria-haspopup="dialog"
           aria-expanded={menuOpen}
           aria-controls={drawerId}
-          className={cn(SLOT_CLASS, menuActive ? "font-semibold text-brand" : "font-medium text-ink/60")}
+          className={cn(SLOT_CLASS, menuActive ? "bg-white/14 text-white" : "text-white/72")}
         >
-          <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={menuActive ? 2.1 : 1.75} />
+          <Icon name="menu" size={22} strokeWidth={2} />
           <span>Menu</span>
         </button>
       </div>
@@ -138,11 +142,7 @@ export function AdminBottomTabBar({
 
 function DockPending() {
   const { pending } = useLinkStatus();
-  if (!pending) return null;
-  return (
-    <span
-      className="absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px] border-brand/25 border-t-brand"
-      aria-hidden
-    />
-  );
+  return pending ? (
+    <span aria-hidden className="absolute right-2 top-2 h-1.5 w-1.5 rounded-[2px] bg-brand pulse-dot" />
+  ) : null;
 }

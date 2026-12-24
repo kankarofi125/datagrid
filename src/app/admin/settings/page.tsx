@@ -1,7 +1,8 @@
 "use client";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { LoadError, Notice, PageSkeleton } from "@/components/admin/tables";
+import { LoadError, Notice } from "@/components/admin/tables";
+import { SettingsSkeleton } from "@/components/admin/ConfigSkeletons";
 import { AdminPanel } from "@/components/admin/ui";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
@@ -47,23 +48,12 @@ export default function AdminSettingsPage() {
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        // Only what was changed: an admin who may not touch the money settings can still
+        // save the support number.
         body: JSON.stringify({
-          settings: {
-            ...(signupBonusEnabled
-              ? {
-                  "referral.signup_bonus_ngn": Number(
-                    settings["referral.signup_bonus_ngn"] ?? 0
-                  ),
-                }
-              : {}),
-            "referral.purchase_pct_bps": Number(settings["referral.purchase_pct_bps"] ?? 0),
-            "referral.window_months": Number(settings["referral.window_months"] ?? 12),
-            "agent.volume_threshold_ngn": Number(
-              settings["agent.volume_threshold_ngn"] ?? 500000
-            ),
-            "support.whatsapp": String(settings["support.whatsapp"] || ""),
-            "brand.cac_rc": String(settings["brand.cac_rc"] || ""),
-          },
+          settings: Object.fromEntries(
+            Object.entries(settings).filter(([key, value]) => value !== savedSettings[key])
+          ),
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -98,7 +88,7 @@ export default function AdminSettingsPage() {
   }
 
   if (loading) {
-    return <PageSkeleton rows={6} />;
+    return <SettingsSkeleton />;
   }
 
   if (loadError) {
@@ -119,16 +109,17 @@ export default function AdminSettingsPage() {
   );
 
   return (
-    <div className="rise-group space-y-4">
-      <AdminPageHeader description="Referral rewards, agent qualification and business details." />
+    <div className="rise-group">
+      <AdminPageHeader title="Platform settings" />
       <form
-        className="max-w-4xl space-y-3"
+        className="space-y-gutter"
         onSubmit={(event) => {
           event.preventDefault();
           save();
         }}
       >
-        <AdminPanel title="Referrals" description="What customers earn for bringing others.">
+        <div className="bento items-start xl:grid-cols-12">
+        <AdminPanel title="Referrals" className="self-stretch xl:col-span-8">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {field(
               "referral.signup_bonus_ngn",
@@ -147,8 +138,8 @@ export default function AdminSettingsPage() {
           </div>
         </AdminPanel>
 
-        <AdminPanel title="Agents">
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <AdminPanel title="Agents" className="self-stretch xl:col-span-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-1">
             {field(
               "agent.volume_threshold_ngn",
               "Agent volume threshold (₦)",
@@ -158,34 +149,36 @@ export default function AdminSettingsPage() {
           </div>
         </AdminPanel>
 
-        <AdminPanel title="Support and business">
+        <AdminPanel title="Support and business" className="xl:col-span-12">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {field("support.whatsapp", "Support WhatsApp", "Customers chat with this number. Left empty, the WhatsApp buttons are hidden.")}
             {field("brand.cac_rc", "CAC RC number", "Shown at the bottom of the public pages once it is set.")}
           </div>
         </AdminPanel>
 
+        </div>
+
         <Notice tone="danger">{error}</Notice>
 
         <div
           className={cn(
-            "surface flex items-center justify-between gap-3 p-3",
+            "flex items-center justify-between gap-3 p-3 pl-4",
+            dirty ? "on-forest forest-card" : "surface",
             // Stays on screen while pending, and afterwards so "saved" is seen.
             (dirty || msg) &&
-              "sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom,0px)+0.75rem)] z-20 shadow-lift! lg:bottom-4",
-            dirty && "border-warning!"
+              "sticky bottom-[calc(var(--tabbar-h)+env(safe-area-inset-bottom,0px))] z-20 shadow-lift! lg:bottom-gutter"
           )}
         >
           <p
             role="status"
             className={cn(
               "text-[13px]",
-              dirty ? "font-semibold text-warning" : msg ? "font-semibold text-success" : "text-ink/60"
+              dirty ? "font-bold text-ink" : msg ? "font-semibold text-success" : "text-ink/65"
             )}
           >
             {dirty ? "You have unsaved changes" : msg || "No pending changes"}
           </p>
-          <Button type="submit" variant={dirty ? "primary" : "ghost"} disabled={pending}>
+          <Button type="submit" variant={dirty ? "primary" : "soft"} disabled={pending}>
             {pending ? "Saving…" : "Save settings"}
           </Button>
         </div>

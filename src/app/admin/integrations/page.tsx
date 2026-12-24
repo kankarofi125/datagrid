@@ -90,9 +90,9 @@ export default function AdminIntegrationsPage() {
   }
 
   return (
-    <div className="rise-group space-y-4">
+    <div className="rise-group space-y-gutter">
       <AdminPageHeader
-        description="Whether each connected service is set up, and what it is for."
+        title="Integrations"
         actions={
           <ButtonLink href="/admin/providers" size="sm" variant="ghost" className="max-lg:h-11">
             View providers
@@ -114,7 +114,7 @@ export default function AdminIntegrationsPage() {
                   <State status={r.status} />
                 </div>
                 <p className="mt-0.5 text-xs text-ink/72">{purposeOf(r)}</p>
-                <p className="num mt-0.5 break-all text-xs text-ink/60">{r.detail}</p>
+                <p className="num mt-0.5 break-all text-xs text-ink/65">{r.detail}</p>
               </li>
             ))}
           </ul>
@@ -139,7 +139,7 @@ export default function AdminIntegrationsPage() {
                   <tr key={r.id}>
                     <td>
                       <span className="block font-semibold text-ink">{r.name}</span>
-                      <span className="block text-xs text-ink/60">{r.category}</span>
+                      <span className="block text-xs text-ink/65">{r.category}</span>
                     </td>
                     <td>{purposeOf(r)}</td>
                     <td><State status={r.status} /></td>

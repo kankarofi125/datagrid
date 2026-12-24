@@ -6,6 +6,7 @@ import { wholesalerLabel } from "@/components/admin/format";
 import { AdjustPricesSheet } from "@/components/admin/pricing/AdjustPricesSheet";
 import { readDraft, type Change } from "@/components/admin/pricing/drafts";
 import { PriceList } from "@/components/admin/pricing/PriceList";
+import { PricesSkeleton } from "@/components/admin/pricing/PricesSkeleton";
 import { SaveBar } from "@/components/admin/pricing/SaveBar";
 import { usePricing } from "@/components/admin/pricing/usePricing";
 import {
@@ -18,16 +19,17 @@ import {
 import {
   ChipFilter,
   ConfirmDialog,
+  FilterBar,
   LoadError,
   Notice,
-  PageSkeleton,
   SearchForm,
   Switch,
   type ConfirmRequest,
 } from "@/components/admin/tables";
 import { EmptyState, SegmentedControl } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Glyph, type GlyphName } from "@/components/ui/Glyph";
+import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 import {
   SERVICE_NAMES,
@@ -36,13 +38,13 @@ import {
   type ServiceCode,
 } from "@/lib/pricing/rules";
 
-const SERVICE_ICON: Record<ServiceCode, IconName> = {
+const SERVICE_GLYPH: Record<ServiceCode, GlyphName> = {
   DATA: "data",
-  AIRTIME: "phone",
-  CABLE: "tv",
-  ELECTRICITY: "bolt",
-  EXAM_PIN: "cap",
-  IDENTITY: "id-card",
+  AIRTIME: "airtime",
+  CABLE: "cable",
+  ELECTRICITY: "electricity",
+  EXAM_PIN: "pins",
+  IDENTITY: "identity",
 };
 
 const SERVICE_HELP: Partial<Record<ServiceCode, string>> = {
@@ -93,7 +95,7 @@ export default function AdminPricesPage() {
         onRetry={() => void pricing.load()}
       />
     ) : (
-      <PageSkeleton />
+      <PricesSkeleton />
     );
   }
 
@@ -226,14 +228,14 @@ export default function AdminPricesPage() {
   const bar = page.canEditPrices && changes.length > 0;
 
   return (
-    <div className={cn(bar && "max-lg:pb-36")}>
-      <div className="rise-group space-y-4">
+    <div className={cn(bar && "max-lg:pb-40")}>
+      <div className="rise-group space-y-gutter">
         <AdminPageHeader
-          description="What each provider charges you, what your customers pay, and what you keep before referral rewards."
+          title="Prices"
           actions={
             connected ? (
               <>
-                <span role="status" className="text-xs text-ink/60">
+                <span role="status" className="text-xs text-ink/65">
                   {pricing.checking ? "Checking provider prices…" : checkedText(checkedAt, pricing.now)}
                 </span>
                 <Button
@@ -277,7 +279,7 @@ export default function AdminPricesPage() {
             label="Service"
             value={service}
             onChange={open}
-            className="flex w-full lg:inline-flex lg:w-auto [&>button]:shrink-0"
+            className="flex w-full bg-card! lg:inline-flex lg:w-auto [&>button]:shrink-0 [&>button]:px-4"
             options={SERVICES.map((code) => {
               const problems = page.items.filter(
                 (i) => i.service === code && needsAttention(page, i)
@@ -288,9 +290,9 @@ export default function AdminPricesPage() {
                   <>
                     {SERVICE_NAMES[code]}
                     {!page.services[code] ? (
-                      <span className="text-xs font-medium text-ink/60">Off</span>
+                      <span className="text-xs font-bold">· Off</span>
                     ) : problems > 0 ? (
-                      <span className="num rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold text-warning">
+                      <span className="num rounded-[6px] bg-warning-soft px-1.5 text-[11px] font-bold text-warning">
                         {problems}
                         <span className="sr-only"> need attention</span>
                       </span>
@@ -302,15 +304,15 @@ export default function AdminPricesPage() {
           />
         </div>
 
-        <div key={service} role="tabpanel" aria-label={SERVICE_NAMES[service]} className="space-y-4">
-          <div className="surface px-4 py-3 lg:px-5">
-            <div className="flex items-center gap-3">
+        <div key={service} role="tabpanel" aria-label={SERVICE_NAMES[service]} className="space-y-gutter">
+          <FilterBar>
+            <div className="flex items-center gap-3 px-1">
               <span className="icon-tile shrink-0" aria-hidden>
-                <Icon name={SERVICE_ICON[service]} size={20} />
+                <Glyph name={SERVICE_GLYPH[service]} size={24} cut="var(--well)" />
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="text-[15px] font-semibold text-ink">{SERVICE_NAMES[service]}</h2>
-                <p className="text-xs text-ink/60">
+                <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">{SERVICE_NAMES[service]}</h2>
+                <p className="num text-[13px] text-ink/65">
                   {serviceOn ? inService.length - off : 0} of {inService.length} on sale
                   {attention > 0 ? (
                     <>
@@ -338,10 +340,8 @@ export default function AdminPricesPage() {
                   : " is off. Customers cannot buy any of it until you switch it on."}
               </p>
             ) : null}
-            {help ? <p className="mt-2 text-[13px] text-ink/72">{help}</p> : null}
-          </div>
-
-          <div className="space-y-2">
+            {help ? <p className="px-1 text-[13px] text-ink/72">{help}</p> : null}
+            <div className="flex min-w-0 flex-col gap-2 min-[100rem]:flex-row min-[100rem]:items-center">
             {groups.length > 0 ? (
               <ChipFilter
                 label={service === "DATA" ? "Network" : "Cable company"}
@@ -354,7 +354,7 @@ export default function AdminPricesPage() {
                     label: (
                       <>
                         {NETWORK_DOT[g.id] ? (
-                          <span aria-hidden className={cn("h-2 w-2 rounded-full", NETWORK_DOT[g.id])} />
+                          <span aria-hidden className={cn("h-2.5 w-2.5 rounded-[3px]", NETWORK_DOT[g.id])} />
                         ) : null}
                         {g.name}
                       </>
@@ -363,7 +363,7 @@ export default function AdminPricesPage() {
                 ]}
               />
             ) : null}
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
               <SegmentedControl
                 label="Show"
                 value={filter.status}
@@ -373,7 +373,7 @@ export default function AdminPricesPage() {
                   label: (
                     <>
                       {o.label}
-                      {o.count != null ? <span className="num">{o.count}</span> : null}
+                      {o.count != null ? <span className="num font-extrabold">{o.count}</span> : null}
                     </>
                   ),
                 }))}
@@ -382,10 +382,8 @@ export default function AdminPricesPage() {
               {/* Phones: the same choice behind one button, to keep the tools to two rows. */}
               <label
                 className={cn(
-                  "relative grid h-11 w-11 shrink-0 place-items-center rounded-control border focus-within:ring-[3px] focus-within:ring-moss-light/60 lg:hidden",
-                  filter.status === "all"
-                    ? "border-line-strong bg-card text-ink"
-                    : "border-forest bg-forest text-white"
+                  "relative grid h-11 w-11 shrink-0 place-items-center rounded-control focus-within:ring-[3px] focus-within:ring-moss-light/60 lg:hidden",
+                  filter.status === "all" ? "bg-well text-ink" : "bg-forest text-white"
                 )}
               >
                 <Icon name="filter" size={18} />
@@ -416,13 +414,14 @@ export default function AdminPricesPage() {
                 <Button
                   variant="secondary"
                   size="sm"
-                  className={cn("ml-auto shrink-0 max-lg:h-11", searchable && "lg:ml-0")}
+                  className={cn("ml-auto h-11 shrink-0 lg:h-10", searchable && "lg:ml-0")}
                   disabled={listed.length === 0}
                   onClick={() => setAdjusting(true)}
                 >
                   Adjust prices
                 </Button>
               ) : null}
+            </div>
             </div>
             {filter.status !== "all" ? (
               <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink/72 lg:hidden">
@@ -436,7 +435,7 @@ export default function AdminPricesPage() {
                 </button>
               </p>
             ) : null}
-          </div>
+          </FilterBar>
 
           {panels.map((panel) => (
             <PriceList

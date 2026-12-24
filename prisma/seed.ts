@@ -189,8 +189,8 @@ async function main() {
       "AIRTEL 1.5GB ₦500",
     ],
     "airtime_to_cash.rates": { MTN: 0.75, GLO: 0.7, AIRTEL: 0.72, NINEMOBILE: 0.7 },
-    "support.whatsapp": "2348000000000",
-    "brand.cac_rc": "RC ————",
+    "support.whatsapp": "",
+    "brand.cac_rc": "",
     "brand.ndpr_url": "/legal/privacy",
   };
   for (const [key, value] of Object.entries(settings)) {

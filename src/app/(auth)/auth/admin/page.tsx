@@ -69,22 +69,18 @@ function AdminLoginForm() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-8 text-ink">
-      <main className="w-full max-w-[420px]">
-        <div className="surface p-6 shadow-card! sm:p-8">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo variant="lockup" />
-            <span className="rounded-full bg-forest px-2.5 py-1 text-[11px] font-semibold leading-4 text-white">
-              Admin
-            </span>
-          </div>
-
-          <h1 className="mt-7 text-2xl font-semibold tracking-[-0.02em] text-forest">
-            Staff sign in
-          </h1>
-          <p className="mt-1.5 text-sm leading-relaxed text-ink/65">
-            Use your assigned staff username and password.
+    <div className="grid-mark flex min-h-dvh flex-col items-center justify-center bg-forest px-3 py-8 text-white">
+      <main className="w-full max-w-[400px]">
+        <div className="on-forest mb-6 flex flex-col items-center gap-3">
+          <BrandLogo alt="DataGrid" className="w-16" />
+          <p className="flex items-center gap-2">
+            <span className="display text-3xl text-ink">DataGrid</span>
+            <span className="rounded-[7px] bg-well-2 px-2 py-0.5 text-xs font-bold text-ink">Staff</span>
           </p>
+        </div>
+
+        <div className="surface p-5 text-ink sm:p-7">
+          <h1 className="display text-[28px] text-ink">Staff sign in</h1>
 
           {notice && (
             <div
@@ -96,7 +92,7 @@ function AdminLoginForm() {
             </div>
           )}
 
-          <form onSubmit={submit} className="mt-6" aria-busy={busy} noValidate>
+          <form onSubmit={submit} className="mt-5" aria-busy={busy} noValidate>
             <div className="space-y-4">
               <CredentialField
                 id="admin-username"
@@ -133,7 +129,7 @@ function AdminLoginForm() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((visible) => !visible)}
-                    className="grid h-11 w-11 place-items-center rounded-control text-ink/60 transition-colors hover:bg-well hover:text-ink"
+                    className="grid h-11 w-11 place-items-center rounded-control text-ink/65 transition-colors hover:bg-well hover:text-ink"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     aria-pressed={showPassword}
                   >
@@ -172,16 +168,15 @@ function AdminLoginForm() {
             </Button>
           </form>
 
-          <p className="mt-5 text-balance text-center text-xs leading-relaxed text-ink/60">
-            <Icon name="shield" size={14} className="mr-1.5 inline-block align-[-2px]" />
-            Sign-ins and admin actions are recorded for security.
-          </p>
         </div>
 
-        <div className="mt-4 flex justify-center">
+        <div className="on-forest mt-4 flex flex-col items-center gap-1">
+          <p className="text-balance text-center text-xs leading-relaxed text-ink/76">
+            Sign-ins and admin actions are recorded for security.
+          </p>
           <a
             href={MARKETING_ORIGIN}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[13px] font-medium text-ink/65 hover:bg-well hover:text-ink"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-control px-4 text-[13px] font-semibold text-ink hover:bg-well"
           >
             <Icon name="arrow-left" size={16} />
             Main site
@@ -233,7 +228,7 @@ function CredentialField({
     <div className="flex flex-col gap-1.5">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink/45">
+        <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-ink/65">
           <Icon name={icon} size={18} />
         </span>
         <input
@@ -254,7 +249,7 @@ function CredentialField({
           required
           maxLength={maxLength}
           className={cn(
-            "h-12 w-full rounded-control pl-11 text-base placeholder:text-ink/40",
+            "h-12 w-full rounded-control pl-11 text-base placeholder:text-ink/65",
             FIELD_CONTROL_CLASS,
             trailing ? "pr-13" : "pr-3.5",
             invalid && FIELD_ERROR_CLASS
