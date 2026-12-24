@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { AuthMosaic } from "@/components/auth/AuthMosaic";
 import { BrandLogo } from "@/components/brand/BrandLogo";
@@ -185,17 +184,18 @@ function Progress({ labels, index, centred }: { labels: string[]; index: number;
   );
 }
 
+/** Plain links: the public site has an address of its own, which the router cannot load from. */
 export function AuthLegalFooter({ className }: { className?: string }) {
   return (
     <p className={cn("mx-auto max-w-[24.5rem] text-xs leading-relaxed text-ink/70 lg:pb-3", className)}>
       By continuing, you agree to the{" "}
-      <Link href="/terms" className="font-semibold text-brand hover:underline">
+      <a href="/terms" className="font-semibold text-brand hover:underline">
         Terms of Service
-      </Link>{" "}
+      </a>{" "}
       and acknowledge the{" "}
-      <Link href="/privacy" className="font-semibold text-brand hover:underline">
+      <a href="/privacy" className="font-semibold text-brand hover:underline">
         Privacy Policy
-      </Link>
+      </a>
       .
     </p>
   );

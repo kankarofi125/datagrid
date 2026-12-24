@@ -207,8 +207,8 @@ export function ProfileView({
 
             <Tile title="Help and legal" order={4}>
               <NavRow label="Help and support" href="/help" />
-              <NavRow label="Terms of use" href="/terms" />
-              <NavRow label="Privacy policy" href="/privacy" />
+              <NavRow label="Terms of use" href="/terms" away />
+              <NavRow label="Privacy policy" href="/privacy" away />
             </Tile>
 
             <LogoutButton />

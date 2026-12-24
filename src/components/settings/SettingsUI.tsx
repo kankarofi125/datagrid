@@ -123,11 +123,14 @@ export function NavRow({
   label,
   trailing,
   href,
+  away,
   onClick,
 }: {
   label: string;
   trailing?: ReactNode;
   href?: string;
+  /** On the public site, which has an address of its own: the router cannot load from it. */
+  away?: boolean;
   onClick?: () => void;
 }) {
   const body = (
@@ -138,6 +141,13 @@ export function NavRow({
     </>
   );
   const className = "list-row min-h-14 w-full px-5 text-left";
+  if (href && away) {
+    return (
+      <a href={href} data-haptic="navigation" className={className}>
+        {body}
+      </a>
+    );
+  }
   return href ? (
     <Link href={href} data-haptic="navigation" className={className}>
       {body}
