@@ -205,9 +205,9 @@ export function AdminCommandPalette({
       aria-labelledby="admin-cmd-title"
       className="float-card mx-auto mb-auto mt-[max(1rem,env(safe-area-inset-top))] w-[min(calc(100vw-24px),600px)] overflow-hidden p-0 text-ink sm:mt-[12vh]"
     >
-      <h1 id="admin-cmd-title" className="sr-only">
+      <h2 id="admin-cmd-title" className="sr-only">
         Admin quick command search
-      </h1>
+      </h2>
 
       <div className="flex items-center gap-2.5 border-b border-line px-3 py-2 sm:px-4">
         <Icon name="search" size={18} className="shrink-0 text-ink/65" />

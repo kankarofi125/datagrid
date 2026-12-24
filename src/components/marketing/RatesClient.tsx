@@ -23,8 +23,8 @@ const NOTES = [
 export function PricesHead({ title, current }: { title: string; current?: string }) {
   return (
     <div className="flex flex-col gap-7 px-3 pb-8 pt-10 lg:flex-row lg:items-end lg:justify-between lg:gap-12 lg:px-5 lg:pb-10 lg:pt-20">
-      <h1 className={cn(H1, "rise max-w-[9em]")}>{title}</h1>
-      <nav aria-label="Prices by network" className="rise">
+      <h1 className={cn(H1, "rise min-w-0 max-w-[9em]")}>{title}</h1>
+      <nav aria-label="Prices by network" className="rise shrink-0">
         <ul className="grid grid-cols-4 gap-1.5 lg:grid-cols-2 lg:gap-2">
           {CARRIERS.map((carrier) => (
             <li key={carrier.slug}>
@@ -32,7 +32,7 @@ export function PricesHead({ title, current }: { title: string; current?: string
                 href={`/rates/${carrier.slug}`}
                 aria-current={carrier.slug === current ? "page" : undefined}
                 className={cn(
-                  "flex h-20 flex-col justify-between rounded-[20px] p-3 text-[13px] font-bold transition-colors lg:h-24 lg:w-40 lg:p-4 lg:text-lg",
+                  "flex h-20 flex-col justify-between rounded-[20px] p-3 text-[13px] font-bold transition-colors lg:h-24 lg:w-32 xl:w-40 lg:p-4 lg:text-lg",
                   carrier.slug === current ? "bg-forest text-white" : "bg-card hover:bg-well-2"
                 )}
               >
