@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Sheet } from "@/components/ui/Sheet";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { Squares } from "@/components/ui/Squares";
 import { PinEntry } from "@/components/buy/PinEntry";
 import { StatusTrail } from "@/components/buy/StatusTrail";
 import { cn } from "@/lib/cn";
@@ -135,7 +136,7 @@ export function ConfirmPurchaseSheet({
           message={purchaseError(error, trail)}
         >
           {trail.some((step) => step.status === "REFUNDED") && (
-            <p className="flex items-center justify-center gap-2 rounded-control bg-success-soft px-3 py-2.5 text-[13px] font-medium text-success">
+            <p className="flex items-center justify-center gap-2 rounded-control bg-success-soft px-3 py-2.5 text-[13px] font-semibold text-success">
               <Icon name="check-circle" size={16} />
               The money is back in your wallet.
             </p>
@@ -172,39 +173,45 @@ export function ConfirmPurchaseSheet({
           </Link>
         </ResultPanel>
       ) : (
-        <div className="space-y-4">
-          <div className="text-center">
-            <p className="num text-4xl font-bold tracking-[-0.02em] text-ink">
+        <div className="space-y-3 [@media(max-height:700px)]:space-y-1.5">
+          <div>
+            <p className="num display text-[40px] leading-none text-ink [@media(max-height:700px)]:text-[30px]">
               {formatNaira(amount)}
             </p>
-            <p className="mt-1 text-sm font-semibold text-ink">{what}</p>
-            {to && <p className="num mt-0.5 text-sm text-ink/65">to {to}</p>}
+            <p className="mt-2 text-[15px] font-bold text-ink [@media(max-height:700px)]:mt-1">{what}</p>
+            {to && <p className="num mt-0.5 text-sm text-ink/72">to {to}</p>}
           </div>
           {notice && (
             <p
               role="alert"
-              className="rise flex items-start gap-2 rounded-control bg-warning-soft px-3.5 py-3 text-[13px] font-medium text-warning"
+              className="rise flex items-start gap-2 rounded-control bg-warning-soft px-3.5 py-3 text-[13px] font-semibold text-warning"
             >
               <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
               <span className="num min-w-0">{notice}</span>
             </p>
           )}
-          <dl className="rise-group rounded-control bg-well px-3.5 py-1 text-[13px]">
+          <dl className="rise-group rounded-[18px] bg-well px-3.5 py-1.5 text-[13px] [@media(max-height:700px)]:py-1 [@media(max-height:700px)]:[&>div]:py-0">
             {rows.map((r) => (
-              <div key={r.label} className="flex justify-between gap-3 py-1.5">
+              <div key={r.label} className="flex justify-between gap-3 py-1">
                 <dt className="shrink-0 text-ink/65">{r.label}</dt>
-                <dd className={cn("min-w-0 break-words text-right font-medium text-ink", r.mono && "num")}>
+                <dd className={cn("min-w-0 break-words text-right font-semibold text-ink", r.mono && "num")}>
                   {r.value}
                 </dd>
               </div>
             ))}
             {balanceAfter != null && (
-              <div className="flex justify-between gap-3 py-1.5">
+              <div className="flex justify-between gap-3 py-1">
                 <dt className="text-ink/65">Balance after</dt>
-                <dd className="num font-medium text-ink">{formatNaira(balanceAfter)}</dd>
+                <dd className="num font-semibold text-ink">{formatNaira(balanceAfter)}</dd>
               </div>
             )}
           </dl>
+          {status === "processing" && (
+            <div className="rise flex items-center gap-3 rounded-[18px] bg-info-soft px-4 py-3 text-info">
+              <Squares busy className="text-2xl" />
+              <p className="text-sm font-bold">Processing your payment…</p>
+            </div>
+          )}
           <PinEntry
             value={pin}
             onChange={onPinChange}
@@ -212,17 +219,12 @@ export function ConfirmPurchaseSheet({
             disabled={pending || status === "processing"}
             hint={
               status === "processing"
-                ? "Processing your payment…"
+                ? "Keep this open."
                 : "Enter your 4-digit PIN. Payment starts on the last digit."
             }
             problem={pinProblem}
             onResetDone={() => onPinDeniedReset?.()}
           />
-          {status === "processing" && (
-            <div className="rise">
-              <StatusTrail steps={trail} activeStatus="PROCESSING" />
-            </div>
-          )}
         </div>
       )}
     </Sheet>
@@ -244,18 +246,21 @@ function ResultPanel({
 }) {
   return (
     <div className="rise-group space-y-3 text-center">
-      <span
-        className={cn(
-          "pop mx-auto grid h-16 w-16 place-items-center rounded-full",
-          tone === "failed" ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"
-        )}
+      <div
+        role={tone === "failed" ? "alert" : "status"}
+        className={cn("rounded-card px-4 py-6", tone === "failed" ? "bg-danger-soft" : "bg-info-soft")}
       >
-        <Icon name={tone === "failed" ? "x" : "clock"} size={30} />
-      </span>
-      <div role={tone === "failed" ? "alert" : "status"}>
-        <h3 className="text-lg font-semibold text-ink">{heading}</h3>
-        <p className="num mt-1 text-3xl font-bold text-ink">{formatNaira(amount)}</p>
-        <p className="mx-auto mt-2 max-w-xs text-sm text-ink/72">{message}</p>
+        <span
+          className={cn(
+            "pop mx-auto grid h-14 w-14 place-items-center rounded-[16px]",
+            tone === "failed" ? "bg-danger text-card" : "bg-info text-card"
+          )}
+        >
+          <Icon name={tone === "failed" ? "x" : "clock"} size={28} strokeWidth={2.4} />
+        </span>
+        <h3 className={cn("display mt-3 text-2xl", tone === "failed" ? "text-danger" : "text-info")}>{heading}</h3>
+        <p className="num display mt-2 text-[34px] text-ink">{formatNaira(amount)}</p>
+        <p className="mx-auto mt-2 max-w-xs text-sm text-ink">{message}</p>
       </div>
       {children}
     </div>

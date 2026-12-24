@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
+import { NetworkSquares } from "@/components/ui/NetworkSquares";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { CheckoutLayout, CheckoutUnavailable, FormBlock } from "@/components/services/CheckoutLayout";
-import { NETWORK_DOT, RecipientPicker } from "@/components/services/RecipientPicker";
+import { RecipientPicker } from "@/components/services/RecipientPicker";
 import {
   detectNetwork,
   formatPhoneDisplay,
@@ -17,8 +18,7 @@ import {
 import { formatNaira, formatPrice } from "@/lib/money";
 import { AIRTIME_NETWORKS, airtimeCharge } from "@/lib/pricing/rules";
 import { faceValueOf, valueRows } from "@/lib/receipt-text";
-import { cn } from "@/lib/cn";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { CheckoutSkeleton } from "@/components/services/CheckoutSkeleton";
 import { usePrices } from "@/hooks/usePrices";
 import { usePurchase } from "@/hooks/usePurchase";
 
@@ -51,7 +51,7 @@ export default function AirtimeService({
     );
   }
   if (!prices || !purchase.ready) {
-    return <SkeletonPage variant="form" />;
+    return <CheckoutSkeleton />;
   }
 
   const network = manualNetwork ?? detectNetwork(phone);
@@ -113,33 +113,22 @@ export default function AirtimeService({
               setManualNetwork(null);
             }}
             selfPhone={selfPhone}
-            network={network}
           />
-          <div>
-            <p className="mb-2 text-[13px] font-medium text-ink">
+          <div role="group" aria-label="Mobile network">
+            <p className="mb-1.5 text-xs font-semibold text-ink/65">
               Network
-              {network && (
-                <span className="ml-1.5 font-normal text-ink/60">
-                  {manualNetwork ? "chosen by you" : "detected"}
-                </span>
-              )}
+              {network && <span className="font-medium"> · {manualNetwork ? "chosen by you" : "detected"}</span>}
             </p>
-            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Mobile network">
-              {AIRTIME_NETWORKS.map((net) => (
-                <button
-                  key={net}
-                  type="button"
-                  aria-pressed={network === net}
-                  disabled={!onSale(net)}
-                  onClick={() => setManualNetwork(net)}
-                  className="option-card pressable flex min-h-14 flex-col items-center justify-center gap-1.5 px-1 text-xs font-semibold disabled:cursor-not-allowed disabled:text-ink/60"
-                >
-                  {onSale(net) && <span className={cn("h-3 w-3 rounded-full", NETWORK_DOT[net])} />}
-                  {NETWORK_LABELS[net]}
-                  {!onSale(net) && <span className="-mt-1 text-[11px] font-medium">Unavailable</span>}
-                </button>
-              ))}
-            </div>
+            <NetworkSquares
+              value={network}
+              onChange={setManualNetwork}
+              disabled={(code) => !AIRTIME_NETWORKS.includes(code) || !onSale(code)}
+            />
+            {AIRTIME_NETWORKS.some((code) => !onSale(code)) && (
+              <p className="mt-1.5 text-xs font-medium text-ink/65">
+                Unavailable now: {AIRTIME_NETWORKS.filter((code) => !onSale(code)).map((code) => NETWORK_LABELS[code]).join(", ")}
+              </p>
+            )}
           </div>
         </FormBlock>
 
@@ -147,20 +136,20 @@ export default function AirtimeService({
           title="Amount"
           aside={
             rate !== 100 && (
-              <span className="num text-xs text-ink/60">
+              <span className="num text-xs font-semibold text-ink/65">
                 You pay {formatPrice(rate)} for every ₦100
               </span>
             )
           }
         >
-          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Quick airtime amounts">
+          <div className="grid grid-cols-3 gap-1.5 xl:grid-cols-6" role="group" aria-label="Quick airtime amounts">
             {QUICK.map((q) => (
               <button
                 key={q}
                 type="button"
                 aria-pressed={n === q}
                 onClick={() => setAmount(String(q))}
-                className="chip num w-full"
+                className="option-card pressable num display min-h-16 min-w-0 px-2.5 text-left text-xl"
               >
                 {formatNaira(q, { compact: true })}
               </button>
@@ -173,6 +162,7 @@ export default function AirtimeService({
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             hint="Minimum ₦100, maximum ₦100,000"
+            className="h-14! text-2xl! font-bold"
           />
         </FormBlock>
       </CheckoutLayout>

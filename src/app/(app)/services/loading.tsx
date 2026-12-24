@@ -1,5 +1,5 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { ServicesSkeleton } from "@/components/services/CheckoutSkeleton";
 
 export default function ServicesLoading() {
-  return <SkeletonPage variant="service" />;
+  return <ServicesSkeleton />;
 }

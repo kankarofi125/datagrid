@@ -5,6 +5,7 @@ import DataService from "@/components/services/DataService";
 import ElectricityService from "@/components/services/ElectricityService";
 import ExamPinsService from "@/components/services/ExamPinsService";
 import IdentityService from "@/components/services/IdentityService";
+import { ServiceHub } from "@/components/services/ServiceHub";
 import { ServiceHubNav } from "@/components/services/ServiceHubNav";
 import {
   SERVICE_OPTIONS,
@@ -35,6 +36,11 @@ export default async function ServicesPage({
   const off = SERVICE_OPTIONS.filter((s) => !rules.services[s.code]).map((s) => s.key);
   const isOff = off.includes(active);
   const selfPhone = toLocalPhone(session.phone || "") || undefined;
+
+  // Nothing chosen yet. A link that carries a number, plan or amount goes straight to data, as before.
+  if (!params.service && !params.phone && !params.planId && !params.amount) {
+    return <ServiceHub off={off} />;
+  }
 
   return (
     <>

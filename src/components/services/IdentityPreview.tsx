@@ -56,16 +56,16 @@ export function IdentityPreview({
 
   return (
     <div className="space-y-3">
-      <article className="forest-card min-w-0 p-5">
+      <article className="forest-card min-w-0 p-5 lg:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <BrandLogo variant="lockup" />
           <span
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full bg-card/10 px-2.5 py-1 text-xs font-semibold",
+              "inline-flex items-center gap-1.5 rounded-[8px] bg-well px-2.5 py-1 text-xs font-bold",
               !slip ? "text-moss-light" : !verified ? "text-danger-bright" : slip.sandboxMode ? "text-warning-bright" : "text-success-bright"
             )}
           >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            <span className="h-2 w-2 rounded-[2px] bg-current" />
             {!slip ? "Preview" : !verified ? "Not found" : slip.sandboxMode ? "Test result" : "Verified"}
           </span>
         </div>
@@ -104,10 +104,10 @@ export function IdentityPreview({
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-white/12 pt-4">
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-line pt-4">
           <div className="min-w-0">
             <p className="text-xs text-moss-light">{number?.label || (slip ? "Reference" : "You are checking")}</p>
-            <p className="num break-all text-2xl font-bold tracking-wide">
+            <p className="num display break-all text-[26px] leading-8">
               {number
                 ? number.label === "NIN" || number.label === "BVN"
                   ? formatGroupedDigits(number.value, code === "NIN_PHONE" ? "NIN_VERIFY" : code)
@@ -121,7 +121,7 @@ export function IdentityPreview({
             <button
               type="button"
               onClick={() => onCopy(number.label, number.value)}
-              className="pressable inline-flex h-11 items-center gap-1.5 rounded-control border border-white/20 bg-white/8 px-3 text-[13px] font-semibold hover:bg-white/16"
+              className="pressable inline-flex h-11 items-center gap-1.5 rounded-control bg-well px-3 text-[13px] font-bold hover:bg-well-2"
             >
               <Icon name={copiedKey === number.label ? "check" : "copy"} size={15} />
               {copiedKey === number.label ? "Copied" : "Copy"}
@@ -137,7 +137,7 @@ export function IdentityPreview({
       {showDetails && record && (
         <>
           {record.fields.length > 0 && (
-            <dl className="grid grid-cols-1 gap-x-5 rounded-control border border-line bg-card px-4 py-1 sm:grid-cols-2">
+            <dl className="surface grid grid-cols-1 gap-x-5 px-4 py-1 sm:grid-cols-2">
               {record.fields.map((f) => (
                 <div key={`${f.label}-${f.value}`} className="min-w-0 border-b border-line py-2.5 last:border-b-0">
                   <dt className="text-xs text-ink/65">{f.label}</dt>
@@ -148,17 +148,17 @@ export function IdentityPreview({
           )}
           {record.directors && record.directors.length > 0 && (
             <div>
-              <p className="mb-1.5 text-[13px] font-semibold text-ink">
+              <p className="mb-1.5 text-[13px] font-bold text-ink">
                 Directors and officers ({record.directors.length})
               </p>
-              <ul className="divide-y divide-line rounded-control border border-line bg-card">
+              <ul className="surface divide-y divide-line">
                 {record.directors.map((d, i) => (
                   <li key={`${d.name}-${i}`} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[13px]">
                     <div className="min-w-0">
                       <p className="truncate font-semibold text-ink">{d.name}</p>
                       {d.address && <p className="truncate text-xs text-ink/65">{d.address}</p>}
                     </div>
-                    <span className="shrink-0 rounded-full bg-info-soft px-2 py-0.5 text-[11px] font-medium text-info">
+                    <span className="shrink-0 rounded-[7px] bg-info-soft px-2 py-0.5 text-[11px] font-semibold text-info">
                       {d.role}
                     </span>
                   </li>

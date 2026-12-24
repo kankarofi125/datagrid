@@ -17,7 +17,7 @@ import {
 import { formatNaira, formatPrice } from "@/lib/money";
 import { electricityCharge } from "@/lib/pricing/rules";
 import { faceValueOf, numberCheckError, valueRows } from "@/lib/receipt-text";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { CheckoutSkeleton } from "@/components/services/CheckoutSkeleton";
 import { usePrices } from "@/hooks/usePrices";
 import { usePurchase } from "@/hooks/usePurchase";
 
@@ -76,7 +76,7 @@ export default function ElectricityService() {
     );
   }
   if (!prices || !purchase.ready) {
-    return <SkeletonPage variant="form" />;
+    return <CheckoutSkeleton />;
   }
 
   async function validateMeter() {
@@ -169,14 +169,14 @@ export default function ElectricityService() {
       >
         <FormBlock
           title="Distribution company"
-          aside={<span className="num text-xs text-ink/60">{billers.length} available</span>}
+          aside={<span className="num text-xs font-semibold text-ink/65">{billers.length} available</span>}
         >
           {billers.length === 0 ? (
-            <p className="rounded-control bg-well px-4 py-6 text-center text-sm text-ink/65">
+            <p className="rounded-[18px] bg-well px-4 py-6 text-sm font-semibold text-ink/72">
               No distribution company is available right now.
             </p>
           ) : (
-            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-label="Distribution company">
+            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 xl:grid-cols-6" role="group" aria-label="Distribution company">
               {billers.map((b) => {
                 const area = (DISCO_LABELS[b.code.toUpperCase()] || b.name).split(" — ").pop();
                 return (
@@ -188,10 +188,10 @@ export default function ElectricityService() {
                       setDisco(b.code);
                       purchase.setError(null);
                     }}
-                    className="option-card pressable flex min-h-16 min-w-0 flex-col justify-center gap-0.5 px-2.5 py-2 text-left"
+                    className="option-card pressable flex min-h-[4.5rem] min-w-0 flex-col justify-end gap-0.5 px-2.5 py-2.5 text-left"
                   >
-                    <span className="truncate text-[13px] font-semibold">{b.code}</span>
-                    <span className="line-clamp-2 text-[11px] leading-4 text-ink/65">
+                    <span className="max-w-full truncate text-sm font-bold">{b.code}</span>
+                    <span className="line-clamp-2 text-[11px] leading-[14px] text-ink/65">
                       {area?.replace(/ (Electric)$/, "")}
                     </span>
                   </button>
@@ -201,82 +201,86 @@ export default function ElectricityService() {
           )}
         </FormBlock>
 
-        <FormBlock title="Meter">
-          <div className="segmented flex w-full" role="group" aria-label="Meter type">
-            {(["prepaid", "postpaid"] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={meterType === t}
-                onClick={() => {
-                  setMeterType(t);
-                  purchase.setError(null);
-                }}
-              >
-                {t === "prepaid" ? "Prepaid" : "Postpaid"}
-              </button>
-            ))}
-          </div>
-          <Input
-            label={
-              meterType === "postpaid"
-                ? "Account / meter number (10–16 digits)"
-                : "Meter number (11–13 digits)"
-            }
-            mono
-            inputMode="numeric"
-            maxLength={16}
-            value={meter}
-            onChange={(e) => {
-              setMeter(e.target.value.replace(/\D/g, "").slice(0, 16));
-              purchase.setError(null);
-            }}
-            placeholder="04123456789"
-          />
-          {customerName ? (
-            <VerifiedName label="Verified meter holder" name={customerName} reference={metaLine} />
-          ) : (
-            <>
-              <Button variant="secondary" size="lg" fullWidth onClick={validateMeter} loading={validating}>
-                {validating ? "Validating…" : "Validate meter"}
-              </Button>
-              <FormError message={blockError} />
-            </>
-          )}
-        </FormBlock>
+        <div className="bento items-start xl:grid-cols-2">
+          <FormBlock title="Meter">
+            <div className="segmented flex w-full" role="group" aria-label="Meter type">
+              {(["prepaid", "postpaid"] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  aria-pressed={meterType === t}
+                  onClick={() => {
+                    setMeterType(t);
+                    purchase.setError(null);
+                  }}
+                >
+                  {t === "prepaid" ? "Prepaid" : "Postpaid"}
+                </button>
+              ))}
+            </div>
+            <Input
+              label={
+                meterType === "postpaid"
+                  ? "Account / meter number (10–16 digits)"
+                  : "Meter number (11–13 digits)"
+              }
+              mono
+              inputMode="numeric"
+              maxLength={16}
+              value={meter}
+              onChange={(e) => {
+                setMeter(e.target.value.replace(/\D/g, "").slice(0, 16));
+                purchase.setError(null);
+              }}
+              placeholder="04123456789"
+              className="h-14! text-xl! font-bold"
+            />
+            {customerName ? (
+              <VerifiedName label="Verified meter holder" name={customerName} reference={metaLine} />
+            ) : (
+              <>
+                <Button variant="secondary" size="lg" fullWidth onClick={validateMeter} loading={validating}>
+                  {validating ? "Validating…" : "Validate meter"}
+                </Button>
+                <FormError message={blockError} />
+              </>
+            )}
+          </FormBlock>
 
-        <FormBlock
-          title="Amount"
-          aside={
-            serviceCharge > 0 && (
-              <span className="num text-xs text-ink/60">
-                + {formatPrice(serviceCharge)} service charge
-              </span>
-            )
-          }
-        >
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Quick electricity amounts">
-            {QUICK.map((q) => (
-              <button
-                key={q}
-                type="button"
-                aria-pressed={n === q}
-                onClick={() => setAmount(String(q))}
-                className="chip num w-full"
-              >
-                {formatNaira(q, { compact: true })}
-              </button>
-            ))}
-          </div>
-          <Input
-            label="Or enter an amount"
-            mono
-            inputMode="numeric"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            hint="Minimum ₦500, maximum ₦200,000"
-          />
-        </FormBlock>
+          <FormBlock
+            title="Amount"
+            aside={
+              serviceCharge > 0 && (
+                <span className="num text-xs font-semibold text-ink/65">
+                  + {formatPrice(serviceCharge)} service charge
+                </span>
+              )
+            }
+          >
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Quick electricity amounts">
+              {QUICK.map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  aria-pressed={n === q}
+                  onClick={() => setAmount(String(q))}
+                  className="option-card pressable num display min-h-14 px-3 text-left text-xl"
+                >
+                  {formatNaira(q, { compact: true })}
+                </button>
+              ))}
+            </div>
+            <Input
+              label="Or enter an amount"
+              mono
+              inputMode="numeric"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              hint="Minimum ₦500, maximum ₦200,000"
+              className="h-14! text-2xl! font-bold"
+            />
+          </FormBlock>
+        </div>
       </CheckoutLayout>
 
       <ConfirmPurchaseSheet

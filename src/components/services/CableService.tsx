@@ -3,7 +3,6 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
 import { PlanGrid } from "@/components/buy/PlanGrid";
@@ -18,7 +17,7 @@ import {
 } from "@/components/services/CheckoutLayout";
 import { formatPrice } from "@/lib/money";
 import { faceValueOf, numberCheckError } from "@/lib/receipt-text";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { CheckoutSkeleton } from "@/components/services/CheckoutSkeleton";
 import { usePrices } from "@/hooks/usePrices";
 import { usePurchase } from "@/hooks/usePurchase";
 
@@ -60,7 +59,7 @@ export default function CableService() {
     );
   }
   if (!prices || !purchase.ready) {
-    return <SkeletonPage variant="form" />;
+    return <CheckoutSkeleton />;
   }
 
   async function validateIUC() {
@@ -145,11 +144,11 @@ export default function CableService() {
       >
         <FormBlock title="Provider and smartcard">
           {billers.length === 0 ? (
-            <p className="rounded-control bg-well px-4 py-6 text-center text-sm text-ink/65">
+            <p className="rounded-[18px] bg-well px-4 py-6 text-sm font-semibold text-ink/72">
               No cable provider is available right now.
             </p>
           ) : (
-            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Cable provider">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4" role="group" aria-label="Cable provider">
               {billers.map((b) => (
                 <button
                   key={b.code}
@@ -160,10 +159,9 @@ export default function CableService() {
                     setPackageCode(b.packages[0]?.code ?? null);
                     purchase.setError(null);
                   }}
-                  className="option-card pressable flex min-h-16 min-w-0 flex-col items-center justify-center gap-1.5 px-2 py-2.5 text-[13px] font-semibold"
+                  className="option-card pressable flex min-h-20 min-w-0 flex-col justify-end px-3 py-2.5 text-left"
                 >
-                  <Icon name="tv" size={20} />
-                  <span className="max-w-full truncate">{b.name}</span>
+                  <span className="display max-w-full truncate text-lg sm:text-[22px]">{b.name}</span>
                 </button>
               ))}
             </div>
@@ -179,6 +177,7 @@ export default function CableService() {
               purchase.setError(null);
             }}
             placeholder="7029608802"
+            className="h-14! text-xl! font-bold"
           />
           {customerName ? (
             <VerifiedName
@@ -196,7 +195,7 @@ export default function CableService() {
           )}
         </FormBlock>
 
-        <FormBlock title="Package" aside={<span className="text-xs text-ink/60">{biller?.name}</span>}>
+        <FormBlock title="Package" aside={<span className="text-xs font-semibold text-ink/65">{biller?.name}</span>}>
           {biller?.packages.length ? (
             <PlanGrid
               key={biller.code}
@@ -212,7 +211,7 @@ export default function CableService() {
               onSelect={setPackageCode}
             />
           ) : (
-            <p className="rounded-control bg-well px-4 py-6 text-center text-sm text-ink/65">
+            <p className="rounded-[18px] bg-well px-4 py-6 text-sm font-semibold text-ink/72">
               No packages to show.
             </p>
           )}

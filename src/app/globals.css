@@ -1041,6 +1041,12 @@ html[data-arriving] :is(.rise, .rise-group > *, .pop, .grow-x, .grow-y) {
   outline-offset: 3px;
 }
 
+/* An opened window takes the focus itself. Its edge is not a control to press. */
+[role="dialog"]:focus-visible,
+dialog:focus-visible {
+  outline: none;
+}
+
 @media (forced-colors: active) {
   :focus-visible {
     outline: 2px solid Highlight;

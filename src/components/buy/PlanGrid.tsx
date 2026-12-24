@@ -12,7 +12,8 @@ export type PlanCardItem = {
   price: string;
 };
 
-const FIRST = 9;
+/** Fills whole rows with two, three or four columns. */
+const FIRST = 12;
 
 /** Grid of selectable plan cards with "Show all" for long lists. */
 export function PlanGrid({
@@ -40,12 +41,12 @@ export function PlanGrid({
   if (selected && !shown.includes(selected)) shown = [selected, ...shown.slice(0, FIRST - 1)];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-1.5">
       <div
         key={arriveKey}
         role="group"
         aria-label={label}
-        className={cn("grid grid-cols-2 gap-2.5 sm:grid-cols-3", arriving && "rise-group")}
+        className={cn("grid grid-cols-2 gap-1.5 sm:grid-cols-3 xl:grid-cols-4", arriving && "rise-group")}
       >
         {shown.map((item, index) => {
           const active = item.id === value;
@@ -57,23 +58,27 @@ export function PlanGrid({
               data-haptic="selection"
               onClick={() => onSelect(item.id)}
               className={cn(
-                "option-card pressable flex min-w-0 flex-col items-start gap-1 p-3.5 text-left lg:p-3 xl:p-3.5",
+                "option-card pressable flex min-w-0 flex-col items-start gap-1 p-3.5 text-left",
                 showAll && index >= FIRST && "rise [--i:0]!"
               )}
             >
-              <Icon name="check-circle" size={18} className={cn("option-card-check", active && "pop [--i:0]")} />
               <span
                 className={cn(
-                  "num max-w-full font-bold tracking-[-0.02em] text-ink",
+                  "num max-w-full text-ink",
                   compactTitle
-                    ? "break-words pr-5 text-[15px] leading-5"
-                    : "whitespace-nowrap text-2xl leading-8 lg:text-xl xl:text-2xl"
+                    ? "break-words text-[15px] font-bold leading-5"
+                    : "display whitespace-nowrap text-[30px] leading-9"
                 )}
               >
                 {item.title}
               </span>
-              {item.meta && <span className="max-w-full text-xs text-ink/65">{item.meta}</span>}
-              <span className="num mt-auto pt-1.5 text-[15px] font-semibold text-ink">
+              {item.meta && <span className="max-w-full text-xs leading-4 text-ink/65">{item.meta}</span>}
+              <span
+                className={cn(
+                  "num mt-auto pt-2 font-bold text-ink",
+                  compactTitle ? "display text-[22px]" : "text-base"
+                )}
+              >
                 {item.price}
               </span>
             </button>
@@ -85,7 +90,7 @@ export function PlanGrid({
           type="button"
           aria-expanded={showAll}
           onClick={() => setShowAll((v) => !v)}
-          className="pressable flex h-11 w-full items-center justify-center gap-1.5 rounded-control bg-well text-[13px] font-semibold text-ink hover:bg-info-soft"
+          className="pressable flex h-11 w-full items-center justify-center gap-1.5 rounded-control bg-well text-[13px] font-bold text-ink hover:bg-well-2"
         >
           {showAll ? "Show fewer" : `Show all ${items.length}`}
           <Icon name={showAll ? "chevron-up" : "chevron-down"} size={16} />

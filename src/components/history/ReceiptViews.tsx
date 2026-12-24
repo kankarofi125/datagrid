@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
+import { OrderProgress } from "@/components/buy/StatusTrail";
 import { DisputeForm } from "@/components/support/DisputeForm";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon, type IconName } from "@/components/ui/Icon";
@@ -61,11 +62,12 @@ function repeatTarget(tx: ReceiptTx): { href: string; label: string; icon: IconN
   }
 }
 
-function Timeline({ trail }: { trail: ReceiptTx["trail"] }) {
+function Timeline({ trail, status, service }: { trail: ReceiptTx["trail"]; status: string; service: string }) {
   if (trail.length === 0) return null;
   return (
     <section className="surface p-5">
-      <h2 className="text-[15px] font-semibold text-ink">Status timeline</h2>
+      <h2 className="sr-only">Status timeline</h2>
+      <OrderProgress status={status} service={service} />
       <ol className="mt-4">
         {customerTrail(trail).map((step, i) => {
           const isLast = i === trail.length - 1;
@@ -78,17 +80,17 @@ function Timeline({ trail }: { trail: ReceiptTx["trail"] }) {
               <span
                 aria-hidden
                 className={cn(
-                  "relative mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full border-2",
+                  "relative mt-1.5 h-[11px] w-[11px] shrink-0 rounded-[3px] border-2",
                   isLast ? "border-ink bg-ink" : "border-line-strong bg-card"
                 )}
               />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <StatusBadge status={step.status} size="xs" />
-                  <span className="num text-xs text-ink/60">{formatTrailTime(step.at)}</span>
+                  <span className="num text-xs text-ink/65">{formatTrailTime(step.at)}</span>
                 </div>
                 {note && note.toUpperCase() !== step.status && (
-                  <p className="mt-1 text-[13px] leading-relaxed text-ink/70">{note}</p>
+                  <p className="mt-1 text-[13px] leading-relaxed text-ink/72">{note}</p>
                 )}
               </div>
             </li>
@@ -105,7 +107,7 @@ export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
   const repeat = repeatTarget(tx);
 
   return (
-    <div className="rise mx-auto max-w-[30rem] px-4 py-4 sm:px-5 lg:max-w-[1000px] lg:px-7 lg:py-6 xl:px-9">
+    <div className="rise mx-auto max-w-[30rem] px-3 pb-3 pt-1 lg:max-w-[1100px] lg:px-gutter lg:pb-gutter lg:pt-0">
       <h1 className="sr-only">Receipt {tx.orderRef}</h1>
       <RefreshWhenEnded orders={[tx]} />
       <ReceiptCard
@@ -127,10 +129,10 @@ export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
         tokenLabel={tx.service === "EXAM_PIN" ? "Exam PIN" : "Electricity token"}
         issuedAt={tx.issuedAt}
         planName={tx.planName || undefined}
-        timeline={<Timeline trail={tx.trail} />}
+        timeline={<Timeline trail={tx.trail} status={tx.status} service={tx.service} />}
         extraActions={
           <>
-            <div className="grid gap-2.5">
+            <div className="grid gap-2">
               {repeat && (
                 <ButtonLink href={repeat.href} variant="ghost">
                   <Icon name={repeat.icon} size={18} />

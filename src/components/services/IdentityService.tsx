@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
 import { useEntrance } from "@/components/buy/useEntrance";
-import { CheckoutUnavailable, MobileActionBar } from "@/components/services/CheckoutLayout";
+import { CheckoutUnavailable, PayBar, SummaryTile } from "@/components/services/CheckoutLayout";
 import { formatGroupedDigits, IDENTITY_META } from "@/components/services/identity-meta";
 import { IdentityPreview } from "@/components/services/IdentityPreview";
 import { IdentitySlipModal } from "@/components/services/IdentitySlipModal";
@@ -13,9 +13,10 @@ import {
   SavedRetrievalsCard,
   type SavedRetrievalSummary,
 } from "@/components/services/SavedRetrievalsCard";
-import { Button, ButtonLink } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
+import { Glyph } from "@/components/ui/Glyph";
 import { Icon } from "@/components/ui/Icon";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { CheckoutSkeleton } from "@/components/services/CheckoutSkeleton";
 import { cn } from "@/lib/cn";
 import {
   downloadIdentitySlip,
@@ -24,7 +25,7 @@ import {
   type IdentitySlipData,
   type SlipTemplate,
 } from "@/lib/identity-slip-export";
-import { formatNaira, formatPrice } from "@/lib/money";
+import { formatPrice } from "@/lib/money";
 import { identityRefundError } from "@/lib/receipt-text";
 import { usePurchase, type PaidOrder, type PurchaseReply } from "@/hooks/usePurchase";
 
@@ -80,6 +81,7 @@ export default function IdentityService({
   const inputId = useId();
   const hintId = useId();
   const fieldErrorId = useId();
+  const formId = useId();
   const slipAnchorRef = useRef<HTMLDivElement | null>(null);
   const savedAnchorRef = useRef<HTMLDivElement | null>(null);
 
@@ -415,7 +417,6 @@ export default function IdentityService({
 
   // What is there on first load arrives with its section.
   const checkArrives = useEntrance(activeService?.code ?? "", { first: false });
-  const warningArrives = useEntrance(insufficient ? "low" : "enough", { first: false });
 
   if (catalogFailed && !catalog) {
     return (
@@ -427,7 +428,7 @@ export default function IdentityService({
     );
   }
   if (!catalog || !savedLoaded || !purchase.ready) {
-    return <SkeletonPage variant="form" />;
+    return <CheckoutSkeleton />;
   }
 
   const paused = catalog.configured === false || services.length === 0;
@@ -463,40 +464,39 @@ export default function IdentityService({
   return (
     <>
       {paused ? (
-        <div className="space-y-4 px-3.5 py-4 sm:px-5 lg:px-7 xl:px-9">
-          <div className="surface max-w-xl p-6 text-center">
-            <span className="icon-tile mx-auto">
-              <Icon name="id-card" />
-            </span>
-            <h2 className="mt-3 text-base font-semibold text-ink">
+        <div className="space-y-gutter px-3 pb-3 lg:px-gutter lg:pb-gutter">
+          <div className="surface max-w-xl p-5 lg:p-7">
+            <Glyph name="identity" size={40} />
+            <h2 className="display mt-4 text-2xl text-ink">
               Identity checks are paused
             </h2>
-            <p className="mt-1.5 text-sm text-ink/65">
+            <p className="mt-2 text-sm text-ink/72">
               NIN, BVN, TIN and CAC checks will appear here once they are switched on.
             </p>
           </div>
-          <div className="max-w-6xl">{savedCard}</div>
+          {savedCard}
         </div>
       ) : (
-        <div className="px-3.5 pb-28 pt-4 sm:px-5 lg:px-7 lg:pb-8 lg:pt-5 xl:px-9">
-          <div className="grid max-w-6xl grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+        <div className="px-3 pb-8 lg:px-gutter lg:pb-gutter">
+          <div className="bento grid-cols-1 lg:grid-cols-12">
             <form
+              id={formId}
               noValidate
-              className="min-w-0 space-y-4 lg:col-span-7"
+              className="min-w-0 space-y-gutter lg:col-span-7"
               onSubmit={(e) => {
                 e.preventDefault();
                 openConfirm();
               }}
             >
-              {/* Sections move, not the form: it holds the fixed bar. */}
-              <section className="rise surface space-y-3 p-4 sm:p-5 lg:p-6">
+              {/* Tiles move, not the form: it holds the fixed bar. */}
+              <section className="rise surface space-y-3 p-4 lg:p-6">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-[15px] font-semibold text-ink lg:text-base">
+                  <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">
                     What do you want to check?
                   </h2>
                   <div className="flex items-center gap-2">
                     {sandboxMode && (
-                      <span className="rounded-full bg-warning-soft px-2.5 py-1 text-xs font-semibold text-warning">
+                      <span className="rounded-[8px] bg-warning-soft px-2.5 py-1 text-xs font-bold text-warning">
                         Test mode
                       </span>
                     )}
@@ -508,9 +508,8 @@ export default function IdentityService({
                           block: "start",
                         })
                       }
-                      className="pressable inline-flex h-11 items-center gap-1.5 rounded-control px-2 text-[13px] font-semibold text-brand hover:bg-brand-soft lg:h-9"
+                      className="pressable inline-flex h-11 items-center gap-1.5 rounded-control bg-well px-3 text-[13px] font-bold text-ink hover:bg-well-2"
                     >
-                      <Icon name="clock" size={15} />
                       Saved{savedItems.length > 0 ? ` (${savedItems.length})` : ""}
                     </button>
                   </div>
@@ -518,11 +517,10 @@ export default function IdentityService({
                 <div
                   role="tablist"
                   aria-label="Identity check type"
-                  className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+                  className="grid grid-cols-2 gap-1.5 sm:grid-cols-3"
                 >
                   {services.map((svc) => {
                     const selected = svc.code === activeService?.code;
-                    const meta = IDENTITY_META[svc.code];
                     return (
                       <button
                         key={svc.code}
@@ -530,18 +528,12 @@ export default function IdentityService({
                         role="tab"
                         aria-selected={selected}
                         onClick={() => selectService(svc.code)}
-                        className="option-card pressable flex min-w-0 flex-col items-start gap-1.5 p-3 text-left"
+                        className="option-card pressable flex min-h-24 min-w-0 flex-col items-start justify-between gap-2 p-3.5 text-left"
                       >
-                        <Icon
-                          name="check-circle"
-                          size={18}
-                          className={cn("option-card-check", selected && "pop")}
-                        />
-                        <Icon name={meta?.icon || "id-card"} size={20} />
-                        <span className="max-w-full text-[13px] font-semibold leading-5">
+                        <span className="max-w-full text-[15px] font-bold leading-5">
                           {svc.shortName}
                         </span>
-                        <span className="num text-xs text-ink/65">
+                        <span className="num text-[13px] font-semibold text-ink/72">
                           {formatPrice(svc.price)}
                         </span>
                       </button>
@@ -558,22 +550,22 @@ export default function IdentityService({
 
               {activeService && (
                 <>
-                  <section className="rise surface space-y-4 p-4 [--i:1] sm:p-5 lg:p-6">
-                    <h2 className="text-[15px] font-semibold text-ink lg:text-base">
+                  <section className="rise surface space-y-4 p-4 [--i:1] lg:p-6">
+                    <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">
                       Details to check
                     </h2>
 
                     {activeService.requiresCompanyType && (
                       <fieldset className={cn(checkArrives && "rise")}>
-                        <legend className="mb-2 text-[13px] font-medium text-ink">
+                        <legend className="mb-2 text-[13px] font-semibold text-ink">
                           Registration prefix
                         </legend>
-                        <div className="grid grid-cols-5 gap-2">
+                        <div className="grid grid-cols-5 gap-1.5">
                           {CAC_TYPES.map((type) => (
                             <label
                               key={type}
                               data-selected={companyType === type}
-                              className="chip num w-full cursor-pointer px-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand"
+                              className="chip num w-full cursor-pointer px-1 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(--focus)"
                             >
                               <input
                                 type="radio"
@@ -592,14 +584,14 @@ export default function IdentityService({
 
                     <div>
                       <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <label htmlFor={inputId} className="text-[13px] font-medium text-ink">
+                        <label htmlFor={inputId} className="text-[13px] font-semibold text-ink">
                           {activeService.inputLabel}
                         </label>
                         {expectedLen ? (
                           <span
                             className={cn(
-                              "num inline-flex items-center gap-1 text-xs font-semibold",
-                              inputValid ? "text-success" : "text-ink/60"
+                              "num inline-flex items-center gap-1 text-xs font-bold",
+                              inputValid ? "text-success" : "text-ink/65"
                             )}
                           >
                             {inputValid && <Icon name="check" size={13} />}
@@ -610,14 +602,14 @@ export default function IdentityService({
 
                       <div
                         className={cn(
-                          "flex items-center gap-2 rounded-control border bg-card pl-3.5 pr-1.5 transition-[border-color,box-shadow] focus-within:ring-3",
+                          "flex items-center gap-1.5 rounded-control border bg-card pl-3.5 pr-1.5 transition-[border-color,box-shadow] focus-within:ring-1",
                           fieldError
-                            ? "border-danger focus-within:ring-danger/15"
-                            : "border-line-strong focus-within:border-forest focus-within:ring-moss-light/40"
+                            ? "border-danger focus-within:ring-danger"
+                            : "border-line-strong focus-within:border-forest focus-within:ring-forest-line"
                         )}
                       >
                         {activeService.requiresCompanyType && (
-                          <span className="num shrink-0 rounded-md bg-well px-2 py-0.5 text-xs font-bold text-ink">
+                          <span className="num shrink-0 rounded-[7px] bg-well px-2 py-0.5 text-xs font-bold text-ink">
                             {companyType}
                           </span>
                         )}
@@ -642,7 +634,7 @@ export default function IdentityService({
                               setIdentifier(raw.toUpperCase());
                             }
                           }}
-                          className="num h-12 w-full min-w-0 bg-transparent text-base font-semibold text-ink outline-none placeholder:font-normal placeholder:text-ink/40"
+                          className="num h-14 w-full min-w-0 bg-transparent text-xl font-bold text-ink outline-none placeholder:text-base placeholder:font-normal placeholder:text-ink/40"
                         />
                         {!expectedLen && identifier && (
                           <button
@@ -652,7 +644,7 @@ export default function IdentityService({
                               purchase.setError(null);
                             }}
                             aria-label="Clear input"
-                            className="grid h-11 w-9 shrink-0 place-items-center text-ink/60 hover:text-ink"
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/65 hover:text-ink"
                           >
                             <Icon name="x" size={16} />
                           </button>
@@ -665,7 +657,7 @@ export default function IdentityService({
                               setTouched(true);
                               purchase.setError(null);
                             }}
-                            className="pressable h-9 shrink-0 rounded-lg bg-well px-2.5 text-xs font-semibold text-ink hover:bg-info-soft"
+                            className="pressable h-11 shrink-0 rounded-[11px] bg-well px-2.5 text-xs font-bold text-ink hover:bg-well-2"
                           >
                             My number
                           </button>
@@ -673,7 +665,7 @@ export default function IdentityService({
                         <button
                           type="button"
                           onClick={pasteClipboard}
-                          className="pressable h-9 shrink-0 rounded-lg bg-well px-2.5 text-xs font-semibold text-ink hover:bg-info-soft"
+                          className="pressable h-11 shrink-0 rounded-[11px] bg-well px-3 text-xs font-bold text-ink hover:bg-well-2"
                         >
                           Paste
                         </button>
@@ -689,7 +681,7 @@ export default function IdentityService({
                       )}
                     </div>
 
-                    <label className="flex cursor-pointer items-start gap-3 rounded-control bg-well p-3.5">
+                    <label className="flex cursor-pointer items-start gap-3 rounded-[18px] bg-well p-3.5">
                       <input
                         type="checkbox"
                         checked={consent}
@@ -697,10 +689,10 @@ export default function IdentityService({
                           setConsent(e.target.checked);
                           purchase.setError(null);
                         }}
-                        className="mt-0.5 h-5 w-5 shrink-0 accent-brand"
+                        className="mt-0.5 h-5 w-5 shrink-0 accent-(--forest)"
                       />
                       <span className="text-[13px] leading-5 text-ink">
-                        <span className="font-semibold">I have this person&apos;s consent</span>{" "}
+                        <span className="font-bold">I have this person&apos;s consent</span>{" "}
                         <span className="text-ink/72">
                           to check their details, as the Nigeria Data Protection Act requires.
                           If the check service is unavailable, you are refunded.
@@ -708,89 +700,56 @@ export default function IdentityService({
                       </span>
                     </label>
 
-                    <dl className="divide-y divide-line text-[13px]">
-                      <div className="flex justify-between gap-3 py-2">
-                        <dt className="text-ink/65">Price</dt>
-                        <dd className="num font-semibold text-ink">{formatNaira(activeService.price)}</dd>
-                      </div>
-                      {balance != null && (
-                        <>
-                          <div className="flex justify-between gap-3 py-2">
-                            <dt className="text-ink/65">Wallet balance</dt>
-                            <dd className="num font-semibold text-ink">{formatNaira(balance)}</dd>
-                          </div>
-                          {!insufficient && (
-                            <div className="flex justify-between gap-3 py-2">
-                              <dt className="text-ink/65">Balance after</dt>
-                              <dd className="num font-semibold text-ink">
-                                {formatNaira(Math.max(0, balance - activeService.price))}
-                              </dd>
-                            </div>
-                          )}
-                        </>
-                      )}
-                    </dl>
-
-                    {insufficient && (
-                      <div
-                        className={cn(
-                          "flex flex-wrap items-center justify-between gap-3 rounded-control bg-warning-soft px-3.5 py-3",
-                          warningArrives && "rise"
-                        )}
-                      >
-                        <p className="flex items-center gap-2 text-[13px] font-medium text-warning">
-                          <Icon name="alert" size={16} />
-                          Your wallet balance is too low
-                        </p>
-                        <ButtonLink href="/wallet?action=fund" variant="secondary" size="sm" className="h-11 lg:h-9">
-                          Add money
-                        </ButtonLink>
-                      </div>
-                    )}
-
                     {purchase.error && (
-                      <p role="alert" className="rise flex items-start gap-2 rounded-control bg-danger-soft px-3.5 py-3 text-sm text-danger">
+                      <p role="alert" className="rise flex items-start gap-2 rounded-[18px] bg-danger-soft px-3.5 py-3 text-sm font-medium text-danger">
                         <Icon name="alert" size={18} className="mt-0.5 shrink-0" />
                         <span className="min-w-0">{purchase.error}</span>
                       </p>
                     )}
-
-                    <div className="hidden lg:block">
-                      <Button type="submit" size="lg" fullWidth disabled={pending}>
-                        {submitLabel} · <span className="num">{formatPrice(activeService.price)}</span>
-                      </Button>
-                    </div>
                   </section>
 
-                  <MobileActionBar
+                  <PayBar
                     total={activeService.price}
-                    note={insufficient ? "Balance too low" : (purchase.error ?? undefined)}
+                    note={
+                      insufficient
+                        ? "Your wallet balance is too low"
+                        : (purchase.error ??
+                          (balance != null ? `Balance after ${formatPrice(balance - activeService.price)}` : undefined))
+                    }
                     noteTone={insufficient || purchase.error ? "danger" : undefined}
+                    addMoney={insufficient}
                   >
                     <Button type="submit" size="lg" fullWidth disabled={pending}>
                       {submitLabel}
                     </Button>
-                  </MobileActionBar>
+                  </PayBar>
                 </>
               )}
             </form>
 
-            <div ref={slipAnchorRef} className="rise hidden min-w-0 scroll-mt-20 space-y-3 self-start [--i:2] lg:col-span-5 lg:block">
+            <div
+              ref={slipAnchorRef}
+              className={cn(
+                "rise hidden min-w-0 scroll-mt-20 space-y-gutter self-start [--i:2] lg:col-span-5 lg:block",
+                !slip && "lg:sticky lg:top-20"
+              )}
+            >
               {slip && !slip.verified ? (
-                <div className="surface p-5 text-sm">
-                  <p className="flex items-center gap-2 font-semibold text-danger">
-                    <Icon name="alert" size={16} />
+                <div role="status" className="rounded-card bg-danger-soft p-5 text-sm">
+                  <p className="display text-2xl text-danger">
                     No matching record found
                   </p>
-                  <p className="mt-1.5 text-ink/72">
+                  <p className="mt-2 text-ink">
                     Check the number you entered before running another lookup.
                   </p>
-                  <p className="num mt-2 text-xs text-ink/60">{slip.orderRef}</p>
+                  <p className="num mt-2 text-xs text-ink/72">{slip.orderRef}</p>
                 </div>
-              ) : previewName && previewCode ? (
+              ) : slip && previewName && previewCode ? (
                 <>
                   {isNinPreview && (
-                    <SlipTemplateSwitch template={slipTemplate} onChange={setSlipTemplate} />
+                    <div className="surface p-1.5">
+                      <SlipTemplateSwitch template={slipTemplate} onChange={setSlipTemplate} />
+                    </div>
                   )}
                   <IdentityPreview
                     slip={slip}
@@ -801,8 +760,8 @@ export default function IdentityService({
                     copiedKey={copiedKey}
                     onCopy={copyValue}
                   />
-                  {isVerified ? (
-                    <>
+                  {isVerified && (
+                    <div className="surface space-y-2 p-3">
                       <SlipActions
                         busy={exportBusy}
                         onPrint={handlePrintDesktop}
@@ -820,19 +779,38 @@ export default function IdentityService({
                       >
                         Clear and start a new check
                       </Button>
-                    </>
-                  ) : (
-                    <p className="text-center text-xs text-ink/60">
-                      Print, PDF and image downloads unlock after a successful check.
-                    </p>
+                    </div>
                   )}
                   {exportNote && (
-                    <p role="status" className="rounded-control bg-info-soft px-3 py-2.5 text-center text-[13px] font-medium text-info">
+                    <p role="status" className="rounded-[18px] bg-info-soft px-3 py-2.5 text-center text-[13px] font-semibold text-info">
                       {exportNote}
                     </p>
                   )}
                 </>
               ) : null}
+
+              {activeService && (
+                <aside aria-label="Order summary">
+                  <SummaryTile
+                    title={activeService.name}
+                    rows={[
+                      {
+                        label: activeService.inputLabel,
+                        value: activeIdentifierPreview === "—" ? "" : activeIdentifierPreview,
+                      },
+                      { label: "Database", value: activeMeta?.registry || "Prembly" },
+                      { label: "You get", value: "PDF and image report" },
+                    ]}
+                    total={activeService.price}
+                    balance={balance}
+                    note="You confirm with your PIN."
+                  >
+                    <Button type="submit" form={formId} size="lg" fullWidth disabled={pending}>
+                      {submitLabel} · <span className="num">{formatPrice(activeService.price)}</span>
+                    </Button>
+                  </SummaryTile>
+                </aside>
+              )}
             </div>
 
             <div ref={savedAnchorRef} className="rise min-w-0 scroll-mt-20 [--i:3] lg:col-span-12">

@@ -166,12 +166,12 @@ export function IdentitySlipModal({
       {slip && (
         <div
           ref={surfaceRef}
-          className="flex max-h-[min(92dvh,calc(100dvh-12px))] w-full flex-col overflow-hidden rounded-t-sheet border border-line bg-canvas text-ink shadow-lift sm:max-h-[min(90dvh,840px)] sm:rounded-card"
+          className="flex max-h-[min(92dvh,calc(100dvh-12px))] w-full flex-col overflow-hidden rounded-t-sheet border border-(--float-line) bg-canvas text-ink shadow-lift sm:max-h-[min(90dvh,840px)] sm:rounded-card"
           style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         >
-          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-line bg-card px-4 py-3.5 sm:px-5">
+          <div className="flex shrink-0 items-start justify-between gap-3 bg-card px-4 py-3.5 sm:px-5">
             <div className="min-w-0">
-              <h2 id={titleId} className="truncate text-[17px] font-semibold tracking-[-0.015em]">
+              <h2 id={titleId} className="truncate text-lg font-bold tracking-[-0.02em]">
                 {slip.serviceName}
               </h2>
               <p className="num mt-0.5 text-xs text-ink/65">
@@ -187,7 +187,7 @@ export function IdentitySlipModal({
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Close slip"
-              className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-well hover:bg-info-soft"
+              className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-control bg-well hover:bg-well-2"
             >
               <Icon name="x" size={18} />
             </button>
@@ -195,7 +195,7 @@ export function IdentitySlipModal({
 
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
             {!slip.verified ? (
-              <div className="rounded-control bg-danger-soft p-4 text-sm text-danger">
+              <div className="rounded-card bg-danger-soft p-4 text-sm text-danger">
                 <p className="flex items-center gap-2 font-semibold">
                   <Icon name="alert" size={16} />
                   No matching record found
@@ -208,7 +208,9 @@ export function IdentitySlipModal({
             ) : (
               <>
                 {supportsPremium && (
-                  <SlipTemplateSwitch template={template} onChange={onTemplateChange} />
+                  <div className="surface p-1.5">
+                    <SlipTemplateSwitch template={template} onChange={onTemplateChange} />
+                  </div>
                 )}
                 <IdentityPreview
                   slip={slip}
@@ -229,7 +231,7 @@ export function IdentitySlipModal({
           </div>
 
           {slip.verified && (
-            <div className="shrink-0 border-t border-line bg-card px-4 py-3.5 sm:px-5">
+            <div className="shrink-0 bg-card px-4 py-3.5 sm:px-5">
               <SlipActions busy={exportBusy} onPrint={handlePrint} onExport={handleExport} />
             </div>
           )}

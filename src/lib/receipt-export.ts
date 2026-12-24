@@ -320,12 +320,3 @@ export async function shareReceiptFile(
   downloadBlob(blob, filename);
   return { outcome: "downloaded", filename };
 }
-
-// Names used by ReceiptCard and AdminReceiptActions.
-export {
-  receiptServiceName as humanizeReceiptService,
-  receiptStatus as resolveReceiptStatus,
-  receiptChannel as resolveReceiptChannel,
-  receiptDate as formatReceiptIssuedAt,
-  type ReceiptFacts as ReceiptExportInput,
-} from "@/lib/receipt-text";

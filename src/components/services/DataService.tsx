@@ -3,7 +3,7 @@
 import { BuyDataCheckout, BuyDataConfirmSheet } from "@/components/buy/BuyDataCheckout";
 import { CheckoutUnavailable } from "@/components/services/CheckoutLayout";
 import { useBuyData } from "@/hooks/useBuyData";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { CheckoutSkeleton } from "@/components/services/CheckoutSkeleton";
 
 export default function DataService({
   initialPhone,
@@ -29,7 +29,7 @@ export default function DataService({
     );
   }
   if (state.loading) {
-    return <SkeletonPage variant="form" />;
+    return <CheckoutSkeleton />;
   }
   return (
     <>

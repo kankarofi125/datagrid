@@ -89,7 +89,7 @@ export function PinEntry({
           onReset={startReset}
           heading={
             <div role="alert">
-              <h3 className="text-lg font-semibold text-ink">Account locked</h3>
+              <h3 className="display text-2xl text-ink">Account locked</h3>
               <p className="mt-1 text-[13px] text-ink/65">
                 Too many wrong PINs. You can try again when the time is up.
               </p>
@@ -99,12 +99,12 @@ export function PinEntry({
       ) : (
         <>
           {saved && !current && !disabled ? (
-            <p className="rise mb-2 flex items-center justify-center gap-2 rounded-control bg-success-soft px-3 py-2.5 text-[13px] font-medium text-success" role="status">
+            <p className="rise mb-3 flex items-center justify-center gap-2 rounded-control bg-success-soft px-3 py-2.5 text-[13px] font-semibold text-success" role="status">
               <Icon name="check-circle" size={16} className="shrink-0" />
               New PIN saved. Enter it to finish.
             </p>
           ) : (
-            <p className="mb-2 text-center text-[13px] text-ink/65" aria-live="polite">
+            <p className="mb-3 text-center text-[13px] text-ink/72 [@media(max-height:700px)]:mb-1.5 [@media(max-height:700px)]:text-xs" aria-live="polite">
               {hint}
             </p>
           )}
@@ -128,14 +128,14 @@ export function PinEntry({
             }
           />
           {!lastTry && (
-            <div className="mt-1 text-center">
+            <div className="mt-1 text-center [@media(max-height:700px)]:mt-0">
               <button
                 type="button"
                 disabled={disabled}
                 onClick={startReset}
                 className="inline-flex min-h-11 items-center gap-1 rounded-control px-3 text-[13px] text-ink/65 hover:bg-well disabled:opacity-50"
               >
-                Forgot PIN? <span className="font-semibold text-ink">Reset it</span>
+                Forgot PIN? <span className="font-bold text-brand">Reset it</span>
               </button>
             </div>
           )}

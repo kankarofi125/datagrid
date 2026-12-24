@@ -7,8 +7,8 @@ import {
   downloadReceiptFile,
   preloadReceiptAssets,
   shareReceiptFile,
-  type ReceiptExportInput,
 } from "@/lib/receipt-export";
+import type { ReceiptFacts } from "@/lib/receipt-text";
 
 const ACTION =
   "pressable inline-flex min-h-11 items-center gap-1.5 rounded-control px-3.5 text-[13px] font-semibold lg:min-h-9";
@@ -18,7 +18,7 @@ const OUTLINE =
 export function AdminReceiptActions({
   receipt,
 }: {
-  receipt: ReceiptExportInput;
+  receipt: ReceiptFacts;
 }) {
   const [busy, setBusy] = useState<"image" | "pdf" | "share" | null>(null);
   const encodedRef = encodeURIComponent(receipt.orderRef);

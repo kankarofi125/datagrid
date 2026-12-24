@@ -7,12 +7,16 @@ import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { TokenReceipt } from "@/components/buy/TokenReceipt";
 import { CheckoutLayout, CheckoutUnavailable, FormBlock } from "@/components/services/CheckoutLayout";
-import { cn } from "@/lib/cn";
 import { formatPrice } from "@/lib/money";
 import { faceValueOf } from "@/lib/receipt-text";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { CheckoutSkeleton } from "@/components/services/CheckoutSkeleton";
 import { usePrices } from "@/hooks/usePrices";
 import { usePurchase } from "@/hooks/usePurchase";
+
+/** What is sold, without the exam body in front: "NABTEB Result Checker" stands next to "NABTEB". */
+function productOf(exam: { code: string; packages: { name: string }[] }): string {
+  return exam.packages[0]?.name.replace(exam.code, "").trim() || "Result checker";
+}
 
 export default function ExamPinsService() {
   const router = useRouter();
@@ -39,7 +43,7 @@ export default function ExamPinsService() {
     );
   }
   if (!prices || !purchase.ready) {
-    return <SkeletonPage variant="form" />;
+    return <CheckoutSkeleton />;
   }
 
   function openSheet() {
@@ -51,7 +55,7 @@ export default function ExamPinsService() {
     purchase.begin(total, { billerCode: biller.code, quantity });
   }
 
-  const product = biller?.packages[0]?.name || "Result checker";
+  const product = biller ? productOf(biller) : "";
   const quantityLabel = `${quantity} pin${quantity > 1 ? "s" : ""}`;
   const closeReceipt = () => router.push(`/history/${order?.orderRef}`);
 
@@ -62,7 +66,7 @@ export default function ExamPinsService() {
         service="Exam pins"
         rows={[
           { label: "Exam", value: biller?.code },
-          { label: "Product", value: biller ? product : "" },
+          { label: "Product", value: product },
           { label: "Quantity", value: quantityLabel },
           { label: "Price per pin", value: biller ? formatPrice(unitPrice) : "" },
         ]}
@@ -74,32 +78,24 @@ export default function ExamPinsService() {
       >
         <FormBlock title="Exam body">
           {billers.length === 0 ? (
-            <p className="rounded-control bg-well px-4 py-6 text-center text-sm text-ink/65">
+            <p className="rounded-[18px] bg-well px-4 py-6 text-sm font-semibold text-ink/72">
               No exam pins are available right now.
             </p>
           ) : (
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" role="group" aria-label="Exam body">
+            <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="group" aria-label="Exam body">
               {billers.map((b) => (
                 <button
                   key={b.code}
                   type="button"
                   aria-pressed={billerCode === b.code}
                   onClick={() => setBillerCode(b.code)}
-                  className="option-card pressable flex min-w-0 flex-col items-start gap-2 p-3.5 text-left"
+                  className="option-card pressable flex min-h-36 min-w-0 flex-col items-start p-4 text-left"
                 >
-                  <Icon
-                    name="check-circle"
-                    size={18}
-                    className={cn("option-card-check", billerCode === b.code && "pop")}
-                  />
-                  <Icon name="cap" size={22} />
-                  <span className="min-w-0 max-w-full">
-                    <span className="block truncate text-base font-bold">{b.code}</span>
-                    <span className="line-clamp-2 text-xs text-ink/65">
-                      {b.packages[0]?.name || b.name}
-                    </span>
+                  <span className="display max-w-full truncate text-[26px]">{b.code}</span>
+                  <span className="mt-1 line-clamp-2 text-xs text-ink/65">
+                    {productOf(b)}
                   </span>
-                  <span className="num mt-auto text-[15px] font-semibold">
+                  <span className="num mt-auto pt-3 text-base font-bold">
                     {formatPrice(b.packages[0].price)}
                   </span>
                 </button>
@@ -111,18 +107,18 @@ export default function ExamPinsService() {
           </p>
         </FormBlock>
 
-        <FormBlock title="Quantity" aside={<span className="text-xs text-ink/60">1 to 5 pins</span>}>
-          <div className="flex items-center gap-4" role="group" aria-label="Pin quantity">
+        <FormBlock title="Quantity" aside={<span className="text-xs font-semibold text-ink/65">1 to 5 pins</span>}>
+          <div className="flex items-center gap-1.5" role="group" aria-label="Pin quantity">
             <button
               type="button"
               aria-label="Remove one pin"
               disabled={quantity <= 1}
               onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              className="pressable grid h-12 w-12 place-items-center rounded-control border border-line-strong bg-card text-ink hover:bg-well disabled:opacity-40"
+              className="pressable grid h-16 w-16 place-items-center rounded-[18px] bg-well text-ink hover:bg-well-2 disabled:opacity-40"
             >
-              <span aria-hidden className="h-0.5 w-4 rounded-full bg-ink" />
+              <span aria-hidden className="h-0.5 w-4 rounded-[1px] bg-ink" />
             </button>
-            <output aria-live="polite" className="num w-12 text-center text-3xl font-bold text-ink">
+            <output aria-live="polite" className="num display w-20 text-center text-[44px] text-ink">
               {quantity}
             </output>
             <button
@@ -130,9 +126,9 @@ export default function ExamPinsService() {
               aria-label="Add one pin"
               disabled={quantity >= 5}
               onClick={() => setQuantity((q) => Math.min(5, q + 1))}
-              className="pressable grid h-12 w-12 place-items-center rounded-control border border-line-strong bg-card text-ink hover:bg-well disabled:opacity-40"
+              className="pressable grid h-16 w-16 place-items-center rounded-[18px] bg-well text-ink hover:bg-well-2 disabled:opacity-40"
             >
-              <Icon name="plus" size={18} />
+              <Icon name="plus" size={20} />
             </button>
           </div>
         </FormBlock>
@@ -140,7 +136,7 @@ export default function ExamPinsService() {
 
       <ConfirmPurchaseSheet
         {...purchase.sheet}
-        what={billerCode && !product.includes(billerCode) ? `${billerCode} ${product}` : product}
+        what={`${billerCode} ${product}`}
         rows={[{ label: "Quantity", value: quantityLabel, mono: true }]}
         delivered={
           !order ? null : order.token ? (

@@ -8,7 +8,8 @@ import { useEntrance } from "@/components/buy/useEntrance";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { CheckoutLayout, FormBlock } from "@/components/services/CheckoutLayout";
 import { RecipientPicker } from "@/components/services/RecipientPicker";
-import { Icon } from "@/components/ui/Icon";
+import { Glyph } from "@/components/ui/Glyph";
+import { NETWORK_LOOK } from "@/components/ui/NetworkSquares";
 import type { BuyDataState, Plan, TypeFilter } from "@/hooks/useBuyData";
 import { cn } from "@/lib/cn";
 import { formatPrice } from "@/lib/money";
@@ -79,9 +80,9 @@ export function BuyDataCheckout({ s }: { s: BuyDataState }) {
           value={s.phone}
           onChange={s.setPhone}
           selfPhone={s.selfPhone}
-          network={s.network}
           saved={s.beneficiaries}
         />
+        <NetworkRead network={s.network} />
       </FormBlock>
 
       <FormBlock
@@ -89,54 +90,55 @@ export function BuyDataCheckout({ s }: { s: BuyDataState }) {
         aside={
           !needsNumber &&
           !offText && (
-            <span className="num text-xs text-ink/60">{list.length} available</span>
+            <span className="num text-xs font-semibold text-ink/65">{list.length} available</span>
           )
         }
       >
         {needsNumber ? (
-          <Empty icon="phone" text="Enter a number to see plans" arriving={arriving} />
+          <Empty text="Enter a number to see plans" arriving={arriving} />
         ) : offText ? (
-          <Empty icon="data" text={offText} arriving={arriving} />
+          <Empty text={offText} arriving={arriving} />
         ) : (
           <>
-            <div
-              className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-0.5"
-              role="group"
-              aria-label="Filter plans by type"
-            >
-              {TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className="chip"
-                  aria-pressed={s.typeFilter === t}
-                  onClick={() => s.setTypeFilter(t)}
-                >
-                  {TYPE_LABELS[t]}
-                </button>
-              ))}
-            </div>
-            {periods.length > 2 && (
-              <div className="segmented flex w-full" role="group" aria-label="Filter plans by validity">
-                {periods.map((p) => (
+            <div className="flex flex-col gap-1.5 xl:flex-row xl:items-center xl:justify-between">
+              <div
+                className="no-scrollbar flex gap-1.5 overflow-x-auto py-0.5"
+                role="group"
+                aria-label="Filter plans by type"
+              >
+                {TYPES.map((t) => (
                   <button
-                    key={p.key}
+                    key={t}
                     type="button"
-                    aria-pressed={activePeriod.key === p.key}
-                    onClick={() => {
-                      setPeriod(p.key);
-                      // Same as the type filter: never pay for a plan the grid no longer shows.
-                      if (selected && !p.match(selected.validityDays)) s.setSelectedId("");
-                    }}
+                    className="chip"
+                    aria-pressed={s.typeFilter === t}
+                    onClick={() => s.setTypeFilter(t)}
                   >
-                    {p.label}
+                    {TYPE_LABELS[t]}
                   </button>
                 ))}
               </div>
-            )}
+              {periods.length > 2 && (
+                <div className="segmented flex w-full xl:w-auto [&>button]:px-2" role="group" aria-label="Filter plans by validity">
+                  {periods.map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      aria-pressed={activePeriod.key === p.key}
+                      onClick={() => {
+                        setPeriod(p.key);
+                        // Same as the type filter: never pay for a plan the grid no longer shows.
+                        if (selected && !p.match(selected.validityDays)) s.setSelectedId("");
+                      }}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             {list.length === 0 ? (
               <Empty
-                icon="data"
                 text="No plans of this type for this network. Try another type."
                 arriving={arriving}
               />
@@ -151,7 +153,7 @@ export function BuyDataCheckout({ s }: { s: BuyDataState }) {
                   title: planSize(plan),
                   meta: (
                     <>
-                      <span className="block font-medium text-ink">{validity(plan.validityDays)}</span>
+                      <span className="block font-semibold text-ink">{validity(plan.validityDays)}</span>
                       {s.network ? "" : `${NETWORK_LABELS[plan.networkCode]} · `}
                       {TYPE_LABELS[plan.type as TypeFilter] || plan.type}
                     </>
@@ -168,26 +170,31 @@ export function BuyDataCheckout({ s }: { s: BuyDataState }) {
   );
 }
 
-function Empty({
-  icon,
-  text,
-  arriving,
-}: {
-  icon: "phone" | "data";
-  text: string;
-  arriving: boolean;
-}) {
+/** The network the number belongs to. It is read from the number, so there is nothing to press. */
+/** The number decides the network here, so this tells and does not ask. */
+function NetworkRead({ network }: { network: BuyDataState["network"] }) {
+  const look = NETWORK_LOOK.find(({ code }) => code === network);
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center gap-3 rounded-control border border-dashed border-line-strong px-4 py-8 text-center",
-        arriving && "rise"
+    <div role="status">
+      {look && network && (
+        <p
+          key={network}
+          className={cn("pop flex h-12 items-center gap-2.5 rounded-control px-4 text-sm font-bold", look.chosen)}
+        >
+          <span aria-hidden className="h-3 w-3 rounded-[4px] bg-current" />
+          {NETWORK_LABELS[network]}
+          <span className="sr-only"> network detected</span>
+        </p>
       )}
-    >
-      <span className="icon-tile">
-        <Icon name={icon} size={20} />
-      </span>
-      <p className="max-w-xs text-sm text-ink/65">{text}</p>
+    </div>
+  );
+}
+
+function Empty({ text, arriving }: { text: string; arriving: boolean }) {
+  return (
+    <div className={cn("flex min-h-40 flex-col items-start justify-end gap-3 rounded-[18px] bg-well p-4", arriving && "rise")}>
+      <Glyph name="data" size={32} lit={false} cut="var(--well)" className="text-ink/45" />
+      <p className="max-w-xs text-sm font-semibold text-ink/72">{text}</p>
     </div>
   );
 }

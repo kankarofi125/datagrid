@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { useReducedMotion } from "framer-motion";
-import { Icon } from "@/components/ui/Icon";
+import { SERVICES } from "@/components/layout/places";
+import { Glyph } from "@/components/ui/Glyph";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 import {
@@ -11,13 +12,13 @@ import {
   type ServiceKey,
 } from "@/components/services/service-options";
 
-const HEADINGS: Record<ServiceKey, { title: string; description: string }> = {
-  data: { title: "Buy data", description: "Pick a plan for any Nigerian number." },
-  airtime: { title: "Buy airtime", description: "Top up any network." },
-  electricity: { title: "Pay electricity", description: "Check your meter name, then pay." },
-  cable: { title: "Cable TV", description: "Check your smartcard name, then renew." },
-  pins: { title: "Exam pins", description: "Result-checker pins, delivered in the app." },
-  identity: { title: "Identity checks", description: "NIN, BVN, TIN and CAC lookups." },
+const HEADINGS: Record<ServiceKey, string> = {
+  data: "Buy data",
+  airtime: "Buy airtime",
+  electricity: "Pay electricity",
+  cable: "Cable TV",
+  pins: "Exam pins",
+  identity: "Identity checks",
 };
 
 export function ServiceHubNav({
@@ -72,52 +73,48 @@ export function ServiceHubNav({
   }
 
   return (
-    <section className="px-3.5 pt-4 sm:px-5 lg:px-7 lg:pt-6 xl:px-9">
-      <div className="max-w-6xl">
-        <div key={active} className="rise">
-          <h1 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink lg:text-[28px]">
-            {HEADINGS[active].title}
-          </h1>
-          <p className="mt-1 text-sm text-ink/65">{HEADINGS[active].description}</p>
-        </div>
-
-        <nav
-          aria-label="Services"
-          className="rise no-scrollbar -mx-3.5 mt-3 [--i:1] flex snap-x gap-2 overflow-x-auto px-3.5 py-1 sm:-mx-5 sm:px-5 lg:mx-0 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0"
-        >
-          {SERVICE_OPTIONS.map((service) => {
-            const isSelected = displayActive === service.key;
-            const isOff = off.includes(service.key);
-            return (
-              <Link
-                key={service.key}
-                ref={isSelected ? activeRef : undefined}
-                href={`/services?service=${service.key}`}
-                onClick={() => handleSelect(service.key)}
-                prefetch
-                data-haptic="selection"
-                data-selected={isSelected}
-                aria-current={isSelected ? "page" : undefined}
-                className="option-card pressable flex min-h-[4.5rem] w-[5.25rem] shrink-0 snap-center flex-col items-center justify-center gap-1.5 px-1 py-2 text-center lg:w-auto lg:min-w-0"
-              >
-                <Icon
-                  name={service.icon}
-                  size={22}
-                  className={cn(
-                    isOff ? "text-ink/45" : isSelected && "text-brand",
-                    isSelected && tapped === service.key && "pop"
-                  )}
-                />
-                <span className="max-w-full truncate text-xs font-semibold">
-                  {service.label}
-                </span>
-                {isOff && <span className="-mt-1 text-[11px] leading-4 text-ink/60">Unavailable</span>}
-                <PendingIndicator />
-              </Link>
-            );
-          })}
-        </nav>
-      </div>
+    <section className="pb-gutter pt-1 lg:px-gutter lg:pt-0">
+      {/* The bar at the top already says where this is. */}
+      <h1 className="sr-only">{HEADINGS[active]}</h1>
+      <nav
+        aria-label="Services"
+        className="no-scrollbar flex snap-x scroll-px-3 gap-gutter overflow-x-auto px-3 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0"
+      >
+        {SERVICE_OPTIONS.map((service) => {
+          const isSelected = displayActive === service.key;
+          const isOff = off.includes(service.key);
+          const place = SERVICES.find((s) => s.href === `/services?service=${service.key}`)!;
+          return (
+            <Link
+              key={service.key}
+              ref={isSelected ? activeRef : undefined}
+              href={place.href}
+              onClick={() => handleSelect(service.key)}
+              prefetch
+              data-haptic="selection"
+              data-selected={isSelected}
+              aria-current={isSelected ? "page" : undefined}
+              className={cn(
+                "pressable relative flex h-[5.5rem] w-[5.5rem] shrink-0 snap-start flex-col justify-between p-3 lg:h-24 lg:w-auto lg:min-w-0 lg:p-4",
+                isSelected ? "forest-card" : "surface surface-interactive text-ink"
+              )}
+            >
+              <Glyph
+                name={place.glyph}
+                size={26}
+                lit={isSelected}
+                cut={isSelected ? "var(--forest)" : "var(--card)"}
+                className={cn(isOff && "opacity-45", isSelected && tapped === service.key && "pop")}
+              />
+              <span className="min-w-0">
+                <span className="block truncate text-xs font-bold lg:text-sm">{place.label}</span>
+                {isOff && <span className="block truncate text-[11px] leading-3 text-ink/65">Unavailable</span>}
+              </span>
+              <PendingIndicator />
+            </Link>
+          );
+        })}
+      </nav>
     </section>
   );
 }
@@ -125,5 +122,5 @@ export function ServiceHubNav({
 function PendingIndicator() {
   const { pending } = useLinkStatus();
   if (!pending) return null;
-  return <Spinner className="absolute right-1.5 top-1.5 h-3 w-3 text-brand" />;
+  return <Spinner className="absolute right-2.5 top-2.5 h-3 w-3" />;
 }

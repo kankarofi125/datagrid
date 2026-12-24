@@ -1,5 +1,5 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { ReceiptSkeleton } from "@/components/buy/ReceiptSkeleton";
 
 export default function Loading() {
-  return <SkeletonPage variant="receipt" />;
+  return <ReceiptSkeleton />;
 }

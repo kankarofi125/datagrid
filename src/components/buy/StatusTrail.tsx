@@ -1,13 +1,45 @@
 "use client";
 
+import { Squares } from "@/components/ui/Squares";
 import { cn } from "@/lib/cn";
-import { customerTrail } from "@/lib/receipt-text";
-
-const ORDER = ["PENDING", "PROCESSING", "DELIVERED", "FAILED", "REFUNDED"] as const;
-const DISPLAY = ["PENDING", "PROCESSING", "DELIVERED"] as const;
+import { customerTrail, isWaiting } from "@/lib/receipt-text";
 
 function sentence(status: string) {
   return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+/** Services a supplier delivers. Money moving between wallets has no network to wait for. */
+const SENT_OUT = ["DATA", "AIRTIME", "ELECTRICITY", "CABLE", "EXAM_PIN", "IDENTITY"];
+
+/**
+ * How far an order is, in the four squares of the mark: paid, sent, network, delivered.
+ * Only what the data shows is filled: the last square is for delivered and nothing else.
+ */
+export function OrderProgress({ status, service }: { status: string; service?: string }) {
+  const s = status.toUpperCase();
+  const ended = s === "FAILED" || s === "REFUNDED";
+  const sentOut = !service || SENT_OUT.includes(service);
+  const waiting = isWaiting(s);
+  const lit = ended ? 0 : !waiting ? 4 : sentOut && s === "PROCESSING" ? 2 : 0;
+  const words = ended
+    ? sentence(s)
+    : !waiting
+      ? sentOut ? "Delivered" : "Completed"
+      : !sentOut
+        ? "Waiting"
+        : s === "PROCESSING" ? "Sent, waiting for the network" : "Order created";
+
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-3",
+        s === "FAILED" ? "text-danger" : !ended && waiting ? "text-info" : "text-ink"
+      )}
+    >
+      <Squares lit={lit} className="text-[34px]" />
+      <p className="display min-w-0 text-xl leading-6">{words}</p>
+    </div>
+  );
 }
 
 export function StatusTrail({
@@ -18,40 +50,15 @@ export function StatusTrail({
   activeStatus?: string;
 }) {
   const current = (activeStatus || steps?.[steps.length - 1]?.status || "PENDING").toUpperCase();
-  const ended = current === "FAILED" || current === "REFUNDED";
 
   return (
-    <div aria-live="polite" aria-atomic="false" className="rounded-control border border-line p-3">
-      <ol className="flex items-center justify-between gap-1">
-        {DISPLAY.map((s, i) => {
-          const idx = ORDER.indexOf(current as (typeof ORDER)[number]);
-          const sIdx = ORDER.indexOf(s);
-          const done =
-            current === "DELIVERED" ? true : ended ? sIdx <= 1 : sIdx <= idx;
-          return (
-            <li key={s} className="flex flex-1 flex-col items-center gap-1">
-              <span
-                className={cn(
-                  "h-2.5 w-2.5 rounded-full",
-                  ended && i === 2
-                    ? current === "FAILED" ? "bg-danger" : "bg-moss"
-                    : current === "PROCESSING" && s === current
-                      ? "pulse-dot bg-warning"
-                      : done ? "bg-success" : "bg-line-strong"
-                )}
-              />
-              <span className="text-[11px] text-ink/65">
-                {sentence(ended && i === 2 ? current : s)}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+    <div aria-live="polite" aria-atomic="false" className="rounded-[18px] bg-well p-3.5">
+      <OrderProgress status={current} />
       {steps && steps.length > 0 && (
         <ul className="mt-3 max-h-28 space-y-1 overflow-y-auto border-t border-line pt-2">
           {customerTrail(steps).map((s, i) => (
-            <li key={i} className="num text-[11px] text-ink/60">
-              <span className="font-semibold text-ink">{sentence(s.status)}</span>
+            <li key={i} className="num text-xs text-ink/65">
+              <span className="font-bold text-ink">{sentence(s.status)}</span>
               {s.note ? ` · ${s.note}` : ""}
             </li>
           ))}

@@ -47,7 +47,7 @@ export function SlipActions({
           <Icon name="print" size={16} />
           {busy === "print" ? "Preparing…" : "Print"}
         </Button>
-        <Button variant="ghost" disabled={off} onClick={() => onExport("download", "pdf")}>
+        <Button variant="soft" disabled={off} onClick={() => onExport("download", "pdf")}>
           <Icon name="download" size={16} />
           {busy === "download-pdf" ? "Saving…" : "Download PDF"}
         </Button>
@@ -63,7 +63,7 @@ export function SlipActions({
           <Button
             key={label}
             variant="soft"
-            className="px-1.5 text-xs"
+            className="px-1.5 text-xs max-sm:gap-1"
             disabled={off}
             onClick={() => onExport(action, format)}
           >

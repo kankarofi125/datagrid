@@ -10,26 +10,28 @@ import {
 } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/Button";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 import { cn } from "@/lib/cn";
 import { triggerHaptic } from "@/lib/haptics";
 import { formatNaira } from "@/lib/money";
-import { formatPhoneDisplay } from "@/lib/phone";
-import { ROOT_DOMAIN } from "@/lib/domains";
 import {
-  buildBarcodeWeights,
   downloadReceiptFile,
-  formatReceiptIssuedAt,
-  humanizeReceiptService,
   preloadReceiptAssets,
-  resolveReceiptChannel,
-  resolveReceiptStatus,
   shareReceiptFile,
-  type ReceiptExportInput,
 } from "@/lib/receipt-export";
-import { receiptAmountLabel, tokenChunks, valueRows, waitingNote, type TransferIn } from "@/lib/receipt-text";
+import {
+  receiptAmountLabel,
+  receiptDate,
+  receiptRows,
+  receiptStatus,
+  receiptSummary,
+  tokenChunks,
+  waitingNote,
+  type ReceiptFacts,
+  type TransferIn,
+} from "@/lib/receipt-text";
 
 type Props = {
   orderRef: string;
@@ -61,11 +63,12 @@ type Props = {
   split?: boolean;
 };
 
-const TONES: Record<string, { icon: IconName | "undo"; circle: string; text: string }> = {
-  success: { icon: "check", circle: "bg-success-soft text-success", text: "text-success" },
-  warning: { icon: "clock", circle: "bg-warning-soft text-warning", text: "text-warning" },
-  neutral: { icon: "undo", circle: "bg-info-soft text-info", text: "text-info" },
-  danger: { icon: "x", circle: "bg-danger-soft text-danger", text: "text-danger" },
+/** The top tile takes the colour of what happened, so waiting and trouble cannot be missed. */
+const TONES: Record<string, { tile: string; text: string }> = {
+  success: { tile: "forest-card grid-mark", text: "text-success" },
+  warning: { tile: "bg-info-soft", text: "text-info" },
+  neutral: { tile: "bg-well-2", text: "text-ink" },
+  danger: { tile: "bg-danger-soft", text: "text-danger" },
 };
 
 type BusyAction =
@@ -114,7 +117,7 @@ export function ReceiptCard({
   const [firstShownAt] = useState(() => new Date());
   const issuedAt = issuedAtProp || firstShownAt;
 
-  const exportInput = useMemo<ReceiptExportInput>(
+  const receipt = useMemo<ReceiptFacts>(
     () => ({
       orderRef,
       service,
@@ -155,11 +158,8 @@ export function ReceiptCard({
     ]
   );
 
-  const st = resolveReceiptStatus(status);
+  const st = receiptStatus(status);
   const delivered = st.tone === "success";
-  const serviceName = humanizeReceiptService(service);
-  const issuedLabel = formatReceiptIssuedAt(issuedAt);
-  const channelName = resolveReceiptChannel(exportInput);
   const amountLabel = receiptAmountLabel(service, status, Boolean(transferIn));
   const tone = TONES[st.tone] ?? TONES.danger!;
   const note = waitingNote(service, status);
@@ -170,19 +170,10 @@ export function ReceiptCard({
   const wholeAmount = dotIdx > 0 ? formattedAmount.slice(0, dotIdx) : formattedAmount;
   const fracAmount = dotIdx > 0 ? formattedAmount.slice(dotIdx) : "";
 
-  const summaryLine = transferIn
-    ? `From ${transferIn.sender}`
-    : [
-        planName || serviceName,
-        phone ? formatPhoneDisplay(phone) : meterNumber || smartCardNumber || "",
-      ]
-        .filter(Boolean)
-        .join(" · ");
+  const summaryLine = receiptSummary(receipt);
 
-  const barcodeWeights = useMemo(
-    () => buildBarcodeWeights(orderRef, 26),
-    [orderRef]
-  );
+  // On the page the details are tiles of their own; in a sheet, which is already white, quiet wells.
+  const tile = split ? "surface" : "rounded-card bg-well";
 
   useEffect(() => {
     preloadReceiptAssets();
@@ -233,7 +224,7 @@ export function ReceiptCard({
     if (busy) return;
     setBusy(format === "image" ? "download-image" : "download-pdf");
     try {
-      const filename = await downloadReceiptFile(exportInput, format);
+      const filename = await downloadReceiptFile(receipt, format);
       flash("ok", `Saved ${filename}`);
     } catch {
       if (format === "pdf") {
@@ -254,7 +245,7 @@ export function ReceiptCard({
     if (busy) return;
     setBusy(format === "image" ? "share-image" : "share-pdf");
     try {
-      const res = await shareReceiptFile(exportInput, format);
+      const res = await shareReceiptFile(receipt, format);
       if (res.outcome === "shared") {
         flash(
           "ok",
@@ -280,127 +271,68 @@ export function ReceiptCard({
   return (
     <section
       className={cn(
-        "space-y-4",
-        split && "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,1fr)] lg:items-start lg:gap-6 lg:space-y-0"
+        "space-y-gutter",
+        split && "bento grid-cols-1 items-start space-y-0 lg:grid-cols-12"
       )}
       aria-label={`DataGrid receipt for ${orderRef}`}
     >
-      {/* Ticket: mirrors the exported image and PDF receipts. */}
-      <article className="overflow-hidden rounded-card border border-line bg-card shadow-card">
-        <header className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
-          <BrandLogo variant="lockup" />
-          <p className="text-xs text-ink/65">Transaction receipt</p>
-        </header>
-
-        <div className="flex flex-col items-center px-5 pt-6 text-center sm:px-7">
-          {/* Keyed so only a real status change pops it again. */}
-          <span
-            key={st.label}
-            className={cn(
-              "pop grid h-16 w-16 place-items-center rounded-full",
-              // Straight after paying, wait for the "Processing" overlay to fade off.
-              celebrate && "[--i:5]",
-              tone.circle
-            )}
-          >
-            {tone.icon === "undo" ? <UndoIcon /> : <Icon name={tone.icon} size={30} />}
-          </span>
-          <p role="status" className={cn("mt-3 text-[15px] font-semibold", tone.text)}>
-            {st.headline}
-          </p>
+      <article className={cn("min-w-0 space-y-gutter", split && "lg:col-span-7")}>
+        {/* Keyed so only a real status change pops it again. */}
+        <header
+          key={st.label}
+          // Straight after paying, wait for the "Processing" overlay to fade off.
+          className={cn("pop rounded-card p-5 sm:p-6", celebrate && "[--i:5]", tone.tile)}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <BrandLogo variant="lockup" className="text-base" />
+            <p className="num text-xs text-ink/65">{receiptDate(issuedAt)}</p>
+          </div>
+          <div className="mt-6 flex items-center gap-2.5">
+            <span
+              aria-hidden
+              className={cn(
+                "grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-card",
+                tone.text
+              )}
+            >
+              {st.tone === "neutral" ? (
+                <UndoIcon />
+              ) : (
+                <Icon name={delivered ? "check" : st.tone === "warning" ? "clock" : "x"} size={18} strokeWidth={3} />
+              )}
+            </span>
+            <p role="status" className={cn("display text-xl", tone.text)}>
+              {st.headline}
+            </p>
+          </div>
           <p
             className={cn(
-              "num mt-1 max-w-full whitespace-nowrap font-bold leading-tight tracking-[-0.03em] text-ink",
-              formattedAmount.length > 16
-                ? "text-[26px] sm:text-[32px]"
-                : "text-[36px] sm:text-[42px]"
+              "num display mt-3 max-w-full whitespace-nowrap text-ink",
+              formattedAmount.length > 14
+                ? "text-[32px] sm:text-[44px]"
+                : formattedAmount.length > 11
+                  ? "text-[40px] sm:text-[52px]"
+                  : "text-[48px] sm:text-[60px]"
             )}
           >
             {wholeAmount}
-            {fracAmount ? (
-              <span className="text-[0.6em] font-semibold text-ink/60">{fracAmount}</span>
-            ) : null}
+            {fracAmount ? <span className="text-[0.55em] text-ink/65">{fracAmount}</span> : null}
           </p>
           <p className="text-[13px] text-ink/65">{amountLabel}</p>
           {summaryLine ? (
-            <p className="mt-1 break-words text-sm font-medium text-ink">{summaryLine}</p>
+            <p className="mt-3 break-words text-base font-bold text-ink">{summaryLine}</p>
           ) : null}
-          {note ? (
-            <p className="mt-4 flex items-start gap-2.5 rounded-control bg-warning-soft px-4 py-3 text-left text-[13px] leading-relaxed text-ink">
-              <span aria-hidden className="pulse-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning" />
-              <span>{note}</span>
-            </p>
-          ) : null}
-        </div>
-
-        {/* Perforation */}
-        <div aria-hidden className="relative my-5 flex h-6 items-center px-6">
-          <span className="absolute -left-3 h-6 w-6 rounded-full border border-line bg-canvas" />
-          <span className="w-full border-t-2 border-dashed border-line" />
-          <span className="absolute -right-3 h-6 w-6 rounded-full border border-line bg-canvas" />
-        </div>
-
-        {/* The full page (split) already rises as a whole. */}
-        <dl className={cn("divide-y divide-line px-5 sm:px-7", !split && "rise [--i:2]")}>
-          <div className="flex items-center justify-between gap-3 pb-1.5">
-            <dt className="shrink-0 text-[13px] text-ink/65">Reference</dt>
-            <dd className="flex min-w-0 items-center justify-end gap-1">
-              <span className="num whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink min-[400px]:text-[13px] min-[400px]:tracking-normal">
-                {orderRef}
-              </span>
-              <button
-                type="button"
-                onClick={copyRef}
-                data-haptic="selection"
-                aria-label="Copy transaction reference"
-                className="pressable -mr-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/65 hover:bg-well hover:text-ink"
-              >
-                <Icon
-                  name={copiedRef ? "check" : "copy"}
-                  size={16}
-                  className={copiedRef ? "text-success" : undefined}
-                />
-              </button>
-              <span className="sr-only" role="status">
-                {copiedRef ? "Reference copied" : ""}
-              </span>
-            </dd>
-          </div>
-          <StatementRow label="Date & time" value={issuedLabel} mono />
-          <StatementRow label="Service category" value={serviceName} />
-          {planName ? <StatementRow label="Product / package" value={planName} /> : null}
-          {valueRows(service, amount, faceValue).map((row) => (
-            <StatementRow key={row.label} label={row.label} value={formatNaira(row.naira)} mono />
-          ))}
-          {transferIn ? (
-            <>
-              <StatementRow label="Sender" value={transferIn.sender} />
-              <StatementRow label="Recipient" value={transferIn.recipient} />
-            </>
-          ) : phone ? (
-            <StatementRow label="Recipient" value={formatPhoneDisplay(phone)} mono />
-          ) : null}
-          {networkCode ? <StatementRow label="Network / provider" value={networkCode} /> : null}
-          {meterNumber ? <StatementRow label="Meter number" value={meterNumber} mono /> : null}
-          {smartCardNumber ? (
-            <StatementRow label="Smart card / IUC" value={smartCardNumber} mono />
-          ) : null}
-          {customerName ? (
-            <StatementRow label="Beneficiary / customer" value={customerName} />
-          ) : null}
-          {payerName && !transferIn ? <StatementRow label="Account holder" value={payerName} /> : null}
-          <StatementRow label="Payment channel" value={channelName} />
-          <StatementRow label="Status" value={st.label} className={tone.text} />
-        </dl>
+          {note ? <p className="mt-3 text-sm leading-relaxed text-ink">{note}</p> : null}
+        </header>
 
         {token ? (
-          <section className="forest-card mx-5 mt-4 p-4 sm:mx-7">
+          <section className={cn("p-5", tile)}>
             <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-xs text-moss-light">{tokenLabel} · keep private</p>
+              <p className="min-w-0 text-[13px] font-semibold text-ink/72">{tokenLabel === "TOKEN" ? "Token" : tokenLabel} · keep private</p>
               <Button
-                variant="inverse"
+                variant="secondary"
                 size="sm"
-                className="shrink-0 max-lg:h-11"
+                className="h-11 shrink-0"
                 onClick={copyToken}
                 data-haptic="selection"
                 aria-label={`Copy ${tokenLabel}`}
@@ -409,9 +341,16 @@ export function ReceiptCard({
                 {copiedToken ? "Copied" : "Copy"}
               </Button>
             </div>
-            <div className="font-code mt-3 space-y-1 text-[17px] font-semibold leading-snug tracking-[0.04em] text-white sm:text-xl">
+            <div
+              className={cn(
+                "font-code mt-3 font-bold leading-snug text-ink",
+                // One code is read out digit by digit; several pins are a list.
+                tokens.length > 1 ? "space-y-0.5 text-[16px] sm:text-[18px]" : "text-[20px] tracking-[0.02em] sm:text-[28px]"
+              )}
+            >
               {tokens.map((chunks, row) => (
-                <p key={row}>
+                // Each serial starts a new group, so it stays with its own pin.
+                <p key={row} className={cn(row > 0 && /^\s*serial/i.test(chunks[0] ?? "") && "pt-3.5")}>
                   {chunks.map((chunk, i) => (
                     <span key={i} className="inline-block whitespace-pre">
                       {chunk}
@@ -423,36 +362,61 @@ export function ReceiptCard({
           </section>
         ) : null}
 
-        {ussdHint ? (
-          <p className="mx-5 mt-4 rounded-control bg-info-soft px-4 py-3 text-xs leading-relaxed text-ink sm:mx-7">
-            Check your balance: <span className="num font-semibold">{ussdHint}</span>
+        {ussdHint && delivered ? (
+          <p className="rounded-card bg-info-soft px-5 py-4 text-sm text-ink">
+            Check your balance: <span className="num font-bold">{ussdHint}</span>
           </p>
         ) : null}
 
-        <footer className="mx-5 mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pb-5 pt-4 sm:mx-7 sm:pb-6">
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-ink">Verified by DataGrid</p>
-            <p className="mt-0.5 text-[11px] leading-relaxed text-ink/60">
-              Electronically generated record · {ROOT_DOMAIN}
-              <br />
-              Quote the reference for support
-            </p>
-          </div>
-          <div className="w-fit min-w-24 shrink-0">
-            <MicroBarcode weights={barcodeWeights} />
-            <p className="num mt-1 whitespace-nowrap text-right text-[11px] text-ink/60">{orderRef}</p>
-          </div>
-        </footer>
+        {/* The full page (split) already rises as a whole. */}
+        <div className={cn("px-5 py-2", tile, !split && "rise [--i:2]")}>
+          <dl className="divide-y divide-line">
+            <div className="flex items-center justify-between gap-3 py-0.5">
+              <dt className="shrink-0 text-[13px] text-ink/65">Reference</dt>
+              <dd className="flex min-w-0 items-center justify-end gap-1">
+                <span className="num whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink min-[400px]:text-[13px] min-[400px]:tracking-normal">
+                  {orderRef}
+                </span>
+                <button
+                  type="button"
+                  onClick={copyRef}
+                  data-haptic="selection"
+                  aria-label="Copy transaction reference"
+                  className="pressable -mr-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/65 hover:bg-well hover:text-ink"
+                >
+                  <Icon
+                    name={copiedRef ? "check" : "copy"}
+                    size={16}
+                    className={copiedRef ? "text-success" : undefined}
+                  />
+                </button>
+                <span className="sr-only" role="status">
+                  {copiedRef ? "Reference copied" : ""}
+                </span>
+              </dd>
+            </div>
+            {receiptRows(receipt, formatNaira)
+              .filter((row) => row.label !== "Reference")
+              .map((row) => (
+                <StatementRow
+                  key={row.label}
+                  label={row.label}
+                  value={row.value}
+                  className={row.label === "Status" ? tone.text : undefined}
+                />
+              ))}
+          </dl>
+        </div>
       </article>
 
-      <div className={cn("space-y-4", !split && "rise [--i:3]")}>
+      <div className={cn("min-w-0 space-y-gutter", split ? "lg:col-span-5" : "rise [--i:3]")}>
         {timeline}
 
         {feedback ? (
           <p
             role={feedback.tone === "error" ? "alert" : "status"}
             className={cn(
-              "flex items-start gap-2 rounded-control px-4 py-3 text-[13px] font-medium",
+              "flex items-start gap-2 rounded-[18px] px-4 py-3 text-[13px] font-semibold",
               feedback.tone === "ok" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
             )}
           >
@@ -465,11 +429,11 @@ export function ReceiptCard({
           </p>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className={cn("space-y-2", split && "surface p-4")}>
           <Button
             variant="secondary"
             size="lg"
-            className="col-span-2"
+            fullWidth
             onClick={() => setShareOpen(true)}
             disabled={busy !== null}
             aria-label="Share receipt as image or PDF"
@@ -477,38 +441,40 @@ export function ReceiptCard({
             <Icon name="share" size={18} />
             Share receipt
           </Button>
-          <Button
-            variant="ghost"
-            className="px-2"
-            onClick={() => void handleDownload("pdf")}
-            disabled={busy !== null}
-          >
-            {busy === "download-pdf" ? <Spinner className="h-4 w-4" /> : <Icon name="download" size={18} />}
-            Download PDF
-          </Button>
-          <Button
-            variant="ghost"
-            className="px-2"
-            onClick={() => void handleDownload("image")}
-            disabled={busy !== null}
-          >
-            {busy === "download-image" ? <Spinner className="h-4 w-4" /> : <Icon name="download" size={18} />}
-            Save image
-          </Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="soft"
+              className="px-2"
+              onClick={() => void handleDownload("pdf")}
+              disabled={busy !== null}
+            >
+              {busy === "download-pdf" ? <Spinner className="h-4 w-4" /> : <Icon name="download" size={18} />}
+              Download PDF
+            </Button>
+            <Button
+              variant="soft"
+              className="px-2"
+              onClick={() => void handleDownload("image")}
+              disabled={busy !== null}
+            >
+              {busy === "download-image" ? <Spinner className="h-4 w-4" /> : <Icon name="download" size={18} />}
+              Save image
+            </Button>
+          </div>
+
+          {extraActions}
+
+          {onClose ? (
+            <Button fullWidth size="lg" onClick={onClose}>
+              Done
+            </Button>
+          ) : null}
         </div>
-
-        {extraActions}
-
-        {onClose ? (
-          <Button fullWidth size="lg" onClick={onClose}>
-            Done
-          </Button>
-        ) : null}
       </div>
 
       {shareOpen ? (
         <ReceiptShareDialog
-          receipt={exportInput}
+          receipt={receipt}
           busy={busy}
           onShareFile={handleShare}
           onDownloadFile={handleDownload}
@@ -526,7 +492,7 @@ function ReceiptShareDialog({
   onDownloadFile,
   onClose,
 }: {
-  receipt: ReceiptExportInput;
+  receipt: ReceiptFacts;
   busy: BusyAction;
   onShareFile: (format: "image" | "pdf") => Promise<void>;
   onDownloadFile: (format: "image" | "pdf") => Promise<void>;
@@ -609,11 +575,11 @@ function ReceiptShareDialog({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="modal-animated m-auto max-h-[90dvh] w-[min(94vw,26rem)] flex-col overflow-hidden rounded-card border border-line bg-card p-0 text-ink shadow-lift open:flex"
+      className="modal-animated m-auto max-h-[90dvh] w-[min(94vw,26rem)] flex-col overflow-hidden rounded-card border border-(--float-line) bg-card p-0 text-ink shadow-lift open:flex"
     >
       <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
-          <h1 id={titleId} className="text-base font-semibold text-ink">
+          <h1 id={titleId} className="text-lg font-bold tracking-[-0.02em] text-ink">
             Share receipt
           </h1>
           <p className="num mt-0.5 truncate text-xs text-ink/65">
@@ -624,7 +590,7 @@ function ReceiptShareDialog({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close share options"
-          className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-well text-ink hover:bg-info-soft"
+          className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-control bg-well text-ink hover:bg-well-2"
         >
           <Icon name="x" size={18} />
         </button>
@@ -640,7 +606,7 @@ function ReceiptShareDialog({
               onClick={() => void onShareFile(format.key)}
               className="option-card pressable flex w-full items-center gap-3 p-4 text-left disabled:opacity-55"
             >
-              <span className="icon-tile">
+              <span className="icon-tile bg-card">
                 {busy === `share-${format.key}` ? (
                   <Spinner className="h-4 w-4" />
                 ) : (
@@ -677,7 +643,7 @@ function ReceiptShareDialog({
             href={`/api/receipts/${encodedRef}?format=html&print=1`}
             target="_blank"
             rel="noopener noreferrer"
-            className="pressable inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-well text-sm font-semibold text-ink hover:bg-info-soft"
+            className="pressable inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-well text-sm font-semibold text-ink hover:bg-well-2"
           >
             <Icon name="print" size={16} />
             Print
@@ -693,11 +659,11 @@ function UndoIcon() {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="30"
-      height="30"
+      width="18"
+      height="18"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="2.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -711,12 +677,10 @@ function UndoIcon() {
 function StatementRow({
   label,
   value,
-  mono = false,
   className,
 }: {
   label: string;
   value: string;
-  mono?: boolean;
   className?: string;
 }) {
   return (
@@ -724,50 +688,12 @@ function StatementRow({
       <dt className="shrink-0 text-[13px] text-ink/65">{label}</dt>
       <dd
         className={cn(
-          "min-w-0 break-words text-right text-[13px] font-semibold leading-snug",
-          mono && "num",
+          "num min-w-0 break-words text-right text-[13px] font-semibold leading-snug",
           className ?? "text-ink"
         )}
       >
         {value}
       </dd>
     </div>
-  );
-}
-
-function MicroBarcode({ weights }: { weights: number[] }) {
-  const rects = useMemo(() => {
-    const total = weights.reduce((a, b) => a + b + 1.2, 0);
-    const unit = 96 / total;
-    return weights.reduce<{ x: number; items: { x: number; w: number }[] }>(
-      (acc, w) => {
-        acc.items.push({ x: acc.x, w: w * unit });
-        acc.x += (w + 1.2) * unit;
-        return acc;
-      },
-      { x: 0, items: [] }
-    ).items;
-  }, [weights]);
-
-  return (
-    <svg
-      width="100%"
-      height="24"
-      viewBox="0 0 96 24"
-      preserveAspectRatio="none"
-      className="block fill-forest"
-      aria-hidden
-    >
-      {rects.map((bar, idx) => (
-        <rect
-          key={idx}
-          x={bar.x.toFixed(2)}
-          y="0"
-          width={bar.w.toFixed(2)}
-          height="24"
-          rx="0.5"
-        />
-      ))}
-    </svg>
   );
 }

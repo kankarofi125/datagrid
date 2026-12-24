@@ -27,9 +27,9 @@ export function PinPad({
   denied?: boolean;
   onDeniedReset?: () => void;
   onComplete?: (pin: string) => void;
-  /** Error shown under the dots (wrong PIN, attempts left, lockout). */
+  /** Error shown under the squares (wrong PIN, attempts left, lockout). */
   message?: string | null;
-  /** Sits between the dots and the keys, where it is seen without scrolling. */
+  /** Sits between the squares and the keys, where it is seen without scrolling. */
   below?: React.ReactNode;
 }) {
   const controls = useAnimationControls();
@@ -144,8 +144,12 @@ export function PinPad({
 
   return (
     <motion.div animate={controls} aria-invalid={showDenial}>
+      {/* The digits fill the mark, square by square; the fourth is the lit one. */}
       <div
-        className="flex h-8 items-center justify-center gap-4"
+        className={cn(
+          "mx-auto grid w-fit gap-1.5",
+          maxLength === 4 ? "grid-cols-2" : "grid-flow-col"
+        )}
         aria-label={`PIN entry, ${value.length} of ${maxLength} digits entered`}
         aria-live="polite"
       >
@@ -156,31 +160,38 @@ export function PinPad({
             <span
               key={i}
               className={cn(
-                "relative h-4 w-4 rounded-full border-2 transition-all duration-150",
+                "relative h-7 w-7 rounded-[8px] border-2 transition-colors duration-150 [@media(min-height:900px)]:h-11 [@media(min-height:900px)]:w-11 [@media(min-height:900px)]:rounded-[12px]",
                 showDenial
                   ? "border-danger bg-danger"
                   : filled
-                    ? "scale-110 border-ink bg-ink"
+                    ? "border-transparent"
                     : isNext
-                      ? "border-brand bg-card"
+                      ? "border-forest bg-card"
                       : "border-line-strong bg-card"
               )}
             >
-              {/* Pops over the empty ring, so the dot never blinks out. */}
-              {filled && !showDenial && <span className="pop absolute -inset-0.5 rounded-full bg-ink [--i:0]" />}
+              {/* Lands in the square, so it never blinks out. */}
+              {filled && !showDenial && (
+                <span
+                  className={cn(
+                    "pop absolute -inset-0.5 rounded-[inherit] [--i:0]",
+                    i === 3 ? "bg-brand" : "bg-forest"
+                  )}
+                />
+              )}
             </span>
           );
         })}
       </div>
       {/* The icon runs with the text, so it stays beside the first word when the line wraps. */}
       {message && (
-        <p role="alert" className="rise mx-auto mt-1 max-w-[300px] text-balance text-center text-[13px] font-medium text-danger">
+        <p role="alert" className="rise mx-auto mt-2.5 max-w-[300px] text-balance text-center text-[13px] font-semibold text-danger">
           <Icon name="alert" size={15} className="mr-1.5 inline-block align-[-3px]" />
           {message}
         </p>
       )}
       {below}
-      <div className="mx-auto mt-3 grid max-w-[300px] grid-cols-3 gap-2">
+      <div className="mx-auto mt-3 grid max-w-[17rem] grid-cols-3 gap-1.5 [@media(max-height:700px)]:mt-2 [@media(max-height:700px)]:gap-1">
         {KEYS.map((k, i) => (
           <button
             key={`${k}-${i}`}
@@ -189,14 +200,14 @@ export function PinPad({
             onClick={() => press(k)}
             data-haptic="key"
             className={cn(
-              "pressable num grid h-14 place-items-center rounded-control text-2xl font-semibold transition-[transform,background-color] duration-100 disabled:opacity-60",
+              "pressable num display grid h-14 place-items-center rounded-[18px] text-[26px] transition-[transform,background-color] duration-100 disabled:opacity-60 [@media(min-height:900px)]:h-16",
               k === ""
                 ? "invisible"
                 : showDenial
                   ? "bg-danger-soft text-danger"
                   : pressedKey === k
-                    ? "scale-95 bg-info-soft text-ink"
-                    : "bg-well text-ink hover:bg-info-soft active:bg-info-soft"
+                    ? "scale-95 bg-well-2 text-ink"
+                    : "bg-well text-ink hover:bg-well-2 active:bg-well-2"
             )}
             aria-label={k === "⌫" ? "Delete digit" : `Digit ${k}`}
           >
@@ -204,7 +215,7 @@ export function PinPad({
           </button>
         ))}
       </div>
-      <p className="mt-2 hidden text-center text-[11px] text-ink/60 sm:block">
+      <p className="mt-2 hidden text-center text-[11px] text-ink/65 sm:block">
         You can also type on your keyboard
       </p>
     </motion.div>
