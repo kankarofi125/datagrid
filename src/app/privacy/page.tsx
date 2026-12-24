@@ -22,7 +22,7 @@ const sections: LegalSection[] = [
     id: "scope",
     title: "Who we are and what this policy covers",
     paragraphs: [
-      `DataGrid (“DataGrid”, “we”, “us”, or “our”) provides digital airtime, data, bill-payment, wallet, reseller, scheduling, support, and receipt services in Nigeria. This Privacy Policy explains how we process personal information when you visit our website, use our progressive web application, create an account, sign in with Google, fund a wallet, purchase a service, use our reseller tools, or contact support.`,
+      `DataGrid (“DataGrid”, “we”, “us”, or “our”) provides digital airtime, data, bill-payment, wallet, reseller, scheduling, support, and receipt services in Nigeria. This Privacy Policy explains how we process personal information when you visit our website, use our web app or the DataGrid app for Android, create an account, sign in with Google, fund a wallet, purchase a service, use our reseller tools, or contact support.`,
       `DataGrid is responsible for the personal information described in this policy. Privacy questions and data-rights requests may be sent to ${contactEmail}.`,
     ],
   },
@@ -54,6 +54,20 @@ const sections: LegalSection[] = [
       "Payment and compliance data: funding method, payment-provider references, virtual-account details, and optional identity or KYC information when required for a feature or by law.",
       "Support and communications data: messages, disputes, notifications, support tickets, and information you choose to provide when requesting help.",
       "Technical and security data: IP address, device or browser information, timestamps, diagnostics, audit events, and fraud-prevention signals.",
+    ],
+  },
+  {
+    id: "android-app",
+    title: "The DataGrid app for Android",
+    paragraphs: [
+      "The Android app uses the same account and the same information as the website. This is what is different on your phone:",
+    ],
+    bullets: [
+      "Fingerprint or face: your phone checks it, and DataGrid never receives it. If you turn this on, your PIN is kept encrypted on the phone. It is removed when you sign out, change your PIN or add another fingerprint.",
+      "Contacts: the app cannot read your contact list. When you choose “Pick from contacts”, your phone shows its own list and gives the app only the number you tap. Numbers you buy for may be saved to your account so you can use them again.",
+      "Notifications: if you allow payment alerts, the app asks our server for news about every fifteen minutes while it is closed.",
+      "Kept on the phone: your sign-in key, your settings and, until we know the result, a code for an order that got no answer, so that trying again cannot charge you twice.",
+      "The app has no advertising, analytics or crash-reporting tools. It does not read your location, photos, files, advertising ID or other device identifiers.",
     ],
   },
   {
