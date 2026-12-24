@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { Glyph } from "@/components/ui/Glyph";
 import { Icon } from "@/components/ui/Icon";
 
 export type DedicatedAccountInfo = {
@@ -101,7 +102,7 @@ export function DedicatedAccountCard({
     });
   }
 
-  const shellClass = embedded ? "space-y-4" : "surface space-y-4 p-5";
+  const shellClass = embedded ? "space-y-4" : "surface space-y-4 p-4 pt-5 lg:p-6";
 
   const feeNote = (
     <p className="flex items-start gap-2 text-xs leading-relaxed text-ink/65">
@@ -116,42 +117,23 @@ export function DedicatedAccountCard({
   if (activeAccount) {
     return (
       <section className={shellClass} aria-label="Dedicated bank account">
-        <div className="flex items-center gap-3">
-          <span className="icon-tile">
-            <Icon name="bank" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-xs text-ink/65">Your bank account</p>
-            <h3 className="truncate text-[15px] font-semibold text-ink">
-              {activeAccount.bankName || "PalmPay"}
-            </h3>
+        <div className="moss-panel p-4 lg:p-5">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="text-[15px] font-bold text-ink">{activeAccount.bankName || "PalmPay"}</h3>
+            <Glyph name="bank" size={24} cut="var(--sage)" />
           </div>
-        </div>
-
-        <div className="rounded-control bg-well p-4">
-          <p className="text-xs text-ink/65">Account number</p>
-          <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <p className="num text-[26px] font-bold tracking-[0.04em] text-ink">
-              {activeAccount.accountNumber}
-            </p>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="max-lg:h-11"
-              onClick={() => copyNumber(activeAccount.accountNumber)}
-            >
-              <Icon
-                name={copied ? "check" : "copy"}
-                size={16}
-                className={copied ? "pop text-success [--i:0]" : undefined}
-              />
-              <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
-            </Button>
-          </div>
-          <p className="mt-3 border-t border-line pt-3 text-xs text-ink/65">Account name</p>
-          <p className="mt-0.5 break-words text-sm font-semibold text-ink">
-            {activeAccount.accountName}
-          </p>
+          <p className="sr-only">Account number</p>
+          <p className="display num mt-6 text-[clamp(1.75rem,8.6vw,2.25rem)] text-ink">{activeAccount.accountNumber}</p>
+          <p className="mt-1.5 break-words text-sm text-ink/80">{activeAccount.accountName}</p>
+          <Button
+            variant="secondary"
+            fullWidth
+            className="mt-5"
+            onClick={() => copyNumber(activeAccount.accountNumber)}
+          >
+            <Icon name={copied ? "check" : "copy"} size={16} className={copied ? "pop [--i:0]" : undefined} />
+            <span aria-live="polite">{copied ? "Copied" : "Copy account number"}</span>
+          </Button>
         </div>
 
         {successMsg ? (
@@ -168,17 +150,13 @@ export function DedicatedAccountCard({
 
   return (
     <section className={shellClass} aria-label="Activate dedicated bank account">
-      <div className="flex items-start gap-3">
-        <span className="icon-tile">
-          <Icon name="bank" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-semibold text-ink">Get your own account number</h3>
-          <p className="mt-1 text-[13px] leading-relaxed text-ink/65">
-            Enter your 11-digit NIN or BVN once (CBN Tier 1 requirement). You get a permanent
-            PalmPay account in your name for adding money at any time.
-          </p>
-        </div>
+      <div>
+        <Glyph name="bank" size={32} cut="var(--card)" />
+        <h3 className="mt-4 text-[17px] font-bold tracking-[-0.02em] text-ink">Get your own account number</h3>
+        <p className="mt-1.5 text-sm leading-normal text-ink/72">
+          Enter your 11-digit NIN or BVN once (CBN Tier 1 requirement). You get a permanent PalmPay account in
+          your name for adding money at any time.
+        </p>
       </div>
 
       {feeNote}
@@ -207,7 +185,7 @@ export function DedicatedAccountCard({
                 key={key}
                 type="button"
                 aria-pressed={docType === key}
-                className="max-lg:!min-h-11"
+                className="max-lg:min-h-11!"
                 onClick={() => {
                   setDocType(key);
                   setError(null);
@@ -222,7 +200,7 @@ export function DedicatedAccountCard({
             name="vaFullName"
             label="Full name on the account"
             autoComplete="name"
-            placeholder="e.g. Yusuf Lawan"
+            placeholder="As on your NIN or BVN"
             value={fullName}
             onChange={(e) => {
               setFullName(e.target.value);

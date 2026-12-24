@@ -26,6 +26,7 @@ export async function GET() {
           select: {
             name: true,
             email: true,
+            phoneLocal: true,
             kycTier: true,
             kycStatus: true,
             virtualAccounts: {
@@ -50,6 +51,7 @@ export async function GET() {
         profile: {
           name: userMeta?.name || "",
           email: userMeta?.email || "",
+          phone: userMeta?.phoneLocal || "",
           kycTier: userMeta?.kycTier || "T0",
           kycStatus: userMeta?.kycStatus || "NONE",
         },

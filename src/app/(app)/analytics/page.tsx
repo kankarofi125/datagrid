@@ -10,7 +10,9 @@ import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { formatNaira } from "@/lib/money";
 import { NETWORK_LABELS, formatPhoneDisplay, type NetworkCode } from "@/lib/phone";
 import { ButtonLink } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
+import { Glyph } from "@/components/ui/Glyph";
+import { CardTitle } from "@/components/dashboard/shared";
+import { PageShell } from "@/components/motion/PageChrome";
 import { carrierDotClass } from "@/components/dashboard/types";
 import { lagosDayKey } from "@/components/history/day";
 import { cn } from "@/lib/cn";
@@ -144,7 +146,6 @@ async function loadAnalytics(userId: string) {
     averageOrder: delivered.length ? deliveredSpend / delivered.length : 0,
     lifetimeVolume: Number(user?.lifetimeVolume || 0),
     memberSince: user?.createdAt.toISOString() || null,
-    topService: serviceSeries[0]?.label || "No purchases yet",
     peakDay: peak && peak.value > 0 ? peak : null,
     dailySeries,
     serviceSeries,
@@ -175,236 +176,163 @@ export default async function AnalyticsPage() {
   );
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 py-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+    <PageShell>
       {/* The app shell shows the visible page title. */}
-      <h1 className="sr-only">Spending analytics</h1>
+      <h1 className="sr-only">Spending insights</h1>
       <AnalyticsContent data={analytics} />
-    </div>
+    </PageShell>
   );
 }
 
 const STATUS_STYLE: Record<string, { label: string; bar: string }> = {
   DELIVERED: { label: "Delivered", bar: "bg-success" },
-  PROCESSING: { label: "Processing", bar: "bg-warning" },
-  PENDING: { label: "Pending", bar: "bg-warning-bright" },
+  PROCESSING: { label: "Processing", bar: "bg-info" },
+  PENDING: { label: "Pending", bar: "bg-info-bright" },
   FAILED: { label: "Failed", bar: "bg-danger" },
-  REFUNDED: { label: "Refunded", bar: "bg-info" },
+  REFUNDED: { label: "Refunded", bar: "bg-warning" },
   CANCELLED: { label: "Cancelled", bar: "bg-moss-light" },
 };
 
-const CARD = "surface rise p-5 lg:p-6";
+const TILE = "surface rise min-w-0 p-5 lg:p-6";
 
 function AnalyticsContent({ data }: { data: AnalyticsData }) {
   const since = data.memberSince
-    ? new Intl.DateTimeFormat("en-NG", { month: "short", year: "numeric" }).format(
+    ? new Intl.DateTimeFormat("en-NG", { month: "long", year: "numeric" }).format(
         new Date(data.memberSince)
       )
     : null;
 
-  return (
-    <div className="space-y-4 lg:space-y-5">
-      <p className="rise text-[13px] text-ink/65">
-        Data, airtime, electricity, cable and exam pin purchases in the last 30 days.
-      </p>
-
-      <div className="grid grid-cols-2 gap-3 lg:gap-5 xl:grid-cols-4">
-        <div className="forest-card rise col-span-2 p-5 [--i:1] lg:col-span-1" data-reveal>
-          <p className="text-[13px] text-moss-light">Spent successfully</p>
-          <p className="num mt-1.5 text-[32px] font-bold leading-tight tracking-[-0.02em] xl:text-[28px] min-[1360px]:text-[32px]">
-            {formatNaira(data.spend)}
+  if (data.orders === 0) {
+    return (
+      <section className="forest-card grid-mark rise flex min-h-80 flex-col justify-between gap-8 p-6 lg:min-h-[28rem] lg:p-9">
+        <Glyph name="insights" size={48} cut="var(--forest)" />
+        <div>
+          <h2 className="display max-w-[12em] text-[2rem] lg:text-[3.25rem]">Nothing bought in the last 30 days</h2>
+          <p className="mt-3 max-w-md text-base leading-normal text-ink/72">
+            After your next purchase you will see where your money goes.
           </p>
-          <p className="mt-1 text-xs text-moss-light">Last 30 days</p>
-        </div>
-        <Stat
-          order={2}
-          label="Delivered orders"
-          value={data.deliveredOrders.toLocaleString("en-NG")}
-          detail={`of ${data.orders.toLocaleString("en-NG")} attempts`}
-        />
-        <Stat
-          order={3}
-          label="Success rate"
-          value={`${data.successRate.toFixed(1)}%`}
-          detail="of completed attempts"
-        />
-        <Stat
-          order={4}
-          label="Average order"
-          value={formatNaira(data.averageOrder, { compact: true })}
-          detail="per delivered order"
-          className="col-span-2 lg:col-span-1"
-        />
-      </div>
-
-      {data.orders === 0 ? (
-        <section
-          className="surface rise flex flex-col items-center px-6 py-12 text-center [--i:5]"
-          data-reveal
-        >
-          <span className="icon-tile">
-            <Icon name="chart" />
-          </span>
-          <p className="mt-3 text-sm font-semibold text-ink">No purchases in the last 30 days</p>
-          <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-ink/65">
-            After your next purchase you will see where your money goes and how reliably orders
-            are delivered.
-          </p>
-          <ButtonLink href="/services" className="mt-4">
-            Browse services
+          <ButtonLink href="/services" size="lg" className="mt-6">
+            Buy something
           </ButtonLink>
-        </section>
-      ) : (
-        <div className="grid items-start gap-4 lg:gap-5 xl:grid-cols-12">
-          <div className="min-w-0 space-y-4 lg:space-y-5 xl:col-span-8">
-            <section className={CARD} style={step(5)} data-reveal>
-              <ChartHeading title="Spend over time" detail="Successful purchases per day" />
-              <SpendChart days={data.dailySeries} />
-            </section>
+        </div>
+      </section>
+    );
+  }
 
-            <div className="grid items-start gap-4 sm:grid-cols-2 lg:gap-5">
-              <section className={CARD} style={step(6)} data-reveal>
-                <ChartHeading title="Split by service" detail="Successful spend" />
-                <Bars
-                  rows={data.serviceSeries.map((row) => ({
-                    key: row.label,
-                    label: row.label,
-                    value: row.value,
-                    color: "bg-chart-1",
-                  }))}
+  return (
+    <div className="bento grid-cols-1 sm:grid-cols-2 xl:grid-cols-12">
+      <section className="forest-card rise min-w-0 p-5 sm:col-span-2 lg:p-7 xl:col-span-8" data-reveal>
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+          <div>
+            <h2 className="text-[15px] font-semibold text-moss">Spent in 30 days</h2>
+            <p className="display num mt-2 text-[clamp(2.25rem,10vw,4rem)]">{formatNaira(data.spend)}</p>
+          </div>
+          {data.peakDay && (
+            <p className="text-sm text-ink/72">
+              Most on {data.peakDay.label}:{" "}
+              <span className="num font-bold text-ink">{formatNaira(data.peakDay.value, { compact: true })}</span>
+            </p>
+          )}
+        </div>
+        <SpendChart days={data.dailySeries} />
+      </section>
+
+      <div className="contents xl:col-span-4 xl:flex xl:flex-col xl:gap-gutter">
+        <section className={cn(TILE, "xl:flex-1")} style={step(1)} data-reveal>
+          <CardTitle>Orders</CardTitle>
+          <p className="display num mt-2 text-[2.5rem] text-ink">
+            {data.deliveredOrders.toLocaleString("en-NG")}
+            <span className="text-ink/65"> of {data.orders.toLocaleString("en-NG")}</span>
+          </p>
+          <p className="mt-1 text-sm text-ink/72">
+            delivered, <span className="num">{data.successRate.toFixed(1)}%</span> of finished orders
+          </p>
+          {/* The list below carries the same numbers as text. */}
+          <div aria-hidden className="mt-5 h-4 origin-left" data-reveal="line-x">
+            <div className="grow-x flex h-full gap-1">
+              {data.statusSeries.map((row) => (
+                <span
+                  key={row.status}
+                  title={`${STATUS_STYLE[row.status]?.label ?? row.status}: ${row.value}`}
+                  className={cn("h-full rounded-[5px]", STATUS_STYLE[row.status]?.bar ?? "bg-info")}
+                  style={{ flexGrow: row.value, flexBasis: 0, minWidth: 8 }}
                 />
-              </section>
-              <section className={CARD} style={step(6)} data-reveal>
-                <ChartHeading title="Split by network" detail="Successful data and airtime" />
-                <Bars
-                  rows={data.networkSeries.map((row) => ({
-                    key: row.key,
-                    label: NETWORK_LABELS[row.key as NetworkCode] ?? row.key,
-                    value: row.value,
-                    note: `${row.orders} ${row.orders === 1 ? "order" : "orders"}`,
-                    color: carrierDotClass(row.key) ?? "bg-chart-1",
-                  }))}
-                />
-              </section>
+              ))}
             </div>
           </div>
-
-          <div className="min-w-0 space-y-4 lg:space-y-5 xl:col-span-4">
-            {data.recipients.length > 0 && (
-              <section className="surface overflow-hidden">
-                <div className="rise px-5 pt-5 [--i:5] lg:px-6" data-reveal>
-                  <ChartHeading title="Top numbers" detail="Who you buy data and airtime for" />
-                </div>
-                <ol className="border-t border-line">
-                  {data.recipients.map((row, index) => (
-                    <li key={row.key} className="rise" style={step(5 + index)} data-reveal>
-                      <div className="list-row px-5 lg:px-6">
-                        <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-full bg-well text-xs font-semibold text-ink">
-                          {index + 1}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="num truncate text-sm font-semibold text-ink">
-                            {formatPhoneDisplay(row.key)}
-                          </p>
-                          <p className="text-xs text-ink/60">
-                            {row.orders} {row.orders === 1 ? "order" : "orders"}
-                          </p>
-                        </div>
-                        <span className="num text-sm font-semibold text-ink">
-                          {formatNaira(row.value, { compact: true })}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </section>
-            )}
-
-            <section className={CARD} style={step(6)} data-reveal>
-              <ChartHeading title="Delivery status" detail="All purchase attempts" />
-              {/* The legend below carries the same numbers as text. */}
-              <div aria-hidden className="h-3 origin-left" data-reveal="line-x">
-                <div className="grow-x flex h-full gap-0.5">
-                  {data.statusSeries.map((row) => (
-                    <span
-                      key={row.status}
-                      className={cn(
-                        "group relative h-full first:rounded-l-full last:rounded-r-full",
-                        STATUS_STYLE[row.status]?.bar ?? "bg-info"
-                      )}
-                      style={{ flexGrow: row.value, flexBasis: 0, minWidth: 6 }}
-                    >
-                      <span className="num pointer-events-none absolute bottom-full right-0 z-10 mb-1.5 hidden whitespace-nowrap rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lift group-first:left-0 group-first:right-auto group-hover:block">
-                        {STATUS_STYLE[row.status]?.label ?? row.status}: {row.value}
-                      </span>
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <ul className="mt-3 space-y-2 text-[13px]">
-                {data.statusSeries.map((row) => (
-                  <li key={row.status} className="flex items-center gap-2">
-                    <span
-                      aria-hidden
-                      className={cn("h-2 w-2 rounded-full", STATUS_STYLE[row.status]?.bar ?? "bg-info")}
-                    />
-                    <span className="flex-1 text-ink">{STATUS_STYLE[row.status]?.label ?? row.status}</span>
-                    <span className="num font-semibold text-ink">{row.value}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className={CARD} style={step(6)} data-reveal>
-              <ChartHeading title="Highlights" />
-              <dl className="divide-y divide-line text-[13px]">
-                <Highlight label="Top service" value={data.topService} />
-                <Highlight
-                  label="Biggest day"
-                  value={
-                    data.peakDay
-                      ? `${data.peakDay.label} · ${formatNaira(data.peakDay.value, { compact: true })}`
-                      : "None yet"
-                  }
+          <ul className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1.5 text-[13px]">
+            {data.statusSeries.map((row) => (
+              <li key={row.status} className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className={cn("h-2.5 w-2.5 rounded-[3px]", STATUS_STYLE[row.status]?.bar ?? "bg-info")}
                 />
-                <Highlight
-                  label="Lifetime volume"
-                  value={formatNaira(data.lifetimeVolume, { compact: true })}
-                />
-                {since && <Highlight label="Member since" value={since} />}
-              </dl>
-            </section>
+                <span className="text-ink/80">{STATUS_STYLE[row.status]?.label ?? row.status}</span>
+                <span className="num font-bold text-ink">{row.value}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="moss-panel rise min-w-0 p-5 lg:p-6" style={step(2)} data-reveal>
+          <h2 className="text-[17px] font-bold tracking-[-0.02em]">Average order</h2>
+          <p className="display num mt-2 text-[2.5rem]">{formatNaira(data.averageOrder, { compact: true })}</p>
+          {data.lifetimeVolume > 0 && (
+            <p className="mt-1 text-sm text-ink/80">
+              <span className="num">{formatNaira(data.lifetimeVolume, { compact: true })}</span> in all
+              {since && <> since {since}</>}
+            </p>
+          )}
+        </section>
+      </div>
+
+      <section className={cn(TILE, "xl:col-span-4")} style={step(3)} data-reveal>
+        <CardTitle>What you buy</CardTitle>
+        <Bars
+          rows={data.serviceSeries.map((row) => ({
+            key: row.label,
+            label: row.label,
+            value: row.value,
+            color: "bg-chart-1",
+          }))}
+        />
+      </section>
+
+      <section className={cn(TILE, "xl:col-span-4")} style={step(4)} data-reveal>
+        <CardTitle>Networks</CardTitle>
+        <Bars
+          rows={data.networkSeries.map((row) => ({
+            key: row.key,
+            label: NETWORK_LABELS[row.key as NetworkCode] ?? row.key,
+            value: row.value,
+            note: `${row.orders} ${row.orders === 1 ? "order" : "orders"}`,
+            color: carrierDotClass(row.key) ?? "bg-chart-1",
+          }))}
+        />
+      </section>
+
+      {data.recipients.length > 0 && (
+        <section className="surface rise min-w-0 overflow-hidden pb-2 pt-5 sm:col-span-2 lg:pt-6 xl:col-span-4" style={step(5)} data-reveal>
+          <div className="px-5 lg:px-6">
+            <CardTitle>Who you buy for</CardTitle>
           </div>
-        </div>
+          <ol className="mt-2">
+            {data.recipients.map((row) => (
+              <li key={row.key}>
+                <div className="list-row min-h-15! px-5 lg:px-6">
+                  <div className="min-w-0 flex-1">
+                    <p className="num truncate text-[15px] font-semibold text-ink">{formatPhoneDisplay(row.key)}</p>
+                    <p className="num text-[13px] text-ink/65">
+                      {row.orders} {row.orders === 1 ? "order" : "orders"}
+                    </p>
+                  </div>
+                  <span className="num text-[15px] font-bold text-ink">{formatNaira(row.value, { compact: true })}</span>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
-    </div>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  detail,
-  className,
-  order,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  className?: string;
-  /** Place in the page's entrance sequence. */
-  order: number;
-}) {
-  return (
-    <div
-      className={cn("surface rise min-w-0 p-4 lg:p-5", className)}
-      style={step(order)}
-      data-reveal
-    >
-      <p className="text-[13px] text-ink/65">{label}</p>
-      <p className="num mt-1.5 text-2xl font-bold leading-tight tracking-[-0.02em] text-ink lg:text-[28px]">
-        {value}
-      </p>
-      <p className="mt-1 text-xs text-ink/60">{detail}</p>
     </div>
   );
 }
@@ -416,62 +344,36 @@ function Bars({
   rows: { key: string; label: string; value: number; note?: string; color: string }[];
 }) {
   if (rows.length === 0) {
-    return <p className="text-[13px] text-ink/65">Nothing delivered yet.</p>;
+    return <p className="mt-3 text-sm text-ink/72">Nothing delivered yet.</p>;
   }
   const max = Math.max(...rows.map((row) => row.value), 1);
   const total = rows.reduce((sum, row) => sum + row.value, 0) || 1;
 
   return (
-    <ul className="space-y-3.5">
+    <ul className="mt-4 space-y-4">
       {rows.map((row, index) => {
         const share = Math.round((row.value / total) * 100);
         return (
-          <li key={row.key} className="group relative">
-            <div className="flex items-baseline justify-between gap-3 text-[13px]">
-              <span className="min-w-0 truncate font-medium text-ink">{row.label}</span>
-              <span className="num shrink-0 font-semibold text-ink">
-                {formatNaira(row.value, { compact: true })}
-              </span>
+          <li key={row.key}>
+            <div className="flex items-baseline justify-between gap-3 text-[15px]">
+              <span className="min-w-0 truncate font-semibold text-ink">{row.label}</span>
+              <span className="num shrink-0 font-bold text-ink">{formatNaira(row.value, { compact: true })}</span>
             </div>
-            <div className="mt-1.5 h-2 rounded-full bg-well">
+            <div className="mt-2 h-4 rounded-[5px] bg-well">
               {/* Two layers: ScrollReveal skips an element that `.grow-x` has at zero width. */}
               <div className="h-full origin-left" data-reveal="line-x">
                 <div
-                  className={cn("grow-x h-full rounded-full", row.color)}
-                  style={{ ...step(3 + index), width: `${Math.max(2, (row.value / max) * 100)}%` }}
+                  className={cn("grow-x h-full rounded-[5px]", row.color)}
+                  style={{ ...step(3 + index), width: `${Math.max(4, (row.value / max) * 100)}%` }}
                 />
               </div>
             </div>
-            <p className="num mt-1 text-xs text-ink/60">
-              {share}% of total{row.note ? ` · ${row.note}` : ""}
+            <p className="num mt-1 text-[13px] text-ink/65">
+              {share}%{row.note ? `, ${row.note}` : ""}
             </p>
-            <span
-              aria-hidden
-              className="num pointer-events-none absolute -top-8 right-0 z-10 hidden whitespace-nowrap rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lift group-hover:block"
-            >
-              {row.label} · {formatNaira(row.value)}
-            </span>
           </li>
         );
       })}
     </ul>
-  );
-}
-
-function Highlight({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-      <dt className="text-ink/65">{label}</dt>
-      <dd className="num min-w-0 text-right font-semibold text-ink">{value}</dd>
-    </div>
-  );
-}
-
-function ChartHeading({ title, detail }: { title: string; detail?: string }) {
-  return (
-    <div className="mb-4">
-      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink lg:text-base">{title}</h2>
-      {detail && <p className="mt-0.5 text-xs text-ink/60">{detail}</p>}
-    </div>
   );
 }

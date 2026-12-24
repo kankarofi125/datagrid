@@ -44,7 +44,7 @@ const sections: LegalSection[] = [
     title: "Google login",
     highlight: true,
     paragraphs: [
-      "Google login is an optional authentication method. DataGrid requests only openid, email, and profile. A first-time Google user must verify a Nigerian phone number before the Google identity is linked to an DataGrid wallet account.",
+      "Google login is an optional authentication method. DataGrid requests only openid, email, and profile. A first-time Google user must verify a Nigerian phone number before the Google identity is linked to a DataGrid wallet account.",
       "Your use of Google services is also governed by Google’s own terms and policies. Revoking DataGrid in your Google Account stops future Google authentication but does not automatically close your DataGrid account or erase transaction records. Follow the deletion instructions in the Privacy Policy to request unlinking or account deletion.",
     ],
   },
