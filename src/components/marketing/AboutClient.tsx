@@ -1,161 +1,103 @@
-import type { CSSProperties } from "react";
-import { BackButton } from "@/components/ui/BackButton";
+import Link from "next/link";
+import { MarketingPage } from "@/components/marketing/MarketingChrome";
+import { H1, H2, SectionHead } from "@/components/marketing/parts";
+import { OrderDemo } from "@/components/marketing/OrderDemo";
 import { ButtonLink } from "@/components/ui/Button";
-import { Icon, type IconName } from "@/components/ui/Icon";
-import {
-  MarketingFooter,
-  MarketingHeader,
-} from "@/components/marketing/MarketingChrome";
-import { H1, LEAD, SectionHead, WRAP } from "@/components/marketing/parts";
+import { Icon } from "@/components/ui/Icon";
+import { siteHref } from "@/lib/domains";
 import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/cn";
-import { siteHref } from "@/lib/domains";
 
-const TRAIL = [
-  { title: "Order created", detail: "Reference issued" },
-  { title: "Wallet debited", detail: "Balance recorded" },
-  { title: "Sent to provider", detail: "Status: Processing" },
-  { title: "Delivered", detail: "Receipt ready" },
-];
+const BIG = "rounded-[26px] lg:rounded-[34px]";
 
-const PILLARS: { icon: IconName; title: string; body: string; wide?: boolean }[] = [
+const PILLARS: { title: string; body: string; look: string }[] = [
   {
-    icon: "wallet",
-    title: "A ledger for every naira",
+    title: "Every naira is written down",
     body: "Funding, debits and refunds are each recorded against your wallet. Purchases carry a unique key so a retry is not meant to charge you twice.",
-    wide: true,
+    look: "surface lg:col-span-7",
   },
   {
-    icon: "swap",
-    title: "Backup providers",
+    title: "A backup when a provider says no",
     body: "If one provider rejects an order outright, another can be tried. A definite failure returns the money to your wallet.",
+    look: "moss-panel lg:col-span-5",
   },
   {
-    icon: "lock",
-    title: "PIN and verification",
+    title: "Your PIN stays yours",
     body: "Phone and email are verified, purchase PINs are stored hashed, and you can turn on email two-factor sign-in.",
+    look: "moss-panel lg:col-span-5",
   },
   {
-    icon: "receipt",
-    title: "Receipts you can return to",
+    title: "Receipts you can go back to",
     body: "Each order keeps its reference and status history. Tokens and exam pins stay on the receipt, ready to copy, download or share.",
-    wide: true,
+    look: "surface lg:col-span-7",
   },
 ];
 
 export function AboutClient() {
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <MarketingHeader />
+    <MarketingPage>
+      <section className="bento lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+        <div className={cn("surface flex min-h-[24rem] flex-col justify-end gap-5 p-5 lg:min-h-[36rem] lg:p-10", BIG)}>
+          <h1 className={cn(H1, "rise")}>Know where your money is</h1>
+          <p className="rise max-w-2xl text-[17px] leading-relaxed text-ink/72 lg:text-xl">
+            {SITE_NAME} is a Nigerian app for data, airtime, electricity, cable TV, exam pins and identity slips. You
+            pay from a wallet, and each order leaves a trail you can read.
+          </p>
+        </div>
+        <div className={cn("forest-card flex min-h-64 flex-col p-5 lg:p-10", BIG)}>
+          <OrderDemo stacked />
+        </div>
+      </section>
 
-      <main id="main" className="flex-1">
-        <section className={cn(WRAP, "py-8 lg:py-14")}>
-          {/* Installed app only: browsers have their own back button. */}
-          <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
-            <BackButton fallbackHref="/" label="Back to previous page" />
+      <section className="pt-24 lg:pt-36">
+        <SectionHead title="The parts you do not see" />
+        <ul className="bento lg:grid-cols-12">
+          {PILLARS.map((pillar) => (
+            <li
+              key={pillar.title}
+              data-reveal="up"
+              className={cn("flex min-h-56 flex-col justify-between gap-8 p-5 lg:min-h-80 lg:p-8", pillar.look, BIG)}
+            >
+              <h3 className="display max-w-[11em] text-[1.75rem] lg:text-[2.75rem]">{pillar.title}</h3>
+              <p className="max-w-lg text-base leading-relaxed text-ink/80">{pillar.body}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="bento pt-gutter lg:grid-cols-12">
+        <div data-reveal="up" className={cn("forest-card flex flex-col justify-between gap-8 p-5 lg:col-span-7 lg:p-8", BIG)}>
+          <div>
+            <h2 className={cn(H2, "lg:text-[2.75rem]")}>The small print, in plain words</h2>
+            <p className="mt-3 max-w-md text-base leading-relaxed text-ink/72">
+              What we collect, how refunds work and what Google sign-in can see.
+            </p>
           </div>
-
-          <div className="motion-lg grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
-            <div className="rise-group">
-              <p className="eyebrow-pill">About {SITE_NAME}</p>
-              <h1 className={cn(H1, "mt-5 text-balance")}>
-                Know where <span className="block text-brand">your money is.</span>
-              </h1>
-              <p className={cn(LEAD, "mt-6 max-w-lg")}>
-                {SITE_NAME} is a Nigerian app for data, airtime, electricity, cable TV, exam pins
-                and identity slips. You pay from a wallet, and each order leaves a trail you can
-                read.
-              </p>
-            </div>
-
-            <div className="rise bezel" style={{ "--i": 2 } as CSSProperties}>
-              <div className="bezel-inner moss-panel p-4 sm:p-8">
-                <div className="surface p-5 sm:p-6">
-                  <div className="flex items-center justify-between gap-3">
-                    <p className="text-[15px] font-semibold text-forest">An order, start to finish</p>
-                    <span className="rounded-full bg-well px-2.5 py-1 text-[11px] font-semibold text-ink/60">
-                      Example
-                    </span>
-                  </div>
-                  <ol className="mt-5">
-                    {TRAIL.map((step, i) => {
-                      const last = i === TRAIL.length - 1;
-                      return (
-                        <li key={step.title} className="relative flex gap-4 pb-5 last:pb-0">
-                          {!last && (
-                            <span
-                              aria-hidden
-                              data-reveal="line-y"
-                              className="grow-y absolute left-[15px] top-8 h-[calc(100%-2rem)] w-px bg-line-strong"
-                              style={{ "--i": 20 + i * 5, transformOrigin: "top" } as CSSProperties}
-                            />
-                          )}
-                          <span
-                            aria-hidden
-                            data-reveal="pop"
-                            style={{ "--i": 10 + i * 3 } as CSSProperties}
-                            className={cn(
-                              "pop grid h-8 w-8 shrink-0 place-items-center rounded-full",
-                              last ? "bg-success-soft text-success" : "bg-well text-forest"
-                            )}
-                          >
-                            <Icon name="check" size={16} />
-                          </span>
-                          <span data-reveal="up">
-                            <span className="block text-sm font-semibold text-forest">{step.title}</span>
-                            <span className="block text-xs text-ink/60">{step.detail}</span>
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                </div>
-              </div>
-            </div>
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href="/privacy" variant="inverse" size="lg">
+              Privacy Policy
+            </ButtonLink>
+            <ButtonLink href="/terms" variant="inverse-ghost" size="lg">
+              Terms of Service
+            </ButtonLink>
           </div>
-        </section>
-
-        <section className={cn(WRAP, "py-12 lg:py-20")}>
-          <SectionHead eyebrow="How we handle it" title="The parts you do not see" />
-          <ul className="mt-10 grid gap-4 lg:grid-cols-12 lg:gap-5">
-            {PILLARS.map((pillar) => (
-              <li key={pillar.title} data-reveal="up" className={cn("bezel", pillar.wide ? "lg:col-span-7" : "lg:col-span-5")}>
-                <article className="bezel-inner h-full p-5 sm:p-7">
-                  <span className="icon-tile">
-                    <Icon name={pillar.icon} />
-                  </span>
-                  <h3 className="mt-5 text-xl font-semibold tracking-[-0.015em] text-forest">{pillar.title}</h3>
-                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink/72">{pillar.body}</p>
-                </article>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className={cn(WRAP, "pb-16 lg:pb-24")}>
-          <div data-reveal="up" className="forest-card flex flex-col gap-6 p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl">
-              <h2 className="text-2xl font-semibold tracking-[-0.015em]">Read the small print, in plain words</h2>
-              <p className="mt-2 text-sm leading-relaxed text-moss-light">
-                What we collect, how refunds work and what Google sign-in can see.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <ButtonLink href="/privacy" variant="inverse" size="lg">
-                Privacy Policy
-              </ButtonLink>
-              <ButtonLink href="/terms" variant="inverse-ghost" size="lg">
-                Terms of Service
-              </ButtonLink>
-              <ButtonLink href={siteHref("/signup")} size="lg" arrow>
-                Create account
-              </ButtonLink>
-            </div>
-          </div>
-        </section>
-      </main>
-
-      <MarketingFooter />
-    </div>
+        </div>
+        <Link
+          href={siteHref("/signup")}
+          data-reveal="up"
+          className={cn(
+            "amber-card group flex min-h-56 flex-col justify-between p-5 transition-colors hover:bg-brand-hover lg:col-span-5 lg:min-h-80 lg:p-8",
+            BIG
+          )}
+        >
+          <span className="flex justify-end">
+            <span className="grid h-14 w-14 place-items-center rounded-[18px] bg-ink [color:var(--brand)] transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1">
+              <Icon name="arrow-up-right" size={26} strokeWidth={2.2} />
+            </span>
+          </span>
+          <span className="display text-[2.25rem] lg:text-[3.25rem]">Create free account</span>
+        </Link>
+      </section>
+    </MarketingPage>
   );
 }

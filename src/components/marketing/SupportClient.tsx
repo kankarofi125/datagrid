@@ -1,15 +1,13 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { BackButton } from "@/components/ui/BackButton";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { ButtonLink } from "@/components/ui/Button";
+import { Glyph, type GlyphName } from "@/components/ui/Glyph";
+import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
-import {
-  MarketingFooter,
-  MarketingHeader,
-} from "@/components/marketing/MarketingChrome";
-import { H1, LEAD, WRAP } from "@/components/marketing/parts";
+import { MarketingPage } from "@/components/marketing/MarketingChrome";
+import { H1, SectionHead } from "@/components/marketing/parts";
 import { SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { siteHref } from "@/lib/domains";
@@ -29,11 +27,11 @@ const GUIDES = [
   },
 ];
 
-const SHORTCUTS: { href: string; icon: IconName; title: string; sub: string }[] = [
-  { href: siteHref("/history"), icon: "receipt", title: "Order receipts", sub: "Track or dispute an order" },
-  { href: "/rates", icon: "data", title: "Data prices", sub: "Compare plans" },
-  { href: siteHref("/settings"), icon: "shield", title: "PIN and security", sub: "Manage your account" },
-  { href: "/privacy", icon: "lock", title: "Privacy", sub: "Your data rights" },
+const SHORTCUTS: { href: string; glyph: GlyphName; title: string; sub: string }[] = [
+  { href: siteHref("/history"), glyph: "activity", title: "Your orders", sub: "Receipts and disputes" },
+  { href: "/rates", glyph: "data", title: "Data prices", sub: "Compare plans" },
+  { href: siteHref("/settings"), glyph: "settings", title: "PIN and security", sub: "In your profile" },
+  { href: "/privacy", glyph: "identity", title: "Privacy", sub: "Your data rights" },
 ];
 
 export function SupportClient({ phone }: { phone: string | null }) {
@@ -48,107 +46,74 @@ export function SupportClient({ phone }: { phone: string | null }) {
     : siteHref("/help");
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas">
-      <MarketingHeader />
-
-      <main id="main" className="flex-1">
-        <div className={cn(WRAP, "py-8 lg:py-14")}>
-          {/* Installed app only: browsers have their own back button. */}
-          <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
-            <BackButton fallbackHref="/" label="Back to previous page" />
-          </div>
-
-          <div className="motion-lg grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
-            <div className="rise-group">
-              <p className="eyebrow-pill">Support</p>
-              <h1 className={cn(H1, "mt-5 text-balance")}>
-                Order help, <span className="block text-brand">from a person.</span>
-              </h1>
-              <p className={cn(LEAD, "mt-6 max-w-lg")}>
-                {phone
-                  ? "Chat with us on WhatsApp. Add your order reference and we can find the exact order."
-                  : "Send us a ticket from your account. Pick the order it is about and we can find it at once."}
-              </p>
-              <p className="mt-6 flex items-center gap-2 text-sm font-medium text-forest">
-                <Icon name="clock" size={18} className="text-moss" />
-                Support hours: <span className="num">07:00 – 22:00 WAT</span>
-              </p>
-            </div>
-
-            <div data-reveal="up" className="rise bezel" style={{ "--i": 2 } as CSSProperties}>
-              <div className="bezel-inner p-5 sm:p-8">
-                <span className="icon-tile">
-                  <Icon name={phone ? "whatsapp" : "mail"} />
-                </span>
-                <h2 className="mt-4 text-xl font-semibold text-forest">
-                  {phone ? "Start a support chat" : "Send a ticket"}
-                </h2>
-                {phone ? (
-                  <>
-                    <p className="mt-1.5 text-sm leading-relaxed text-ink/72">
-                      The reference starts with <span className="num font-semibold">DG-</span> and is
-                      on your receipt. You can leave it empty.
-                    </p>
-                    <div className="mt-5">
-                      <Input
-                        label="Order reference (optional)"
-                        mono
-                        value={orderRef}
-                        onChange={(e) => setOrderRef(e.target.value)}
-                        placeholder="DG-20260101-XXXXXXXX"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-1.5 text-sm leading-relaxed text-ink/72">
-                    Log in first. Cannot log in? Write to the e-mail address at the bottom of this page.
-                  </p>
-                )}
-                <a
-                  href={contactHref}
-                  {...(phone ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-                  className="pressable mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-semibold text-white shadow-brand hover:bg-brand-hover"
-                >
-                  {phone ? "Open WhatsApp chat" : "Log in and send a ticket"}
-                  <Icon name={phone ? "external" : "chevron-right"} size={18} />
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <ul className="mt-12 grid gap-3 sm:grid-cols-2 lg:mt-20 lg:grid-cols-4 lg:gap-5">
-            {SHORTCUTS.map((item, i) => (
-              <li key={item.href} data-reveal="up" className="rise" style={{ "--i": i + 4 } as CSSProperties}>
-                <Link href={item.href} className="surface surface-interactive flex h-full items-center gap-4 p-4 sm:p-5 lg:flex-col lg:items-start">
-                  <span className="icon-tile">
-                    <Icon name={item.icon} />
-                  </span>
-                  <span>
-                    <span className="block text-[15px] font-semibold text-forest">{item.title}</span>
-                    <span className="block text-xs text-ink/60">{item.sub}</span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          <section aria-labelledby="quick-answers" className="mt-12 grid gap-6 pb-8 lg:mt-20 lg:grid-cols-12 lg:gap-12">
-            <h2 id="quick-answers" data-reveal="up" className="text-2xl font-semibold tracking-[-0.015em] text-forest lg:col-span-4">
-              Quick answers
-            </h2>
-            <dl data-reveal="up" className="surface divide-y divide-line lg:col-span-8">
-              {GUIDES.map((g) => (
-                <div key={g.q} className="p-5 sm:px-7">
-                  <dt className="text-base font-semibold text-forest">{g.q}</dt>
-                  <dd className="mt-2 text-sm leading-relaxed text-ink/72">{g.a}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+    <MarketingPage>
+      <section className="bento lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
+        <div
+          className={cn(
+            "surface flex min-h-[20rem] flex-col justify-between gap-8 rounded-[26px] p-5 lg:min-h-[34rem] lg:rounded-[34px] lg:p-10"
+          )}
+        >
+          <p className="num text-[15px] font-semibold text-ink/72">Open 07:00 to 22:00, Nigerian time</p>
+          <h1 className={cn(H1, "rise")}>Order help, from a person</h1>
         </div>
-      </main>
 
-      <MarketingFooter />
-    </div>
+        <div className="forest-card flex flex-col justify-between gap-8 rounded-[26px] p-5 lg:rounded-[34px] lg:p-8">
+          <div>
+            <h2 className="display text-[2rem] lg:text-[2.5rem]">{phone ? "Chat with us" : "Send a ticket"}</h2>
+            <p className="mt-3 text-base leading-relaxed text-ink/72">
+              {phone
+                ? "Add your order reference and we can find the exact order. It starts with DG- and is on your receipt."
+                : "Pick the order it is about and we can find it at once. Cannot log in? Write to the e-mail address at the bottom of this page."}
+            </p>
+          </div>
+          <div className="space-y-3">
+            {phone && (
+              <Input
+                label="Order reference (optional)"
+                mono
+                value={orderRef}
+                onChange={(e) => setOrderRef(e.target.value)}
+                placeholder="DG-20260101-XXXXXXXX"
+              />
+            )}
+            <ButtonLink
+              href={contactHref}
+              {...(phone ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              size="lg"
+              fullWidth
+            >
+              {phone && <Icon name="whatsapp" size={20} />}
+              {phone ? "Open WhatsApp" : "Log in and send a ticket"}
+            </ButtonLink>
+          </div>
+        </div>
+      </section>
+
+      <ul className="bento grid-cols-2 pt-gutter lg:grid-cols-4">
+        {SHORTCUTS.map((item) => (
+          <li key={item.href} data-reveal="up">
+            <Link href={item.href} className="surface surface-interactive flex h-full min-h-36 flex-col justify-between p-4 lg:p-6">
+              <Glyph name={item.glyph} size={30} cut="var(--card)" />
+              <span>
+                <span className="block text-[17px] font-bold tracking-[-0.02em]">{item.title}</span>
+                <span className="mt-0.5 block text-[13px] text-ink/72">{item.sub}</span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+
+      <section aria-label="Quick answers" className="pt-24 lg:pt-36">
+        <SectionHead title="Quick answers" />
+        <dl className="bento lg:grid-cols-3">
+          {GUIDES.map((g) => (
+            <div key={g.q} data-reveal="up" className="surface p-5 lg:p-7">
+              <dt className="display text-xl lg:text-2xl">{g.q}</dt>
+              <dd className="mt-3 text-[15px] leading-relaxed text-ink/72">{g.a}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    </MarketingPage>
   );
 }

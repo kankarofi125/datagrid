@@ -46,8 +46,6 @@ export default async function NetworkRatePage({
   if (!n) notFound();
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <NetworkRateClient network={n} />
-    </div>
+    <NetworkRateClient network={n} />
   );
 }

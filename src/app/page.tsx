@@ -13,18 +13,15 @@ import {
   MarketingFooter,
   MarketingHeader,
 } from "@/components/marketing/MarketingChrome";
-import { LEAD, SectionHead, WRAP } from "@/components/marketing/parts";
+import type { HeroPlan } from "@/components/marketing/HeroPrice";
+import { CARRIERS, SectionHead, WRAP } from "@/components/marketing/parts";
 import { ServicesBento } from "@/components/marketing/ServicesBento";
-import { ButtonLink } from "@/components/ui/Button";
-import { Icon } from "@/components/ui/Icon";
 import { prisma } from "@/lib/db";
 import type { NetworkCode } from "@/lib/phone";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { isAgentApiEnabled } from "@/lib/features";
 import { readPricingRules } from "@/lib/pricing/quote";
 import { createPublicMetadata, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
-import { cn } from "@/lib/cn";
-import { siteHref } from "@/lib/domains";
 import { getSupportWhatsApp } from "@/lib/support";
 
 export const dynamic = "force-dynamic";
@@ -41,6 +38,15 @@ export const metadata = createPublicMetadata({
   ],
 });
 
+type LandingPlan = {
+  id: string;
+  type: string;
+  sizeMb: number;
+  validityDays: number;
+  retailPrice: number;
+  networkCode: NetworkCode;
+};
+
 async function getLandingData() {
   try {
     return await cached(
@@ -53,7 +59,7 @@ async function getLandingData() {
             where: { isActive: true, network: { isActive: true } },
             include: { network: true },
             orderBy: { sortOrder: "asc" },
-            take: 24,
+            take: 200,
           }),
         ]);
         const networks = allNetworks.filter(
@@ -86,95 +92,56 @@ async function getLandingData() {
   }
 }
 
+/** The month-long plan nearest to 1 GB, for each network that sells one. */
+function heroPlans(plans: LandingPlan[]): HeroPlan[] {
+  const far = (plan: LandingPlan) => (plan.validityDays >= 28 ? 0 : 1e6) + Math.abs(plan.sizeMb - 1024);
+  return CARRIERS.flatMap(({ code }) => {
+    const [best] = plans
+      .filter((plan) => plan.networkCode === code)
+      .sort((a, b) => far(a) - far(b) || a.retailPrice - b.retailPrice);
+    return best
+      ? [{ id: best.id, sizeMb: best.sizeMb, validityDays: best.validityDays, retailPrice: best.retailPrice, networkCode: code }]
+      : [];
+  });
+}
+
 export default async function LandingPage() {
   const [data, supportPhone] = await Promise.all([getLandingData(), getSupportWhatsApp()]);
 
-  // Real catalogue prices for the illustrations: month-long MTN SME plans, or another
+  // Real catalogue prices for the pictures: month-long MTN SME plans, or another
   // network's plans while those are off.
   const monthly = (data.plans ?? []).filter((p) => p.validityDays >= 30);
   const mtnSme = monthly.filter((p) => p.networkCode === "MTN" && p.type === "SME");
   const samplePlans = (
     mtnSme.length ? mtnSme : monthly.filter((p) => p.networkCode === monthly[0].networkCode)
   ).slice(0, 3);
+  const gap = "scroll-mt-24 pt-24 lg:pt-36";
 
   return (
     <>
       <MarketingHeader />
 
-      <main id="main">
-        {/* Hero */}
-        <section className={cn(WRAP, "motion-lg pb-10 pt-10 sm:pt-14 lg:pb-12 lg:pt-16")}>
-          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-10 xl:gap-16">
-            <div className="rise-group min-w-0">
-              <p className="eyebrow-pill">Wallet payments for Nigeria</p>
-              <h1 className="mt-6 text-[clamp(2.25rem,4.7vw,4rem)] font-bold leading-[1.06] tracking-[-0.03em] text-forest">
-                Daily bills, paid <span className="block text-brand">without the wait.</span>
-              </h1>
-              <p className={cn(LEAD, "mt-6 max-w-lg")}>
-                Buy data and airtime, pay for electricity and cable TV, and get exam pins from one
-                wallet. Every order has a status you can follow and a receipt you can keep.
-              </p>
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <ButtonLink href={siteHref("/signup")} size="lg" arrow>
-                  Create free account
-                </ButtonLink>
-                <ButtonLink href="/rates" size="lg" variant="ghost">
-                  See data prices
-                </ButtonLink>
-              </div>
-              <ul className="mt-8 flex flex-col gap-2 border-t border-line pt-6 text-[13px] font-medium text-forest sm:flex-row sm:flex-wrap sm:gap-x-4">
-                {["PIN protected", "Receipt for every order", "Refunds if orders fail"].map(
-                  (item) => (
-                    <li key={item} className="flex items-center gap-2">
-                      <Icon name="check-circle" size={18} className="text-success" />
-                      {item}
-                    </li>
-                  )
-                )}
-              </ul>
-            </div>
+      <main id="main" className={WRAP}>
+        <HeroScene plans={heroPlans(data.plans ?? [])} />
+        <NetworkStatusBoard networks={data.networks} className="mt-gutter" />
 
-            <div id="buy" className="min-w-0 scroll-mt-24">
-              <HeroScene plan={samplePlans[0]} />
-            </div>
-          </div>
-
-          <NetworkStatusBoard networks={data.networks} className="mt-10 lg:mt-14" />
+        <section id="services" className={gap}>
+          <SectionHead title="What you can pay for" />
+          <ServicesBento plans={samplePlans} />
         </section>
 
-        {/* Services */}
-        <section id="services" className={cn(WRAP, "scroll-mt-24 py-12 lg:py-20")}>
-          <SectionHead eyebrow="Services" title="What you can pay for">
-            One wallet and one activity list, whether it is a data bundle or a meter token.
+        <section id="rates" className={gap}>
+          <SectionHead title="The price you see is the price you pay">
+            Straight from our catalogue, the same as at checkout.
           </SectionHead>
-          <div className="mt-10">
-            <ServicesBento plans={samplePlans} />
-          </div>
+          <RateBoard compact />
         </section>
 
-        {/* Rates */}
-        <section id="rates" className={cn(WRAP, "scroll-mt-24 py-12 lg:py-20")}>
-          <SectionHead
-            eyebrow="Current prices"
-            title="Data prices from our catalogue"
-            action={
-              <ButtonLink href="/rates" variant="ghost" arrow>
-                Compare all plans
-              </ButtonLink>
-            }
-          >
-            These are the retail prices you see at checkout.
-          </SectionHead>
-          <div data-reveal="up" className="mt-10">
-            <RateBoard compact />
-          </div>
-        </section>
-
-        <HowItWorks />
-        <FailureTimeline />
-        <AgentsApi enabled={isAgentApiEnabled()} />
-        <Faq />
-        <ClosingCta />
+        <HowItWorks className={gap} />
+        <FailureTimeline className={gap} />
+        <AgentsApi enabled={isAgentApiEnabled()} className={gap} />
+        <Faq className={gap} />
+        <ClosingCta className={gap} />
       </main>
 
       <MarketingFooter />

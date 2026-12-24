@@ -19,10 +19,8 @@ export const metadata = createPublicMetadata({
 
 export default function RatesPage() {
   return (
-    <div className="min-h-screen bg-canvas">
-      <RatesClient>
+    <RatesClient>
         <RateBoard />
       </RatesClient>
-    </div>
   );
 }

@@ -1,109 +1,38 @@
-/*
- * The hero scene's own sequence, over within 1.8s. Plain CSS so it plays on the
- * server's HTML. Pieces that start below the screen also carry data-reveal,
- * which takes over from this and plays them when scrolled to.
- */
+/* The four tiles start as the mark, where they meet, and open to fill the screen. */
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  :global(html:not(.low-data)) .tile {
+    --side: 150px;
+    --far-x: calc(100% - var(--side));
+    --far-y: calc(100% - var(--side));
+    animation: open 1s 0.16s cubic-bezier(0.7, 0, 0.12, 1) backwards;
+  }
+  :global(html:not(.low-data)) .tile > * {
+    animation: settle 0.5s 0.72s ease-out backwards;
+  }
+  .topLeft {
+    --from: inset(var(--far-y) 0 0 var(--far-x) round 34px);
+  }
+  .topRight {
+    --from: inset(var(--far-y) var(--far-x) 0 0 round 34px);
+  }
+  .bottomLeft {
+    --from: inset(0 0 var(--far-y) var(--far-x) round 34px);
+  }
+  .bottomRight {
+    --from: inset(0 var(--far-x) var(--far-y) 0 round 34px);
+  }
+}
+@keyframes open {
+  from {
+    clip-path: var(--from);
+  }
+  to {
+    clip-path: inset(0 round 34px);
+  }
+}
 @keyframes settle {
   from {
     opacity: 0;
-    transform: translateY(16px) scale(0.98);
-  }
-}
-/* No fade: the phone is inside the fading panel and holds fading pieces. */
-@keyframes lift {
-  from {
-    transform: translateY(88px);
-  }
-}
-@keyframes arrive {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-}
-@keyframes from-side {
-  from {
-    opacity: 0;
-    transform: translateX(36px);
-  }
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.08);
-  }
-}
-@keyframes tick {
-  from {
-    transform: scale(0);
-  }
-  60% {
-    transform: scale(1.3);
-  }
-}
-@keyframes drift {
-  to {
-    transform: translateY(-6px);
-  }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  :global(html:not(.low-data)) .panel {
-    animation: settle 0.55s var(--ease-out-expo) backwards;
-  }
-  :global(html:not(.low-data)) .phone {
-    animation: lift 0.8s var(--ease-out-expo) 0.1s backwards;
-  }
-  :global(html:not(.low-data)) .balance {
-    animation: arrive 0.45s var(--ease-out-expo) 0.45s backwards;
-  }
-  :global(html:not(.low-data)) .tile {
-    animation: pop 0.36s var(--ease-press) calc(0.6s + var(--n) * 45ms) backwards;
-  }
-  :global(html:not(.low-data)) .activity {
-    animation: arrive 0.45s var(--ease-out-expo) 0.95s backwards;
-  }
-  :global(html:not(.low-data)) .token {
-    animation: from-side 0.55s var(--ease-out-expo) 0.95s backwards;
-  }
-  :global(html:not(.low-data)) .receipt {
-    animation: from-side 0.55s var(--ease-out-expo) 1.1s backwards;
-  }
-  :global(html:not(.low-data)) .badge {
-    animation: pop 0.36s var(--ease-press) 1.34s backwards;
-  }
-  :global(html:not(.low-data)) .tick {
-    animation: tick 0.32s var(--ease-press) 1.48s backwards;
-  }
-
-  /* The floating cards drift on an inner element, clear of the entrance above. */
-  :global(html:not(.low-data)) .drift {
-    animation: drift 3.2s ease-in-out 1.8s infinite alternate paused;
-  }
-  :global(html:not(.low-data)) .driftLate {
-    animation-duration: 3.5s;
-    animation-delay: 2.9s;
-  }
-  :global(html:not(.low-data) [data-onscreen]) .drift {
-    animation-play-state: running;
-  }
-}
-
-@media print {
-  .panel,
-  .phone,
-  .balance,
-  .tile,
-  .activity,
-  .token,
-  .receipt,
-  .badge,
-  .tick,
-  .drift {
-    animation: none !important;
+    translate: 0 14px;
   }
 }

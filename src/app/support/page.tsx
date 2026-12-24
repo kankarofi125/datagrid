@@ -39,8 +39,6 @@ export default async function PublicSupportPage() {
   }
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <SupportClient phone={await getSupportWhatsApp()} />
-    </div>
+    <SupportClient phone={await getSupportWhatsApp()} />
   );
 }
