@@ -1,10 +1,9 @@
 "use client";
 
-import brandMark from "@/img/datagrid-mark.png";
 import { BRAND, BRAND_TONES } from "@/lib/brand-colors";
-import { loadCanvasFonts, type CanvasFonts } from "@/lib/canvas-fonts";
+import { loadCanvasFonts } from "@/lib/canvas-fonts";
 import { buildImagePdf } from "@/lib/pdf-builder";
-import { buildBarcodeWeights, downloadBlob } from "@/lib/receipt-export";
+import { downloadBlob, drawMark } from "@/lib/receipt-export";
 import { ROOT_DOMAIN } from "@/lib/domains";
 import { formatNigeriaDateTime } from "@/lib/time";
 
@@ -135,483 +134,191 @@ function subjectDisplayName(slip: IdentitySlipData): string {
   );
 }
 
-/**
- * Render the NIN summary report: the export of the forest in-app preview.
- * Only fields the lookup returned are drawn. It must never look like a
- * government-issued card.
- */
-async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanvasElement> {
-  const scale = 2;
-  const width = 900;
-  const cx = 34;
-  const cy = 30;
-  const cw = width - 68;
-  const left = cx + 36;
-  const right = cx + cw - 36;
+/** The number the lookup was about, as the one big line of the slip. */
+function keyNumber(slip: IdentitySlipData): [label: string, value: string] {
+  const r = slip.record;
+  if (slip.verified) {
+    if (r.tin) return ["TIN", r.tin];
+    if (r.nin) return ["NIN", formatGroupedNin(r.nin)];
+    if (r.bvn) return ["BVN", r.bvn];
+    if (r.rcNumber) return [r.companyType || "RC number", r.rcNumber];
+    if (r.vehicleNumber) return ["Plate number", r.vehicleNumber];
+  }
+  return ["Order", slip.orderRef];
+}
 
-  const [fonts, logoImg, photoImg]: [CanvasFonts, HTMLImageElement | null, HTMLImageElement | null] = await Promise.all([
-    loadCanvasFonts(),
-    loadImage(brandMark.src),
-    slip.record.photoDataUrl ? loadImage(slip.record.photoDataUrl) : Promise.resolve(null),
-  ]);
+/**
+ * The slip as a picture: a dark tile with the person and the number, then the details.
+ * The short NIN slip (`premium`) keeps its few details on the dark tile. Only what the
+ * lookup returned is drawn, and it must never look like a government-issued card.
+ */
+async function renderSlipCanvas(slip: IdentitySlipData, template: SlipTemplate): Promise<HTMLCanvasElement> {
+  const scale = 2;
+  const W = 900;
+  const pad = 20;
+  const gap = 10;
+  const tileW = W - pad * 2;
+  const left = pad + 36;
+  const right = W - pad - 36;
+  const innerW = right - left;
+  const colW = (innerW - 32) / 2;
+  const photoW = 150;
+  const photoH = 180;
 
   const r = slip.record;
-  const verified = slip.verified;
-  const name = subjectDisplayName(slip);
-  const givenNames = [r.firstName, r.middleName].filter(Boolean).join(" ");
-  const data = (
-    verified
+  const short = template === "premium" && (slip.serviceCode === "NIN_VERIFY" || slip.serviceCode === "NIN_PHONE");
+  const fields: SlipField[] = !slip.verified
+    ? []
+    : short
       ? [
-          ["Surname", r.surname],
-          ["Given names", givenNames],
-          ["Date of birth", r.dateOfBirth],
-          ["Gender", r.gender],
-          ["Phone number", r.phone],
+          { label: "Surname", value: r.surname },
+          { label: "Given names", value: [r.firstName, r.middleName].filter(Boolean).join(" ") },
+          { label: "Date of birth", value: r.dateOfBirth },
+          { label: "Gender", value: r.gender },
+          { label: "Phone number", value: r.phone },
           r.stateOfResidence
-            ? ["State of residence", r.stateOfResidence]
-            : ["State of origin", r.stateOfOrigin],
-        ]
-      : []
-  ).filter((entry): entry is [string, string] => Boolean(entry[1]));
+            ? { label: "State of residence", value: r.stateOfResidence }
+            : { label: "State of origin", value: r.stateOfOrigin },
+        ].filter((field): field is SlipField => Boolean(field.value))
+      : r.fields || [];
+  const directors = short ? [] : r.directors || [];
 
-  const bodyTop = cy + 188;
-  const photoH = 180;
-  const gridH = 44 + Math.ceil(data.length / 2) * 52;
-  const bodyH = verified ? Math.max(photoH, gridH) : 72;
-  const numberTop = bodyTop + bodyH + 24;
-  const footTop = numberTop + 104;
-  const footH = r.trackingId ? 112 : 92;
-  const height = footTop + footH + cy;
-
+  const [fonts, photo] = await Promise.all([
+    loadCanvasFonts(),
+    r.photoDataUrl ? loadImage(r.photoDataUrl) : Promise.resolve(null),
+  ]);
+  let cut = "";
+  const sans = (weight: number, size: number) => `${weight} ${cut}${size}px ${fonts.sans}`;
   const canvas = document.createElement("canvas");
-  canvas.width = width * scale;
-  canvas.height = height * scale;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas unavailable");
+
+  // Measured first: the picture is as tall as what is on it.
+  ctx.font = sans(700, 17);
+  const cells = fields.map((field) => ({ label: field.label, lines: wrapText(ctx, field.value, colW, 3) }));
+  const cellRows = Array.from({ length: Math.ceil(cells.length / 2) }, (_, i) => {
+    const pair = cells.slice(i * 2, i * 2 + 2);
+    return { pair, h: 44 + Math.max(...pair.map((cell) => cell.lines.length)) * 22 };
+  });
+  const cellsH = cellRows.reduce((h, row) => h + row.h, 0);
+  ctx.font = sans(700, 38);
+  const title = slip.verified ? subjectDisplayName(slip) || "Name not provided" : "No matching record found";
+  const titleW = photo ? innerW - photoW - 28 : innerW;
+  const titleLines = wrapText(ctx, title, titleW / 1.2, 3);
+  const heroH = Math.max(photo ? photoH : 0, titleLines.length * 42 + 80);
+  const topH = 120 + heroH + 36 + (short && cellsH ? cellsH + 12 : 0);
+  const listH = directors.length ? 60 + directors.length * 46 : 0;
+  const footLines = [
+    `Order ${slip.orderRef}, issued ${formatNigeriaDateTime(slip.issuedAt)} WAT`,
+    [slip.reference && `Lookup ID ${slip.reference}`, r.trackingId && `Tracking ID ${r.trackingId}`]
+      .filter(Boolean)
+      .join(", "),
+    ROOT_DOMAIN,
+  ].filter(Boolean);
+  const height =
+    pad + topH + (!short && cellsH ? gap + cellsH + 24 : 0) + (listH ? gap + listH : 0) + 48 + footLines.length * 20 + pad;
+
+  canvas.width = W * scale;
+  canvas.height = height * scale;
   ctx.scale(scale, scale);
-
   ctx.fillStyle = BRAND.canvas;
-  ctx.fillRect(0, 0, width, height);
-  drawRoundedRect(ctx, cx, cy, cw, height - cy * 2, 24);
-  ctx.fillStyle = BRAND.forest;
-  ctx.fill();
+  ctx.fillRect(0, 0, W, height);
 
-  const text = (
-    value: string,
-    x: number,
-    y: number,
-    font: string,
-    color: string
-  ) => {
+  const tile = (color: string, y: number, h: number) => {
+    drawRoundedRect(ctx, pad, y, tileW, h, 26);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const text = (font: string, color: string, value: string, x: number, y: number, maxWidth?: number) => {
     ctx.font = font;
     ctx.fillStyle = color;
-    ctx.fillText(value, x, y);
+    ctx.fillText(value, x, y, maxWidth);
   };
-  const rule = (y: number) => {
-    ctx.fillStyle = BRAND.lineOnForest;
-    ctx.fillRect(left, y, right - left, 1);
+  const wide = (on: boolean) => {
+    cut = on ? "expanded " : "";
+    ctx.letterSpacing = on ? "-0.03em" : "0em";
   };
-
-  // Masthead
-  let x = left;
-  if (logoImg) {
-    ctx.drawImage(logoImg, left, cy + 30, 48, 48);
-    drawRoundedRect(ctx, left, cy + 30, 48, 48, 9);
-    ctx.strokeStyle = BRAND.moss;
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    x += 62;
-  }
-  text("DataGrid", x, cy + 63, `700 24px ${fonts.sans}`, BRAND.white);
-
-  const tone = BRAND_TONES[!verified ? "danger" : slip.sandboxMode ? "warning" : "success"];
-  const badgeText = !verified ? "Not found" : slip.sandboxMode ? "Test result" : "Verified";
-  ctx.font = `600 13px ${fonts.sans}`;
-  const badgeW = ctx.measureText(badgeText).width + 44;
-  drawRoundedRect(ctx, right - badgeW, cy + 38, badgeW, 32, 16);
-  ctx.fillStyle = tone.soft;
-  ctx.fill();
-  ctx.beginPath();
-  ctx.arc(right - badgeW + 18, cy + 54, 4, 0, Math.PI * 2);
-  ctx.fillStyle = tone.text;
-  ctx.fill();
-  text(badgeText, right - badgeW + 29, cy + 59, `600 13px ${fonts.sans}`, tone.text);
-
-  text(`Lookup report · ${slip.serviceName}`, left, cy + 118, `500 13px ${fonts.sans}`, BRAND.mossLight);
-  text(
-    slip.serviceCode === "NIN_PHONE"
-      ? "NIN by phone verification report"
-      : "NIN verification report",
-    left,
-    cy + 152,
-    `700 28px ${fonts.sans}`,
-    BRAND.white
-  );
-
-  if (!verified) {
-    text("No matching record found", left, bodyTop + 30, `600 20px ${fonts.sans}`, tone.onForest);
-    text("Check the number and try again.", left, bodyTop + 56, `500 13px ${fonts.sans}`, BRAND.mossLight);
-  } else {
-    // Portrait, or a neutral placeholder
-    const pw = 148;
-    ctx.save();
-    drawRoundedRect(ctx, left, bodyTop, pw, photoH, 14);
-    ctx.fillStyle = BRAND.forest3;
-    ctx.fill();
-    ctx.clip();
-    if (photoImg) {
-      const cover = Math.max(pw / photoImg.width, photoH / photoImg.height);
-      const dw = photoImg.width * cover;
-      const dh = photoImg.height * cover;
-      ctx.drawImage(photoImg, left + (pw - dw) / 2, bodyTop + (photoH - dh) / 2, dw, dh);
-    } else {
-      const mx = left + pw / 2;
-      ctx.strokeStyle = BRAND.mossLight;
-      ctx.lineWidth = 3.5;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(mx, bodyTop + 72, 18, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(mx, bodyTop + 134, 32, Math.PI, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    const gx = left + pw + 28;
-    const colW = (right - gx - 20) / 2;
-    ctx.font = `700 22px ${fonts.sans}`;
-    ctx.fillStyle = BRAND.white;
-    ctx.fillText(name || "Name not provided", gx, bodyTop + 22, right - gx);
-    data.forEach(([label, value], i) => {
-      const dx = gx + (i % 2) * (colW + 20);
-      const dy = bodyTop + 56 + Math.floor(i / 2) * 52;
-      text(label, dx, dy, `500 12px ${fonts.sans}`, BRAND.mossLight);
-      ctx.font = `600 16px ${fonts.num}`;
-      ctx.fillStyle = BRAND.white;
-      ctx.fillText(value, dx, dy + 22, colW);
+  const drawCells = (top: number, dark: boolean) => {
+    let y = top;
+    cellRows.forEach((row, i) => {
+      if (i > 0 || dark) {
+        ctx.fillStyle = dark ? BRAND.lineOnForest : BRAND.line;
+        ctx.fillRect(left, y, innerW, 1);
+      }
+      row.pair.forEach((cell, col) => {
+        const x = left + col * (colW + 32);
+        text(sans(500, 13), dark ? BRAND.mossLight : BRAND.muted, cell.label, x, y + 25);
+        cell.lines.forEach((line, j) =>
+          text(sans(700, 17), dark ? BRAND.white : BRAND.ink, line, x, y + 48 + j * 22, colW)
+        );
+      });
+      y += row.h;
     });
-  }
+  };
 
-  // Number (or order reference) and barcode
-  rule(numberTop);
-  const nin = verified ? r.nin : undefined;
-  text(nin ? "NIN" : "Reference", left, numberTop + 32, `500 12px ${fonts.sans}`, BRAND.mossLight);
-  text(
-    nin ? formatGroupedNin(nin) : slip.orderRef,
-    left,
-    numberTop + 70,
-    `700 30px ${fonts.num}`,
-    BRAND.white
-  );
-
-  const bars = buildBarcodeWeights(slip.reference || slip.orderRef, 30);
-  const barsW = bars.reduce((sum, w) => sum + (w + 1.3) * 1.4, -1.3 * 1.4);
-  drawRoundedRect(ctx, right - barsW - 24, numberTop + 20, barsW + 24, 62, 10);
-  ctx.fillStyle = BRAND.white;
-  ctx.fill();
-  let bx = right - barsW - 12;
-  ctx.fillStyle = BRAND.forest;
-  for (const w of bars) {
-    ctx.fillRect(bx, numberTop + 30, w * 1.4, 42);
-    bx += (w + 1.3) * 1.4;
-  }
-
-  // Footer
-  rule(footTop);
-  text(DISCLAIMER, left, footTop + 30, `600 13px ${fonts.sans}`, BRAND.white);
-  const meta = `500 11px ${fonts.num}`;
-  text(
-    `ORDER: ${slip.orderRef}  ·  ISSUED: ${formatNigeriaDateTime(slip.issuedAt)} WAT`,
-    left,
-    footTop + 56,
-    meta,
-    BRAND.mossLight
-  );
-  if (r.trackingId) {
-    text(`TRACKING: ${r.trackingId}`, left, footTop + 76, meta, BRAND.mossLight);
-  }
+  // Who or what was looked up
+  let y = pad;
+  tile(BRAND.forest, y, topH);
+  drawMark(ctx, left, y + 32, 34);
+  wide(true);
+  text(sans(700, 22), BRAND.white, "DataGrid", left + 46, y + 57);
+  wide(false);
+  const state = !slip.verified ? "Not found" : slip.sandboxMode ? "Test result" : "Record found";
+  const tone = BRAND_TONES[!slip.verified ? "danger" : slip.sandboxMode ? "warning" : "success"];
   ctx.textAlign = "right";
-  text(ROOT_DOMAIN, right, footTop + 56, meta, BRAND.mossLight);
+  text(sans(700, 15), tone.onForest, state, right, y + 50);
+  text(sans(500, 13), BRAND.mossLight, slip.serviceName, right, y + 70);
   ctx.textAlign = "left";
 
-  return canvas;
-}
-
-/**
- * Render Standard Detailed Verification Report Slip (all 6 services: NIN, BVN, TIN, CAC, Plate).
- */
-async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCanvasElement> {
-  const scale = 2;
-  const width = 900;
-  const fields = slip.record.fields || [];
-  const directors = slip.record.directors || [];
-
-  const gridRows = Math.ceil(fields.length / 2);
-  const directorSectionH = directors.length > 0 ? 58 + Math.min(directors.length, 6) * 44 : 0;
-  const portraitHeaderH = slip.record.photoDataUrl ? 156 : 108;
-  const height = Math.max(
-    640,
-    200 + portraitHeaderH + gridRows * 68 + directorSectionH + 100
-  );
-
-  const canvas = document.createElement("canvas");
-  canvas.width = width * scale;
-  canvas.height = height * scale;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas unavailable");
-  ctx.scale(scale, scale);
-
-  const [fonts, logoImg, photoImg]: [CanvasFonts, HTMLImageElement | null, HTMLImageElement | null] = await Promise.all([
-    loadCanvasFonts(),
-    loadImage(brandMark.src),
-    slip.record.photoDataUrl ? loadImage(slip.record.photoDataUrl) : Promise.resolve(null),
-  ]);
-
-  ctx.fillStyle = BRAND.canvas;
-  ctx.fillRect(0, 0, width, height);
-
-  const cx = 34;
-  const cy = 28;
-  const cw = width - 68;
-  const ch = height - 56;
-
-  ctx.save();
-  drawRoundedRect(ctx, cx, cy, cw, ch, 24);
-  ctx.fillStyle = BRAND.white;
-  ctx.shadowColor = BRAND.line;
-  ctx.shadowBlur = 28;
-  ctx.shadowOffsetY = 12;
-  ctx.fill();
-  ctx.restore();
-
-  ctx.save();
-  drawRoundedRect(ctx, cx, cy, cw, ch, 24);
-  ctx.clip();
-
-  // Masthead
-  let y = cy + 34;
-  if (logoImg) {
+  const heroTop = y + 120;
+  let x = left;
+  if (photo) {
     ctx.save();
-    ctx.drawImage(logoImg, cx + 30, y, 48, 48);
-    ctx.restore();
-  }
-
-  ctx.fillStyle = BRAND.forest;
-  ctx.font = `700 22px ${fonts.sans}`;
-  ctx.fillText("DataGrid Verification Report", cx + 92, y + 22);
-
-  ctx.fillStyle = BRAND.muted;
-  ctx.font = `600 11px ${fonts.num}`;
-  ctx.fillText(`${slip.serviceName.toUpperCase()} · REGISTRY LOOKUP`, cx + 92, y + 42);
-
-  // Status Pill
-  const statusLabel = !slip.verified
-    ? "NOT FOUND"
-    : slip.sandboxMode
-      ? "VERIFIED · SANDBOX"
-      : "VERIFIED";
-  const pillW = slip.sandboxMode ? 172 : 122;
-  const pill =
-    BRAND_TONES[!slip.verified ? "danger" : slip.sandboxMode ? "warning" : "success"];
-  ctx.save();
-  drawRoundedRect(ctx, cx + cw - pillW - 30, y + 8, pillW, 32, 16);
-  ctx.fillStyle = pill.soft;
-  ctx.fill();
-  ctx.strokeStyle = pill.line;
-  ctx.stroke();
-  ctx.fillStyle = pill.text;
-  ctx.font = `700 11px ${fonts.num}`;
-  ctx.textAlign = "center";
-  ctx.fillText(statusLabel, cx + cw - 30 - pillW / 2, y + 28);
-  ctx.restore();
-
-  y += 72;
-
-  // Subject hero summary box
-  const heroH = photoImg ? 132 : 88;
-  ctx.save();
-  drawRoundedRect(ctx, cx + 30, y, cw - 60, heroH, 16);
-  ctx.fillStyle = BRAND.well;
-  ctx.fill();
-  ctx.strokeStyle = BRAND.line;
-  ctx.stroke();
-
-  let textX = cx + 50;
-  if (photoImg) {
-    const px = cx + 46;
-    const py = y + 14;
-    const pw = 88;
-    const ph = 104;
-    ctx.save();
-    drawRoundedRect(ctx, px, py, pw, ph, 12);
+    drawRoundedRect(ctx, left, heroTop, photoW, photoH, 18);
     ctx.clip();
-    ctx.drawImage(photoImg, px, py, pw, ph);
+    const cover = Math.max(photoW / photo.width, photoH / photo.height);
+    const w = photo.width * cover;
+    const h = photo.height * cover;
+    ctx.drawImage(photo, left + (photoW - w) / 2, heroTop + (photoH - h) / 2, w, h);
     ctx.restore();
-    textX = px + pw + 22;
+    x += photoW + 28;
   }
+  wide(true);
+  titleLines.forEach((line, i) => text(sans(700, 38), BRAND.white, line, x, heroTop + 32 + i * 42, titleW));
+  const [label, number] = keyNumber(slip);
+  const numberY = heroTop + titleLines.length * 42;
+  text(sans(700, 27), BRAND.white, number, x, numberY + 66, titleW);
+  wide(false);
+  text(sans(500, 14), BRAND.mossLight, label, x, numberY + 32);
+  if (short && cellsH) drawCells(heroTop + heroH + 24, true);
+  y += topH;
 
-  ctx.fillStyle = slip.verified ? BRAND_TONES.success.text : BRAND.muted;
-  ctx.font = `700 10px ${fonts.num}`;
-  ctx.fillText(slip.verified ? "VERIFIED SUBJECT" : "LOOKUP RESULT", textX, y + 24);
-
-  ctx.fillStyle = BRAND.forest;
-  ctx.font = `700 22px ${fonts.sans}`;
-  ctx.fillText(
-    (slip.verified
-      ? subjectDisplayName(slip) || "Name not provided"
-      : "No matching record found"
-    ).slice(0, 44),
-    textX,
-    y + 50
-  );
-
-  const highlightId = !slip.verified
-    ? `REF: ${slip.orderRef}`
-    : slip.record.tin
-    ? `TIN: ${slip.record.tin}${slip.record.nin ? `  ·  NIN: ${slip.record.nin}` : ""}`
-    : slip.record.nin
-      ? `NIN: ${formatGroupedNin(slip.record.nin)}`
-      : slip.record.bvn
-        ? `BVN: ${slip.record.bvn}`
-        : slip.record.rcNumber
-          ? [`${slip.record.companyType || "RC"} ${slip.record.rcNumber}`, slip.record.companyStatus]
-              .filter(Boolean)
-              .join("  ·  ")
-          : slip.record.vehicleNumber
-            ? `PLATE: ${slip.record.vehicleNumber}`
-            : `REF: ${slip.orderRef}`;
-
-  ctx.fillStyle = BRAND.muted;
-  ctx.font = `600 13px ${fonts.num}`;
-  ctx.fillText(highlightId, textX, y + (photoImg ? 92 : 72));
-  ctx.restore();
-
-  y += heroH + 28;
-
-  // Section header
-  if (fields.length > 0) {
-    ctx.fillStyle = BRAND_TONES.success.text;
-    ctx.font = `700 10px ${fonts.num}`;
-    ctx.fillText(slip.verified ? "VERIFIED REGISTRY DETAILS" : "REGISTRY DETAILS", cx + 32, y);
-    y += 16;
+  // The details
+  if (!short && cellsH) {
+    y += gap;
+    tile(BRAND.white, y, cellsH + 24);
+    drawCells(y + 10, false);
+    y += cellsH + 24;
   }
-
-  // Two-column fields grid
-  const colW = (cw - 84) / 2;
-  for (let i = 0; i < fields.length; i += 2) {
-    const left = fields[i];
-    const right = fields[i + 1];
-
-    ctx.strokeStyle = BRAND.line;
-    ctx.beginPath();
-    ctx.moveTo(cx + 30, y);
-    ctx.lineTo(cx + cw - 30, y);
-    ctx.stroke();
-
-    if (left) {
-      ctx.fillStyle = BRAND.muted;
-      ctx.font = `600 10px ${fonts.num}`;
-      ctx.fillText(left.label.toUpperCase(), cx + 32, y + 20);
-      ctx.fillStyle = BRAND.forest;
-      ctx.font = `600 14px ${fonts.sans}`;
-      const lines = wrapText(ctx, left.value, colW, 2);
-      lines.forEach((ln, idx) => ctx.fillText(ln, cx + 32, y + 40 + idx * 17));
-    }
-
-    if (right) {
-      const rx = cx + 32 + colW + 20;
-      ctx.fillStyle = BRAND.muted;
-      ctx.font = `600 10px ${fonts.num}`;
-      ctx.fillText(right.label.toUpperCase(), rx, y + 20);
-      ctx.fillStyle = BRAND.forest;
-      ctx.font = `600 14px ${fonts.sans}`;
-      const lines = wrapText(ctx, right.value, colW, 2);
-      lines.forEach((ln, idx) => ctx.fillText(ln, rx, y + 40 + idx * 17));
-    }
-
-    y += 66;
-  }
-
-  // CAC Directors table
-  if (directors.length > 0) {
-    y += 12;
-    ctx.fillStyle = BRAND_TONES.success.text;
-    ctx.font = `700 10px ${fonts.num}`;
-    ctx.fillText("REGISTERED DIRECTORS & OFFICERS", cx + 32, y);
-    y += 16;
-
-    for (const d of directors.slice(0, 6)) {
-      ctx.save();
-      drawRoundedRect(ctx, cx + 30, y, cw - 60, 36, 10);
-      ctx.fillStyle = BRAND.well;
-      ctx.fill();
-      ctx.fillStyle = BRAND.forest;
-      ctx.font = `600 13px ${fonts.sans}`;
-      ctx.fillText(d.name.slice(0, 44), cx + 44, y + 22);
-      ctx.fillStyle = BRAND.muted;
-      ctx.font = `600 11px ${fonts.num}`;
+  if (listH) {
+    y += gap;
+    tile(BRAND.white, y, listH);
+    text(sans(700, 17), BRAND.ink, "Directors and officers", left, y + 38);
+    directors.forEach((person, i) => {
+      const rowY = y + 52 + i * 46;
+      ctx.fillStyle = BRAND.line;
+      ctx.fillRect(left, rowY, innerW, 1);
+      text(sans(700, 15), BRAND.ink, person.name, left, rowY + 29, innerW * 0.6);
       ctx.textAlign = "right";
-      ctx.fillText(`${d.role}${d.status ? ` · ${d.status}` : ""}`, cx + cw - 44, y + 22);
-      ctx.restore();
-      y += 42;
-    }
+      text(sans(500, 14), BRAND.muted, [person.role, person.status].filter(Boolean).join(", "), right, rowY + 29, innerW * 0.36);
+      ctx.textAlign = "left";
+    });
+    y += listH;
   }
 
-  // Footer verification block
-  const fy = cy + ch - 54;
-  ctx.strokeStyle = BRAND.line;
-  ctx.beginPath();
-  ctx.moveTo(cx + 30, fy - 14);
-  ctx.lineTo(cx + cw - 30, fy - 14);
-  ctx.stroke();
-
-  ctx.fillStyle = BRAND.forest;
-  ctx.font = `700 12px ${fonts.sans}`;
-  ctx.fillText(DISCLAIMER, cx + 32, fy + 6);
-  ctx.fillStyle = BRAND.muted;
-  ctx.font = `500 10.5px ${fonts.num}`;
-  ctx.fillText(
-    `ORDER: ${slip.orderRef}${slip.reference ? ` · VERIFY ID: ${slip.reference.slice(0, 18)}` : ""}`,
-    cx + 32,
-    fy + 24
-  );
-  ctx.fillText(
-    `ISSUED: ${formatNigeriaDateTime(slip.issuedAt)} WAT · NDPA CONSENT-LOGGED`,
-    cx + 32,
-    fy + 40
-  );
-
-  // Micro barcode
-  const bars = buildBarcodeWeights(slip.reference || slip.orderRef, 28);
-  let bx = cx + cw - 178;
-  ctx.fillStyle = BRAND.forest;
-  for (const w of bars) {
-    ctx.fillRect(bx, fy, w * 1.4, 30);
-    bx += (w + 1.3) * 1.4;
-  }
-
-  ctx.restore();
-
-  drawRoundedRect(ctx, cx, cy, cw, ch, 24);
-  ctx.strokeStyle = BRAND.line;
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-
+  text(sans(700, 15), BRAND.ink, DISCLAIMER, pad + 6, y + 36);
+  footLines.forEach((line, i) => text(sans(500, 13), BRAND.muted, line, pad + 6, y + 60 + i * 20));
   return canvas;
-}
-
-async function renderSlipCanvas(
-  slip: IdentitySlipData,
-  template: SlipTemplate
-): Promise<HTMLCanvasElement> {
-  if (
-    template === "premium" &&
-    (slip.serviceCode === "NIN_VERIFY" || slip.serviceCode === "NIN_PHONE")
-  ) {
-    return renderPremiumNinCanvas(slip);
-  }
-  return renderStandardSlipCanvas(slip);
 }
 
 function slipFilenameStem(slip: IdentitySlipData, template: SlipTemplate): string {

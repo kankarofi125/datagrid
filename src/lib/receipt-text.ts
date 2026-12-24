@@ -1,5 +1,7 @@
-/** Wording and token layout shared by the HTML, canvas and PDF receipts. */
+/** Wording and token layout shared by the receipts on the page, as a web page, a picture and a PDF. */
+import type { BrandTone } from "@/lib/brand-colors";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { formatNigeriaDateTime } from "@/lib/time";
 
 /** The two sides of money received from another wallet. */
 export type TransferIn = { sender: string; recipient: string };
@@ -26,6 +28,109 @@ export function transferInParties(
     sender: party(m.fromName, senderPhone),
     recipient: party(owner?.name, owner?.phoneLocal),
   };
+}
+
+/** Everything a receipt says about one order. */
+export type ReceiptFacts = {
+  orderRef: string;
+  service: string;
+  status: string;
+  amount: number;
+  phone?: string | null;
+  networkCode?: string | null;
+  meterNumber?: string | null;
+  smartCardNumber?: string | null;
+  customerName?: string | null;
+  payerName?: string | null;
+  /** Set only for money received from another wallet. */
+  transferIn?: TransferIn | null;
+  channel?: string | null;
+  token?: string | null;
+  tokenLabel?: string | null;
+  planName?: string | null;
+  /** Airtime or electricity delivered, when that is not what was paid. */
+  faceValue?: number | null;
+  issuedAt?: string | Date | null;
+};
+
+const SERVICE_NAMES: Record<string, string> = {
+  DATA: "Data Bundle",
+  AIRTIME: "Airtime Top-Up",
+  ELECTRICITY: "Electricity Bill",
+  CABLE: "Cable TV Subscription",
+  EXAM_PIN: "Education PIN",
+  IDENTITY: "Identity Verification",
+  WALLET_FUND: "Wallet Deposit",
+  WALLET_TRANSFER: "Wallet Transfer",
+  COMMISSION_PAYOUT: "Commission Payout",
+  MANUAL_CREDIT: "Wallet Adjustment",
+};
+
+export function receiptServiceName(service: string): string {
+  return (
+    SERVICE_NAMES[(service || "").toUpperCase()] ??
+    (service || "").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
+export function receiptStatus(status: string): { label: string; headline: string; tone: BrandTone } {
+  const s = (status || "").toUpperCase();
+  if (s === "DELIVERED" || s === "COMPLETED" || s === "SUCCESS") {
+    return { label: "Completed", headline: "Transaction successful", tone: "success" };
+  }
+  if (isWaiting(s)) return { label: "Processing", headline: "Transaction processing", tone: "warning" };
+  if (s === "REFUNDED") return { label: "Refunded", headline: "Transaction refunded", tone: "neutral" };
+  return {
+    label: s ? s.charAt(0) + s.slice(1).toLowerCase() : "Failed",
+    headline: "Transaction failed",
+    tone: "danger",
+  };
+}
+
+export function receiptChannel(r: Pick<ReceiptFacts, "channel" | "service">): string {
+  if (r.channel) return r.channel;
+  const s = (r.service || "").toUpperCase();
+  if (s === "WALLET_FUND") return "Dedicated Virtual Account";
+  if (s === "WALLET_TRANSFER") return "DataGrid Instant Transfer";
+  if (s === "COMMISSION_PAYOUT") return "Commission Balance";
+  return "DataGrid Wallet";
+}
+
+export function receiptDate(value: string | Date | null | undefined): string {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? `${formatNigeriaDateTime(date)} WAT` : "Issued instantly";
+}
+
+/** What was bought and for whom, in one line. */
+export function receiptSummary(r: ReceiptFacts): string {
+  if (r.transferIn) return `From ${r.transferIn.sender}`;
+  return [
+    r.planName || receiptServiceName(r.service),
+    r.phone ? formatPhoneDisplay(r.phone) : r.meterNumber || r.smartCardNumber,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The details, in order. `money` writes an amount the way the document can show it. */
+export function receiptRows(r: ReceiptFacts, money: (naira: number) => string): { label: string; value: string }[] {
+  const rows: [string, string | null | undefined][] = [
+    ["Reference", r.orderRef],
+    ["Date & time", receiptDate(r.issuedAt)],
+    ["Service", receiptServiceName(r.service)],
+    ["Product", r.planName],
+    ...valueRows(r.service, r.amount, r.faceValue).map((row): [string, string] => [row.label, money(row.naira)]),
+    ["Sender", r.transferIn?.sender],
+    ["Recipient", r.transferIn ? r.transferIn.recipient : r.phone && formatPhoneDisplay(r.phone)],
+    ["Network", r.networkCode],
+    ["Meter number", r.meterNumber],
+    ["Smartcard or IUC", r.smartCardNumber],
+    ["Customer", r.customerName],
+    ["Account holder", r.transferIn ? null : r.payerName],
+    ["Paid with", receiptChannel(r)],
+    ["Status", receiptStatus(r.status).label],
+  ];
+  return rows.flatMap(([label, value]) => (value ? [{ label, value }] : []));
 }
 
 export function receiptAmountLabel(

@@ -117,7 +117,7 @@ function Card() {
 
 function Tile({ className }: { className: string }) {
   return (
-    <span className={cn("grid shrink-0 place-items-center rounded-full bg-info-soft text-forest", className)}>
+    <span className={cn("grid shrink-0 place-items-center rounded-control bg-well text-ink", className)}>
       <Icon name="cookie" size={18} />
     </span>
   );

@@ -5,8 +5,6 @@
 export type CanvasFonts = {
   /** Headings and body. */
   sans: string;
-  /** Amounts, dates and references (has the naira glyph). */
-  num: string;
   /** Tokens and PINs. */
   code: string;
 };
@@ -25,11 +23,10 @@ function familyOfClass(className: string): string {
 export async function loadCanvasFonts(): Promise<CanvasFonts> {
   const fonts: CanvasFonts = {
     sans: getComputedStyle(document.body).fontFamily || FALLBACK,
-    num: familyOfClass("num"),
     code: familyOfClass("font-code"),
   };
   await Promise.all(
-    [fonts.sans, fonts.num, fonts.code]
+    [fonts.sans, fonts.code]
       .flatMap((family) => [500, 600, 700].map((w) => `${w} 24px ${family}`))
       .map((font) => document.fonts.load(font, "₦0Aa").catch(() => []))
   );

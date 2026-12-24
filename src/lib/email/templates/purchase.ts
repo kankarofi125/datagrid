@@ -86,7 +86,7 @@ export function buildPurchaseEmailHtml(input: PurchaseEmailInput): string {
       ].filter(Boolean) as { label: string; value: string; emphasize?: boolean }[]
     )}
     <p style="margin:0;font-size:13px;line-height:1.55;color:${BRAND.muted};">
-      Open your receipt anytime from History. Keep the order reference if you need support.
+      Open your receipt anytime from Activity. Keep the order reference if you need support.
     </p>
   `;
 

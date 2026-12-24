@@ -3,7 +3,7 @@ import { MARKETING_HOST, MARKETING_ORIGIN, ROOT_DOMAIN } from "@/lib/domains";
 import { absoluteUrl, SITE_NAME } from "@/lib/site";
 
 export const EMAIL_FONT =
-  "Poppins,'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  "Archivo,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 export const EMAIL_CODE_FONT =
   "ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace";
 
@@ -66,7 +66,7 @@ export function brandedEmailShell(opts: {
   const ctaHref = opts.ctaHref || homeUrl;
   const ctaLabel = opts.ctaLabel || `Open ${SITE_NAME}`;
   const tone = opts.status ? BRAND_TONES[opts.status.tone] : null;
-  const link = `color:${BRAND.moss};text-decoration:underline;`;
+  const link = `color:${BRAND.green};text-decoration:underline;`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -80,10 +80,10 @@ export function brandedEmailShell(opts: {
   ${opts.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(opts.preheader)}</div>` : ""}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.canvas}" style="background:${BRAND.canvas};">
     <tr>
-      <td align="center" style="padding:28px 12px;">
+      <td align="center" style="padding:20px 8px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;">
           <tr>
-            <td style="padding:0 4px 16px;">
+            <td style="padding:0 4px 14px;">
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
                   <td valign="middle"><img src="${logoUrl}" width="36" height="36" alt="" style="display:block;border:0;border-radius:8px;" /></td>
@@ -93,18 +93,18 @@ export function brandedEmailShell(opts: {
             </td>
           </tr>
           <tr>
-            <td bgcolor="${BRAND.white}" style="background:${BRAND.white};border:1px solid ${BRAND.line};border-radius:20px;padding:28px 24px;">
+            <td bgcolor="${BRAND.white}" style="background:${BRAND.white};border-radius:22px;padding:28px 24px;">
               ${
                 opts.status && tone
-                  ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;"><tr><td bgcolor="${tone.soft}" style="background:${tone.soft};border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:${tone.text};">&#9679;&nbsp;${escapeHtml(opts.status.label)}</td></tr></table>`
+                  ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;"><tr><td bgcolor="${tone.soft}" style="background:${tone.soft};border-radius:9px;padding:6px 11px;font-size:13px;font-weight:700;color:${tone.text};">${escapeHtml(opts.status.label)}</td></tr></table>`
                   : ""
               }
-              <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:${BRAND.forest};">${escapeHtml(opts.title)}</h1>
+              <h1 style="margin:0 0 16px;font-size:28px;line-height:1.15;font-weight:700;letter-spacing:-0.03em;color:${BRAND.forest};">${escapeHtml(opts.title)}</h1>
               ${opts.bodyHtml}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
                 <tr>
-                  <td align="center" bgcolor="${BRAND.amber}" style="background:${BRAND.amber};border-radius:999px;">
-                    <a href="${escapeHtml(ctaHref)}" style="display:block;padding:14px 22px;font-size:14px;font-weight:600;color:${BRAND.white};text-decoration:none;">${escapeHtml(ctaLabel)}</a>
+                  <td align="center" bgcolor="${BRAND.amber}" style="background:${BRAND.amber};border-radius:14px;">
+                    <a href="${escapeHtml(ctaHref)}" style="display:block;padding:16px 22px;font-size:15px;font-weight:700;color:${BRAND.ink};text-decoration:none;">${escapeHtml(ctaLabel)}</a>
                   </td>
                 </tr>
               </table>
@@ -112,15 +112,14 @@ export function brandedEmailShell(opts: {
           </tr>
           <tr>
             <td style="padding:18px 8px 0;font-size:12px;line-height:1.6;color:${BRAND.muted};" align="center">
-              <p style="margin:0 0 6px;">Nigerian airtime, data &amp; bills, delivered with clear receipts.</p>
               <p style="margin:0 0 6px;">
                 <a href="${homeUrl}" style="${link}">Home</a>
-                &nbsp;·&nbsp;
+                &nbsp;&nbsp;
                 <a href="${privacyUrl}" style="${link}">Privacy</a>
-                &nbsp;·&nbsp;
+                &nbsp;&nbsp;
                 <a href="${supportUrl}" style="${link}">Support</a>
               </p>
-              <p style="margin:0;">© ${year} ${SITE_NAME} · Nigeria · ${ROOT_DOMAIN}</p>
+              <p style="margin:0;">© ${year} ${SITE_NAME}, ${ROOT_DOMAIN}</p>
             </td>
           </tr>
         </table>
@@ -136,9 +135,9 @@ export function amountCard(label: string, value: string): string {
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
       <tr>
-        <td align="center" bgcolor="${BRAND.forest}" style="background:${BRAND.forest};border-radius:16px;padding:20px 16px;">
-          <div style="font-size:12px;color:${BRAND.mossLight};">${escapeHtml(label)}</div>
-          <div style="margin-top:4px;font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:32px;font-weight:700;letter-spacing:-0.02em;color:${BRAND.white};">${escapeHtml(value)}</div>
+        <td bgcolor="${BRAND.forest}" style="background:${BRAND.forest};border-radius:18px;padding:22px 20px;">
+          <div style="font-size:13px;color:${BRAND.mossLight};">${escapeHtml(label)}</div>
+          <div style="margin-top:6px;font-size:36px;line-height:1.1;font-weight:700;letter-spacing:-0.035em;color:${BRAND.white};">${escapeHtml(value)}</div>
         </td>
       </tr>
     </table>`;

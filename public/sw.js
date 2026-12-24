@@ -5,8 +5,8 @@
  * so private user data cannot linger in Cache Storage on shared devices.
  */
 const CACHE_PREFIX = "datagrid-";
-const STATIC_CACHE = `${CACHE_PREFIX}static-v5`;
-const PAGE_CACHE = `${CACHE_PREFIX}pages-v5`;
+const STATIC_CACHE = `${CACHE_PREFIX}static-v6`;
+const PAGE_CACHE = `${CACHE_PREFIX}pages-v6`;
 const PRECACHE = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
@@ -113,7 +113,7 @@ async function networkFirstPublicPage(request) {
     if (cached) return cached;
 
     return new Response(
-      "<!doctype html><title>DataGrid offline</title><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:Poppins,system-ui,sans-serif;background:#f9f8fa;color:#0c1b2e;text-align:center;padding:24px;box-sizing:border-box}main{max-width:340px;background:#fff;border:1px solid #e7e8ea;border-radius:20px;padding:32px 24px}h1{font-size:22px;margin:0 0 8px}p{color:#55616f;margin:0 0 24px;line-height:1.6}a{display:block;background:#e0221e;color:#fff;text-decoration:none;font-weight:600;padding:14px;border-radius:12px}</style><main><img src='/icons/icon-192.png' alt='DataGrid' width='48' height='48' style='border-radius:12px;margin-bottom:16px'><h1>You are offline</h1><p>Check your internet connection, then try again.</p><a href=''>Try again</a></main>",
+      "<!doctype html><title>DataGrid offline</title><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;min-height:100vh;box-sizing:border-box;padding:8px;display:flex;font-family:Archivo,system-ui,sans-serif;background:#e7ede6}main{flex:1;box-sizing:border-box;display:flex;flex-direction:column;justify-content:space-between;gap:40px;border-radius:26px;padding:28px 24px;background:#0b2e1f;color:#fff}svg{width:72px}h1{font-size:clamp(40px,11vw,80px);line-height:1;letter-spacing:-.04em;margin:0 0 14px}p{color:#a8cbb9;font-size:18px;line-height:1.5;margin:0 0 28px}a{display:inline-block;background:#ffb11a;color:#07170f;text-decoration:none;font-weight:700;padding:17px 26px;border-radius:14px}</style><main><svg viewBox='0 0 304 304' aria-hidden='true' fill='#fff'><rect width='140' height='140' rx='30'/><rect x='164' width='140' height='140' rx='30'/><rect y='164' width='140' height='140' rx='30'/><rect x='164' y='164' width='140' height='140' rx='30' fill='#ffb11a'/></svg><div><h1>You are offline</h1><p>Check your internet connection, then try again.</p><a href=''>Try again</a></div></main>",
       {
         status: 503,
         headers: { "Content-Type": "text/html; charset=utf-8" },

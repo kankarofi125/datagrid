@@ -46,16 +46,14 @@ export const BROWSER_BAR = {
   page: { light: "#e7ede6", dark: "#06100b" },
 } as const;
 
+/** The state of an order: done, waiting, went wrong, or closed without a sale. */
 export type BrandTone = "success" | "warning" | "danger" | "neutral";
 
-export const BRAND_TONES: Record<
-  BrandTone,
-  { text: string; soft: string; line: string; onForest: string }
-> = {
-  success: { text: "#0a7444", soft: "#dcf3e6", line: "#b4dfc7", onForest: "#78e2ab" },
-  warning: { text: "#a3440a", soft: "#ffead9", line: "#f5cbaa", onForest: "#ffb98a" },
-  danger: { text: "#bd1e2c", soft: "#fde7e8", line: "#f3c0c4", onForest: "#ffa3a3" },
-  neutral: { text: "#22509b", soft: "#e2ebfa", line: "#bcd0f0", onForest: "#a9c6f8" },
+export const BRAND_TONES: Record<BrandTone, { text: string; soft: string; onForest: string }> = {
+  success: { text: "#0a7444", soft: "#dcf3e6", onForest: "#78e2ab" },
+  warning: { text: "#22509b", soft: "#e2ebfa", onForest: "#a9c6f8" },
+  danger: { text: "#bd1e2c", soft: "#fde7e8", onForest: "#ffa3a3" },
+  neutral: { text: "#4d5953", soft: "#e7ede6", onForest: "#a8cbb9" },
 };
 
 /** `#rrggbb` to the 0-1 triplet used by PDF colour operators. */

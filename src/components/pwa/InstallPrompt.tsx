@@ -138,7 +138,7 @@ export function InstallPrompt() {
 
   return (
     <div
-      className="surface fixed inset-x-3 bottom-[calc(var(--tabbar-h)+2rem+env(safe-area-inset-bottom))] z-50 p-4 shadow-lift lg:bottom-6 lg:left-auto lg:right-8 lg:w-[340px]"
+      className="surface rise fixed inset-x-3 bottom-[calc(var(--tabbar-h)+2rem+env(safe-area-inset-bottom))] z-50 p-4 shadow-lift lg:bottom-6 lg:left-auto lg:right-8 lg:w-[340px]"
       role="dialog"
       aria-label="Install DataGrid"
     >
@@ -155,7 +155,7 @@ export function InstallPrompt() {
         <button
           type="button"
           onClick={dismiss}
-          className="pressable -mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink/60 hover:bg-well hover:text-ink"
+          className="pressable -mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/72 hover:bg-well hover:text-ink"
           aria-label="Dismiss install prompt"
         >
           <Icon name="x" size={18} />
@@ -167,7 +167,7 @@ export function InstallPrompt() {
             Install
           </Button>
         )}
-        <Button size="md" variant="ghost" className="flex-1" onClick={dismiss}>
+        <Button size="md" variant="soft" className="flex-1" onClick={dismiss}>
           {deferred ? "Not now" : "Got it"}
         </Button>
       </div>

@@ -17,7 +17,7 @@ export default function NotFound() {
         <div>
           <h1 className="display max-w-[11em] text-[clamp(2.5rem,7vw,5.5rem)]">This page is not here</h1>
           <p className="mt-4 max-w-md text-lg leading-normal text-ink/72">
-            The link may be old or mistyped. Your wallet and orders are fine.
+            The link may be old or mistyped.
           </p>
           <div className="mt-8 flex flex-wrap gap-2">
             <ButtonLink href={siteHref("/dashboard")} size="lg">

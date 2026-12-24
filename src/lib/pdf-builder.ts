@@ -1,7 +1,7 @@
-import { BRAND, BRAND_TONES, pdfRgb, type BrandTone } from "@/lib/brand-colors";
+import { BRAND, BRAND_TONES, MARK, pdfRgb } from "@/lib/brand-colors";
 import { ROOT_DOMAIN } from "@/lib/domains";
-import type { ReceiptData } from "@/lib/receipt";
-import { faceValueOf, receiptAmountLabel, tokenLines, valueRows } from "@/lib/receipt-text";
+import { receiptFacts, type ReceiptData } from "@/lib/receipt";
+import { receiptAmountLabel, receiptDate, receiptRows, receiptStatus, receiptSummary, tokenLines } from "@/lib/receipt-text";
 
 const encoder = new TextEncoder();
 
@@ -45,65 +45,6 @@ function formatNgnAscii(amount: number): string {
     maximumFractionDigits: 2,
   }).format(Math.abs(n));
   return `${n < 0 ? "-" : ""}NGN ${formatted}`;
-}
-
-function humanizeService(value: string): string {
-  const map: Record<string, string> = {
-    DATA: "Data Bundle",
-    AIRTIME: "Airtime Top-Up",
-    ELECTRICITY: "Electricity Bill",
-    CABLE: "Cable TV Subscription",
-    EXAM_PIN: "Education PIN",
-    IDENTITY: "Identity Verification",
-    WALLET_FUND: "Wallet Deposit",
-    WALLET_TRANSFER: "Wallet Transfer",
-    COMMISSION_PAYOUT: "Commission Payout",
-    MANUAL_CREDIT: "Wallet Adjustment",
-  };
-  const key = (value || "").toUpperCase();
-  if (map[key]) return map[key];
-  return value
-    .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-function statusDisplay(status: string): {
-  label: string;
-  headline: string;
-  tone: BrandTone;
-} {
-  const s = (status || "").toUpperCase();
-  if (s === "DELIVERED" || s === "SUCCESS" || s === "COMPLETED") {
-    return { label: "Completed", headline: "Transaction successful", tone: "success" };
-  }
-  if (s === "PENDING" || s === "PROCESSING") {
-    return { label: "Processing", headline: "Transaction processing", tone: "warning" };
-  }
-  if (s === "REFUNDED") {
-    return { label: "Refunded", headline: "Transaction refunded", tone: "neutral" };
-  }
-  return {
-    label: s ? s.charAt(0) + s.slice(1).toLowerCase() : "Updated",
-    headline: "Transaction failed",
-    tone: "danger",
-  };
-}
-
-function formatWatDate(value: string | Date | null | undefined): string {
-  if (!value) return "Issued instantly";
-  const d = value instanceof Date ? value : new Date(value);
-  if (Number.isNaN(d.getTime())) return "Issued instantly";
-  return (
-    new Intl.DateTimeFormat("en-NG", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: "Africa/Lagos",
-    }).format(d) + " WAT"
-  );
 }
 
 function assemblePdf(objects: Uint8Array[]): Uint8Array {
@@ -265,218 +206,91 @@ function roundedRect(x: number, y: number, w: number, h: number, r: number): str
   ].join(" ");
 }
 
-/**
- * The iP mark as vector paths, in the 676-unit coordinates of
- * public/brand/datagrid-mark.svg (the matrix flips the y axis).
- */
+/** The mark for a dark tile: three white squares and the lit one. */
 function brandMarkOps(x: number, top: number, size: number): string {
-  const s = size / 676;
-  return [
-    "q",
-    `${s.toFixed(5)} 0 0 ${(-s).toFixed(5)} ${n(x)} ${n(top)} cm`,
-    fill(BRAND.forest),
-    "338 0 m 586 0 676 90 676 338 c 676 586 586 676 338 676 c 90 676 0 586 0 338 c 0 90 90 0 338 0 c h f",
-    fill(BRAND.amber),
-    "236.5 199.8 m 236.5 229.6 212.3 253.8 182.5 253.8 c 152.7 253.8 128.5 229.6 128.5 199.8 c 128.5 169.9 152.7 145.8 182.5 145.8 c 212.3 145.8 236.5 169.9 236.5 199.8 c h f",
-    fill(BRAND.white),
-    "139.3 351 m 139.3 327.1 158.6 307.8 182.5 307.8 c 206.3 307.8 225.7 327.1 225.7 351 c 225.7 489.2 l 225.7 513.1 206.3 532.4 182.5 532.4 c 158.6 532.4 139.3 513.1 139.3 489.2 c h f",
-    "288.3 240.8 m 426.6 240.8 l 493.4 240.8 547.5 295 547.5 361.8 c 547.5 428.6 493.4 482.7 426.6 482.7 c 388.9 482.7 l 380.5 482.7 373.4 488.7 371.9 496.9 c 367.9 518.9 347.8 534.2 325.5 532.2 c 303.2 530.2 286.2 511.6 286.2 489.2 c 286.2 341.3 l 286.2 333.9 281.4 327.3 274.4 324.9 c 254.4 318.1 242.2 297.8 245.7 277 c 249.1 256.1 267.2 240.8 288.3 240.8 c h",
-    "387.7 327.2 m 426.6 327.2 l 445.6 327.2 461.1 342.7 461.1 361.8 c 461.1 380.8 445.6 396.3 426.6 396.3 c 387.7 396.3 l 379.3 396.3 372.6 389.6 372.6 381.2 c 372.6 342.3 l 372.6 334 379.3 327.2 387.7 327.2 c h f*",
-    "Q",
-  ].join("\n");
+  const s = size / MARK.size;
+  return MARK.at
+    .map(
+      ([mx, my], i) =>
+        `${fill(i === 3 ? BRAND.amber : BRAND.white)} ${roundedRect(x + mx * s, top - (my + MARK.square) * s, MARK.square * s, MARK.square * s, MARK.radius * s)} f`
+    )
+    .join("\n");
 }
 
-/** Status glyphs on a 24-unit grid (y down). */
-const STATUS_PATHS: Record<BrandTone, string> = {
-  success: "5 12.5 m 9.5 17 l 19 7.5 l",
-  warning: "12 6 m 12 12.5 l 16 15 l",
-  danger: "7 7 m 17 17 l 17 7 m 7 17 l",
-  neutral: "9 7 m 5 11 l 9 15 l 5 11 m 15 11 l 19 11 19 14 19 16 c 19 19 17 20 14 20 c",
-};
-
 /**
- * Pure server-compatible vector PDF 1.4 receipt for `/api/receipts/[orderRef]?format=pdf`.
- * Zero external packages, crisp vector lines, standard NGN formatting.
+ * The receipt as a one-page A4 PDF, drawn by the server without any package:
+ * `/api/receipts/[orderRef]?format=pdf`. Its three tiles are those of the picture.
  */
-export function buildVectorReceiptPdf(r: ReceiptData): Uint8Array {
+export function buildVectorReceiptPdf(order: ReceiptData): Uint8Array {
+  const r = receiptFacts(order);
   const pageW = 595.28;
   const pageH = 841.89;
-  const cardW = 410;
-  const cardX = (pageW - cardW) / 2;
-  const mid = pageW / 2;
-  const innerX = cardX + 30;
-  const innerR = cardX + cardW - 30;
-  const innerW = innerR - innerX;
-  const topY = pageH - 44;
+  const tileW = 410;
+  const tileX = (pageW - tileW) / 2;
+  const left = tileX + 24;
+  const right = tileX + tileW - 24;
+  const innerW = right - left;
+  const gap = 7;
 
-  const service = humanizeService(r.service);
-  const issued = formatWatDate(r.deliveredAt || r.createdAt);
-  const st = statusDisplay(r.status);
-  const tone = BRAND_TONES[st.tone];
-  const amountLabel = receiptAmountLabel(r.service, r.status, Boolean(r.transferIn));
-  const amountText = formatNgnAscii(r.amount);
-  const channel =
-    r.channel ||
-    (r.service.toUpperCase() === "WALLET_FUND"
-      ? "Dedicated Virtual Account"
-      : r.service.toUpperCase() === "WALLET_TRANSFER"
-        ? "DataGrid Instant Transfer"
-        : "DataGrid Wallet");
+  const status = receiptStatus(r.status);
+  const ops: string[] = [`${fill(BRAND.canvas)} 0 0 ${n(pageW)} ${n(pageH)} re f`];
+  const tile = (hex: string, top: number, h: number) =>
+    ops.push(`${fill(hex)} ${roundedRect(tileX, top - h, tileW, h, 18)} f`);
+  const text = (font: PdfFont, size: number, x: number, y: number, value: string, hex: string) =>
+    ops.push(`BT /${font} ${n(size)} Tf ${fill(hex)} 1 0 0 1 ${n(x)} ${n(y)} Tm (${pdfEscapeText(value)}) Tj ET`);
 
-  const rows: [string, string][] = [
-    ["Transaction reference", r.orderRef],
-    ["Date & time", issued],
-    ["Service category", service],
-  ];
-  if (r.meta?.planName) rows.push(["Product / package", r.meta.planName]);
-  for (const row of valueRows(r.service, r.amount, faceValueOf(r.meta))) {
-    rows.push([row.label, formatNgnAscii(row.naira)]);
-  }
-  if (r.transferIn) {
-    rows.push(["Sender", r.transferIn.sender], ["Recipient", r.transferIn.recipient]);
-  } else if (r.phone) {
-    rows.push(["Recipient", r.phone]);
-  }
-  if (r.networkCode) rows.push(["Network / provider", r.networkCode]);
-  if (r.meterNumber) rows.push(["Meter number", r.meterNumber]);
-  if (r.smartCardNumber) rows.push(["Smart card / IUC", r.smartCardNumber]);
-  if (r.customerName) rows.push(["Beneficiary / name", r.customerName]);
-  if (r.payerName && !r.transferIn) rows.push(["Account holder", r.payerName]);
-  rows.push(["Payment channel", channel]);
-  rows.push(["Status", st.label]);
-
-  const ops: string[] = [];
-  const textAt = (
-    font: PdfFont,
-    size: number,
-    x: number,
-    y: number,
-    text: string,
-    hex: string = BRAND.forest
-  ) => {
-    ops.push(
-      `BT /${font} ${n(size)} Tf ${fill(hex)} 1 0 0 1 ${n(x)} ${n(y)} Tm (${pdfEscapeText(text)}) Tj ET`
-    );
-  };
-  const textRight = (
-    font: PdfFont,
-    size: number,
-    y: number,
-    text: string,
-    hex?: string
-  ) => textAt(font, size, innerR - textWidth(font, size, text), y, text, hex);
-  const textCenter = (
-    font: PdfFont,
-    size: number,
-    y: number,
-    text: string,
-    hex?: string
-  ) => textAt(font, size, mid - textWidth(font, size, text) / 2, y, text, hex);
-  const rule = (y: number) =>
-    ops.push(`0.75 w ${stroke(BRAND.line)} ${n(innerX)} ${n(y)} m ${n(innerR)} ${n(y)} l S`);
-
-  // Masthead
-  let y = topY - 26;
-  ops.push(brandMarkOps(innerX, y, 30));
-  textAt("F2", 15, innerX + 39, y - 20, "DataGrid");
-  textRight("F1", 9, y - 18, "Transaction receipt", BRAND.muted);
-
-  // Status, amount, summary
-  y -= 30 + 26;
-  const cy = y - 22;
-  ops.push(`${fill(tone.soft)} ${roundedRect(mid - 22, cy - 22, 44, 44, 22)} f`);
-  ops.push(
-    [
-      "q",
-      `1 0 0 -1 ${n(mid - 12)} ${n(cy + 12)} cm`,
-      `2 w 1 J 1 j ${stroke(tone.text)}`,
-      st.tone === "warning" ? `${roundedRect(3, 3, 18, 18, 9)} S` : "",
-      `${STATUS_PATHS[st.tone]} S`,
-      "Q",
-    ].join("\n")
-  );
-  textCenter("F2", 11, cy - 40, st.headline, tone.text);
-  const amountSize = Math.min(32, (innerW * 32) / textWidth("F2", 32, amountText));
-  textCenter("F2", amountSize, cy - 76, amountText);
-  textCenter("F1", 9, cy - 94, amountLabel, BRAND.muted);
-  y = cy - 94;
-  const summaryLine = r.transferIn
-    ? `From ${r.transferIn.sender}`
-    : [r.meta?.planName || service, r.phone || r.meterNumber || r.smartCardNumber]
-        .filter(Boolean)
-        .join(" | ");
-  for (const part of wrapText(summaryLine, "F1", 10.5, innerW)) {
-    y -= 17;
-    textCenter("F1", 10.5, y, part);
-  }
-
-  // Ticket tear line with side notches
-  y -= 24;
-  const tearY = y;
-  ops.push(`q 1 w [4 4] 0 d ${stroke(BRAND.line)} ${n(cardX + 18)} ${n(tearY)} m ${n(cardX + cardW - 18)} ${n(tearY)} l S Q`);
-  y -= 10;
-
-  // Detail rows
-  for (let i = 0; i < rows.length; i++) {
-    const [k, v] = rows[i];
-    const isStatus = k === "Status";
-    const font: PdfFont = k === "Transaction reference" ? "F3" : "F2";
-    const size = font === "F3" ? 9 : 9.5;
-    textAt("F1", 9.2, innerX, y - 17, k, BRAND.muted);
-    const lines = wrapText(v, font, size, innerW - 120);
-    lines.forEach((part, idx) =>
-      textRight(font, size, y - 17 - idx * 12, part, isStatus ? tone.text : BRAND.forest)
-    );
-    y -= 27 + (lines.length - 1) * 12;
-    if (i < rows.length - 1) rule(y);
-  }
-
-  // Token / PIN
-  if (r.token) {
-    const lines = tokenLines(
-      r.token,
-      (line) => textWidth("F3", 14, line) <= innerW - 32
-    ).flatMap((line) => wrapText(line, "F3", 14, innerW - 32));
-    const boxH = 42 + lines.length * 18;
-    y -= 14;
-    ops.push(`${fill(BRAND.forest)} ${roundedRect(innerX, y - boxH, innerW, boxH, 12)} f`);
-    textAt("F1", 8.5, innerX + 16, y - 19, "Token / PIN (keep private)", BRAND.mossLight);
-    lines.forEach((part, idx) =>
-      textAt("F3", 14, innerX + 16, y - 40 - idx * 18, part, BRAND.white)
-    );
-    y -= boxH;
-  }
-
-  // Verification footer
-  y -= 18;
-  rule(y);
-  textAt("F2", 9.5, innerX, y - 20, "Verified by DataGrid");
-  textAt(
+  // What happened, how much, for whom
+  let y = pageH - 44;
+  const summary = wrapText(receiptSummary(r), "F2", 12, innerW);
+  const topH = 178 + summary.length * 16;
+  tile(BRAND.forest, y, topH);
+  ops.push(brandMarkOps(left, y - 24, 24));
+  text("F2", 15, left + 33, y - 41, "DataGrid", BRAND.white);
+  text("F2", 12, left, y - 92, status.headline, BRAND_TONES[status.tone].onForest);
+  const amount = formatNgnAscii(r.amount);
+  text("F2", Math.min(36, (innerW * 36) / textWidth("F2", 36, amount)), left, y - 128, amount, BRAND.white);
+  text(
     "F1",
-    8,
-    innerX,
-    y - 34,
-    "Electronically generated record. No signature required.",
-    BRAND.muted
+    9.5,
+    left,
+    y - 146,
+    `${receiptAmountLabel(r.service, r.status, Boolean(r.transferIn))}, ${receiptDate(r.issuedAt)}`,
+    BRAND.mossLight
   );
-  textAt("F1", 8, innerX, y - 46, "Quote the reference for support.", BRAND.muted);
-  textRight("F1", 8, y - 20, ROOT_DOMAIN, BRAND.muted);
-  const cardBottomY = y - 66;
+  summary.forEach((line, i) => text("F2", 12, left, y - 170 - i * 16, line, BRAND.white));
+  y -= topH + gap;
 
-  // Page and ticket behind the content, then the tear notches on top.
-  const background = [
-    `${fill(BRAND.canvas)} 0 0 ${n(pageW)} ${n(pageH)} re f`,
-    `${fill(BRAND.white)} 1 w ${stroke(BRAND.line)} ${roundedRect(cardX, cardBottomY, cardW, topY - cardBottomY, 18)} B`,
-  ];
-  // Each notch is a circle clipped to the ticket, leaving a half-moon cut.
-  for (const cx of [cardX, cardX + cardW]) {
-    ops.push(
-      `q ${n(cx === cardX ? cx : cx - 11)} ${n(tearY - 11)} 11 22 re W n ` +
-        `${fill(BRAND.canvas)} 1 w ${stroke(BRAND.line)} ${roundedRect(cx - 10, tearY - 10, 20, 20, 10)} B Q`
+  // The token or PIN
+  if (r.token) {
+    const lines = tokenLines(r.token, (line) => textWidth("F3", 16, line) <= innerW).flatMap((line) =>
+      wrapText(line, "F3", 16, innerW)
     );
+    const h = 48 + lines.length * 21;
+    tile(BRAND.amber, y, h);
+    text("F2", 9.5, left, y - 24, "Token or PIN, keep it private", BRAND.ink);
+    lines.forEach((line, i) => text("F3", 16, left, y - 47 - i * 21, line, BRAND.ink));
+    y -= h + gap;
   }
 
-  const contentBytes = encoder.encode([...background, ...ops].join("\n"));
+  // The details
+  const rows = receiptRows(r, formatNgnAscii).map((row) => ({
+    ...row,
+    lines: wrapText(row.value, "F2", 10, innerW - 120),
+  }));
+  const rowH = (lines: string[]) => 28 + (lines.length - 1) * 13;
+  tile(BRAND.white, y, 12 + rows.reduce((h, row) => h + rowH(row.lines), 0));
+  y -= 6;
+  rows.forEach((row, i) => {
+    if (i > 0) ops.push(`0.75 w ${stroke(BRAND.line)} ${n(left)} ${n(y)} m ${n(right)} ${n(y)} l S`);
+    text("F1", 9.5, left, y - 17.5, row.label, BRAND.muted);
+    row.lines.forEach((line, j) =>
+      text("F2", 10, right - textWidth("F2", 10, line), y - 17.5 - j * 13, line, BRAND.ink)
+    );
+    y -= rowH(row.lines);
+  });
+  text("F1", 9, tileX + 4, y - 26, `Need help with this order? Send us the reference. ${ROOT_DOMAIN}`, BRAND.muted);
+
+  const contentBytes = encoder.encode(ops.join("\n"));
 
   const obj1 = encoder.encode("<< /Type /Catalog /Pages 2 0 R >>");
   const obj2 = encoder.encode("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
