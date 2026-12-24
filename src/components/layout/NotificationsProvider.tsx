@@ -31,6 +31,26 @@ type NotificationsCtxValue = {
 const NotificationsCtx = createContext<NotificationsCtxValue | null>(null);
 const REFRESH_EVENTS = ["tx:delivered", "tx:refunded", "notifications:read", "invalidate"];
 
+const DISMISSED = "dismissed-notes";
+
+/** Alerts swiped away on this device. The server only knows that they were read. */
+function dismissed(): string[] {
+  try {
+    const ids: unknown = JSON.parse(window.localStorage.getItem(DISMISSED) || "[]");
+    return Array.isArray(ids) ? ids.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+function keepDismissed(ids: string[]) {
+  try {
+    window.localStorage.setItem(DISMISSED, JSON.stringify(ids.slice(-200)));
+  } catch {
+    /* Private mode: they come back with the next refresh. */
+  }
+}
+
 /**
  * Single tab-wide notifications store so mounting both mobile & desktop
  * NotificationBell instances never duplicates /api/notifications polls or
@@ -57,7 +77,8 @@ export function NotificationsProvider({
       if (!response.ok) throw new Error("Unable to load notifications");
       const data = await response.json();
       setUnread(data.unread || 0);
-      setItems(data.notifications || []);
+      const gone = new Set(dismissed());
+      setItems(((data.notifications || []) as NotificationNote[]).filter((note) => !gone.has(note.id)));
       setError(false);
     } catch {
       setError(true);
@@ -103,6 +124,7 @@ export function NotificationsProvider({
   }, [endpoint]);
 
   const dismissNote = useCallback(async (note: NotificationNote) => {
+    keepDismissed([...dismissed(), note.id]);
     setItems((current) => current.filter((item) => item.id !== note.id));
     if (note.status === "UNREAD") setUnread((count) => Math.max(0, count - 1));
 
@@ -114,6 +136,7 @@ export function NotificationsProvider({
       });
       if (!response.ok) throw new Error("Unable to dismiss notification");
     } catch {
+      keepDismissed(dismissed().filter((id) => id !== note.id));
       setItems((current) =>
         [...current, note].sort(
           (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)
