@@ -19,8 +19,6 @@ type Props = {
   context?: "signin" | "signup" | "use";
   /** Auto-prompt One Tap after load (default true). */
   autoPrompt?: boolean;
-  /** Called when user dismisses or One Tap is skipped. */
-  onSkipped?: () => void;
 };
 
 type GisCredentialResponse = {
@@ -30,14 +28,7 @@ type GisCredentialResponse = {
 
 type GoogleAccountsId = {
   initialize: (config: Record<string, unknown>) => void;
-  prompt: (cb?: (notification: {
-    isNotDisplayed: () => boolean;
-    isSkippedMoment: () => boolean;
-    isDismissedMoment: () => boolean;
-    getNotDisplayedReason?: () => string;
-    getSkippedReason?: () => string;
-    getDismissedReason?: () => string;
-  }) => void) => void;
+  prompt: () => void;
   cancel: () => void;
 };
 
@@ -52,26 +43,6 @@ declare global {
 }
 
 const GSI_SRC = "https://accounts.google.com/gsi/client";
-const STORAGE_COOLDOWN = "dg_one_tap_skip_until";
-const COOLDOWN_MS = 45 * 60 * 1000; // 45 min after dismiss (respect user)
-
-function inCooldown(): boolean {
-  try {
-    const raw = sessionStorage.getItem(STORAGE_COOLDOWN);
-    if (!raw) return false;
-    return Date.now() < Number(raw);
-  } catch {
-    return false;
-  }
-}
-
-function setCooldown() {
-  try {
-    sessionStorage.setItem(STORAGE_COOLDOWN, String(Date.now() + COOLDOWN_MS));
-  } catch {
-    /* private mode */
-  }
-}
 
 function loadGsiScript(): Promise<void> {
   if (typeof window === "undefined") return Promise.resolve();
@@ -114,7 +85,6 @@ export function GoogleOneTap({
   clientId,
   context = "signin",
   autoPrompt = true,
-  onSkipped,
 }: Props) {
   const { phase, check, confirm, reset } = useCodeCheck();
   const [error, setError] = useState<string | null>(null);
@@ -165,16 +135,8 @@ export function GoogleOneTap({
     ) {
       return;
     }
-    if (inCooldown()) {
-      onSkipped?.();
-      return;
-    }
-
-    // Prefer reduced motion / low-data users: skip auto UI
-    if (document.documentElement.classList.contains("low-data")) {
-      onSkipped?.();
-      return;
-    }
+    // Low-data mode: Google's script is not worth its size there.
+    if (document.documentElement.classList.contains("low-data")) return;
 
     let cancelled = false;
     started.current = true;
@@ -205,32 +167,11 @@ export function GoogleOneTap({
           use_fedcm_for_prompt: true,
         });
 
-        window.google.accounts.id.prompt((notification) => {
-          if (notification.isNotDisplayed()) {
-            const reason = notification.getNotDisplayedReason?.() || "unknown";
-            console.warn("[Google One Tap] not displayed:", reason, {
-              origin: window.location.origin,
-              hint:
-                reason === "origin_mismatch" ||
-                reason === "invalid_client" ||
-                String(reason).includes("origin")
-                  ? `Add ${window.location.origin} to Google Cloud → Credentials → Web client → Authorized JavaScript origins`
-                  : undefined,
-            });
-            onSkipped?.();
-            return;
-          }
-          if (notification.isSkippedMoment()) {
-            onSkipped?.();
-            return;
-          }
-          if (notification.isDismissedMoment()) {
-            setCooldown();
-            onSkipped?.();
-          }
-        });
+        // Shown on every visit. After somebody closes it, the browser or Google keeps it away
+        // for a while. No rule of our own: Google reports a finished sign-in as "dismissed" too.
+        window.google.accounts.id.prompt();
       } catch {
-        onSkipped?.();
+        // Without Google's script the button on the page still works.
       }
     })();
 
@@ -242,7 +183,7 @@ export function GoogleOneTap({
         /* ignore */
       }
     };
-  }, [autoPrompt, clientId, context, onSkipped]);
+  }, [autoPrompt, clientId, context]);
 
   if (phase !== "idle") return <GoogleCheck phase={phase} />;
   if (!error) return null;
