@@ -103,6 +103,15 @@ export async function readRealtimeEvents(
   }
 }
 
+/**
+ * What a returning listener has not had yet. `lastId` is when we last said anything to it;
+ * three seconds of grace cover what was published while that message was being made.
+ */
+export function missedSince(events: RealtimeEvent[], lastId: string | null): RealtimeEvent[] {
+  const from = lastId ? Date.parse(lastId) - 3000 : NaN;
+  return Number.isNaN(from) ? events : events.filter((ev) => Date.parse(ev.at) > from);
+}
+
 export function userChannel(userId: string) {
   return `user:${userId}`;
 }

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import {
   adminChannel,
   getRealtimeSeq,
+  missedSince,
   publicChannel,
   readRealtimeEvents,
   userChannel,
@@ -95,7 +96,8 @@ export async function GET(req: Request) {
         if (closed) return;
         try {
           controller.enqueue(
-            encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+            // The browser hands the last id back when it calls again, a minute later.
+            encoder.encode(`id: ${new Date().toISOString()}\nevent: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
           );
         } catch {
           cleanup();
@@ -137,13 +139,14 @@ export async function GET(req: Request) {
 
       // Initial backlog — record IDs in `seen` so the first poll won't duplicate them
       void (async () => {
-        const events = await readRealtimeEvents(channel, 10);
+        const events = await readRealtimeEvents(channel, 15);
         if (closed) return;
+        const missed = new Set(missedSince(events, req.headers.get("last-event-id")));
         for (const ev of events.reverse()) {
           const id = eventKey(ev);
           if (seen.has(id)) continue;
           trackSeen(id);
-          send("event", ev);
+          if (missed.has(ev)) send("event", ev);
         }
       })();
 

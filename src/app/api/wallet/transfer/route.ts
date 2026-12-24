@@ -14,6 +14,7 @@ import {
 import { toLocalPhone, toE164 } from "@/lib/phone";
 import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { CacheTags, invalidate } from "@/lib/cache";
+import { publishRealtime, userChannel } from "@/lib/realtime";
 
 /** Atomic wallet → wallet transfer by phone */
 export async function POST(req: Request) {
@@ -195,6 +196,8 @@ export async function POST(req: Request) {
       })
       .catch(() => {});
     await invalidate(CacheTags.notifications(recipient.id), true).catch(() => {});
+    // So the money shows on the recipient's open screens.
+    await publishRealtime(userChannel(recipient.id), "tx:delivered", { orderRef, service: "TRANSFER", amount });
 
     return privateJson({
       ok: true,
