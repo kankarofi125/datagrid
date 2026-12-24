@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { GoogleCheck } from "@/components/auth/GoogleCheck";
+import { leaveForApp, warmUpApp } from "@/components/auth/leaveForApp";
+import { useCodeCheck } from "@/components/auth/useCodeCheck";
 import { Icon } from "@/components/ui/Icon";
-import { takeAppPath } from "@/lib/after-login";
-import { classifyHost, resolveAppDestination } from "@/lib/domains";
+import { APP_HOME } from "@/lib/after-login";
+import { classifyHost } from "@/lib/domains";
+import { closeTouchKeyboard } from "@/lib/touch-keyboard";
 
 type Props = {
   /** Web OAuth client ID (public). */
@@ -112,42 +116,45 @@ export function GoogleOneTap({
   autoPrompt = true,
   onSkipped,
 }: Props) {
-  const [busy, setBusy] = useState(false);
+  const { phase, check, confirm, reset } = useCodeCheck();
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
+  const running = useRef(false);
 
-  const handleCredential = useCallback(
-    async (response: GisCredentialResponse) => {
-      const credential = response.credential;
-      if (!credential || busy) return;
-
-      setBusy(true);
-      setError(null);
-      try {
-        const res = await fetch("/api/auth/google/one-tap", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ credential }),
-          credentials: "same-origin",
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          setError(data.error || "Google sign-in failed");
-          return;
-        }
-        const dest =
-          typeof data.redirectTo === "string" ? data.redirectTo : "/dashboard";
-        const isAuthPath =
-          dest.startsWith("/login") || dest.startsWith("/signup");
-        window.location.replace(isAuthPath ? dest : resolveAppDestination(takeAppPath()));
-      } catch {
-        setError("Network error. Try Continue with Google instead.");
-      } finally {
-        setBusy(false);
-      }
-    },
-    [busy]
-  );
+  const onCredential = useEffectEvent(async ({ credential }: GisCredentialResponse) => {
+    if (!credential || running.current) return;
+    running.current = true;
+    setError(null);
+    void closeTouchKeyboard();
+    warmUpApp();
+    const res = await check(() =>
+      fetch("/api/auth/google/one-tap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ credential }),
+        credentials: "same-origin",
+      })
+    );
+    const data = await res?.json().catch(() => ({}));
+    if (!res?.ok) {
+      setError(
+        res
+          ? data.error || "Google sign-in failed"
+          : "Network error. Try Continue with Google instead."
+      );
+      reset();
+      running.current = false;
+      return;
+    }
+    const next = typeof data.redirectTo === "string" ? data.redirectTo : APP_HOME;
+    if (next.startsWith("/login") || next.startsWith("/signup")) {
+      // A code, a PIN or the sign-up form comes first. The mark stays until that page shows.
+      window.location.replace(next);
+      return;
+    }
+    await confirm({ leaving: true });
+    leaveForApp();
+  });
 
   useEffect(() => {
     if (!clientId || !autoPrompt || started.current) return;
@@ -190,7 +197,7 @@ export function GoogleOneTap({
 
         window.google.accounts.id.initialize({
           client_id: clientId,
-          callback: handleCredential,
+          callback: (response: GisCredentialResponse) => onCredential(response),
           context,
           auto_select: false,
           cancel_on_tap_outside: true,
@@ -235,26 +242,20 @@ export function GoogleOneTap({
         /* ignore */
       }
     };
-  }, [autoPrompt, clientId, context, handleCredential, onSkipped]);
+  }, [autoPrompt, clientId, context, onSkipped]);
 
-  if (!error && !busy) return null;
+  if (phase !== "idle") return <GoogleCheck phase={phase} />;
+  if (!error) return null;
 
   return (
     <div
       role="status"
       className="pointer-events-none fixed right-3 top-3 z-[90] max-w-[min(92vw,320px)] sm:right-5 sm:top-4"
     >
-      {busy && (
-        <div className="pointer-events-auto rounded-control border border-line bg-card px-3.5 py-2.5 text-xs font-medium text-ink shadow-lift">
-          Signing you in with Google…
-        </div>
-      )}
-      {error && !busy && (
-        <div className="pointer-events-auto flex items-start gap-2 rounded-control border border-danger/25 bg-card px-3.5 py-2.5 text-xs text-danger shadow-lift">
-          <Icon name="alert" size={15} />
-          {error}
-        </div>
-      )}
+      <div className="pointer-events-auto flex items-start gap-2 rounded-control border border-danger/25 bg-card px-3.5 py-2.5 text-xs text-danger shadow-lift">
+        <Icon name="alert" size={15} />
+        {error}
+      </div>
     </div>
   );
 }

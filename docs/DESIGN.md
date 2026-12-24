@@ -121,6 +121,12 @@ Things land; they do not float. `.rise` / `.rise-group` / `.pop` for entrances (
 marketing hero. Everything stands still for `prefers-reduced-motion` and in low-data mode.
 Never make the customer wait for an animation.
 
+Two moments play the mark itself, on phones as on computers. The website opens as the four
+squares, which unfold into the first tiles (`HeroScene.module.css`). Signing in ends as the
+four squares with a tick, and the amber one opens the dashboard (`lib/arrival.ts`). Every way
+of signing in gets it, Google's too: a sign-in that ends at the server sends the customer on
+with `arrivingAt(path)`, one that ends on the page shows `data-done-square` and calls `leaveForApp()`.
+
 ## 8. Words
 
 Plain Nigerian English, short sentences, the customer's words: "Add money", "Buy data", "Sent",

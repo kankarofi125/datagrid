@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState, type MouseEvent } from "react";
+import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 
 type Props = {
@@ -14,9 +16,32 @@ export function GoogleAuthButton({
   label = "Continue with Google",
   className,
 }: Props) {
+  /** Google's page is on its way. */
+  const [leaving, setLeaving] = useState(false);
+
+  // The page can come back as it was left: with Back, or when Google opened over an installed app.
+  useEffect(() => {
+    const back = () => {
+      if (!document.hidden) setLeaving(false);
+    };
+    window.addEventListener("pageshow", back);
+    document.addEventListener("visibilitychange", back);
+    return () => {
+      window.removeEventListener("pageshow", back);
+      document.removeEventListener("visibilitychange", back);
+    };
+  }, []);
+
+  function handleClick(e: MouseEvent) {
+    // With a key held it opens beside this page, which stays.
+    if (!e.ctrlKey && !e.metaKey && !e.shiftKey) setLeaving(true);
+  }
+
   return (
     <a
       href={href}
+      onClick={handleClick}
+      aria-busy={leaving || undefined}
       className={cn(
         "pressable flex min-h-12 w-full items-center justify-center gap-3 rounded-control border border-line-strong bg-card px-4 text-[15px] font-semibold text-ink",
         "transition-colors hover:border-forest/40 hover:bg-well",
@@ -24,8 +49,8 @@ export function GoogleAuthButton({
       )}
       data-haptic="navigation"
     >
-      <GoogleIcon />
-      {label}
+      {leaving ? <Spinner className="h-[19px] w-[19px]" /> : <GoogleIcon />}
+      {leaving ? "Opening Google" : label}
     </a>
   );
 }

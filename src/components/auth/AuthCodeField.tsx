@@ -33,7 +33,7 @@ const STATUS: Record<CodePhase, string> = {
 /** Which square of the mark each box becomes: top left, top right, bottom left, bottom right. */
 const SQUARE_OF: Record<number, number[]> = { 4: [0, 1, 2, 3], 6: [0, 0, 1, 2, 3, 3] };
 /** The light goes round clockwise. */
-const TURN = [0, 1, 3, 2];
+export const TURN = [0, 1, 3, 2];
 
 /** When a PIN step last ended with the cursor still in its boxes. */
 let leftPinTypingAt = -Infinity;

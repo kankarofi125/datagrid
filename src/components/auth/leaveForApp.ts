@@ -1,4 +1,4 @@
-import { APP_HOME, takeAppPath } from "@/lib/after-login";
+import { takeAppPath } from "@/lib/after-login";
 import { arrivalHash, WAIT_AFTER_MS } from "@/lib/arrival";
 import { resolveAppDestination } from "@/lib/domains";
 
@@ -33,14 +33,13 @@ export function warmUpApp() {
 /**
  * Leaves sign-in for the page the customer was on the way to, or else the dashboard. With
  * the finished mark on screen, the page behind it fades away and the mark stays, for the
- * dashboard to open (lib/arrival.ts).
+ * next page to open (lib/arrival.ts).
  */
 export function leaveForApp() {
-  const path = takeAppPath();
-  const url = resolveAppDestination(path);
+  const url = resolveAppDestination(takeAppPath());
   const squares = Array.from(document.querySelectorAll<HTMLElement>("[data-done-square]"));
   const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (path !== APP_HOME || squares.length !== 4 || isStill) {
+  if (squares.length !== 4 || isStill) {
     window.location.replace(url);
     return;
   }

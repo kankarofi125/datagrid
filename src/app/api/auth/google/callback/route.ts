@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getIronSession } from "iron-session";
 import { prisma } from "@/lib/db";
 import { APP_HOME, forgetCookie, pathInCookies } from "@/lib/after-login";
+import { arrivingAt } from "@/lib/arrival";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import {
   GOOGLE_OAUTH_COOKIES,
@@ -315,7 +316,7 @@ async function finishReturningGoogleUser(
   const needsPin = !user.pinHash;
   const nextPath = needsPin
     ? "/login?setup=pin"
-    : (pathInCookies(request.headers.get("cookie")) ?? APP_HOME);
+    : arrivingAt(pathInCookies(request.headers.get("cookie")) ?? APP_HOME);
   const response = NextResponse.redirect(
     new URL(
       `/api/auth/session/continue?next=${encodeURIComponent(nextPath)}`,

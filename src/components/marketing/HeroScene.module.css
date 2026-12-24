@@ -1,25 +1,79 @@
-/* The four tiles start as the mark, where they meet, and open to fill the screen. */
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
-  :global(html:not(.low-data)) .tile {
+/*
+ * The four tiles start as the mark, where they meet, and open to fill the screen.
+ * On a computer that is the middle of the four. On a phone the first tile is as wide as
+ * two, so it starts as the top left square, and a plain twin behind it (.scene::before)
+ * starts as the top right one. The price tile is below the mark there and just settles in.
+ */
+.scene {
+  --side: 88px;
+  --corner: 19px;
+  --round: 26px;
+}
+.scene::before {
+  content: "";
+  grid-area: 1 / 1 / 2 / 3;
+  border-radius: var(--round);
+  background: var(--forest);
+  visibility: hidden;
+}
+.topLeft {
+  grid-area: 1 / 1 / 2 / 3;
+}
+
+@media (min-width: 1024px) {
+  .scene {
     --side: 150px;
+    --corner: 34px;
+    --round: 34px;
+  }
+  .scene::before {
+    display: none;
+  }
+  .topLeft {
+    grid-area: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .scene {
     --far-x: calc(100% - var(--side));
     --far-y: calc(100% - var(--side));
+    /* From the edge of a tile as wide as two to its nearer and its further square. */
+    --near: calc(50% - var(--gutter) / 2 - var(--side));
+    --past: calc(50% + var(--gutter) / 2);
+  }
+  :global(html:not(.low-data)) .tile,
+  :global(html:not(.low-data)) .scene::before {
     animation: open 1s 0.16s cubic-bezier(0.7, 0, 0.12, 1) backwards;
   }
   :global(html:not(.low-data)) .tile > * {
     animation: settle 0.5s 0.72s ease-out backwards;
   }
   .topLeft {
-    --from: inset(var(--far-y) 0 0 var(--far-x) round 34px);
-  }
-  .topRight {
-    --from: inset(var(--far-y) var(--far-x) 0 0 round 34px);
+    --from: inset(var(--far-y) var(--past) 0 var(--near) round var(--corner));
   }
   .bottomLeft {
-    --from: inset(0 0 var(--far-y) var(--far-x) round 34px);
+    --from: inset(0 0 var(--far-y) var(--far-x) round var(--corner));
   }
   .bottomRight {
-    --from: inset(0 var(--far-x) var(--far-y) 0 round 34px);
+    --from: inset(0 var(--far-x) var(--far-y) 0 round var(--corner));
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 1023.98px) {
+  :global(html:not(.low-data)) .scene::before {
+    --from: inset(var(--far-y) var(--near) 0 var(--past) round var(--corner));
+    animation-name: open, twin;
+  }
+  :global(html:not(.low-data)) .topRight {
+    animation: settle 0.5s 0.72s ease-out backwards;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .topLeft {
+    --from: inset(var(--far-y) 0 0 var(--far-x) round var(--corner));
+  }
+  .topRight {
+    --from: inset(var(--far-y) var(--far-x) 0 0 round var(--corner));
   }
 }
 @keyframes open {
@@ -27,7 +81,14 @@
     clip-path: var(--from);
   }
   to {
-    clip-path: inset(0 round 34px);
+    clip-path: inset(0 round var(--round));
+  }
+}
+/* There only while the mark opens. */
+@keyframes twin {
+  from,
+  to {
+    visibility: visible;
   }
 }
 @keyframes settle {

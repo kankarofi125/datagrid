@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import vm from "node:vm";
-import { ARRIVAL_SCRIPT, arrivalHash, readArrival } from "./arrival";
+import { ARRIVAL_SCRIPT, arrivalHash, arrivingAt, readArrival } from "./arrival";
 
 const NOW = 1_766_500_000_000;
 
@@ -22,6 +22,17 @@ describe("carrying the badge from sign-in to the app", () => {
   });
 });
 
+describe("a sign-in that ends at the server, such as Google's", () => {
+  it("keeps the page and what it was asked for", () => {
+    const url = new URL(arrivingAt("/services?service=data&plan=a%26b"), "https://app.example");
+    assert.equal(url.pathname + url.search, "/services?service=data&plan=a%26b");
+    assert.notEqual(url.hash, "");
+  });
+  it("is not taken for a mark that is on screen already", () => {
+    assert.equal(readArrival(new URL(arrivingAt("/dashboard"), "https://app.example").hash, NOW), null);
+  });
+});
+
 describe("the script in the app's pages", () => {
   /** A page with nothing but what the script asks for before it draws. */
   function run(hash: string, { reduced = false, lowData = false } = {}) {
@@ -29,6 +40,8 @@ describe("the script in the app's pages", () => {
     const location = { hash, pathname: "/dashboard", search: "?a=1" };
     const context = {
       location,
+      innerWidth: 390,
+      innerHeight: 844,
       history: { replaceState: (_: unknown, __: string, url: string) => seen.push(`address ${url}`) },
       matchMedia: () => ({ matches: reduced }),
       localStorage: { getItem: (key: string) => (key === "dg_low_data" && lowData ? "1" : null) },
@@ -53,11 +66,16 @@ describe("the script in the app's pages", () => {
   it("clears the address, then draws", () => {
     assert.deepEqual(run(arrivalHash(195, 400, NOW)), ["address /dashboard?a=1", "div"]);
   });
+  it("draws after a sign-in that ends at the server, whatever the clock says", () => {
+    assert.deepEqual(run(arrivingAt("")), ["address /dashboard?a=1", "div"]);
+  });
   it("only clears the address when it is too late, or motion is not wanted", () => {
     const cleared = ["address /dashboard?a=1"];
     assert.deepEqual(run(arrivalHash(195, 400, NOW - 60_000)), cleared);
     assert.deepEqual(run(arrivalHash(195, 400, NOW), { reduced: true }), cleared);
     assert.deepEqual(run(arrivalHash(195, 400, NOW), { lowData: true }), cleared);
+    assert.deepEqual(run(arrivingAt(""), { reduced: true }), cleared);
+    assert.deepEqual(run(arrivingAt(""), { lowData: true }), cleared);
   });
   it("cannot end its own script tag", () => {
     assert.doesNotMatch(ARRIVAL_SCRIPT, /<\/|<!--/);

@@ -16,12 +16,13 @@ export function HeroScene({ plans }: { plans: HeroPlan[] }) {
     <section
       className={cn(
         "bento grid-cols-2 pt-2 lg:pt-gutter",
+        look.scene,
         "lg:h-[calc(100dvh-4rem-3*var(--gutter))] lg:max-h-[960px] lg:min-h-[690px] lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1.6fr)_minmax(0,1fr)]"
       )}
     >
       <div
         className={cn(
-          "forest-card col-span-2 flex min-h-[min(27rem,58dvh)] flex-col justify-between gap-6 p-5 sm:p-8 lg:col-span-1 lg:min-h-0",
+          "forest-card flex min-h-[min(27rem,58dvh)] flex-col justify-between gap-6 p-5 sm:p-8 lg:min-h-0",
           TILE,
           look.tile,
           look.topLeft
