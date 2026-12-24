@@ -1,5 +1,1 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
-
-export default function AppLoading() {
-  return <SkeletonPage variant="dashboard" />;
-}
+export { DashboardSkeleton as default } from "@/components/layout/PageSkeletons";

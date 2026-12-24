@@ -1,5 +1,1 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
-
-export default function AnalyticsLoading() {
-  return <SkeletonPage variant="analytics" />;
-}
+export { AnalyticsSkeleton as default } from "@/components/layout/PageSkeletons";

@@ -1,5 +1,1 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
-
-export default function Loading() {
-  return <SkeletonPage variant="wallet" />;
-}
+export { WalletSkeleton as default } from "@/components/layout/PageSkeletons";

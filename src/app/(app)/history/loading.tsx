@@ -1,5 +1,1 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
-
-export default function Loading() {
-  return <SkeletonPage variant="history" />;
-}
+export { HistorySkeleton as default } from "@/components/layout/PageSkeletons";
