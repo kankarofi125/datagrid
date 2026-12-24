@@ -91,7 +91,8 @@ export function ConfirmPurchaseSheet({
       open={open}
       onClose={() => status !== "processing" && onClose()}
       title={submitted ? "Receipt" : failed ? title || "Payment" : title || "Confirm payment"}
-      className="lg:max-w-md"
+      // The receipt gets the full width, so its barcode is easy to scan.
+      className={submitted ? undefined : "lg:max-w-md"}
     >
       {submitted ? (
         <div className="space-y-2.5">

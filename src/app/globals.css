@@ -416,6 +416,13 @@
     isolation: isolate;
     overflow: hidden;
   }
+  /* The edge a receipt's stub is torn along: the squares of the mark, cut into the tile.
+   * Its background is what lies behind the tile. */
+  .tear {
+    height: 10px;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10'%3E%3Crect x='-5' width='10' height='10' rx='2.5'/%3E%3Crect x='15' width='10' height='10' rx='2.5'/%3E%3C/svg%3E")
+      0 0 / 20px 10px round no-repeat;
+  }
   .grid-mark::before {
     content: "";
     position: absolute;

@@ -1,18 +1,21 @@
 "use client";
 
-import { BRAND, BRAND_TONES, MARK } from "@/lib/brand-colors";
+import { barcode } from "@/lib/barcode";
+import { BRAND, MARK, RECEIPT_TOPS, STAMP_SIGNS } from "@/lib/brand-colors";
 import { loadCanvasFonts } from "@/lib/canvas-fonts";
 import { ROOT_DOMAIN } from "@/lib/domains";
 import { formatNaira } from "@/lib/money";
 import { buildImagePdf } from "@/lib/pdf-builder";
 import {
   receiptAmountLabel,
+  receiptCells,
   receiptDate,
-  receiptRows,
   receiptServiceName,
   receiptStatus,
-  receiptSummary,
+  startsPinGroup,
+  tokenChunks,
   tokenLines,
+  type ReceiptCell,
   type ReceiptFacts,
 } from "@/lib/receipt-text";
 
@@ -26,12 +29,12 @@ export function preloadReceiptAssets(): void {
   void loadCanvasFonts();
 }
 
-/** The mark for a dark tile: three white squares and the lit one. */
-export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+/** The mark: three squares, white for a dark tile, and the lit one. */
+export function drawMark(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, squares: string = BRAND.white) {
   const s = size / MARK.size;
   MARK.at.forEach(([mx, my], i) => {
     roundedRectPath(ctx, x + mx * s, y + my * s, MARK.square * s, MARK.square * s, MARK.radius * s);
-    ctx.fillStyle = i === 3 ? BRAND.amber : BRAND.white;
+    ctx.fillStyle = i === 3 ? BRAND.amber : squares;
     ctx.fill();
   });
 }
@@ -99,24 +102,28 @@ function fitFontSize(
   return s;
 }
 
-/** The receipt as a picture, 1080 wide: what happened, the token if there is one, the details. */
+/**
+ * The receipt as a picture: one ticket, the same as on the page (components/buy/ReceiptCard).
+ * Its margins are such that the barcode, 4 pixels a module, runs from edge to edge of the
+ * text: whole pixels, so it still scans after a chat app has shrunk the picture.
+ */
 export async function renderReceiptCanvas(r: ReceiptFacts): Promise<HTMLCanvasElement> {
-  const W = 1080;
+  const W = 1120;
   const pad = 32;
-  const gap = 16;
-  const tileW = W - pad * 2;
-  const left = pad + 52;
-  const right = W - pad - 52;
+  const ticketW = W - pad * 2;
+  const left = pad + 62;
+  const right = W - left;
   const innerW = right - left;
-  const rowH = 74;
-  const topH = 500;
+  const half = (innerW - 32) / 2;
 
   const status = receiptStatus(r.status);
-  const rows = receiptRows(r, formatNaira);
+  const top = RECEIPT_TOPS[status.tone];
+  const cells = receiptCells(r, formatNaira);
+  const code = barcode(r.orderRef);
   const fonts = await loadCanvasFonts();
   let cut = "";
   const sans = (weight: number, size: number) => `${weight} ${cut}${size}px ${fonts.sans}`;
-  const code = (size: number) => `700 ${size}px ${fonts.code}`;
+  const mono = (size: number) => `700 ${size}px ${fonts.code}`;
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -127,92 +134,144 @@ export async function renderReceiptCanvas(r: ReceiptFacts): Promise<HTMLCanvasEl
     ctx.letterSpacing = on ? "-0.03em" : "0em";
   };
 
-  ctx.font = code(46);
+  /** Lines of cells with their words already broken, and how high they are together. */
+  const measure = (lines: ReceiptCell[][], size: number) => {
+    ctx.font = sans(700, size);
+    const rows = lines.map((line) => {
+      const placed = line.map((cell) => ({
+        label: cell.label,
+        words: wrapCanvasLines(ctx, cell.value, line.length > 1 ? half : innerW),
+      }));
+      return { placed, h: 40 + Math.max(...placed.map((c) => c.words.length)) * (size + 8) };
+    });
+    return { rows, size, h: rows.reduce((h, row) => h + row.h, 0) + (rows.length - 1) * 30 };
+  };
+  const topCells = measure(cells.top, 34);
+  const facts = measure(cells.lines, 31);
+  // One code is read out digit by digit; several PINs are a list.
+  const [codeSize, codeH] = r.token && tokenChunks(r.token).length > 1 ? [36, 50] : [50, 66];
+  ctx.font = mono(codeSize);
   const token = r.token ? tokenLines(r.token, (line) => ctx.measureText(line).width <= innerW) : [];
-  const tokenH = token.length ? 116 + token.length * 62 : 0;
-  const rowsH = rows.length * rowH + 24;
+
+  const topH = 506 + topCells.h + 48;
+  const groups = token.map((_, i) => token.slice(0, i + 1).filter(startsPinGroup).length);
+  const tokenH = token.length ? 130 + token.length * codeH + groups.at(-1)! * 24 : 0;
+  const factsH = 52 + facts.h + 60;
+  const barsH = code ? 176 : 0;
+  const stubH = 64 + barsH + 146;
+  const ticketH = topH + tokenH + factsH + stubH;
 
   canvas.width = W;
-  canvas.height = pad + topH + gap + (tokenH ? tokenH + gap : 0) + rowsH + 96;
+  canvas.height = pad * 2 + ticketH;
   ctx.fillStyle = BRAND.canvas;
   ctx.fillRect(0, 0, W, canvas.height);
+  roundedRectPath(ctx, pad, pad, ticketW, ticketH, 56);
+  ctx.fillStyle = BRAND.white;
+  ctx.fill();
+  ctx.clip();
 
-  const tile = (color: string, y: number, h: number) => {
-    roundedRectPath(ctx, pad, y, tileW, h, 52);
-    ctx.fillStyle = color;
-    ctx.fill();
-  };
   const text = (font: string, color: string, value: string, x: number, y: number) => {
     ctx.font = font;
     ctx.fillStyle = color;
     ctx.fillText(value, x, y);
   };
+  const draw = (block: ReturnType<typeof measure>, y: number, label: string, value: string) => {
+    for (const row of block.rows) {
+      row.placed.forEach((cell, i) => {
+        const x = left + i * (half + 32);
+        text(sans(500, 26), label, cell.label, x, y + 22);
+        cell.words.forEach((line, j) => text(sans(700, block.size), value, line, x, y + 32 + (j + 1) * (block.size + 8) - 8));
+      });
+      y += row.h + 30;
+    }
+  };
 
   // What happened, how much, for whom
   let y = pad;
-  tile(BRAND.forest, y, topH);
-  drawMark(ctx, left, y + 48, 60);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(pad, y, ticketW, topH);
+  ctx.clip();
+  ctx.fillStyle = top.tile;
+  ctx.fillRect(pad, y, ticketW, topH);
+  const { squares } = top;
+  if (squares) MARK.at.forEach(([mx, my]) => {
+    roundedRectPath(ctx, W - pad - 420 + mx * 1.72, y + topH - 420 + my * 1.72, MARK.square * 1.72, MARK.square * 1.72, MARK.radius * 1.72);
+    ctx.fillStyle = squares;
+    ctx.fill();
+  });
+  ctx.restore();
+  drawMark(ctx, left, y + 54, 62, top.ink === BRAND.white ? BRAND.white : BRAND.forest);
+  ctx.textAlign = "right";
+  text(sans(500, 28), top.quiet, "Receipt", right, y + 96);
+  ctx.textAlign = "left";
   wide(true);
-  text(sans(700, 38), BRAND.white, "DataGrid", left + 80, y + 91);
-  text(sans(700, 34), BRAND_TONES[status.tone].onForest, status.headline, left, y + 226);
+  text(sans(700, 40), top.ink, "DataGrid", left + 84, y + 99);
+  const stamp = 92;
+  const stampY = y + 176;
+  roundedRectPath(ctx, left, stampY, stamp, stamp, 26);
+  ctx.fillStyle = top.stamp;
+  ctx.fill();
+  ctx.save();
+  ctx.translate(left + 14, stampY + 14);
+  ctx.scale((stamp - 28) / 24, (stamp - 28) / 24);
+  ctx.strokeStyle = top.sign;
+  ctx.lineWidth = 3;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.stroke(new Path2D(STAMP_SIGNS[status.tone]));
+  ctx.restore();
+  text(sans(700, 38), top.state, status.headline, left + stamp + 26, stampY + 41);
   const amount = formatNaira(r.amount);
   const dot = amount.lastIndexOf(".");
-  const size = fitFontSize(ctx, amount, innerW, (s) => sans(700, s), 112, 48);
-  text(sans(700, size), BRAND.white, amount.slice(0, dot), left, y + 334);
+  const size = fitFontSize(ctx, amount, innerW, (s) => sans(700, s), 128, 48);
+  text(sans(700, size), top.ink, amount.slice(0, dot), left, y + 396);
   const wholeW = ctx.measureText(amount.slice(0, dot)).width;
-  text(sans(700, Math.round(size * 0.55)), BRAND.mossLight, amount.slice(dot), left + wholeW, y + 334);
+  text(sans(700, Math.round(size * 0.55)), top.quiet, amount.slice(dot), left + wholeW, y + 396);
   wide(false);
-  text(
-    sans(500, 27),
-    BRAND.mossLight,
-    `${receiptAmountLabel(r.service, r.status, Boolean(r.transferIn))}, ${receiptDate(r.issuedAt)}`,
-    left,
-    y + 382
-  );
-  const summary = receiptSummary(r);
-  text(sans(700, fitFontSize(ctx, summary, innerW, (s) => sans(700, s), 32, 20)), BRAND.white, summary, left, y + 448);
-  y += topH + gap;
+  text(sans(500, 27), top.quiet, receiptDate(r.issuedAt), left + stamp + 26, stampY + 80);
+  text(sans(500, 27), top.quiet, receiptAmountLabel(r.service, r.status, Boolean(r.transferIn)), left, y + 440);
+  ctx.fillStyle = top.line;
+  ctx.fillRect(left, y + 472, innerW, 2);
+  draw(topCells, y + 506, top.quiet, top.ink);
+  y += topH;
 
   // The token or PIN
   if (tokenH) {
-    tile(BRAND.amber, y, tokenH);
-    text(sans(700, 27), BRAND.ink, `${r.tokenLabel || "Token or PIN"}, keep it private`, left, y + 62);
+    ctx.fillStyle = BRAND.amber;
+    ctx.fillRect(pad, y, ticketW, tokenH);
+    text(sans(700, 28), BRAND.ink, `${r.tokenLabel || "Token or PIN"}, keep it private`, left, y + 66);
     token.forEach((line, i) => {
-      // Shrinks only a single group that is wider than the tile.
-      const fit = fitFontSize(ctx, line, innerW, code, 46, 20);
-      text(code(fit), BRAND.ink, line, left, y + 130 + i * 62);
+      // Shrinks only a single group that is wider than the ticket.
+      const fit = fitFontSize(ctx, line, innerW, mono, codeSize, 20);
+      text(mono(fit), BRAND.ink, line, left, y + 72 + codeH + i * codeH + groups[i]! * 24);
     });
-    y += tokenH + gap;
+    y += tokenH;
   }
 
   // The details
-  tile(BRAND.white, y, rowsH);
-  y += 12;
-  ctx.textBaseline = "middle";
-  rows.forEach((row, i) => {
-    if (i > 0) {
-      ctx.fillStyle = BRAND.line;
-      ctx.fillRect(left, y - 1, innerW, 2);
-    }
-    ctx.textAlign = "left";
-    text(sans(500, 26), BRAND.muted, row.label, left, y + rowH / 2);
-    ctx.textAlign = "right";
-    ctx.font = sans(700, 27);
-    const lines = wrapCanvasLines(ctx, row.value, innerW * 0.64);
-    lines.forEach((line, j) =>
-      text(sans(700, 27), BRAND.ink, line, right, y + rowH / 2 + (j - (lines.length - 1) / 2) * 30)
-    );
-    y += rowH;
-  });
+  draw(facts, y + 52, BRAND.muted, BRAND.ink);
+  y += factsH;
 
-  ctx.textAlign = "left";
-  text(
-    sans(500, 24),
-    BRAND.muted,
-    `Need help with this order? Send us the reference. ${ROOT_DOMAIN}`,
-    pad + 8,
-    y + 58
-  );
+  // The stub, torn along squares: the reference, for scanners and for people
+  const teeth = Math.round(ticketW / 44);
+  for (let i = 0; i <= teeth; i++) {
+    roundedRectPath(ctx, pad + (i * ticketW) / teeth - 11, y - 11, 22, 22, 5);
+    ctx.fillStyle = BRAND.canvas;
+    ctx.fill();
+  }
+  y += 64;
+  if (code) {
+    const px = Math.min(4, Math.floor(innerW / code.width));
+    ctx.fillStyle = BRAND.ink;
+    code.bars.forEach((bar) => ctx.fillRect(left + bar.x * px, y, bar.width * px, barsH));
+    y += barsH;
+  }
+  ctx.letterSpacing = "0.04em";
+  text(mono(fitFontSize(ctx, r.orderRef, innerW, mono, 38, 20)), BRAND.ink, r.orderRef, left, y + 60);
+  ctx.letterSpacing = "0em";
+  text(sans(500, 26), BRAND.muted, "Need help? Send us this receipt.", left, y + 104);
+  ctx.textAlign = "right";
+  text(sans(700, 26), BRAND.ink, ROOT_DOMAIN, right, y + 104);
   return canvas;
 }
 

@@ -143,6 +143,7 @@ export default function ExamPinsService() {
             <TokenReceipt
               orderRef={order.orderRef}
               token={order.token}
+              service="EXAM_PIN"
               label={`${billerCode} PIN`}
               status={order.status}
               issuedAt={order.deliveredAt}
@@ -154,7 +155,7 @@ export default function ExamPinsService() {
           ) : (
             <ReceiptCard
               orderRef={order.orderRef}
-              service={`${billerCode} PIN`}
+              service="EXAM_PIN"
               status={order.status}
               issuedAt={order.deliveredAt}
               amount={order.amount}

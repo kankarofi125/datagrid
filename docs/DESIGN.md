@@ -92,6 +92,18 @@ One family, Archivo, with a width axis.
 | `.grid-mark` | four faint squares in the corner of a big forest tile |
 | `SERVICES`, `MORE`, … in `components/layout/places.ts` | names, links and pictures of places. Never retype them |
 
+### The receipt
+
+One solid ticket, the same on the page (`ReceiptCard`), as a picture (`receipt-export.ts`), as a
+PDF (`pdf-builder.ts`) and on paper (`receipt.ts`). Change one, change all four.
+
+- Bands without gaps: the top in the colour of what happened (forest only when it is done), an
+  amber band for a token or PIN, the facts in two columns, and the stub.
+- Every fact once. `receiptCells` decides what stands where.
+- The stub is torn along the squares of the mark (`.tear`). Its bars are a real Code 128 barcode
+  of the reference (`lib/barcode.ts`), as wide as the text. It stays light in dark mode, and the
+  bars are never rounded, coloured or made decorative: a scanner has to read them.
+
 ## 6. The shell
 
 - Phones: `Dock` (three forest squares and the lit "Buy"), a top bar with the title on sub-pages,

@@ -6,9 +6,10 @@ export function TokenReceipt({
   orderRef,
   token,
   service,
-  label = "TOKEN",
+  label = "Electricity token",
   amount,
   faceValue,
+  meterNumber,
   customerName,
   meta,
   status,
@@ -17,10 +18,11 @@ export function TokenReceipt({
 }: {
   orderRef: string;
   token: string;
-  service?: string;
+  service: string;
   label?: string;
   amount: number;
   faceValue?: number | null;
+  meterNumber?: string | null;
   customerName?: string | null;
   meta?: string;
   status?: string;
@@ -30,12 +32,13 @@ export function TokenReceipt({
   return (
     <ReceiptCard
       orderRef={orderRef}
-      service={service ?? label}
+      service={service}
       status={status}
       issuedAt={issuedAt}
       amount={amount}
       faceValue={faceValue}
       planName={meta}
+      meterNumber={meterNumber}
       customerName={customerName}
       token={token}
       tokenLabel={label}

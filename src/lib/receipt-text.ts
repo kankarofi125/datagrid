@@ -101,36 +101,59 @@ export function receiptDate(value: string | Date | null | undefined): string {
   return date && !Number.isNaN(date.getTime()) ? `${formatNigeriaDateTime(date)} WAT` : "Issued instantly";
 }
 
-/** What was bought and for whom, in one line. */
-export function receiptSummary(r: ReceiptFacts): string {
-  if (r.transferIn) return `From ${r.transferIn.sender}`;
-  return [
-    r.planName || receiptServiceName(r.service),
-    r.phone ? formatPhoneDisplay(r.phone) : r.meterNumber || r.smartCardNumber,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+export type ReceiptCell = { label: string; value: string };
+
+/**
+ * Everything on the ticket apart from the state, the date and the amount, each fact once:
+ * `top` is what was bought and for whom, `lines` the rest, one or two cells side by side.
+ * The reference is not among them: it stands under the barcode. `money` writes an amount
+ * the way the document can show it.
+ */
+export function receiptCells(
+  r: ReceiptFacts,
+  money: (naira: number) => string
+): { top: ReceiptCell[][]; lines: ReceiptCell[][] } {
+  const cell = (label: string, value: string | null | undefined): ReceiptCell[] => (value ? [{ label, value }] : []);
+  const service = cell("Service", receiptServiceName(r.service));
+  const product = cell("Product", r.planName);
+  const paidWith = cell("Paid with", receiptChannel(r));
+  const numbers = [
+    ...cell("Meter number", r.meterNumber),
+    ...cell("Smartcard or IUC", r.smartCardNumber),
+    ...cell("Recipient", r.transferIn ? null : r.phone && formatPhoneDisplay(r.phone)),
+  ];
+  const top = r.transferIn
+    ? [...cell("Sender", r.transferIn.sender), ...cell("Recipient", r.transferIn.recipient)]
+    : [...(product.length ? product : service), ...(numbers.length ? numbers.slice(0, 1) : paidWith)];
+  const rest = [
+    ...service,
+    ...product,
+    ...valueRows(r.service, r.amount, r.faceValue).map((row) => ({ label: row.label, value: money(row.naira) })),
+    ...numbers,
+    ...cell("Network", r.networkCode),
+    ...cell("Customer", r.customerName),
+    ...cell("Account holder", r.transferIn ? null : r.payerName),
+    ...paidWith,
+    ...cell("Status", receiptStatus(r.status).label),
+  ].filter((c) => !top.some((t) => t.label === c.label));
+  return { top: sideBySide(top), lines: sideBySide(rest) };
 }
 
-/** The details, in order. `money` writes an amount the way the document can show it. */
-export function receiptRows(r: ReceiptFacts, money: (naira: number) => string): { label: string; value: string }[] {
-  const rows: [string, string | null | undefined][] = [
-    ["Reference", r.orderRef],
-    ["Date & time", receiptDate(r.issuedAt)],
-    ["Service", receiptServiceName(r.service)],
-    ["Product", r.planName],
-    ...valueRows(r.service, r.amount, r.faceValue).map((row): [string, string] => [row.label, money(row.naira)]),
-    ["Sender", r.transferIn?.sender],
-    ["Recipient", r.transferIn ? r.transferIn.recipient : r.phone && formatPhoneDisplay(r.phone)],
-    ["Network", r.networkCode],
-    ["Meter number", r.meterNumber],
-    ["Smartcard or IUC", r.smartCardNumber],
-    ["Customer", r.customerName],
-    ["Account holder", r.transferIn ? null : r.payerName],
-    ["Paid with", receiptChannel(r)],
-    ["Status", receiptStatus(r.status).label],
-  ];
-  return rows.flatMap(([label, value]) => (value ? [{ label, value }] : []));
+/** Pairs short cells; a long one gets a line of its own, and the next short one moves up. */
+function sideBySide(cells: ReceiptCell[]): ReceiptCell[][] {
+  const lines: ReceiptCell[][] = [];
+  let open: ReceiptCell[] | null = null;
+  for (const cell of cells) {
+    if (cell.value.length > 26) {
+      lines.push([cell]);
+    } else if (open) {
+      open.push(cell);
+      open = null;
+    } else {
+      lines.push((open = [cell]));
+    }
+  }
+  return lines;
 }
 
 export function receiptAmountLabel(
@@ -263,6 +286,9 @@ export function tokenChunks(value: string): string[][] {
     .map((token) => token.trim().replace(/^\d{20}$/, (t) => t.replace(/(\d{4})(?=\d)/g, "$1 ")).match(/[^-\s]*(?:-|\s+)|[^-\s]+/g) ?? [])
     .filter((chunks) => chunks.length > 0);
 }
+
+/** In a list of PINs each serial number starts a group of its own, with some space above it. */
+export const startsPinGroup = (line: string, index: number) => index > 0 && /^\s*serial/i.test(line);
 
 /** Greedy line fill that only breaks between chunks; each token starts a new line. */
 export function tokenLines(

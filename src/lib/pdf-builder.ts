@@ -1,7 +1,8 @@
-import { BRAND, BRAND_TONES, MARK, pdfRgb } from "@/lib/brand-colors";
+import { barcode } from "@/lib/barcode";
+import { BRAND, MARK, pdfRgb, RECEIPT_TOPS, STAMP_SIGNS } from "@/lib/brand-colors";
 import { ROOT_DOMAIN } from "@/lib/domains";
 import { receiptFacts, type ReceiptData } from "@/lib/receipt";
-import { receiptAmountLabel, receiptDate, receiptRows, receiptStatus, receiptSummary, tokenLines } from "@/lib/receipt-text";
+import { receiptAmountLabel, receiptCells, receiptDate, receiptStatus, startsPinGroup, tokenChunks, tokenLines, type ReceiptCell } from "@/lib/receipt-text";
 
 const encoder = new TextEncoder();
 
@@ -206,89 +207,142 @@ function roundedRect(x: number, y: number, w: number, h: number, r: number): str
   ].join(" ");
 }
 
-/** The mark for a dark tile: three white squares and the lit one. */
-function brandMarkOps(x: number, top: number, size: number): string {
+/** Four rounded squares, the last one in a colour of its own. */
+function markOps(x: number, top: number, size: number, squares: string, last: string): string {
   const s = size / MARK.size;
   return MARK.at
     .map(
       ([mx, my], i) =>
-        `${fill(i === 3 ? BRAND.amber : BRAND.white)} ${roundedRect(x + mx * s, top - (my + MARK.square) * s, MARK.square * s, MARK.square * s, MARK.radius * s)} f`
+        `${fill(i === 3 ? last : squares)} ${roundedRect(x + mx * s, top - (my + MARK.square) * s, MARK.square * s, MARK.square * s, MARK.radius * s)} f`
     )
     .join("\n");
 }
 
+/** An M, L and C path from a square of 24 as PDF operators, its top left corner at x, top. */
+function signOps(path: string, x: number, top: number, size: number): string {
+  const s = size / 24;
+  return path
+    .match(/[MLC][^MLC]*/g)!
+    .map((step) => {
+      const at = step.slice(1).trim().split(/\s+/).map(Number);
+      return `${at.map((v, i) => n(i % 2 ? top - v * s : x + v * s)).join(" ")} ${step[0]!.toLowerCase()}`;
+    })
+    .join(" ");
+}
+
 /**
  * The receipt as a one-page A4 PDF, drawn by the server without any package:
- * `/api/receipts/[orderRef]?format=pdf`. Its three tiles are those of the picture.
+ * `/api/receipts/[orderRef]?format=pdf`. The same ticket as the picture and the page.
  */
 export function buildVectorReceiptPdf(order: ReceiptData): Uint8Array {
   const r = receiptFacts(order);
   const pageW = 595.28;
   const pageH = 841.89;
-  const tileW = 410;
-  const tileX = (pageW - tileW) / 2;
-  const left = tileX + 24;
-  const right = tileX + tileW - 24;
+  const margin = 44;
+  // Drawn from 0 down, then placed on the page and shrunk if a list of PINs makes it too high.
+  const W = 410;
+  const left = 24;
+  const right = W - left;
   const innerW = right - left;
-  const gap = 7;
+  const half = (innerW - 14) / 2;
 
   const status = receiptStatus(r.status);
-  const ops: string[] = [`${fill(BRAND.canvas)} 0 0 ${n(pageW)} ${n(pageH)} re f`];
-  const tile = (hex: string, top: number, h: number) =>
-    ops.push(`${fill(hex)} ${roundedRect(tileX, top - h, tileW, h, 18)} f`);
+  const top = RECEIPT_TOPS[status.tone];
+  const cells = receiptCells(r, formatNgnAscii);
+  const code = barcode(r.orderRef);
+  const ops: string[] = [];
+  const band = (hex: string, y: number, h: number) => ops.push(`${fill(hex)} 0 ${n(y - h)} ${n(W)} ${n(h)} re f`);
   const text = (font: PdfFont, size: number, x: number, y: number, value: string, hex: string) =>
     ops.push(`BT /${font} ${n(size)} Tf ${fill(hex)} 1 0 0 1 ${n(x)} ${n(y)} Tm (${pdfEscapeText(value)}) Tj ET`);
+  const measure = (lines: ReceiptCell[][], size: number) => {
+    const rows = lines.map((line) => {
+      const placed = line.map((cell) => ({
+        label: cell.label,
+        words: wrapText(cell.value, "F2", size, line.length > 1 ? half : innerW),
+      }));
+      return { placed, h: 14 + Math.max(...placed.map((c) => c.words.length)) * (size + 3) };
+    });
+    return { rows, size, h: rows.reduce((h, row) => h + row.h, 0) + (rows.length - 1) * 11 };
+  };
+  const draw = (block: ReturnType<typeof measure>, y: number, label: string, value: string) => {
+    for (const row of block.rows) {
+      row.placed.forEach((cell, i) => {
+        const x = left + i * (half + 14);
+        text("F1", 9, x, y - 8, cell.label, label);
+        cell.words.forEach((line, j) => text("F2", block.size, x, y - 11 - (j + 1) * (block.size + 3) + 3, line, value));
+      });
+      y -= row.h + 11;
+    }
+  };
 
   // What happened, how much, for whom
-  let y = pageH - 44;
-  const summary = wrapText(receiptSummary(r), "F2", 12, innerW);
-  const topH = 178 + summary.length * 16;
-  tile(BRAND.forest, y, topH);
-  ops.push(brandMarkOps(left, y - 24, 24));
-  text("F2", 15, left + 33, y - 41, "DataGrid", BRAND.white);
-  text("F2", 12, left, y - 92, status.headline, BRAND_TONES[status.tone].onForest);
+  let y = 0;
+  const topCells = measure(cells.top, 12);
+  const topH = 187 + topCells.h + 19;
+  band(top.tile, y, topH);
+  if (top.squares) ops.push(`q 0 ${n(-topH)} ${n(W)} ${n(topH)} re W n ${markOps(W - 163, 163 - topH, 203, top.squares, top.squares)} Q`);
+  ops.push(markOps(left, y - 21, 24, top.ink === BRAND.white ? BRAND.white : BRAND.forest, BRAND.amber));
+  text("F2", 15, left + 33, y - 38, "DataGrid", top.ink);
+  text("F1", 10, right - textWidth("F1", 10, "Receipt"), y - 37, "Receipt", top.quiet);
+  ops.push(`${fill(top.stamp)} ${roundedRect(left, y - 103, 35, 35, 10)} f`);
+  ops.push(`q 1 J 1 j 3 w ${stroke(top.sign)} ${signOps(STAMP_SIGNS[status.tone], left + 5.5, y - 73.5, 24)} S Q`);
+  text("F2", 14, left + 45, y - 83, status.headline, top.state);
+  text("F1", 10, left + 45, y - 98, receiptDate(r.issuedAt), top.quiet);
   const amount = formatNgnAscii(r.amount);
-  text("F2", Math.min(36, (innerW * 36) / textWidth("F2", 36, amount)), left, y - 128, amount, BRAND.white);
-  text(
-    "F1",
-    9.5,
-    left,
-    y - 146,
-    `${receiptAmountLabel(r.service, r.status, Boolean(r.transferIn))}, ${receiptDate(r.issuedAt)}`,
-    BRAND.mossLight
-  );
-  summary.forEach((line, i) => text("F2", 12, left, y - 170 - i * 16, line, BRAND.white));
-  y -= topH + gap;
+  text("F2", Math.min(38, (innerW * 38) / textWidth("F2", 38, amount)), left, y - 144, amount, top.ink);
+  text("F1", 10, left, y - 161, receiptAmountLabel(r.service, r.status, Boolean(r.transferIn)), top.quiet);
+  ops.push(`${fill(top.line)} ${n(left)} ${n(y - 174)} ${n(innerW)} 0.75 re f`);
+  draw(topCells, y - 187, top.quiet, top.ink);
+  y -= topH;
 
   // The token or PIN
   if (r.token) {
-    const lines = tokenLines(r.token, (line) => textWidth("F3", 16, line) <= innerW).flatMap((line) =>
-      wrapText(line, "F3", 16, innerW)
+    // One code is read out digit by digit; several PINs are a list.
+    const [size, lineH] = tokenChunks(r.token).length > 1 ? [14, 18] : [19, 24];
+    const lines = tokenLines(r.token, (line) => textWidth("F3", size, line) <= innerW).flatMap((line) =>
+      wrapText(line, "F3", size, innerW)
     );
-    const h = 48 + lines.length * 21;
-    tile(BRAND.amber, y, h);
-    text("F2", 9.5, left, y - 24, "Token or PIN, keep it private", BRAND.ink);
-    lines.forEach((line, i) => text("F3", 16, left, y - 47 - i * 21, line, BRAND.ink));
-    y -= h + gap;
+    const groups = lines.map((_, i) => lines.slice(0, i + 1).filter(startsPinGroup).length);
+    const h = 49 + lines.length * lineH + groups.at(-1)! * 9;
+    band(BRAND.amber, y, h);
+    text("F2", 10, left, y - 25, "Token or PIN, keep it private", BRAND.ink);
+    lines.forEach((line, i) => text("F3", size, left, y - 27 - lineH - i * lineH - groups[i]! * 9, line, BRAND.ink));
+    y -= h;
   }
 
   // The details
-  const rows = receiptRows(r, formatNgnAscii).map((row) => ({
-    ...row,
-    lines: wrapText(row.value, "F2", 10, innerW - 120),
-  }));
-  const rowH = (lines: string[]) => 28 + (lines.length - 1) * 13;
-  tile(BRAND.white, y, 12 + rows.reduce((h, row) => h + rowH(row.lines), 0));
-  y -= 6;
-  rows.forEach((row, i) => {
-    if (i > 0) ops.push(`0.75 w ${stroke(BRAND.line)} ${n(left)} ${n(y)} m ${n(right)} ${n(y)} l S`);
-    text("F1", 9.5, left, y - 17.5, row.label, BRAND.muted);
-    row.lines.forEach((line, j) =>
-      text("F2", 10, right - textWidth("F2", 10, line), y - 17.5 - j * 13, line, BRAND.ink)
-    );
-    y -= rowH(row.lines);
-  });
-  text("F1", 9, tileX + 4, y - 26, `Need help with this order? Send us the reference. ${ROOT_DOMAIN}`, BRAND.muted);
+  const facts = measure(cells.lines, 11);
+  const factsH = 20 + facts.h + 24;
+  const barsH = code ? 66 : 0;
+  const stubH = 25 + barsH + 56;
+  band(BRAND.white, y, factsH + stubH);
+  draw(facts, y - 20, BRAND.muted, BRAND.ink);
+  y -= factsH;
+
+  // The stub, torn along squares: the reference, for scanners and for people
+  const teeth = 24;
+  for (let i = 0; i <= teeth; i++) {
+    ops.push(`${fill(BRAND.canvas)} ${roundedRect((i * W) / teeth - 4.3, y - 4.3, 8.6, 8.6, 2)} f`);
+  }
+  y -= 25;
+  if (code) {
+    const px = Math.min(innerW / code.width, 1.6);
+    const bars = code.bars.map((bar) => `${(left + bar.x * px).toFixed(3)} ${n(y - barsH)} ${(bar.width * px).toFixed(3)} ${n(barsH)} re`);
+    ops.push(`${fill(BRAND.ink)} ${bars.join(" ")} f`);
+    y -= barsH;
+  }
+  text("F3", Math.min(14, (innerW * 14) / textWidth("F3", 14, r.orderRef)), left, y - 22, r.orderRef, BRAND.ink);
+  text("F1", 9.5, left, y - 38, "Need help? Send us this receipt.", BRAND.muted);
+  text("F2", 9.5, right - textWidth("F2", 9.5, ROOT_DOMAIN), y - 38, ROOT_DOMAIN, BRAND.ink);
+  y -= stubH - 25 - barsH;
+
+  const scale = Math.min(1, (pageH - margin * 2) / -y);
+  ops.unshift(
+    `${fill(BRAND.canvas)} 0 0 ${n(pageW)} ${n(pageH)} re f`,
+    `q ${scale.toFixed(4)} 0 0 ${scale.toFixed(4)} ${n((pageW - W * scale) / 2)} ${n(pageH - margin)} cm`,
+    `${roundedRect(0, y, W, -y, 20)} W n`
+  );
+  ops.push("Q");
 
   const contentBytes = encoder.encode(ops.join("\n"));
 

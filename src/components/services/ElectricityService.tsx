@@ -304,8 +304,9 @@ export default function ElectricityService() {
               issuedAt={order.deliveredAt}
               amount={order.amount}
               faceValue={faceValueOf(order.meta)}
+              meterNumber={meterClean}
               customerName={customerName}
-              meta={metaLine}
+              meta={discoName}
               onDone={closeReceipt}
             />
           ) : (
@@ -318,7 +319,7 @@ export default function ElectricityService() {
               faceValue={faceValueOf(order.meta)}
               meterNumber={meterClean}
               customerName={customerName}
-              planName={disco ?? undefined}
+              planName={discoName}
               onClose={closeReceipt}
             />
           )

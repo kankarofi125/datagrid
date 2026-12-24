@@ -13,7 +13,10 @@ import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
+import { barcode, barcodePath } from "@/lib/barcode";
+import { STAMP_SIGNS } from "@/lib/brand-colors";
 import { cn } from "@/lib/cn";
+import { ROOT_DOMAIN } from "@/lib/domains";
 import { triggerHaptic } from "@/lib/haptics";
 import { formatNaira } from "@/lib/money";
 import {
@@ -23,12 +26,13 @@ import {
 } from "@/lib/receipt-export";
 import {
   receiptAmountLabel,
+  receiptCells,
   receiptDate,
-  receiptRows,
   receiptStatus,
-  receiptSummary,
+  startsPinGroup,
   tokenChunks,
   waitingNote,
+  type ReceiptCell,
   type ReceiptFacts,
   type TransferIn,
 } from "@/lib/receipt-text";
@@ -63,12 +67,12 @@ type Props = {
   split?: boolean;
 };
 
-/** The top tile takes the colour of what happened, so waiting and trouble cannot be missed. */
-const TONES: Record<string, { tile: string; text: string }> = {
-  success: { tile: "forest-card grid-mark", text: "text-success" },
-  warning: { tile: "bg-info-soft", text: "text-info" },
-  neutral: { tile: "bg-well-2", text: "text-ink" },
-  danger: { tile: "bg-danger-soft", text: "text-danger" },
+/** The top of the ticket takes the colour of what happened, so waiting and trouble cannot be missed. */
+const TONES: Record<string, { top: string; text: string; stamp: string }> = {
+  success: { top: "forest-card grid-mark", text: "text-success", stamp: "bg-success-bright text-on-brand" },
+  warning: { top: "bg-info-soft", text: "text-info", stamp: "bg-info text-card" },
+  neutral: { top: "bg-well-2", text: "text-ink", stamp: "bg-ink text-card" },
+  danger: { top: "bg-danger-soft", text: "text-danger", stamp: "bg-danger text-card" },
 };
 
 type BusyAction =
@@ -170,10 +174,13 @@ export function ReceiptCard({
   const wholeAmount = dotIdx > 0 ? formattedAmount.slice(0, dotIdx) : formattedAmount;
   const fracAmount = dotIdx > 0 ? formattedAmount.slice(dotIdx) : "";
 
-  const summaryLine = receiptSummary(receipt);
+  const cells = receiptCells(receipt, formatNaira);
+  const code = useMemo(() => barcode(orderRef), [orderRef]);
 
-  // On the page the details are tiles of their own; in a sheet, which is already white, quiet wells.
-  const tile = split ? "surface" : "rounded-card bg-well";
+  // One solid ticket: white on the page, and a quiet green in a sheet, which is white itself.
+  const paper = split ? "bg-card" : "bg-well";
+  // Narrow margins in a sheet: the wider the bars, the easier they scan.
+  const sides = split ? "px-5 sm:px-7" : "px-5";
 
   useEffect(() => {
     preloadReceiptAssets();
@@ -276,59 +283,53 @@ export function ReceiptCard({
       )}
       aria-label={`DataGrid receipt for ${orderRef}`}
     >
-      <article className={cn("min-w-0 space-y-gutter", split && "lg:col-span-7")}>
-        {/* Keyed so only a real status change pops it again. */}
-        <header
-          key={st.label}
-          // Straight after paying, wait for the "Processing" overlay to fade off.
-          className={cn("pop rounded-card p-5 sm:p-6", celebrate && "[--i:5]", tone.tile)}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <BrandLogo variant="lockup" className="text-base" />
-            <p className="num text-xs text-ink/65">{receiptDate(issuedAt)}</p>
+      {/* The same ticket as the picture, the PDF and the printed page. Keyed so only a real
+          status change pops it again. */}
+      <article
+        key={st.label}
+        // Straight after paying, wait for the "Processing" overlay to fade off.
+        className={cn("pop min-w-0 overflow-hidden rounded-card", celebrate && "[--i:5]", paper, split && "lg:col-span-7")}
+      >
+        <header className={cn("rounded-none border-0 py-5 sm:py-6", sides, tone.top)}>
+          <div className="flex items-center justify-between gap-2">
+            <BrandLogo variant="lockup" className="text-base sm:text-lg" />
+            <p className="text-[13px] text-ink/65">Receipt</p>
           </div>
-          <div className="mt-6 flex items-center gap-2.5">
-            <span
-              aria-hidden
-              className={cn(
-                "grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-card",
-                tone.text
-              )}
-            >
-              {st.tone === "neutral" ? (
-                <UndoIcon />
-              ) : (
-                <Icon name={delivered ? "check" : st.tone === "warning" ? "clock" : "x"} size={18} strokeWidth={3} />
-              )}
+          <div className="mt-7 flex items-center gap-3">
+            <span aria-hidden className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[13px]", tone.stamp)}>
+              <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <path d={STAMP_SIGNS[st.tone]} />
+              </svg>
             </span>
-            <p role="status" className={cn("display text-xl", tone.text)}>
-              {st.headline}
-            </p>
+            <div className="min-w-0">
+              <p role="status" className={cn("display text-lg sm:text-xl", tone.text)}>
+                {st.headline}
+              </p>
+              <p className="num mt-0.5 text-[13px] text-ink/65">{receiptDate(issuedAt)}</p>
+            </div>
           </div>
           <p
             className={cn(
-              "num display mt-3 max-w-full whitespace-nowrap text-ink",
+              "num display mt-5 max-w-full whitespace-nowrap text-ink",
               formattedAmount.length > 14
                 ? "text-[32px] sm:text-[44px]"
                 : formattedAmount.length > 11
-                  ? "text-[40px] sm:text-[52px]"
-                  : "text-[48px] sm:text-[60px]"
+                  ? "text-[40px] sm:text-[54px]"
+                  : "text-[50px] sm:text-[64px]"
             )}
           >
             {wholeAmount}
             {fracAmount ? <span className="text-[0.55em] text-ink/65">{fracAmount}</span> : null}
           </p>
-          <p className="text-[13px] text-ink/65">{amountLabel}</p>
-          {summaryLine ? (
-            <p className="mt-3 break-words text-base font-bold text-ink">{summaryLine}</p>
-          ) : null}
-          {note ? <p className="mt-3 text-sm leading-relaxed text-ink">{note}</p> : null}
+          <p className="mt-0.5 text-[13px] text-ink/65">{amountLabel}</p>
+          <Cells lines={cells.top} className="mt-4 border-t border-line pt-4" large />
+          {note ? <p className="mt-4 text-sm leading-relaxed text-ink">{note}</p> : null}
         </header>
 
         {token ? (
-          <section className={cn("p-5", tile)}>
+          <section className={cn("amber-card rounded-none border-0 py-5", sides)}>
             <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-[13px] font-semibold text-ink/72">{tokenLabel === "TOKEN" ? "Token" : tokenLabel} · keep private</p>
+              <p className="min-w-0 text-[13px] font-bold text-ink">{tokenLabel}, keep it private</p>
               <Button
                 variant="secondary"
                 size="sm"
@@ -343,14 +344,13 @@ export function ReceiptCard({
             </div>
             <div
               className={cn(
-                "font-code mt-3 font-bold leading-snug text-ink",
+                "font-code mt-2 font-bold leading-snug text-ink",
                 // One code is read out digit by digit; several pins are a list.
                 tokens.length > 1 ? "space-y-0.5 text-[16px] sm:text-[18px]" : "text-[20px] tracking-[0.02em] sm:text-[28px]"
               )}
             >
               {tokens.map((chunks, row) => (
-                // Each serial starts a new group, so it stays with its own pin.
-                <p key={row} className={cn(row > 0 && /^\s*serial/i.test(chunks[0] ?? "") && "pt-3.5")}>
+                <p key={row} className={cn(startsPinGroup(chunks[0] ?? "", row) && "pt-3.5")}>
                   {chunks.map((chunk, i) => (
                     <span key={i} className="inline-block whitespace-pre">
                       {chunk}
@@ -362,51 +362,55 @@ export function ReceiptCard({
           </section>
         ) : null}
 
-        {ussdHint && delivered ? (
-          <p className="rounded-card bg-info-soft px-5 py-4 text-sm text-ink">
-            Check your balance: <span className="num font-bold">{ussdHint}</span>
-          </p>
-        ) : null}
-
-        {/* The full page (split) already rises as a whole. */}
-        <div className={cn("px-5 py-2", tile, !split && "rise [--i:2]")}>
-          <dl className="divide-y divide-line">
-            <div className="flex items-center justify-between gap-3 py-0.5">
-              <dt className="shrink-0 text-[13px] text-ink/65">Reference</dt>
-              <dd className="flex min-w-0 items-center justify-end gap-1">
-                <span className="num whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink min-[400px]:text-[13px] min-[400px]:tracking-normal">
-                  {orderRef}
-                </span>
-                <button
-                  type="button"
-                  onClick={copyRef}
-                  data-haptic="selection"
-                  aria-label="Copy transaction reference"
-                  className="pressable -mr-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/65 hover:bg-well hover:text-ink"
-                >
-                  <Icon
-                    name={copiedRef ? "check" : "copy"}
-                    size={16}
-                    className={copiedRef ? "text-success" : undefined}
-                  />
-                </button>
-                <span className="sr-only" role="status">
-                  {copiedRef ? "Reference copied" : ""}
-                </span>
-              </dd>
-            </div>
-            {receiptRows(receipt, formatNaira)
-              .filter((row) => row.label !== "Reference")
-              .map((row) => (
-                <StatementRow
-                  key={row.label}
-                  label={row.label}
-                  value={row.value}
-                  className={row.label === "Status" ? tone.text : undefined}
-                />
-              ))}
-          </dl>
+        <div className={cn("pb-7 pt-5", sides)}>
+          <Cells lines={cells.lines} statusClass={tone.text} />
+          {ussdHint && delivered ? (
+            <p className="mt-5 rounded-control bg-info-soft px-4 py-3 text-sm text-ink">
+              Check your balance: <span className="num font-bold">{ussdHint}</span>
+            </p>
+          ) : null}
         </div>
+
+        {/* The stub: the reference, for scanners and for people. */}
+        <footer className="relative">
+          <span aria-hidden className={cn("tear absolute inset-x-0 top-0 z-10 -translate-y-1/2", split ? "bg-canvas" : "bg-card")} />
+          {/* Light in dark mode too: a scanner cannot read light bars on a dark ground. */}
+          <div data-theme="light" className={cn("pb-5 pt-7 text-ink sm:pb-6", sides, paper)}>
+            {code ? (
+              <svg
+                viewBox={`0 0 ${code.width} 40`}
+                preserveAspectRatio="none"
+                role="img"
+                aria-label={`Barcode of ${orderRef}`}
+                className="block h-[72px] w-full fill-ink sm:h-[84px]"
+              >
+                <path d={barcodePath(code, 40)} />
+              </svg>
+            ) : null}
+            <div className="flex items-center justify-between gap-2 pt-1.5">
+              <p className="font-code min-w-0 break-all text-[15px] font-bold tracking-[0.03em] sm:text-[17px]">
+                <span className="sr-only">Reference </span>
+                {orderRef}
+              </p>
+              <button
+                type="button"
+                onClick={copyRef}
+                data-haptic="selection"
+                aria-label="Copy transaction reference"
+                className="pressable -mr-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/65 hover:bg-well-2 hover:text-ink"
+              >
+                <Icon name={copiedRef ? "check" : "copy"} size={18} className={copiedRef ? "text-success" : undefined} />
+              </button>
+              <span className="sr-only" role="status">
+                {copiedRef ? "Reference copied" : ""}
+              </span>
+            </div>
+            <p className="flex flex-wrap justify-between gap-x-4 text-xs leading-relaxed text-ink/65">
+              <span>Need help? Send us this receipt.</span>
+              <span className="font-semibold text-ink">{ROOT_DOMAIN}</span>
+            </p>
+          </div>
+        </footer>
       </article>
 
       <div className={cn("min-w-0 space-y-gutter", split ? "lg:col-span-5" : "rise [--i:3]")}>
@@ -654,46 +658,36 @@ function ReceiptShareDialog({
   );
 }
 
-/** Same return arrow as the exported refund receipt. */
-function UndoIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M9 14 4 9l5-5" />
-      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
-    </svg>
-  );
-}
-
-function StatementRow({
-  label,
-  value,
+/** Facts in two columns, the label above; a line of one cell takes the whole width. */
+function Cells({
+  lines,
   className,
+  statusClass,
+  large = false,
 }: {
-  label: string;
-  value: string;
+  lines: ReceiptCell[][];
   className?: string;
+  statusClass?: string;
+  large?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5">
-      <dt className="shrink-0 text-[13px] text-ink/65">{label}</dt>
-      <dd
-        className={cn(
-          "num min-w-0 break-words text-right text-[13px] font-semibold leading-snug",
-          className ?? "text-ink"
-        )}
-      >
-        {value}
-      </dd>
-    </div>
+    <dl className={cn("grid grid-cols-2 gap-x-4 gap-y-4", className)}>
+      {lines.flatMap((line) =>
+        line.map((cell) => (
+          <div key={cell.label} className={cn("min-w-0", line.length === 1 && "col-span-2")}>
+            <dt className="text-xs text-ink/65">{cell.label}</dt>
+            <dd
+              className={cn(
+                "num mt-0.5 break-words font-bold leading-snug",
+                large ? "text-base sm:text-lg" : "text-sm sm:text-[15px]",
+                cell.label === "Status" && statusClass ? statusClass : "text-ink"
+              )}
+            >
+              {cell.value}
+            </dd>
+          </div>
+        ))
+      )}
+    </dl>
   );
 }

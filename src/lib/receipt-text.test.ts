@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { customerTrail, isWaiting, ORDER_ENDED, ORDER_NO_CODE, ORDER_WAITING, purchaseError, waitingNote } from "./receipt-text";
+import { customerTrail, isWaiting, ORDER_ENDED, ORDER_NO_CODE, ORDER_WAITING, purchaseError, receiptCells, waitingNote, type ReceiptFacts } from "./receipt-text";
 
 const step = (status: string, note?: string) => ({ at: "2026-12-23T08:00:00Z", status, note });
 const sent = [step("PENDING", "Order created"), step("PROCESSING", "Wallet debited · balance ₦4500")];
@@ -34,5 +34,43 @@ describe("an order that is still waiting", () => {
   });
   it("not a top-up, which took nothing from the wallet", () => {
     assert.equal(waitingNote("WALLET_FUND", "PENDING"), null);
+  });
+});
+
+describe("the facts on a ticket", () => {
+  const cells = (r: Partial<ReceiptFacts>) => {
+    const { top, lines } = receiptCells(
+      { orderRef: "DG-20261224-AAAAAAAA", service: "DATA", status: "DELIVERED", amount: 500, ...r },
+      (naira) => `₦${naira}`
+    );
+    const labels = (rows: { label: string }[][]) => rows.map((row) => row.map((c) => c.label).join(" + "));
+    return { top: labels(top), lines: labels(lines) };
+  };
+  it("lead with what was bought and for whom, and say nothing twice", () => {
+    assert.deepEqual(cells({ planName: "1GB, 30 days", phone: "08091234567", networkCode: "MTN", payerName: "Ada" }), {
+      top: ["Product + Recipient"],
+      lines: ["Service + Network", "Account holder + Paid with", "Status"],
+    });
+  });
+  it("lead with the meter, also when a phone number was given", () => {
+    assert.deepEqual(cells({ service: "ELECTRICITY", meterNumber: "45081234567", phone: "08091234567", faceValue: 480 }), {
+      top: ["Service + Meter number"],
+      lines: ["Electricity + Service charge", "Recipient + Paid with", "Status"],
+    });
+  });
+  it("lead with both sides of money received", () => {
+    assert.deepEqual(cells({ service: "WALLET_TRANSFER", phone: "08091234567", transferIn: { sender: "Ada", recipient: "Bola" } }), {
+      top: ["Sender + Recipient"],
+      lines: ["Service + Paid with", "Status"],
+    });
+  });
+  it("give a long value a line of its own and leave no gap before it", () => {
+    assert.deepEqual(cells({ service: "WALLET_FUND", customerName: "Oluwaseun Temitope Adebayo-Ogunlesi", networkCode: "MTN" }), {
+      top: ["Service + Paid with"],
+      lines: ["Network + Status", "Customer"],
+    });
+  });
+  it("never leave the reference out silently: it is not a cell, the stub shows it", () => {
+    assert.ok(!JSON.stringify(cells({})).includes("Reference"));
   });
 });

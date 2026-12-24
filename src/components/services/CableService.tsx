@@ -232,6 +232,8 @@ export default function CableService() {
               issuedAt={order.deliveredAt}
               amount={order.amount}
               faceValue={faceValueOf(order.meta)}
+              smartCardNumber={smartCardClean}
+              customerName={customerName}
               planName={[biller?.name, pkg?.name].filter(Boolean).join(" · ")}
               celebrate
               onClose={() => router.push(`/history/${order.orderRef}`)}
