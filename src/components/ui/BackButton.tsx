@@ -42,9 +42,7 @@ export function BackButton({
     // Belt-and-suspenders: ensure no lingering mobile nav drawer blocks navigation.
     if (typeof document !== "undefined") {
       document
-        .querySelectorAll<HTMLDialogElement>(
-          "dialog.customer-menu-sheet[open], dialog.admin-drawer[open]"
-        )
+        .querySelectorAll<HTMLDialogElement>("dialog.customer-menu-sheet[open]")
         .forEach((dlg) => {
           dlg.removeAttribute("data-closing");
           dlg.close();

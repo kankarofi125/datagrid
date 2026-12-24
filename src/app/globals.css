@@ -228,8 +228,6 @@
   --spacing-gutter: var(--gutter);
   --radius-control: 14px;
   --radius-card: 24px;
-  --radius-bezel: 24px;
-  --radius-bezel-inner: 24px;
   --radius-sheet: 30px;
 }
 
@@ -452,8 +450,7 @@
     line-height: 1.125rem;
   }
 
-  .icon-tile,
-  .icon-tile-brand {
+  .icon-tile {
     display: inline-grid;
     flex-shrink: 0;
     place-items: center;
@@ -462,10 +459,6 @@
     border-radius: var(--radius-control);
     background: var(--well);
     color: var(--ink);
-  }
-
-  .icon-tile-brand {
-    background: var(--brand-soft);
   }
 
   .segmented {
@@ -657,11 +650,6 @@
   background: var(--canvas);
 }
 
-.scroll-fade-x {
-  -webkit-mask-image: linear-gradient(to right, #000 92%, transparent 100%);
-  mask-image: linear-gradient(to right, #000 92%, transparent 100%);
-}
-
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -777,58 +765,6 @@ dialog::backdrop {
   animation: status-pulse 1.8s ease-in-out infinite;
 }
 
-@keyframes stamp-in {
-  0% {
-    opacity: 0;
-    transform: scale(1.15);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.stamp-delivered {
-  animation: stamp-in 0.25s var(--ease-out-expo) forwards;
-}
-
-/* Receipt ticket perforation. Notches take the page colour. */
-.receipt-perforation {
-  position: relative;
-  height: 22px;
-  background: var(--card);
-}
-
-.receipt-perforation::before,
-.receipt-perforation::after {
-  position: absolute;
-  top: 50%;
-  z-index: 1;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--canvas);
-  content: "";
-}
-
-.receipt-perforation::before {
-  left: -11px;
-  transform: translateY(-50%);
-}
-
-.receipt-perforation::after {
-  right: -11px;
-  transform: translateY(-50%);
-}
-
-.receipt-perforation > span {
-  position: absolute;
-  inset-inline: 14px;
-  top: 50%;
-  border-top: 1px dashed var(--line-strong);
-}
-
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
@@ -894,7 +830,6 @@ dialog::backdrop {
  *   .rise-group    each direct child, one after another
  *   .pop           small things: badges, ticks, icons
  *   .grow-x/-y     bars and lines, from the left / from the bottom
- *   .motion-lg     on a wrapper: the larger, slower marketing setting
  *   data-reveal    the same, but on scroll (components/motion/ScrollReveal)
  */
 @keyframes rise-in {
@@ -976,12 +911,6 @@ dialog::backdrop {
   .mosaic-cell {
     transition-duration: 0.01s;
   }
-}
-
-.motion-lg {
-  --rise-by: 24px;
-  --rise-time: 0.7s;
-  --rise-step: 80ms;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1139,18 +1068,6 @@ select:focus-visible {
   transform: scale(0.98);
 }
 
-/* Link underline draw */
-.link-draw {
-  background-image: linear-gradient(var(--brand), var(--brand));
-  background-size: 0% 1px;
-  background-position: 0 100%;
-  background-repeat: no-repeat;
-  transition: background-size 0.2s var(--ease-out-expo);
-}
-.link-draw:hover {
-  background-size: 100% 1px;
-}
-
 /* Native top-layer <dialog> animated entry/exit (@starting-style + allow-discrete + overlay) */
 dialog.modal-animated {
   opacity: 0;
@@ -1279,7 +1196,6 @@ dialog.customer-menu-sheet::backdrop {
     scroll-behavior: auto;
   }
   .pulse-dot,
-  .stamp-delivered,
   .sheet-enter {
     animation: none !important;
   }
@@ -1387,8 +1303,7 @@ html[data-theme-switching] *::after {
 }
 
 /* Low-data mode */
-html.low-data .pulse-dot,
-html.low-data .stamp-delivered {
+html.low-data .pulse-dot {
   animation: none !important;
 }
 html.low-data video,
