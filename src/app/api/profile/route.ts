@@ -102,7 +102,7 @@ export async function GET() {
  * - Email add/change: requires verified security OTP for that email (and PIN when replacing an existing email).
  */
 export async function PATCH(request: Request) {
-  const session = await requireUser();
+  const session = await requireUser({ withSecurity: true });
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }

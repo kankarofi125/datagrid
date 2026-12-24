@@ -19,7 +19,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * - email_change → Brevo email to the *new* address (requires transaction PIN if replacing existing email)
  */
 export async function POST(req: Request) {
-  const session = await requireUser();
+  const session = await requireUser({ withSecurity: true });
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }

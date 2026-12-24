@@ -71,6 +71,7 @@ const MARKETING_ONLY_PREFIXES = [
   "/legal",
   "/privacy",
   "/terms",
+  "/delete-account",
 ];
 
 function isMarketingOnlyPath(pathname: string): boolean {

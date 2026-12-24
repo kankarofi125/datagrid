@@ -35,6 +35,12 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.7,
     },
     {
+      url: absoluteUrl("/delete-account"),
+      lastModified: new Date("2026-12-24T00:00:00+01:00"),
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+    {
       url: absoluteUrl("/terms"),
       lastModified: legalLastModified,
       changeFrequency: "monthly",

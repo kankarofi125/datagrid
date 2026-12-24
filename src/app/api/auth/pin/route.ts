@@ -8,12 +8,14 @@ import {
   requireUser,
   revokeAllUserSessions,
 } from "@/lib/auth/session";
+import { issueMobileToken } from "@/lib/auth/mobile-token";
 import { clearPinLocks } from "@/lib/auth/pin-lockout";
 import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
 import { hashPin, isValidPin } from "@/lib/auth/pin";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { getClientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -36,7 +38,7 @@ export async function GET() {
  * if currentPin is provided, and revokes all other active web & mobile sessions.
  */
 export async function POST(req: Request) {
-  const session = await requireUser({ allowWithoutPin: true });
+  const session = await requireUser({ allowWithoutPin: true, withSecurity: true });
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
@@ -105,13 +107,20 @@ export async function POST(req: Request) {
     req.headers.get("authorization") || ""
   );
   let applyCookies: (<T extends Response>(response: T) => T) | null = null;
+  let newToken: Awaited<ReturnType<typeof issueMobileToken>> | null = null;
 
   if (isChange) {
     await consumeSecurityAction(session, "pin_change");
     // Revoke all other web sessions & mobile Bearer tokens after PIN change,
-    // then re-issue a fresh session ID for the active browser session.
+    // then give the device that changed it a fresh session or token.
     await revokeAllUserSessions(user.id);
-    if (!isBearer) {
+    if (isBearer) {
+      newToken = await issueMobileToken({
+        userId: user.id,
+        userAgent: req.headers.get("user-agent"),
+        ip: getClientIp(req),
+      });
+    } else {
       const opened = await openRouteSession(req);
       applyCookies = opened.applyCookies;
       markSessionLogin(opened.session, {
@@ -140,6 +149,7 @@ export async function POST(req: Request) {
     ok: true,
     hasPin: true,
     changed: isChange,
+    ...newToken,
   });
   return applyCookies ? applyCookies(res) : res;
 }

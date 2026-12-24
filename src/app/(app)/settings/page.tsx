@@ -4,8 +4,7 @@ import {
   getSession,
 } from "@/lib/auth/session";
 import { resolveAuthDestination } from "@/lib/domains";
-import { prisma } from "@/lib/db";
-import { cached, CacheKeys } from "@/lib/cache";
+import { loadProfile } from "@/lib/customer/profile";
 import { PinSettings } from "@/components/auth/PinSettings";
 import { Email2faSettings } from "@/components/auth/Email2faSettings";
 import { DedicatedAccountCard } from "@/components/settings/DedicatedAccountCard";
@@ -18,66 +17,6 @@ import { ProfileEditor } from "@/components/settings/ProfileEditor";
 import { CopyButton } from "@/components/settings/SettingsUI";
 import { tierLabel } from "@/components/settings/profile";
 
-async function loadProfile(userId: string) {
-  const [user, activeApiKeys] = await Promise.all([
-    prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        name: true,
-        email: true,
-        phoneLocal: true,
-        referralCode: true,
-        kycTier: true,
-        kycStatus: true,
-        role: true,
-        lifetimeVolume: true,
-        pinHash: true,
-        totpEnabled: true,
-        isActive: true,
-        googleSub: true,
-        lastLoginAt: true,
-        createdAt: true,
-        virtualAccounts: {
-          where: { provider: "PAYRANT", isActive: true },
-          orderBy: { createdAt: "desc" },
-          take: 1,
-          select: {
-            accountNumber: true,
-            bankName: true,
-            accountName: true,
-            provider: true,
-          },
-        },
-        _count: {
-          select: {
-            transactions: true,
-            beneficiaries: true,
-            schedules: true,
-            referrals: true,
-            tickets: true,
-          },
-        },
-      },
-    }),
-    prisma.apiKey.count({ where: { userId, revokedAt: null } }),
-  ]);
-
-  if (!user) return null;
-  const va = user.virtualAccounts[0] ?? null;
-  // The Google subject id stays on the server; the page only needs a yes/no.
-  const { googleSub, ...rest } = user;
-  return {
-    ...rest,
-    googleLinked: Boolean(googleSub),
-    virtualAccount: va,
-    lifetimeVolume: Number(user.lifetimeVolume),
-    pinHash: Boolean(user.pinHash),
-    lastLoginAt: user.lastLoginAt?.toISOString() || null,
-    createdAt: user.createdAt.toISOString(),
-    activeApiKeys,
-  };
-}
-
 export default async function SettingsPage() {
   const [session, host] = await Promise.all([
     getSession(),
@@ -86,11 +25,7 @@ export default async function SettingsPage() {
   const loginDest = resolveAuthDestination("/login", host);
   if (!session.userId) redirect(loginDest);
 
-  const profile = await cached(
-    CacheKeys.userProfile(session.userId),
-    () => loadProfile(session.userId!),
-    { ttl: 15, staleTtl: 30 }
-  );
+  const profile = await loadProfile(session.userId);
   if (!profile) redirect(loginDest);
 
   const completionParts = [

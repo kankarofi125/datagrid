@@ -12,7 +12,7 @@ import { CacheKeys, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 
 export async function POST(req: Request) {
-  const session = await requireUser();
+  const session = await requireUser({ withSecurity: true });
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }

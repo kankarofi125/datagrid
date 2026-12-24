@@ -5,7 +5,7 @@ import {
 import { ROOT_DOMAIN } from "@/lib/domains";
 import { createPublicMetadata } from "@/lib/site";
 
-const effectiveDate = "23 December 2026";
+const effectiveDate = "24 December 2026";
 const contactEmail =
   process.env.NEXT_PUBLIC_LEGAL_EMAIL || `privacy@${ROOT_DOMAIN}`;
 
@@ -92,7 +92,7 @@ const sections: LegalSection[] = [
     paragraphs: [
       "We retain information only for as long as reasonably necessary for the purposes described here, including service delivery, security, fraud prevention, dispute resolution, accounting, regulatory obligations, and the establishment or defence of legal claims.",
       "Google profile and linking information is retained while your Google identity remains linked to an active DataGrid account. Session cookies expire after ten minutes without activity; OAuth verification cookies expire after approximately twenty minutes. Transaction, wallet, receipt, KYC, dispute, and audit records may be retained after account closure when law, fraud controls, financial reconciliation, or legitimate claims require it.",
-      `To request account deletion or removal of your Google link, email ${contactEmail} from your registered email address or contact support from your authenticated account. Include your registered phone number and state whether you want Google unlinked or the entire account deleted. We may verify your identity before acting. We will delete or anonymise information that is no longer required and explain any lawful retention that applies.`,
+      `You can close your account yourself at any time under Profile, in the app or on the website. To ask us to delete it, or to remove your Google link, email ${contactEmail} from your registered email address or contact support from your authenticated account. Include your registered phone number and state whether you want Google unlinked or the entire account deleted. We may verify your identity before acting. We will delete or anonymise information that is no longer required and explain any lawful retention that applies.`,
     ],
   },
   {

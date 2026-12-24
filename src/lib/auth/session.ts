@@ -409,6 +409,8 @@ export async function touchSessionActivity(
 export type RequireUserOpts = {
   /** Allow session while user still must set a PIN (PIN setup APIs only). */
   allowWithoutPin?: boolean;
+  /** Needs `pendingSecurity`: the routes that change a PIN or an email. */
+  withSecurity?: boolean;
 };
 
 /**
@@ -421,15 +423,21 @@ export async function requireUser(opts: RequireUserOpts = {}) {
   if (bearer) {
     if (isStaffRole(bearer.role)) return null;
     if (bearer.needsPinSetup && !opts.allowWithoutPin) return null;
-    return {
+    const token = opts.withSecurity ? bearer.mobileToken : undefined;
+    const { readMobileSecurity, saveMobileSecurity } = await import("@/lib/auth/mobile-security");
+    const session = {
       userId: bearer.userId,
       phone: bearer.phone,
       role: bearer.role,
       isLoggedIn: true as const,
       needsPinSetup: bearer.needsPinSetup,
-      save: async () => {},
+      pendingSecurity: token ? await readMobileSecurity(token) : undefined,
+      save: async () => {
+        if (token) await saveMobileSecurity(token, session.pendingSecurity);
+      },
       destroy: async () => {},
-    } as unknown as Awaited<ReturnType<typeof getSession>>;
+    };
+    return session as unknown as Awaited<ReturnType<typeof getSession>>;
   }
 
   const session = await getSession();

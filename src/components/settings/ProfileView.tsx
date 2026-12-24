@@ -12,10 +12,11 @@ import { PageShell } from "@/components/motion/PageChrome";
 import { Button } from "@/components/ui/Button";
 import { Glyph } from "@/components/ui/Glyph";
 import { Sheet } from "@/components/ui/Sheet";
+import { CloseAccount } from "@/components/settings/CloseAccount";
 import { CopyButton, NavRow, Pill, SettingLine } from "@/components/settings/SettingsUI";
 import { tierLabel, tierNote, type ProfileSummary } from "@/components/settings/profile";
 
-type SheetKey = "personal" | "pin" | "banking" | "account";
+type SheetKey = "personal" | "pin" | "banking" | "account" | "close";
 
 /**
  * Profile and security, one layout for phone and computer: who the customer is, then
@@ -57,6 +58,7 @@ export function ProfileView({
     pin: { title: "Security", content: pinPanel },
     banking: { title: "Bank account and NIN", content: bankingPanel },
     account: { title: "Account record", content: accountPanel },
+    close: { title: "Close account", content: <CloseAccount /> },
   };
   const selected = activeSheet ? sheets[activeSheet] : null;
 
@@ -197,6 +199,7 @@ export function ProfileView({
                 trailing={<span className="num">{profile.referralCode}</span>}
                 onClick={() => setActiveSheet("account")}
               />
+              <NavRow label="Close account" onClick={() => setActiveSheet("close")} />
             </Tile>
           </div>
 
