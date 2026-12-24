@@ -1,8 +1,7 @@
 "use client";
 
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { BuyDataMobile, BuyDataConfirmSheet } from "@/components/buy/BuyDataMobile";
-import { BuyDataDesktop } from "@/components/buy/BuyDataDesktop";
+import { BuyDataCheckout, BuyDataConfirmSheet } from "@/components/buy/BuyDataCheckout";
+import { CheckoutUnavailable } from "@/components/services/CheckoutLayout";
 import { useBuyData } from "@/hooks/useBuyData";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 
@@ -20,17 +19,21 @@ export default function DataService({
     planId: initialPlanId,
     selfPhone,
   });
+  if (state.failed) {
+    return (
+      <CheckoutUnavailable
+        title="Prices could not load"
+        text="Check your connection and try again."
+        onRetry={state.reload}
+      />
+    );
+  }
   if (state.loading) {
     return <SkeletonPage variant="form" />;
   }
   return (
     <>
-      <MobileOnly>
-        <BuyDataMobile {...state} />
-      </MobileOnly>
-      <DesktopOnly>
-        <BuyDataDesktop {...state} />
-      </DesktopOnly>
+      <BuyDataCheckout s={state} />
       <BuyDataConfirmSheet s={state} />
     </>
   );

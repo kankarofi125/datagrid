@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { publicCatalogJson } from "@/lib/http-cache";
+import { readPricingRules } from "@/lib/pricing/quote";
 
 const VALID_NETWORKS = new Set(["MTN", "GLO", "AIRTEL", "NINEMOBILE"]);
 
@@ -17,14 +18,17 @@ export async function GET(req: Request) {
   const data = await cached(
     CacheKeys.catalogPlans(normalized),
     async () => {
-      const plans = await prisma.plan.findMany({
-        where: {
-          isActive: true,
-          ...(normalized ? { network: { code: normalized } } : {}),
-        },
-        include: { network: true },
-        orderBy: [{ sortOrder: "asc" }, { retailPrice: "asc" }],
-      });
+      const { services } = await readPricingRules();
+      const plans = services.DATA
+        ? await prisma.plan.findMany({
+            where: {
+              isActive: true,
+              network: { isActive: true, ...(normalized ? { code: normalized } : {}) },
+            },
+            include: { network: true },
+            orderBy: [{ sortOrder: "asc" }, { retailPrice: "asc" }],
+          })
+        : [];
 
       return {
         plans: plans.map((p) => ({

@@ -5,8 +5,8 @@
  * so private user data cannot linger in Cache Storage on shared devices.
  */
 const CACHE_PREFIX = "datagrid-";
-const STATIC_CACHE = `${CACHE_PREFIX}static-v3`;
-const PAGE_CACHE = `${CACHE_PREFIX}pages-v3`;
+const STATIC_CACHE = `${CACHE_PREFIX}static-v5`;
+const PAGE_CACHE = `${CACHE_PREFIX}pages-v5`;
 const PRECACHE = [
   "/manifest.webmanifest",
   "/icons/icon-192.png",
@@ -113,7 +113,7 @@ async function networkFirstPublicPage(request) {
     if (cached) return cached;
 
     return new Response(
-      "<!doctype html><title>DataGrid offline</title><meta name='viewport' content='width=device-width'><style>body{font-family:system-ui;background:#f5f3ec;color:#0e211a;padding:3rem}a{color:#168653}</style><h1>You are offline.</h1><p>Reconnect and try DataGrid again.</p><a href='/'>Retry</a>",
+      "<!doctype html><title>DataGrid offline</title><meta name='viewport' content='width=device-width,initial-scale=1'><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:Poppins,system-ui,sans-serif;background:#f9f8fa;color:#0c1b2e;text-align:center;padding:24px;box-sizing:border-box}main{max-width:340px;background:#fff;border:1px solid #e7e8ea;border-radius:20px;padding:32px 24px}h1{font-size:22px;margin:0 0 8px}p{color:#55616f;margin:0 0 24px;line-height:1.6}a{display:block;background:#e0221e;color:#fff;text-decoration:none;font-weight:600;padding:14px;border-radius:12px}</style><main><img src='/icons/icon-192.png' alt='DataGrid' width='48' height='48' style='border-radius:12px;margin-bottom:16px'><h1>You are offline</h1><p>Check your internet connection, then try again.</p><a href=''>Try again</a></main>",
       {
         status: 503,
         headers: { "Content-Type": "text/html; charset=utf-8" },

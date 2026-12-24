@@ -17,6 +17,8 @@ import { revokeAllMobileTokens } from "@/lib/auth/mobile-token";
 export const SESSION_IDLE_MS = 10 * 60 * 1000;
 export const SESSION_IDLE_SEC = 10 * 60;
 const REVOCATION_TTL_SEC = SESSION_IDLE_SEC + 120;
+/** For this long, a session that was ended is refused without touching its cookie. See requireUser. */
+const JUST_ENDED_MS = 10_000;
 
 /**
  * Strictly separated session cookies:
@@ -73,26 +75,27 @@ export async function revokeAllUserSessions(userId: string) {
   await revokeAllMobileTokens(userId).catch(() => {});
 }
 
-async function isWebSessionRevoked(
+/** When this session was ended, in ms since 1970 (0 when that is not known). Null while it is good. */
+async function sessionEndedAt(
   session: Pick<SessionData, "sid" | "userId" | "loginAt">
-): Promise<boolean> {
+): Promise<number | null> {
   const now = Date.now();
   if (session.sid) {
     const localExp = localRevokedSids.get(session.sid);
-    if (localExp && localExp > now) return true;
+    if (localExp && localExp > now) return 0;
   }
   if (session.userId) {
     const localCutoff = localUserRevokedBefore.get(session.userId);
     const issuedAt = session.loginAt ?? 0;
-    if (localCutoff && issuedAt < localCutoff) return true;
+    if (localCutoff && issuedAt < localCutoff) return localCutoff;
   }
 
   const redis = getRedis();
-  if (!redis) return false;
+  if (!redis) return null;
   try {
     if (session.sid) {
       const hit = await redis.get<string>(`revoked-sid:${session.sid}`);
-      if (hit) return true;
+      if (hit) return 0;
     }
     if (session.userId) {
       const cutoffRaw = await redis.get<string | number>(
@@ -100,12 +103,12 @@ async function isWebSessionRevoked(
       );
       const cutoff = Number(cutoffRaw || 0);
       const issuedAt = session.loginAt ?? 0;
-      if (cutoff > 0 && issuedAt < cutoff) return true;
+      if (cutoff > 0 && issuedAt < cutoff) return cutoff;
     }
   } catch {
     // Redis unavailable; rely on local check
   }
-  return false;
+  return null;
 }
 
 function resolveSessionPassword(): string {
@@ -151,6 +154,8 @@ export type SessionData = {
     name?: string | null;
     role: string;
     resends?: number;
+    /** A PIN reset: the phone is proven, the email is still to come. */
+    resetPin?: boolean;
     expiresAt: number;
   };
   pendingSecurity?: {
@@ -434,8 +439,15 @@ export async function requireUser(opts: RequireUserOpts = {}) {
     await clearLoggedInSession(session);
     return null;
   }
-  if (isLoggedInIdle(session) || (await isWebSessionRevoked(session))) {
+  if (isLoggedInIdle(session)) {
     await clearLoggedInSession(session);
+    return null;
+  }
+  const endedAt = await sessionEndedAt(session);
+  if (endedAt !== null) {
+    // A changed PIN ends every session and gives that browser a new one. A background
+    // request that left with the old one must not wipe the new one with its answer.
+    if (Date.now() - endedAt > JUST_ENDED_MS) await clearLoggedInSession(session);
     return null;
   }
 
@@ -489,7 +501,7 @@ export async function requireAdmin() {
   if (!isStaffRole(session.role)) {
     return null;
   }
-  if (isLoggedInIdle(session) || (await isWebSessionRevoked(session))) {
+  if (isLoggedInIdle(session) || (await sessionEndedAt(session)) !== null) {
     await clearLoggedInSession(session);
     return null;
   }

@@ -2,14 +2,20 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { MotionMobileHeader, MotionPageHeader } from "@/components/motion/PageChrome";
-import { DesktopOnly, MobileOnly } from "@/components/layout/Responsive";
-import { Reveal } from "@/components/motion/Reveal";
+import { Button } from "@/components/ui/Button";
+import {
+  FIELD_CONTROL_CLASS,
+  FIELD_LABEL_CLASS,
+  FieldLabel,
+  FieldMessage,
+} from "@/components/ui/Field";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SkeletonPage } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { formatNigeriaDateTime } from "@/lib/time";
+import { step } from "@/components/layout/motion";
 
 type TicketRow = {
   id: string;
@@ -57,29 +63,39 @@ const TOPICS = [
   "Other",
 ] as const;
 
+/** Display only; the TOPICS value is what gets sent. */
+const TOPIC_LABELS: Record<(typeof TOPICS)[number], string> = {
+  "Wallet Funding": "Wallet funding",
+  "Pending Order": "Pending order",
+  "NIN / BVN Slip": "NIN / BVN slip",
+  "Transfer Issue": "Transfer issue",
+  "Account & PIN": "Account & PIN",
+  Other: "Other",
+};
+
 const FAQ_ITEMS = [
   {
     q: "Wallet funding not reflecting yet?",
-    a: "Transfers to your dedicated PalmPay virtual account credit automatically once settlement clears (a 1% bank gateway fee applies). Open Wallet to refresh, or attach the transfer reference below.",
+    a: "Transfers to your dedicated PalmPay virtual account credit automatically once settlement clears (a 1% bank gateway fee applies). Open Wallet to refresh, or send us the transfer reference in a ticket.",
   },
   {
     q: "Order stuck on Processing?",
-    a: "Most orders complete within 15 seconds. If an upstream provider fails, your DataGrid wallet is refunded automatically — check Activity & Receipts for the exact audit trail.",
+    a: "Most orders complete within 15 seconds. If the network is slow to answer, we keep asking and the order changes to Delivered or Refunded by itself. After 24 hours without an answer, the money goes back to your wallet.",
   },
   {
     q: "Need to reprint a NIN or BVN slip?",
-    a: "Every paid identity verification is saved securely inside Services → Identity → Saved Retrievals. Reopen and print or download PDF/PNG anytime at no extra cost.",
+    a: "Every paid identity verification is saved securely inside Services, then Identity, then Saved retrievals. Reopen, print or download PDF/PNG anytime at no extra cost.",
   },
   {
     q: "Lost your electricity token or exam PIN?",
-    a: "Open Activity & Receipts and tap the order — every meter token and exam PIN stays permanently saved and copyable on your receipt.",
+    a: "Open Activity & receipts and tap the order — every meter token and exam PIN stays permanently saved and copyable on your receipt.",
   },
 ];
 
 const SERVICE_NAMES: Record<string, string> = {
   DATA: "Data",
   AIRTIME: "Airtime",
-  ELECTRICITY: "Power",
+  ELECTRICITY: "Electricity",
   CABLE: "Cable TV",
   EXAM_PIN: "Exam PIN",
   IDENTITY: "Identity",
@@ -98,6 +114,7 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
   const [submitErr, setSubmitErr] = useState<string | null>(null);
   const [submitOk, setSubmitOk] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [faqQuery, setFaqQuery] = useState("");
 
   const load = useCallback(() => {
     fetch("/api/support/tickets", { cache: "no-store" })
@@ -164,10 +181,10 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
   }
 
   if (loading) {
-    return <SkeletonPage variant="form" />;
+    return <SkeletonPage variant="panel" />;
   }
 
-  const userName = data?.user.name || "DataGrid Member";
+  const userName = data?.user.name || "DataGrid member";
   const userPhone = data?.user.phone || "";
   const cleanRef = selectedOrderRef.trim();
   const waParts = [
@@ -184,115 +201,184 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
     (data?.tickets.filter((t) => t.status === "OPEN").length || 0) +
     (data?.disputes.filter((d) => d.status === "OPEN" || d.status === "INVESTIGATING")
       .length || 0);
+  const caseCount = (data?.tickets.length || 0) + (data?.disputes.length || 0);
+
+  const faqNeedle = faqQuery.trim().toLowerCase();
+  const faqs = FAQ_ITEMS.filter(
+    (item) => !faqNeedle || `${item.q} ${item.a}`.toLowerCase().includes(faqNeedle)
+  );
 
   return (
-    <div className="w-full max-w-full space-y-4 overflow-x-clip px-4 pb-8 pt-3 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
-      <MobileOnly>
-        <MotionMobileHeader
-          kicker="In-App Support Desk"
-          title="Help & Support"
-          trailing={
-            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-green/10 px-2.5 py-1 font-mono-num text-[10px] font-semibold text-green">
-              <span className="h-1.5 w-1.5 rounded-full bg-green" />
-              07:00–22:00 WAT
-            </span>
-          }
-        />
-      </MobileOnly>
-
-      <DesktopOnly>
-        <MotionPageHeader
-          kicker="Signed-In Support Desk · WAT"
-          title="Help & Support"
-          description="Attach any recent order in one tap, log a support ticket, or chat directly with our live WhatsApp desk."
-          actions={
-            <span className="inline-flex h-9 items-center gap-2 rounded-full border border-green/20 bg-green/[0.08] px-3.5 font-mono-num text-[10.5px] font-semibold text-green">
-              <span className="h-1.5 w-1.5 rounded-full bg-green" />
-              {openTicketCount > 0
-                ? `${openTicketCount} Active Case${openTicketCount > 1 ? "s" : ""}`
-                : "Desk Online · WAT"}
-            </span>
-          }
-        />
-      </DesktopOnly>
+    <div className="w-full max-w-full space-y-4 overflow-x-clip px-4 pb-8 pt-4 sm:px-6 lg:space-y-5 lg:px-8 lg:py-8 xl:px-10">
+      <div className="rise flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink lg:text-[28px]">
+            How can we help?
+          </h1>
+          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink/65">
+            Chat with us, send a ticket or find a quick answer. We reply from
+            07:00 to 22:00 WAT.
+          </p>
+        </div>
+        {openTicketCount > 0 && (
+          <a
+            href="#support-cases"
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full bg-warning-soft px-3.5 text-[13px] font-medium text-warning sm:self-auto"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+            {openTicketCount} open case{openTicketCount > 1 ? "s" : ""}
+          </a>
+        )}
+      </div>
 
       {loadErr && (
-        <div className="rounded-2xl border border-danger/25 bg-danger/[0.06] px-4 py-3 text-xs text-danger">
-          Couldn’t load your past tickets.{" "}
-          <button type="button" onClick={load} className="font-bold underline">
+        <div
+          role="alert"
+          className="rise flex items-center gap-3 rounded-control bg-danger-soft py-1 pl-4 pr-2 text-[13px] text-danger"
+        >
+          <Icon name="alert" size={18} />
+          <span className="min-w-0 flex-1">Couldn’t load your past tickets.</span>
+          <button type="button" onClick={load} className="min-h-11 px-2 font-semibold underline">
             Retry
           </button>
         </div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-6">
-        {/* Left Column: Live Desk + Ticket Composer */}
-        <div className="min-w-0 space-y-4 lg:col-span-7">
-          {/* Radiant Forest-Emerald Live WhatsApp Desk Card */}
-          <Reveal delay={30} className="min-w-0">
-            <section className="wallet-card relative min-w-0 max-w-full overflow-hidden rounded-[24px] p-4 text-white sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#25D366]/35 bg-[#25D366]/15 px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#86efac]">
-                  <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[#25D366]" />
-                  Live Human Desk
-                </span>
-                <span className="font-mono-num min-w-0 truncate text-[10px] text-white/60">
-                  Signed in as {userPhone || userName}
-                </span>
+      <div className="rise grid gap-4 [--i:1] sm:grid-cols-3 lg:gap-5">
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="navy-card pressable flex items-center gap-3 p-4 text-white lg:p-5"
+        >
+          <ContactBody
+            icon="whatsapp"
+            title="Chat on WhatsApp"
+            caption="Talk to a person"
+            inverse
+          />
+        </a>
+        <a href="#support-form" className="surface surface-interactive flex items-center gap-3 p-4 lg:p-5">
+          <ContactBody icon="mail" title="Send a ticket" caption="Tracked in this app" />
+        </a>
+        <Link href="/history" className="surface surface-interactive flex items-center gap-3 p-4 lg:p-5">
+          <ContactBody icon="receipt" title="View receipts" caption="Tokens, PINs and status" />
+        </Link>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
+        <div className="min-w-0 space-y-4 lg:col-span-7 lg:space-y-5">
+          <div className="min-w-0">
+            <section
+              className="surface rise min-w-0 p-5 [--i:2] lg:p-6"
+              aria-labelledby="faq-title"
+              data-reveal
+            >
+              <h2 id="faq-title" className="text-base font-semibold text-ink">
+                Quick answers
+              </h2>
+              <div className="relative mt-3">
+                <Icon
+                  name="search"
+                  size={18}
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/60"
+                />
+                <input
+                  type="search"
+                  value={faqQuery}
+                  onChange={(e) => setFaqQuery(e.target.value)}
+                  placeholder="Search answers"
+                  aria-label="Search answers"
+                  className={cn(FIELD_CONTROL_CLASS, "h-12 w-full rounded-control pl-11 pr-3.5 text-base sm:text-sm")}
+                />
+              </div>
+              {faqs.length === 0 ? (
+                <p className="mt-4 text-sm text-ink/60">
+                  No answer matches that. Send us a ticket below.
+                </p>
+              ) : (
+                <div className="mt-2 divide-y divide-line">
+                  {faqs.map((item) => (
+                    <details key={item.q} className="smooth-details group">
+                      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-sm font-medium text-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                        <span className="min-w-0 flex-1">{item.q}</span>
+                        <Icon
+                          name="chevron-down"
+                          size={18}
+                          className="text-ink/60 transition-transform group-open:rotate-180"
+                        />
+                      </summary>
+                      <p className="pb-4 pr-8 text-[13px] leading-relaxed text-ink/72">
+                        {item.a}
+                      </p>
+                    </details>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          <div className="min-w-0">
+            <form
+              id="support-form"
+              onSubmit={submitTicket}
+              className="surface rise min-w-0 scroll-mt-24 space-y-5 p-5 [--i:3] lg:p-6"
+              data-reveal
+            >
+              <div>
+                <h2 className="text-base font-semibold text-ink">Send a ticket</h2>
+                <p className="mt-1 text-[13px] text-ink/60">
+                  Your topic, order and message are also added to the WhatsApp chat.
+                </p>
               </div>
 
-              <h2 className="mt-3.5 text-[17px] font-bold leading-snug tracking-[-0.02em] text-white sm:text-xl">
-                Need fast resolution on an order?
-              </h2>
-              <p className="mt-1 text-xs leading-relaxed text-white/72 sm:text-sm">
-                Tap any recent order below to attach its reference automatically,
-                then open WhatsApp or submit a tracked support ticket.
-              </p>
+              <div>
+                <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>Topic</p>
+                <div className="flex flex-wrap gap-2">
+                  {TOPICS.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setTopic(item)}
+                      aria-pressed={topic === item}
+                      className="chip"
+                    >
+                      {TOPIC_LABELS[item]}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-              {/* Quick Recent Order Chips */}
               {data && data.recentOrders.length > 0 && (
-                <div className="mt-4 min-w-0 max-w-full">
-                  <p className="font-mono-num mb-2 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-[#f2b84b]">
+                <div className="min-w-0">
+                  <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>
                     Attach a recent order (optional)
                   </p>
-                  <div className="no-scrollbar flex w-full max-w-full gap-2 overflow-x-auto pb-1">
+                  <div className="no-scrollbar flex w-full max-w-full gap-2 overflow-x-auto p-px">
                     {data.recentOrders.slice(0, 8).map((ord) => {
                       const active = selectedOrderRef === ord.orderRef;
                       return (
                         <button
                           key={ord.orderRef}
                           type="button"
+                          aria-pressed={active}
+                          data-selected={active}
                           onClick={() =>
                             setSelectedOrderRef(active ? "" : ord.orderRef)
                           }
-                          className={cn(
-                            "pressable shrink-0 rounded-2xl border px-3 py-2 text-left transition",
-                            active
-                              ? "border-[#86efac] bg-white text-[#06281c] shadow-sm"
-                              : "border-white/14 bg-white/[0.08] text-white hover:bg-white/[0.14]"
-                          )}
+                          className="option-card pressable shrink-0 px-3.5 py-2.5 text-left"
                         >
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11.5px] font-bold">
+                          <span className="flex items-center justify-between gap-3">
+                            <span className="text-[13px] font-semibold text-ink">
                               {SERVICE_NAMES[ord.service] || ord.service}
                             </span>
-                            <span
-                              className={cn(
-                                "font-mono-num text-[11px] font-semibold",
-                                active ? "text-green" : "text-[#86efac]"
-                              )}
-                            >
+                            <span className="num text-[13px] font-semibold text-ink">
                               {formatNaira(ord.amount, { compact: true })}
                             </span>
-                          </div>
-                          <p
-                            className={cn(
-                              "font-mono-num mt-0.5 text-[9.5px]",
-                              active ? "text-ink/58" : "text-white/58"
-                            )}
-                          >
+                          </span>
+                          <span className="num mt-0.5 block text-[11px] text-ink/60">
                             {ord.orderRef}
-                          </p>
+                          </span>
                         </button>
                       );
                     })}
@@ -300,244 +386,169 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
                 </div>
               )}
 
-              <div className="mt-4 grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="pressable inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#22c55e] px-5 text-xs font-bold text-[#032312] shadow-[0_12px_24px_-12px_rgba(34,197,94,0.8)] transition hover:bg-[#16a34a] hover:text-white"
-                >
-                  <span>Chat on WhatsApp</span>
-                  <span aria-hidden>↗</span>
-                </a>
-                <Link
-                  href="/history"
-                  className="pressable inline-flex h-11 items-center justify-center rounded-full border border-white/18 bg-white/10 px-4 text-xs font-semibold text-white transition hover:bg-white/18"
-                >
-                  View Receipts
-                </Link>
-              </div>
-            </section>
-          </Reveal>
-
-          {/* In-App Support Ticket Composer */}
-          <Reveal delay={70} className="min-w-0">
-            <form
-              onSubmit={submitTicket}
-              className="min-w-0 space-y-4 rounded-[24px] border border-ink/[0.08] bg-white p-4 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6"
-            >
               <div>
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
-                  In-App Ticket
-                </p>
-                <h2 className="mt-1 text-base font-bold tracking-[-0.02em] text-ink">
-                  Log a support request
-                </h2>
-              </div>
-
-              <div>
-                <p className="mb-2 text-xs font-medium text-ink/60">Topic</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {TOPICS.map((item) => {
-                    const active = topic === item;
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => setTopic(item)}
-                        className={cn(
-                          "pressable rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                          active
-                            ? "border-[#083826] bg-[#083826] text-white"
-                            : "border-ink/[0.1] bg-[#f7f6f2] text-ink/72 hover:border-green/35 hover:bg-white"
-                        )}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label
-                  htmlFor="support-order-ref"
-                  className="mb-1.5 block text-xs font-medium text-ink/60"
-                >
+                <FieldLabel htmlFor="support-order-ref" className="mb-1.5 block">
                   Order reference (optional)
-                </label>
+                </FieldLabel>
                 <input
                   id="support-order-ref"
                   type="text"
                   value={selectedOrderRef}
                   onChange={(e) => setSelectedOrderRef(e.target.value)}
-                  placeholder="DG-2026…"
-                  className="font-mono-num h-11 w-full rounded-[14px] border border-ink/[0.12] bg-[#faf9f6] px-3.5 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-green focus:bg-white"
+                  placeholder="DG-…"
+                  className={cn(FIELD_CONTROL_CLASS, "num h-12 w-full rounded-control px-3.5 text-base sm:text-sm")}
                 />
               </div>
 
               <div>
-                <label
-                  htmlFor="support-message"
-                  className="mb-1.5 block text-xs font-medium text-ink/60"
-                >
-                  How can we help?
-                </label>
+                <FieldLabel htmlFor="support-message" className="mb-1.5 block">
+                  What happened?
+                </FieldLabel>
                 <textarea
                   id="support-message"
-                  rows={3}
+                  rows={4}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Tell us what happened so our team can resolve it fast…"
-                  className="w-full resize-none rounded-[14px] border border-ink/[0.12] bg-[#faf9f6] px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-ink/35 focus:border-green focus:bg-white"
+                  placeholder="Tell us what went wrong and when"
+                  className={cn(FIELD_CONTROL_CLASS, "w-full resize-none rounded-control px-3.5 py-3 text-base sm:text-sm")}
                 />
               </div>
 
-              {submitErr && (
-                <p
-                  role="alert"
-                  className="rounded-xl border border-danger/25 bg-danger/[0.06] px-3 py-2 text-xs font-medium text-danger"
-                >
-                  {submitErr}
-                </p>
-              )}
+              {submitErr && <FieldMessage error={submitErr} />}
               {submitOk && (
                 <p
                   role="status"
-                  className="rounded-xl border border-green/25 bg-green/[0.08] px-3 py-2 text-xs font-semibold text-green"
+                  className="rise flex items-start gap-2 rounded-control bg-success-soft px-3.5 py-3 text-[13px] font-medium text-success [--i:0]"
                 >
+                  <Icon name="check-circle" size={18} />
                   {submitOk}
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={pending}
-                className="pressable inline-flex h-11 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#083826] via-[#0d4a33] to-[#083826] px-5 text-[13.5px] font-bold text-white shadow-[0_12px_24px_-14px_rgba(7,45,32,0.85)] transition hover:brightness-110 disabled:opacity-55"
-              >
-                {pending ? "Submitting ticket…" : "Submit Support Ticket"}
-              </button>
+              <Button type="submit" size="lg" fullWidth disabled={pending}>
+                {pending ? "Submitting ticket…" : "Submit ticket"}
+              </Button>
             </form>
-          </Reveal>
+          </div>
         </div>
 
-        {/* Right Column: Active Tickets & Disputes + Instant Answers */}
-        <div className="min-w-0 space-y-4 lg:col-span-5">
-          {/* User's Tickets & Order Disputes */}
-          <Reveal delay={90} className="min-w-0">
-            <section className="min-w-0 rounded-[24px] border border-ink/[0.08] bg-white p-4 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
-                    Your Cases
-                  </p>
-                  <h2 className="mt-0.5 text-base font-bold tracking-[-0.02em] text-ink">
-                    Tickets &amp; Disputes
-                  </h2>
-                </div>
-                <span className="font-mono-num rounded-full bg-ink/[0.06] px-2.5 py-0.5 text-[11px] font-semibold text-ink/65">
-                  {(data?.tickets.length || 0) + (data?.disputes.length || 0)}
+        <div className="min-w-0 lg:col-span-5">
+          <div className="min-w-0">
+            <section id="support-cases" className="surface min-w-0 scroll-mt-24 overflow-hidden">
+              <div className="rise flex items-center justify-between gap-2 px-5 py-4 [--i:3]" data-reveal>
+                <h2 className="text-base font-semibold text-ink">
+                  Your tickets and disputes
+                </h2>
+                <span className="num rounded-full bg-well px-2.5 py-0.5 text-xs font-semibold text-ink/72">
+                  {caseCount}
                 </span>
               </div>
 
-              {(!data ||
-                (data.tickets.length === 0 && data.disputes.length === 0)) ? (
-                <p className="mt-3.5 rounded-2xl border border-dashed border-ink/[0.11] bg-[#faf9f6] px-4 py-4 text-xs leading-relaxed text-ink/55">
-                  No support tickets or order disputes yet. Any request you log
-                  appears here with live status updates.
-                </p>
+              {!data || caseCount === 0 ? (
+                <div className="rise flex flex-col items-center border-t border-line px-6 py-8 text-center [--i:4]" data-reveal>
+                  <span className="icon-tile">
+                    <Icon name="help" />
+                  </span>
+                  <p className="mt-3 text-sm font-medium text-ink">Nothing here yet</p>
+                  <p className="mt-1 text-[13px] text-ink/60">
+                    Tickets and order disputes show here with their status.
+                  </p>
+                </div>
               ) : (
-                <div className="mt-3.5 space-y-2.5">
-                  {data.tickets.map((t) => (
-                    <article
-                      key={`t-${t.id}`}
-                      className="rounded-2xl border border-ink/[0.08] bg-[#fcfbf8] p-3.5"
-                    >
+                <ul className="divide-y divide-line border-t border-line">
+                  {data.tickets.map((t, index) => (
+                    <li key={`t-${t.id}`} className="rise px-5 py-4" style={step(4 + index)} data-reveal>
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-xs font-bold text-ink">
+                        <p className="truncate text-sm font-semibold text-ink">
                           {t.subject}
                         </p>
                         <StatusBadge status={t.status} size="xs" />
                       </div>
-                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink/65">
+                      <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink/72">
                         {t.body}
                       </p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-ink/48">
-                        <span className="font-mono-num">
-                          {formatNigeriaDateTime(t.createdAt)}
-                        </span>
-                        {t.orderRef && (
-                          <Link
-                            href={`/history/${encodeURIComponent(t.orderRef)}`}
-                            className="font-mono-num truncate font-semibold text-green hover:underline"
-                          >
-                            {t.orderRef} →
-                          </Link>
-                        )}
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink/60">
+                        <span className="num">{formatNigeriaDateTime(t.createdAt)}</span>
+                        {t.orderRef && <OrderLink orderRef={t.orderRef} />}
                       </div>
-                    </article>
+                    </li>
                   ))}
 
-                  {data.disputes.map((d) => (
-                    <article
+                  {data.disputes.map((d, index) => (
+                    <li
                       key={`d-${d.id}`}
-                      className="rounded-2xl border border-amber-500/20 bg-amber-50/40 p-3.5"
+                      className="rise px-5 py-4"
+                      style={step(4 + data.tickets.length + index)}
+                      data-reveal
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-xs font-bold text-ink">
-                          Dispute · {SERVICE_NAMES[d.service] || d.service} (
-                          {formatNaira(d.amount, { compact: true })})
+                        <p className="truncate text-sm font-semibold text-ink">
+                          Dispute · {SERVICE_NAMES[d.service] || d.service}{" "}
+                          <span className="num">
+                            ({formatNaira(d.amount, { compact: true })})
+                          </span>
                         </p>
                         <StatusBadge status={d.status} size="xs" />
                       </div>
-                      <p className="mt-1 text-xs leading-relaxed text-ink/70">
+                      <p className="mt-1 text-[13px] leading-relaxed text-ink/72">
                         {d.reason}
                       </p>
                       {d.resolution && (
-                        <p className="mt-1.5 rounded-lg bg-white/80 px-2.5 py-1.5 text-[11px] text-green">
+                        <p className="mt-2 rounded-control bg-success-soft px-3 py-2 text-xs text-success">
                           Resolution: {d.resolution}
                         </p>
                       )}
-                      <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] text-ink/50">
-                        <span className="font-mono-num">
-                          {formatNigeriaDateTime(d.createdAt)}
-                        </span>
-                        <Link
-                          href={`/history/${encodeURIComponent(d.orderRef)}`}
-                          className="font-mono-num font-semibold text-green hover:underline"
-                        >
-                          {d.orderRef} →
-                        </Link>
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink/60">
+                        <span className="num">{formatNigeriaDateTime(d.createdAt)}</span>
+                        <OrderLink orderRef={d.orderRef} />
                       </div>
-                    </article>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
             </section>
-          </Reveal>
-
-          {/* Updated Quick Answers */}
-          <Reveal delay={120} className="min-w-0">
-            <section className="min-w-0 rounded-[24px] border border-ink/[0.08] bg-white p-4 shadow-[0_14px_34px_-22px_rgba(6,28,20,0.2)] sm:p-6">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
-                Instant Answers
-              </p>
-              <dl className="mt-3 divide-y divide-ink/[0.07]">
-                {FAQ_ITEMS.map((item) => (
-                  <div key={item.q} className="py-3 first:pt-0 last:pb-0">
-                    <dt className="text-xs font-bold text-ink sm:text-[13px]">
-                      {item.q}
-                    </dt>
-                    <dd className="mt-1 text-xs leading-relaxed text-ink/62">
-                      {item.a}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          </Reveal>
+          </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function ContactBody({
+  icon,
+  title,
+  caption,
+  inverse = false,
+}: {
+  icon: IconName;
+  title: string;
+  caption: string;
+  inverse?: boolean;
+}) {
+  return (
+    <>
+      <span className={inverse ? "grid h-10 w-10 shrink-0 place-items-center rounded-control bg-white/10 text-white" : "icon-tile-brand"}>
+        <Icon name={icon} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className={cn("block text-xs", inverse ? "text-steel-light" : "text-ink/60")}>
+          {caption}
+        </span>
+      </span>
+      <Icon name="arrow-right" size={16} />
+    </>
+  );
+}
+
+function OrderLink({ orderRef }: { orderRef: string }) {
+  return (
+    <Link
+      href={`/history/${encodeURIComponent(orderRef)}`}
+      className="num inline-flex min-h-11 items-center gap-1 truncate font-semibold text-brand hover:text-brand-hover"
+    >
+      {orderRef}
+      <Icon name="arrow-right" size={14} />
+    </Link>
   );
 }

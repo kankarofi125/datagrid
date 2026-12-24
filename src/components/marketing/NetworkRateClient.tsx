@@ -1,13 +1,13 @@
-"use client";
-
+import type { CSSProperties } from "react";
+import Link from "next/link";
 import { BackButton } from "@/components/ui/BackButton";
-import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import { RateBoard } from "@/components/landing/RateBoard";
-import { MarginCalculator } from "@/components/landing/MarginCalculator";
 import {
   MarketingFooter,
   MarketingHeader,
 } from "@/components/marketing/MarketingChrome";
+import { CARRIERS, H1, LEAD, WRAP } from "@/components/marketing/parts";
+import { cn } from "@/lib/cn";
 
 const CODE_ALIASES: Record<string, string> = {
   "9MOBILE": "NINEMOBILE",
@@ -17,36 +17,63 @@ const CODE_ALIASES: Record<string, string> = {
 export function NetworkRateClient({ network }: { network: string }) {
   const code =
     CODE_ALIASES[network.toUpperCase()] || network.toUpperCase();
+  const current = CARRIERS.find((c) => c.code === code);
+  const name = current?.name ?? network;
+
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
-      <MarketingHeader showMobileSubnav />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <MarketingHeader />
 
       <main id="main" className="flex-1">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
-          <HeroEnter delay={0}>
+        <div className={cn(WRAP, "py-8 lg:py-14")}>
+          {/* Installed app only: browsers have their own back button. */}
+          <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
             <BackButton
               variant="inline"
               fallbackHref="/rates"
               label="Back to all network rates"
             />
-            <h1 className="font-display mt-3 text-[clamp(2.25rem,6vw,4rem)] leading-[0.94] text-ink">
-              BUY <span className="text-green">{network}</span> DATA NIGERIA.
-            </h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-ink/65 sm:text-base">
-              Live {network} plans by bundle type — tap any plan to check out
-              instantly with your DataGrid wallet.
-            </p>
-          </HeroEnter>
-
-          <div className="mt-8 grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
-            <Reveal delay={60} className="min-w-0 lg:col-span-7">
-              <RateBoard lockedNetwork={code} />
-            </Reveal>
-            <Reveal delay={120} className="min-w-0 lg:col-span-5">
-              <MarginCalculator />
-            </Reveal>
           </div>
-        </section>
+
+          <div className="motion-lg flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+            <div className="rise-group">
+              <p className="eyebrow-pill">{name} data</p>
+              <h1 className={cn(H1, "mt-5")}>
+                {name} data plans <span className="block text-brand">and prices.</span>
+              </h1>
+              <p className={cn(LEAD, "mt-5 max-w-lg")}>
+                Current {name} bundles by plan type. Choose one to check out from your wallet.
+              </p>
+            </div>
+
+            <nav aria-label="Other networks" className="rise" style={{ "--i": 3 } as CSSProperties}>
+              <ul className="grid grid-cols-2 gap-2 sm:flex">
+                {CARRIERS.map((carrier) => (
+                  <li key={carrier.slug}>
+                    <Link
+                      href={`/rates/${carrier.slug}`}
+                      aria-current={carrier.code === code ? "page" : undefined}
+                      className={cn(
+                        "flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition",
+                        carrier.code === code
+                          ? "border-navy bg-navy text-white"
+                          : "border-line bg-card text-navy hover:border-line-strong hover:bg-well"
+                      )}
+                    >
+                      <span aria-hidden className={cn("h-2 w-2 rounded-full", carrier.dot)} />
+                      {carrier.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
+
+          <div className="mt-10">
+            {/* Keyed: moving between networks must reset the board's initial network. */}
+            <RateBoard key={code} lockedNetwork={code} />
+          </div>
+        </div>
       </main>
 
       <MarketingFooter />

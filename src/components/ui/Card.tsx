@@ -35,7 +35,7 @@ export function CardHeading({
     <div className={cn("flex flex-wrap items-start justify-between gap-2.5 sm:gap-3", className)}>
       <div className="min-w-0">
         {kicker && (
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green lg:text-[11px]">
+          <p className="eyebrow">
             {kicker}
           </p>
         )}
@@ -43,7 +43,7 @@ export function CardHeading({
           {title}
         </h2>
         {description && (
-          <p className="mt-1 text-xs leading-relaxed text-ink/58 lg:text-[13px]">{description}</p>
+          <p className="mt-1 text-xs leading-relaxed text-ink/65 lg:text-[13px]">{description}</p>
         )}
       </div>
       {action && <div className="shrink-0">{action}</div>}

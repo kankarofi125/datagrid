@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 
   return {
-    title: isStaffSession ? "Operations · DataGrid Admin" : "DataGrid Admin",
+    title: isStaffSession ? "Overview · DataGrid Admin" : "DataGrid Admin",
     robots: {
       index: false,
       follow: false,

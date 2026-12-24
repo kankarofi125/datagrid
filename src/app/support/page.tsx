@@ -12,9 +12,9 @@ import { createPublicMetadata } from "@/lib/site";
 export const dynamic = "force-dynamic";
 
 export const metadata = createPublicMetadata({
-  title: "DataGrid Support",
+  title: "Support",
   description:
-    "Get help with a DataGrid order, wallet payment, receipt or account through our customer-support channel.",
+    "Get help with an DataGrid order, wallet payment, receipt or account through our customer-support channel.",
   path: "/support",
   keywords: ["DataGrid support", "DataGrid customer service", "VTU support Nigeria"],
 });
@@ -39,7 +39,7 @@ export default async function PublicSupportPage() {
 
   const phone = process.env.NEXT_PUBLIC_WHATSAPP || "2348000000000";
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-canvas">
       <SupportClient phone={phone} />
     </div>
   );

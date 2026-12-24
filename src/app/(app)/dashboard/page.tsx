@@ -4,8 +4,13 @@ import { prisma } from "@/lib/db";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { DashboardMobile } from "@/components/dashboard/DashboardMobile";
 import { DashboardDesktop } from "@/components/dashboard/DashboardDesktop";
+import { RefreshWhenEnded } from "@/components/history/RefreshWhenEnded";
+import { Arrived } from "@/components/motion/Arrived";
 import type { NetworkCode } from "@/lib/phone";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
+import { faceValueOf } from "@/lib/receipt-text";
+import { readPricingRules, rolePrice } from "@/lib/pricing/quote";
+import { parseRules } from "@/lib/pricing/rules";
 import type {
   DashboardBeneficiary,
   DashboardNetwork,
@@ -33,6 +38,7 @@ export default async function DashboardPage() {
     recentTx: [],
     repeatTx: [],
     networks: [],
+    services: parseRules(null).services,
     quickPlans: [],
     beneficiaries: [],
     spend: {
@@ -55,7 +61,7 @@ export default async function DashboardPage() {
           monthStart.setDate(1);
           monthStart.setHours(0, 0, 0, 0);
 
-          const [user, recentRows, repeatRows, monthRows, nets, rawPlans, bens] =
+          const [user, recentRows, repeatRows, monthRows, nets, rawPlans, bens, rules] =
             await Promise.all([
               prisma.user.findUnique({
                 where: { id: userId },
@@ -91,7 +97,7 @@ export default async function DashboardPage() {
                 orderBy: { sortOrder: "asc" },
               }),
               prisma.plan.findMany({
-                where: { isActive: true },
+                where: { isActive: true, network: { isActive: true } },
                 include: { network: { select: { code: true } } },
                 orderBy: [{ sortOrder: "asc" }, { retailPrice: "asc" }],
                 take: 80,
@@ -101,7 +107,25 @@ export default async function DashboardPage() {
                 orderBy: { createdAt: "desc" },
                 take: 5,
               }),
+              readPricingRules(),
             ]);
+
+          // Transfer direction and the other party live in the JSON `meta` column.
+          const readMeta = (
+            row: (typeof recentRows)[number]
+          ): { direction?: string; fromName?: string; toName?: string; faceValue?: number } => {
+            try {
+              return (row.meta && JSON.parse(row.meta)) || {};
+            } catch {
+              return {};
+            }
+          };
+          const transferInfo = (row: (typeof recentRows)[number]) => {
+            if (row.service !== TxService.WALLET_TRANSFER) return null;
+            const meta = readMeta(row);
+            const incoming = meta.direction === "IN";
+            return { incoming, counterparty: (incoming ? meta.fromName : meta.toName) || null };
+          };
 
           const mapTx = (row: (typeof recentRows)[number]): DashboardTx => ({
             id: row.id,
@@ -115,7 +139,9 @@ export default async function DashboardPage() {
             planName: row.plan?.name ?? null,
             meterNumber: row.meterNumber,
             smartCardNumber: row.smartCardNumber,
-            customerName: row.customerName,
+            customerName: transferInfo(row)?.counterparty ?? row.customerName,
+            incoming: transferInfo(row)?.incoming,
+            faceValue: faceValueOf(readMeta(row)),
             createdAt: row.createdAt.toISOString(),
           });
 
@@ -123,7 +149,8 @@ export default async function DashboardPage() {
           const seenRepeat = new Set<string>();
           const repeatTx: DashboardTx[] = [];
           for (const row of repeatRows) {
-            const key = `${row.service}:${row.phone || row.meterNumber || ""}:${row.planId || row.amount}`;
+            const bought = row.planId || faceValueOf(readMeta(row)) || Number(row.amount);
+            const key = `${row.service}:${row.phone || row.meterNumber || ""}:${bought}`;
             if (seenRepeat.has(key)) continue;
             seenRepeat.add(key);
             repeatTx.push(mapTx(row));
@@ -163,7 +190,7 @@ export default async function DashboardPage() {
 
           // Pick up to 3 balanced quick plans per network (preferring SME/budget 500MB-5GB)
           const plansByNet = new Map<NetworkCode, DashboardQuickPlan[]>();
-          for (const p of rawPlans) {
+          for (const p of rules.services.DATA ? rawPlans : []) {
             const code = p.network.code as NetworkCode;
             const list = plansByNet.get(code) || [];
             if (list.length >= 3) continue;
@@ -173,7 +200,7 @@ export default async function DashboardPage() {
               name: p.name,
               type: p.type,
               validityDays: p.validityDays,
-              retailPrice: Number(p.retailPrice),
+              price: rolePrice(p.retailPrice, p.resellerPrice, user?.role ?? "USER"),
             });
             plansByNet.set(code, list);
           }
@@ -214,6 +241,7 @@ export default async function DashboardPage() {
             recentTx: recentRows.map(mapTx),
             repeatTx,
             networks,
+            services: rules.services,
             quickPlans,
             beneficiaries,
             spend,
@@ -233,6 +261,8 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <Arrived />
+      <RefreshWhenEnded orders={props.recentTx} />
       <MobileOnly>
         <DashboardMobile {...props} />
       </MobileOnly>

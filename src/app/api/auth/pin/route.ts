@@ -8,6 +8,7 @@ import {
   requireUser,
   revokeAllUserSessions,
 } from "@/lib/auth/session";
+import { clearPinLocks } from "@/lib/auth/pin-lockout";
 import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
 import { hashPin, isValidPin } from "@/lib/auth/pin";
@@ -94,6 +95,7 @@ export async function POST(req: Request) {
     where: { id: user.id },
     data: { pinHash },
   });
+  await clearPinLocks(user.id);
   await invalidate([
     CacheKeys.userProfile(user.id),
     CacheKeys.appShell(user.id),

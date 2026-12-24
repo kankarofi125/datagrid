@@ -1,5 +1,5 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { PageSkeleton } from "@/components/admin/tables";
 
 export default function Loading() {
-  return <SkeletonPage variant="adminSplit" />;
+  return <PageSkeleton rows={4} />;
 }

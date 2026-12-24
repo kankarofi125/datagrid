@@ -2,11 +2,12 @@ import { requireUser } from "@/lib/auth/session";
 import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
 import { prisma } from "@/lib/db";
 import { computeNextRun } from "@/lib/schedules";
-import { toLocalPhone } from "@/lib/phone";
+import { detectNetwork, toLocalPhone } from "@/lib/phone";
 import { MAX_AIRTIME_NGN, parseStrictAmount } from "@/lib/money";
 import type { ScheduleFrequency, TxService } from "@prisma/client";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { quoteAirtime, quotePlan, readPricingRules } from "@/lib/pricing/quote";
 
 const MAX_SCHEDULES_PER_USER = 10;
 
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, pinHash: true, isActive: true },
+    select: { id: true, pinHash: true, isActive: true, role: true },
   });
   if (!user || !user.isActive) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
@@ -140,6 +141,7 @@ export async function POST(req: Request) {
     ? String(body.networkCode).trim().toUpperCase().slice(0, 20)
     : null;
   let resolvedAmount: number | null = null;
+  const rules = await readPricingRules();
 
   if (service === "DATA") {
     const planId = String(body.planId || "").trim();
@@ -150,12 +152,14 @@ export async function POST(req: Request) {
       );
     }
     const plan = await prisma.plan.findFirst({
-      where: { id: planId, isActive: true },
+      where: { id: planId },
       include: { network: true },
     });
     if (!plan) {
       return privateJson({ error: "Select a valid active data plan" }, { status: 400 });
     }
+    const quote = quotePlan(rules, plan, user.role);
+    if (!quote.ok) return privateJson({ error: quote.error }, { status: quote.status });
     resolvedPlanId = plan.id;
     resolvedNetworkCode = plan.network.code.toUpperCase();
   } else {
@@ -171,6 +175,12 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    const quote = quoteAirtime(rules, {
+      networkCode: resolvedNetworkCode || detectNetwork(local) || "MTN",
+      value: amount,
+      role: user.role,
+    });
+    if (!quote.ok) return privateJson({ error: quote.error }, { status: quote.status });
     resolvedAmount = amount;
   }
 

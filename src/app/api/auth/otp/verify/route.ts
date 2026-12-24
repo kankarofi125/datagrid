@@ -1,5 +1,7 @@
 import { customAlphabet } from "nanoid";
 import { verifyOtp } from "@/lib/auth/otp";
+import { clearPinLocks } from "@/lib/auth/pin-lockout";
+import { allowNewPin } from "@/lib/auth/security-action";
 import {
   isStaffRole,
   markSessionLogin,
@@ -127,12 +129,17 @@ export async function POST(req: Request) {
         role: user.role,
         needsPinSetup,
       });
+      if (pending2fa.resetPin) {
+        allowNewPin(session, user.id);
+        await clearPinLocks(user.id, ["login"]);
+      }
       await session.save();
 
       return applyCookies(
         privateJson({
           ok: true,
           needsPinSetup,
+          resetPin: Boolean(pending2fa.resetPin),
           login2fa: true,
           user: {
             id: user.id,
@@ -161,7 +168,8 @@ export async function POST(req: Request) {
 
     // --- Phone OTP fallback for an active 2FA session ---
     // Always verify strictly against the parked user's own phone (never trust client phone/email).
-    if (pending2fa && !pendingGoogle) {
+    // A PIN reset has used the phone already: only its email code finishes it.
+    if (pending2fa && !pendingGoogle && !pending2fa.resetPin) {
       const parkedUser = await prisma.user.findUnique({
         where: { id: pending2fa.userId },
       });

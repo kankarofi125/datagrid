@@ -9,6 +9,8 @@ import {
 import { prisma } from "@/lib/db";
 import { resolveAuthDestination } from "@/lib/domains";
 import { AppShell } from "@/components/layout/AppShell";
+import { InlineScript } from "@/components/motion/InlineScript";
+import { ARRIVAL_SCRIPT } from "@/lib/arrival";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
@@ -136,13 +138,16 @@ export default async function AppLayout({
   }
 
   return (
-    <AppShell
-      name={shell?.name ?? ""}
-      kycTier={shell?.kycTier ?? "T0"}
-      balance={shell?.balance ?? 0}
-      phone={shell?.phoneLocal ?? ""}
-    >
-      {children}
-    </AppShell>
+    <>
+      <InlineScript html={ARRIVAL_SCRIPT} />
+      <AppShell
+        name={shell?.name ?? ""}
+        kycTier={shell?.kycTier ?? "T0"}
+        balance={shell?.balance ?? 0}
+        phone={shell?.phoneLocal ?? ""}
+      >
+        {children}
+      </AppShell>
+    </>
   );
 }

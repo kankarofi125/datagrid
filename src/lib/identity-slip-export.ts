@@ -1,8 +1,11 @@
 "use client";
 
-import brandMark from "@/img/image.png";
+import brandMark from "@/img/datagrid-mark.png";
+import { BRAND, BRAND_TONES } from "@/lib/brand-colors";
+import { loadCanvasFonts, type CanvasFonts } from "@/lib/canvas-fonts";
 import { buildImagePdf } from "@/lib/pdf-builder";
 import { buildBarcodeWeights, downloadBlob } from "@/lib/receipt-export";
+import { ROOT_DOMAIN } from "@/lib/domains";
 import { formatNigeriaDateTime } from "@/lib/time";
 
 export type SlipDirector = {
@@ -119,13 +122,67 @@ function wrapText(
   return lines.slice(0, maxLines);
 }
 
+const DISCLAIMER = "Issued by DataGrid. This is not a government-issued document.";
+
+/** The name the lookup returned, or "" when it returned none. */
+function subjectDisplayName(slip: IdentitySlipData): string {
+  const r = slip.record;
+  return (
+    slip.subjectName ||
+    r.fullName ||
+    r.companyName ||
+    [r.firstName, r.middleName, r.surname].filter(Boolean).join(" ")
+  );
+}
+
 /**
- * Render Premium Digital ID Card Slip (for NIN / NIN-by-Phone) on a 2x Retina Canvas.
+ * Render the NIN summary report: the export of the navy in-app preview.
+ * Only fields the lookup returned are drawn. It must never look like a
+ * government-issued card.
  */
 async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanvasElement> {
   const scale = 2;
   const width = 900;
-  const height = 580;
+  const cx = 34;
+  const cy = 30;
+  const cw = width - 68;
+  const left = cx + 36;
+  const right = cx + cw - 36;
+
+  const [fonts, logoImg, photoImg]: [CanvasFonts, HTMLImageElement | null, HTMLImageElement | null] = await Promise.all([
+    loadCanvasFonts(),
+    loadImage(brandMark.src),
+    slip.record.photoDataUrl ? loadImage(slip.record.photoDataUrl) : Promise.resolve(null),
+  ]);
+
+  const r = slip.record;
+  const verified = slip.verified;
+  const name = subjectDisplayName(slip);
+  const givenNames = [r.firstName, r.middleName].filter(Boolean).join(" ");
+  const data = (
+    verified
+      ? [
+          ["Surname", r.surname],
+          ["Given names", givenNames],
+          ["Date of birth", r.dateOfBirth],
+          ["Gender", r.gender],
+          ["Phone number", r.phone],
+          r.stateOfResidence
+            ? ["State of residence", r.stateOfResidence]
+            : ["State of origin", r.stateOfOrigin],
+        ]
+      : []
+  ).filter((entry): entry is [string, string] => Boolean(entry[1]));
+
+  const bodyTop = cy + 188;
+  const photoH = 180;
+  const gridH = 44 + Math.ceil(data.length / 2) * 52;
+  const bodyH = verified ? Math.max(photoH, gridH) : 72;
+  const numberTop = bodyTop + bodyH + 24;
+  const footTop = numberTop + 104;
+  const footH = r.trackingId ? 112 : 92;
+  const height = footTop + footH + cy;
+
   const canvas = document.createElement("canvas");
   canvas.width = width * scale;
   canvas.height = height * scale;
@@ -133,245 +190,150 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   if (!ctx) throw new Error("Canvas unavailable");
   ctx.scale(scale, scale);
 
-  const [logoImg, photoImg] = await Promise.all([
-    loadImage(brandMark.src),
-    slip.record.photoDataUrl ? loadImage(slip.record.photoDataUrl) : Promise.resolve(null),
-  ]);
-
-  // Outer warm parchment background
-  ctx.fillStyle = "#f2f0e9";
+  ctx.fillStyle = BRAND.canvas;
   ctx.fillRect(0, 0, width, height);
-
-  // Main ID card container
-  const cx = 34;
-  const cy = 30;
-  const cw = width - 68;
-  const ch = height - 60;
-
-  ctx.save();
-  drawRoundedRect(ctx, cx, cy, cw, ch, 26);
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "rgba(7, 45, 32, 0.16)";
-  ctx.shadowBlur = 32;
-  ctx.shadowOffsetY = 14;
+  drawRoundedRect(ctx, cx, cy, cw, height - cy * 2, 24);
+  ctx.fillStyle = BRAND.navy;
   ctx.fill();
-  ctx.restore();
 
-  ctx.save();
-  drawRoundedRect(ctx, cx, cy, cw, ch, 26);
-  ctx.clip();
-
-  // Top forest-green header band
-  const grad = ctx.createLinearGradient(cx, cy, cx + cw, cy + 124);
-  grad.addColorStop(0, "#05261a");
-  grad.addColorStop(0.65, "#0d4a33");
-  grad.addColorStop(1, "#167a50");
-  ctx.fillStyle = grad;
-  ctx.fillRect(cx, cy, cw, 118);
-
-  // Subtle gold hairline under header
-  ctx.fillStyle = "#e6a844";
-  ctx.fillRect(cx, cy + 118, cw, 4);
-
-  // Subtle security micro-dot pattern in body
-  ctx.fillStyle = "rgba(7, 45, 32, 0.03)";
-  for (let gx = cx + 26; gx < cx + cw - 20; gx += 22) {
-    for (let gy = cy + 138; gy < cy + ch - 26; gy += 22) {
-      ctx.beginPath();
-      ctx.arc(gx, gy, 1.1, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
-
-  // Diagonal subtle background watermark
-  ctx.save();
-  ctx.translate(cx + cw / 2, cy + ch / 2 + 45);
-  ctx.rotate(-0.24);
-  ctx.fillStyle = "rgba(7, 45, 32, 0.032)";
-  ctx.font = '800 34px "Inter", system-ui, sans-serif';
-  ctx.textAlign = "center";
-  ctx.fillText("DATAGRID VERIFIED DIGITAL SLIP", 0, -24);
-  ctx.fillText("FEDERAL REPUBLIC OF NIGERIA · IDENTITY", 0, 56);
-  ctx.restore();
-
-  // Brand emblem in header
-  if (logoImg) {
-    ctx.save();
-    drawRoundedRect(ctx, cx + 28, cy + 26, 56, 56, 14);
-    ctx.fillStyle = "#ffffff";
-    ctx.fill();
-    ctx.clip();
-    ctx.drawImage(logoImg, cx + 22, cy + 20, 68, 68);
-    ctx.restore();
-  }
-
-  ctx.fillStyle = "#f2b84b";
-  ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText("DIGITAL IDENTITY VERIFICATION SLIP", cx + 100, cy + 44);
-
-  ctx.fillStyle = "#ffffff";
-  ctx.font = '700 24px "Inter", system-ui, sans-serif';
-  ctx.fillText("National Identification Number (NIN)", cx + 100, cy + 74);
-
-  ctx.fillStyle = "rgba(255,255,255,0.74)";
-  ctx.font = '500 12px "Inter", system-ui, sans-serif';
-  ctx.fillText("Verified via DataGrid · NIMC Registry Check", cx + 100, cy + 96);
-
-  // Status pill top-right
-  const badgeText = slip.sandboxMode ? "SANDBOX TEST" : "VERIFIED";
-  ctx.save();
-  drawRoundedRect(ctx, cx + cw - 170, cy + 36, 142, 34, 17);
-  ctx.fillStyle = slip.sandboxMode ? "rgba(242,166,61,0.22)" : "rgba(74,222,128,0.2)";
-  ctx.fill();
-  ctx.strokeStyle = slip.sandboxMode ? "rgba(242,166,61,0.65)" : "rgba(134,239,172,0.55)";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
-  ctx.fillStyle = slip.sandboxMode ? "#fde68a" : "#bbf7d0";
-  ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.textAlign = "center";
-  ctx.fillText(badgeText, cx + cw - 99, cy + 57);
-  ctx.restore();
-
-  // Portrait frame (left column)
-  const px = cx + 32;
-  const py = cy + 148;
-  const pw = 180;
-  const ph = 218;
-  ctx.save();
-  drawRoundedRect(ctx, px, py, pw, ph, 16);
-  ctx.fillStyle = "#edf2ef";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(7,45,32,0.14)";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.clip();
-  if (photoImg) {
-    const imgRatio = photoImg.width / Math.max(1, photoImg.height);
-    const boxRatio = pw / ph;
-    let dw = pw;
-    let dh = ph;
-    let dx = px;
-    let dy = py;
-    if (imgRatio > boxRatio) {
-      dw = ph * imgRatio;
-      dx = px - (dw - pw) / 2;
-    } else {
-      dh = pw / imgRatio;
-      dy = py - (dh - ph) / 2;
-    }
-    ctx.drawImage(photoImg, dx, dy, dw, dh);
-  } else {
-    ctx.fillStyle = "#0b3b28";
-    ctx.font = '700 44px "Inter", system-ui, sans-serif';
-    ctx.textAlign = "center";
-    const initials = (slip.record.fullName || slip.subjectName || "ID")
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((s) => s[0] || "")
-      .join("")
-      .toUpperCase();
-    ctx.fillText(initials || "ID", px + pw / 2, py + ph / 2 + 16);
-  }
-  ctx.restore();
-
-  // Right biodata grid
-  const rx = px + pw + 34;
-  const rw = cw - (rx - cx) - 32;
-
-  const drawDatum = (
-    label: string,
+  const text = (
     value: string,
     x: number,
     y: number,
-    maxW: number,
-    large = false
+    font: string,
+    color: string
   ) => {
-    ctx.fillStyle = "#5c6d64";
-    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.fillText(label.toUpperCase(), x, y);
-    ctx.fillStyle = "#07261a";
-    ctx.font = large
-      ? '700 22px "Inter", system-ui, sans-serif'
-      : '600 16px "Inter", system-ui, sans-serif';
-    const lines = wrapText(ctx, value || "—", maxW, 2);
-    lines.forEach((line, idx) => {
-      ctx.fillText(line, x, y + (large ? 26 : 21) + idx * 20);
-    });
+    ctx.font = font;
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  };
+  const rule = (y: number) => {
+    ctx.fillStyle = BRAND.lineOnNavy;
+    ctx.fillRect(left, y, right - left, 1);
   };
 
-  drawDatum("Surname", (slip.record.surname || "—").toUpperCase(), rx, py + 14, rw, true);
-  drawDatum(
-    "Given Names",
-    [slip.record.firstName, slip.record.middleName].filter(Boolean).join(" ").toUpperCase() || "—",
-    rx,
-    py + 76,
-    rw
-  );
+  // Masthead
+  let x = left;
+  if (logoImg) {
+    ctx.drawImage(logoImg, left, cy + 30, 48, 48);
+    drawRoundedRect(ctx, left, cy + 30, 48, 48, 9);
+    ctx.strokeStyle = BRAND.steel;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    x += 62;
+  }
+  text("DataGrid", x, cy + 63, `700 24px ${fonts.sans}`, BRAND.white);
 
-  const halfW = (rw - 20) / 2;
-  drawDatum("Date of Birth", slip.record.dateOfBirth || "—", rx, py + 132, halfW);
-  drawDatum("Gender", slip.record.gender || "—", rx + halfW + 20, py + 132, halfW);
-
-  drawDatum("Phone Number", slip.record.phone || "—", rx, py + 188, halfW);
-  drawDatum(
-    "State / Residence",
-    [slip.record.stateOfResidence, slip.record.stateOfOrigin].filter(Boolean)[0] || "Nigeria",
-    rx + halfW + 20,
-    py + 188,
-    halfW
-  );
-
-  // Prominent NIN strip
-  const ninBoxY = py + ph + 24;
-  ctx.save();
-  drawRoundedRect(ctx, cx + 32, ninBoxY, cw - 64, 72, 16);
-  ctx.fillStyle = "#f4f7f5";
+  const tone = BRAND_TONES[!verified ? "danger" : slip.sandboxMode ? "warning" : "success"];
+  const badgeText = !verified ? "Not found" : slip.sandboxMode ? "Test result" : "Verified";
+  ctx.font = `600 13px ${fonts.sans}`;
+  const badgeW = ctx.measureText(badgeText).width + 44;
+  drawRoundedRect(ctx, right - badgeW, cy + 38, badgeW, 32, 16);
+  ctx.fillStyle = tone.soft;
   ctx.fill();
-  ctx.strokeStyle = "rgba(22, 134, 83, 0.25)";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(right - badgeW + 18, cy + 54, 4, 0, Math.PI * 2);
+  ctx.fillStyle = tone.text;
+  ctx.fill();
+  text(badgeText, right - badgeW + 29, cy + 59, `600 13px ${fonts.sans}`, tone.text);
 
-  ctx.fillStyle = "#168653";
-  ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText("NATIONAL IDENTIFICATION NUMBER (NIN)", cx + 52, ninBoxY + 23);
+  text(`Lookup report · ${slip.serviceName}`, left, cy + 118, `500 13px ${fonts.sans}`, BRAND.steelLight);
+  text(
+    slip.serviceCode === "NIN_PHONE"
+      ? "NIN by phone verification report"
+      : "NIN verification report",
+    left,
+    cy + 152,
+    `700 28px ${fonts.sans}`,
+    BRAND.white
+  );
 
-  ctx.fillStyle = "#062318";
-  ctx.font = '700 28px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(formatGroupedNin(slip.record.nin || "—"), cx + 52, ninBoxY + 56);
+  if (!verified) {
+    text("No matching record found", left, bodyTop + 30, `600 20px ${fonts.sans}`, tone.onNavy);
+    text("Check the number and try again.", left, bodyTop + 56, `500 13px ${fonts.sans}`, BRAND.steelLight);
+  } else {
+    // Portrait, or a neutral placeholder
+    const pw = 148;
+    ctx.save();
+    drawRoundedRect(ctx, left, bodyTop, pw, photoH, 14);
+    ctx.fillStyle = BRAND.navy3;
+    ctx.fill();
+    ctx.clip();
+    if (photoImg) {
+      const cover = Math.max(pw / photoImg.width, photoH / photoImg.height);
+      const dw = photoImg.width * cover;
+      const dh = photoImg.height * cover;
+      ctx.drawImage(photoImg, left + (pw - dw) / 2, bodyTop + (photoH - dh) / 2, dw, dh);
+    } else {
+      const mx = left + pw / 2;
+      ctx.strokeStyle = BRAND.steelLight;
+      ctx.lineWidth = 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.arc(mx, bodyTop + 72, 18, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(mx, bodyTop + 134, 32, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
 
-  // Micro barcode right side of NIN box
+    const gx = left + pw + 28;
+    const colW = (right - gx - 20) / 2;
+    ctx.font = `700 22px ${fonts.sans}`;
+    ctx.fillStyle = BRAND.white;
+    ctx.fillText(name || "Name not provided", gx, bodyTop + 22, right - gx);
+    data.forEach(([label, value], i) => {
+      const dx = gx + (i % 2) * (colW + 20);
+      const dy = bodyTop + 56 + Math.floor(i / 2) * 52;
+      text(label, dx, dy, `500 12px ${fonts.sans}`, BRAND.steelLight);
+      ctx.font = `600 16px ${fonts.num}`;
+      ctx.fillStyle = BRAND.white;
+      ctx.fillText(value, dx, dy + 22, colW);
+    });
+  }
+
+  // Number (or order reference) and barcode
+  rule(numberTop);
+  const nin = verified ? r.nin : undefined;
+  text(nin ? "NIN" : "Reference", left, numberTop + 32, `500 12px ${fonts.sans}`, BRAND.steelLight);
+  text(
+    nin ? formatGroupedNin(nin) : slip.orderRef,
+    left,
+    numberTop + 70,
+    `700 30px ${fonts.num}`,
+    BRAND.white
+  );
+
   const bars = buildBarcodeWeights(slip.reference || slip.orderRef, 30);
-  let bx = cx + cw - 208;
-  ctx.fillStyle = "rgba(7, 38, 26, 0.72)";
+  const barsW = bars.reduce((sum, w) => sum + (w + 1.3) * 1.4, -1.3 * 1.4);
+  drawRoundedRect(ctx, right - barsW - 24, numberTop + 20, barsW + 24, 62, 10);
+  ctx.fillStyle = BRAND.white;
+  ctx.fill();
+  let bx = right - barsW - 12;
+  ctx.fillStyle = BRAND.navy;
   for (const w of bars) {
-    ctx.fillRect(bx, ninBoxY + 18, w * 1.4, 34);
+    ctx.fillRect(bx, numberTop + 30, w * 1.4, 42);
     bx += (w + 1.3) * 1.4;
   }
-  ctx.restore();
 
-  // Footer strip
-  const fy = cy + ch - 22;
-  ctx.fillStyle = "#5c6d64";
-  ctx.font = '500 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(
+  // Footer
+  rule(footTop);
+  text(DISCLAIMER, left, footTop + 30, `600 13px ${fonts.sans}`, BRAND.white);
+  const meta = `500 11px ${fonts.num}`;
+  text(
     `ORDER: ${slip.orderRef}  ·  ISSUED: ${formatNigeriaDateTime(slip.issuedAt)} WAT`,
-    cx + 32,
-    fy
+    left,
+    footTop + 56,
+    meta,
+    BRAND.steelLight
   );
+  if (r.trackingId) {
+    text(`TRACKING: ${r.trackingId}`, left, footTop + 76, meta, BRAND.steelLight);
+  }
   ctx.textAlign = "right";
-  ctx.fillText(
-    slip.record.trackingId ? `TRACKING: ${slip.record.trackingId}` : "app.datagrid-ng.com",
-    cx + cw - 32,
-    fy
-  );
+  text(ROOT_DOMAIN, right, footTop + 56, meta, BRAND.steelLight);
   ctx.textAlign = "left";
-  ctx.restore();
-
-  // Card crisp border
-  drawRoundedRect(ctx, cx, cy, cw, ch, 26);
-  ctx.strokeStyle = "rgba(7, 45, 32, 0.14)";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
 
   return canvas;
 }
@@ -400,12 +362,13 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   if (!ctx) throw new Error("Canvas unavailable");
   ctx.scale(scale, scale);
 
-  const [logoImg, photoImg] = await Promise.all([
+  const [fonts, logoImg, photoImg]: [CanvasFonts, HTMLImageElement | null, HTMLImageElement | null] = await Promise.all([
+    loadCanvasFonts(),
     loadImage(brandMark.src),
     slip.record.photoDataUrl ? loadImage(slip.record.photoDataUrl) : Promise.resolve(null),
   ]);
 
-  ctx.fillStyle = "#f2f0e9";
+  ctx.fillStyle = BRAND.canvas;
   ctx.fillRect(0, 0, width, height);
 
   const cx = 34;
@@ -415,8 +378,8 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
 
   ctx.save();
   drawRoundedRect(ctx, cx, cy, cw, ch, 24);
-  ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = "rgba(7, 45, 32, 0.14)";
+  ctx.fillStyle = BRAND.white;
+  ctx.shadowColor = BRAND.line;
   ctx.shadowBlur = 28;
   ctx.shadowOffsetY = 12;
   ctx.fill();
@@ -426,35 +389,21 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   drawRoundedRect(ctx, cx, cy, cw, ch, 24);
   ctx.clip();
 
-  // Top accent bar
-  const bar = ctx.createLinearGradient(cx, cy, cx + cw, cy);
-  bar.addColorStop(0, "#05261a");
-  bar.addColorStop(0.65, "#168653");
-  bar.addColorStop(1, "#e6a844");
-  ctx.fillStyle = bar;
-  ctx.fillRect(cx, cy, cw, 7);
-
   // Masthead
   let y = cy + 34;
   if (logoImg) {
     ctx.save();
-    drawRoundedRect(ctx, cx + 30, y, 48, 48, 12);
-    ctx.fillStyle = "#f7f8f5";
-    ctx.fill();
-    ctx.strokeStyle = "rgba(7,45,32,0.1)";
-    ctx.stroke();
-    ctx.clip();
-    ctx.drawImage(logoImg, cx + 24, y - 6, 60, 60);
+    ctx.drawImage(logoImg, cx + 30, y, 48, 48);
     ctx.restore();
   }
 
-  ctx.fillStyle = "#06281c";
-  ctx.font = '700 22px "Inter", system-ui, sans-serif';
+  ctx.fillStyle = BRAND.navy;
+  ctx.font = `700 22px ${fonts.sans}`;
   ctx.fillText("DataGrid Verification Report", cx + 92, y + 22);
 
-  ctx.fillStyle = "#5c6d64";
-  ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(`${slip.serviceName.toUpperCase()} · OFFICIAL REGISTRY LOOKUP`, cx + 92, y + 42);
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = `600 11px ${fonts.num}`;
+  ctx.fillText(`${slip.serviceName.toUpperCase()} · REGISTRY LOOKUP`, cx + 92, y + 42);
 
   // Status Pill
   const statusLabel = !slip.verified
@@ -463,26 +412,16 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
       ? "VERIFIED · SANDBOX"
       : "VERIFIED";
   const pillW = slip.sandboxMode ? 172 : 122;
+  const pill =
+    BRAND_TONES[!slip.verified ? "danger" : slip.sandboxMode ? "warning" : "success"];
   ctx.save();
   drawRoundedRect(ctx, cx + cw - pillW - 30, y + 8, pillW, 32, 16);
-  ctx.fillStyle = !slip.verified
-    ? "#fef2f2"
-    : slip.sandboxMode
-      ? "#fef7e6"
-      : "#ecfdf3";
+  ctx.fillStyle = pill.soft;
   ctx.fill();
-  ctx.strokeStyle = !slip.verified
-    ? "#fecaca"
-    : slip.sandboxMode
-      ? "#f5d28c"
-      : "#b7ebd0";
+  ctx.strokeStyle = pill.line;
   ctx.stroke();
-  ctx.fillStyle = !slip.verified
-    ? "#b91c1c"
-    : slip.sandboxMode
-      ? "#8a5608"
-      : "#0e6b42";
-  ctx.font = '700 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillStyle = pill.text;
+  ctx.font = `700 11px ${fonts.num}`;
   ctx.textAlign = "center";
   ctx.fillText(statusLabel, cx + cw - 30 - pillW / 2, y + 28);
   ctx.restore();
@@ -493,9 +432,9 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   const heroH = photoImg ? 132 : 88;
   ctx.save();
   drawRoundedRect(ctx, cx + 30, y, cw - 60, heroH, 16);
-  ctx.fillStyle = "#f6f8f5";
+  ctx.fillStyle = BRAND.well;
   ctx.fill();
-  ctx.strokeStyle = "rgba(7,45,32,0.09)";
+  ctx.strokeStyle = BRAND.line;
   ctx.stroke();
 
   let textX = cx + 50;
@@ -512,45 +451,51 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
     textX = px + pw + 22;
   }
 
-  ctx.fillStyle = "#168653";
-  ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText("VERIFIED SUBJECT", textX, y + 30);
+  ctx.fillStyle = slip.verified ? BRAND_TONES.success.text : BRAND.muted;
+  ctx.font = `700 10px ${fonts.num}`;
+  ctx.fillText(slip.verified ? "VERIFIED SUBJECT" : "LOOKUP RESULT", textX, y + 24);
 
-  ctx.fillStyle = "#062318";
-  ctx.font = '700 22px "Inter", system-ui, sans-serif';
+  ctx.fillStyle = BRAND.navy;
+  ctx.font = `700 22px ${fonts.sans}`;
   ctx.fillText(
-    (slip.subjectName || slip.record.fullName || slip.record.companyName || "Verified Record").slice(
-      0,
-      44
-    ),
+    (slip.verified
+      ? subjectDisplayName(slip) || "Name not provided"
+      : "No matching record found"
+    ).slice(0, 44),
     textX,
-    y + 58
+    y + 50
   );
 
-  const highlightId = slip.record.tin
+  const highlightId = !slip.verified
+    ? `REF: ${slip.orderRef}`
+    : slip.record.tin
     ? `TIN: ${slip.record.tin}${slip.record.nin ? `  ·  NIN: ${slip.record.nin}` : ""}`
     : slip.record.nin
       ? `NIN: ${formatGroupedNin(slip.record.nin)}`
       : slip.record.bvn
         ? `BVN: ${slip.record.bvn}`
         : slip.record.rcNumber
-          ? `${slip.record.companyType || "RC"} ${slip.record.rcNumber}  ·  ${slip.record.companyStatus || "Verified"}`
+          ? [`${slip.record.companyType || "RC"} ${slip.record.rcNumber}`, slip.record.companyStatus]
+              .filter(Boolean)
+              .join("  ·  ")
           : slip.record.vehicleNumber
             ? `PLATE: ${slip.record.vehicleNumber}`
             : `REF: ${slip.orderRef}`;
 
-  ctx.fillStyle = "#485951";
-  ctx.font = '600 13px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText(highlightId, textX, y + (photoImg ? 92 : 76));
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = `600 13px ${fonts.num}`;
+  ctx.fillText(highlightId, textX, y + (photoImg ? 92 : 72));
   ctx.restore();
 
   y += heroH + 28;
 
   // Section header
-  ctx.fillStyle = "#168653";
-  ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-  ctx.fillText("VERIFIED REGISTRY DETAILS", cx + 32, y);
-  y += 16;
+  if (fields.length > 0) {
+    ctx.fillStyle = BRAND_TONES.success.text;
+    ctx.font = `700 10px ${fonts.num}`;
+    ctx.fillText(slip.verified ? "VERIFIED REGISTRY DETAILS" : "REGISTRY DETAILS", cx + 32, y);
+    y += 16;
+  }
 
   // Two-column fields grid
   const colW = (cw - 84) / 2;
@@ -558,29 +503,29 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
     const left = fields[i];
     const right = fields[i + 1];
 
-    ctx.strokeStyle = "rgba(7,45,32,0.08)";
+    ctx.strokeStyle = BRAND.line;
     ctx.beginPath();
     ctx.moveTo(cx + 30, y);
     ctx.lineTo(cx + cw - 30, y);
     ctx.stroke();
 
     if (left) {
-      ctx.fillStyle = "#62736b";
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = BRAND.muted;
+      ctx.font = `600 10px ${fonts.num}`;
       ctx.fillText(left.label.toUpperCase(), cx + 32, y + 20);
-      ctx.fillStyle = "#082419";
-      ctx.font = '600 14px "Inter", system-ui, sans-serif';
+      ctx.fillStyle = BRAND.navy;
+      ctx.font = `600 14px ${fonts.sans}`;
       const lines = wrapText(ctx, left.value, colW, 2);
       lines.forEach((ln, idx) => ctx.fillText(ln, cx + 32, y + 40 + idx * 17));
     }
 
     if (right) {
       const rx = cx + 32 + colW + 20;
-      ctx.fillStyle = "#62736b";
-      ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = BRAND.muted;
+      ctx.font = `600 10px ${fonts.num}`;
       ctx.fillText(right.label.toUpperCase(), rx, y + 20);
-      ctx.fillStyle = "#082419";
-      ctx.font = '600 14px "Inter", system-ui, sans-serif';
+      ctx.fillStyle = BRAND.navy;
+      ctx.font = `600 14px ${fonts.sans}`;
       const lines = wrapText(ctx, right.value, colW, 2);
       lines.forEach((ln, idx) => ctx.fillText(ln, rx, y + 40 + idx * 17));
     }
@@ -591,21 +536,21 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   // CAC Directors table
   if (directors.length > 0) {
     y += 12;
-    ctx.fillStyle = "#168653";
-    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = BRAND_TONES.success.text;
+    ctx.font = `700 10px ${fonts.num}`;
     ctx.fillText("REGISTERED DIRECTORS & OFFICERS", cx + 32, y);
     y += 16;
 
     for (const d of directors.slice(0, 6)) {
       ctx.save();
       drawRoundedRect(ctx, cx + 30, y, cw - 60, 36, 10);
-      ctx.fillStyle = "#f8f9f7";
+      ctx.fillStyle = BRAND.well;
       ctx.fill();
-      ctx.fillStyle = "#082419";
-      ctx.font = '600 13px "Inter", system-ui, sans-serif';
+      ctx.fillStyle = BRAND.navy;
+      ctx.font = `600 13px ${fonts.sans}`;
       ctx.fillText(d.name.slice(0, 44), cx + 44, y + 22);
-      ctx.fillStyle = "#5c6d64";
-      ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = BRAND.muted;
+      ctx.font = `600 11px ${fonts.num}`;
       ctx.textAlign = "right";
       ctx.fillText(`${d.role}${d.status ? ` · ${d.status}` : ""}`, cx + cw - 44, y + 22);
       ctx.restore();
@@ -615,17 +560,17 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
 
   // Footer verification block
   const fy = cy + ch - 54;
-  ctx.strokeStyle = "rgba(7,45,32,0.1)";
+  ctx.strokeStyle = BRAND.line;
   ctx.beginPath();
   ctx.moveTo(cx + 30, fy - 14);
   ctx.lineTo(cx + cw - 30, fy - 14);
   ctx.stroke();
 
-  ctx.fillStyle = "#062318";
-  ctx.font = '700 12px "Inter", system-ui, sans-serif';
-  ctx.fillText("Verified by DataGrid Nigeria", cx + 32, fy + 6);
-  ctx.fillStyle = "#62736b";
-  ctx.font = '500 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.fillStyle = BRAND.navy;
+  ctx.font = `700 12px ${fonts.sans}`;
+  ctx.fillText(DISCLAIMER, cx + 32, fy + 6);
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = `500 10.5px ${fonts.num}`;
   ctx.fillText(
     `ORDER: ${slip.orderRef}${slip.reference ? ` · VERIFY ID: ${slip.reference.slice(0, 18)}` : ""}`,
     cx + 32,
@@ -640,7 +585,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   // Micro barcode
   const bars = buildBarcodeWeights(slip.reference || slip.orderRef, 28);
   let bx = cx + cw - 178;
-  ctx.fillStyle = "rgba(7, 38, 26, 0.72)";
+  ctx.fillStyle = BRAND.navy;
   for (const w of bars) {
     ctx.fillRect(bx, fy, w * 1.4, 30);
     bx += (w + 1.3) * 1.4;
@@ -649,7 +594,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   ctx.restore();
 
   drawRoundedRect(ctx, cx, cy, cw, ch, 24);
-  ctx.strokeStyle = "rgba(7, 45, 32, 0.14)";
+  ctx.strokeStyle = BRAND.line;
   ctx.lineWidth = 1.2;
   ctx.stroke();
 

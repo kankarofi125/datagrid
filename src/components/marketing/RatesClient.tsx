@@ -1,92 +1,95 @@
-"use client";
-
 import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
 import { BackButton } from "@/components/ui/BackButton";
-import { HeroEnter, Reveal } from "@/components/motion/Reveal";
-import { MarginCalculator } from "@/components/landing/MarginCalculator";
+import { Icon } from "@/components/ui/Icon";
 import {
   MarketingFooter,
   MarketingHeader,
 } from "@/components/marketing/MarketingChrome";
-import type { ReactNode } from "react";
+import { CARRIERS, H1, LEAD, WRAP } from "@/components/marketing/parts";
+import { cn } from "@/lib/cn";
 
-const CARRIER_LINKS = [
-  { slug: "mtn", name: "MTN", dot: "#ffcc00", detail: "SME · CG · Gifting" },
-  { slug: "glo", name: "Glo", dot: "#3dae2b", detail: "Gifting · CG" },
-  { slug: "airtel", name: "Airtel", dot: "#e4002b", detail: "CG · SME · Retail" },
-  { slug: "9mobile", name: "9mobile", dot: "#00a94f", detail: "Gifting · SME" },
-] as const;
+const NOTES = [
+  {
+    title: "Check the plan type",
+    body: "SME, corporate gifting and gifting plans can differ in price and validity on the same network.",
+  },
+  {
+    title: "Check the number",
+    body: "A delivered bundle cannot be recalled, so confirm the recipient and network before you pay.",
+  },
+  {
+    title: "Prices can change",
+    body: "The amount shown when you confirm with your PIN is the amount your wallet is debited.",
+  },
+];
 
 export function RatesClient({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
-      <MarketingHeader showMobileSubnav />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <MarketingHeader />
 
       <main id="main" className="flex-1">
-        <section className="mx-auto max-w-7xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
-          <HeroEnter delay={0}>
-            <div className="mb-4">
-              <BackButton fallbackHref="/" label="Back to previous page" />
-            </div>
-            <div className="max-w-2xl">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.2em] text-green">
-                Live catalogue · Nigeria
-              </p>
-              <h1 className="font-display mt-2 text-[clamp(2.4rem,6vw,4.25rem)] leading-[0.94] text-ink">
-                TRANSPARENT <span className="text-green">RATES.</span>
-              </h1>
-              <p className="mt-3 text-sm leading-relaxed text-ink/65 sm:text-base">
-                Compare live SME, Corporate Gifting, and retail bundles across
-                all four Nigerian carriers. Zero hidden convenience fees.
-              </p>
-            </div>
-          </HeroEnter>
-
-          <div className="mt-8 grid items-start gap-6 lg:grid-cols-12 lg:gap-8">
-            <Reveal delay={40} className="min-w-0 lg:col-span-7">
-              {children}
-            </Reveal>
-            <Reveal delay={100} className="min-w-0 lg:col-span-5">
-              <MarginCalculator />
-            </Reveal>
+        <div className={cn(WRAP, "py-8 lg:py-14")}>
+          {/* Installed app only: browsers have their own back button. */}
+          <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
+            <BackButton fallbackHref="/" label="Back to previous page" />
           </div>
 
-          <Reveal delay={140}>
-            <div className="mt-10">
-              <p className="font-mono-num mb-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/55">
-                Browse by network
+          <div className="motion-lg grid gap-8 lg:grid-cols-12 lg:items-end lg:gap-12">
+            <div className="rise-group lg:col-span-6">
+              <p className="eyebrow-pill">Data prices</p>
+              <h1 className={cn(H1, "mt-5 text-balance")}>
+                Every plan, <span className="block text-brand">one clear price.</span>
+              </h1>
+              <p className={cn(LEAD, "mt-5 max-w-lg")}>
+                Compare data bundles on MTN, Airtel, Glo and 9mobile. These are retail prices from
+                our live catalogue.
               </p>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {CARRIER_LINKS.map((carrier) => (
-                  <Link
+            </div>
+
+            <nav aria-label="Browse by network" className="lg:col-span-6">
+              <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+                {CARRIERS.map((carrier, i) => (
+                  <li
                     key={carrier.slug}
-                    href={`/rates/${carrier.slug}`}
-                    className="surface surface-interactive flex items-center justify-between gap-3 p-4"
+                    data-reveal="up"
+                    className="rise"
+                    style={{ "--i": i + 2 } as CSSProperties}
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: carrier.dot }}
-                          aria-hidden
-                        />
-                        <span className="truncate text-sm font-bold text-ink">
+                    <Link
+                      href={`/rates/${carrier.slug}`}
+                      className="surface surface-interactive flex min-h-20 items-center justify-between gap-3 p-4 sm:p-5"
+                    >
+                      <span>
+                        <span className="flex items-center gap-2 text-base font-semibold text-navy">
+                          <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", carrier.dot)} />
                           {carrier.name}
                         </span>
-                      </div>
-                      <p className="mt-1 truncate font-mono-num text-[10px] uppercase tracking-wider text-ink/52">
-                        {carrier.detail}
-                      </p>
-                    </div>
-                    <span className="font-mono-num text-xs font-semibold text-green" aria-hidden>
-                      →
-                    </span>
-                  </Link>
+                        <span className="mt-1 block text-xs text-ink/60">Data plans</span>
+                      </span>
+                      <Icon name="arrow-up-right" className="text-ink/40" />
+                    </Link>
+                  </li>
                 ))}
-              </div>
-            </div>
-          </Reveal>
-        </section>
+              </ul>
+            </nav>
+          </div>
+
+          <div className="mt-10">{children}</div>
+
+          <ul className="mt-10 grid gap-6 border-t border-line pt-8 md:grid-cols-3 md:gap-8">
+            {NOTES.map((note) => (
+              <li key={note.title} data-reveal="up">
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-navy">
+                  <Icon name="info" size={18} className="text-steel" />
+                  {note.title}
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-ink/72">{note.body}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       </main>
 
       <MarketingFooter />

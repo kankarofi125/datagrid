@@ -18,7 +18,7 @@ export function MobileOnly({
   className?: string;
 }) {
   return (
-    <div data-motion-cascade className={cn("mobile-density lg:hidden", className)}>
+    <div className={cn("mobile-density lg:hidden", className)}>
       {children}
     </div>
   );
@@ -32,7 +32,7 @@ export function DesktopOnly({
   className?: string;
 }) {
   return (
-    <div data-motion-cascade className={cn("hidden lg:block", className)}>
+    <div className={cn("hidden lg:block", className)}>
       {children}
     </div>
   );
@@ -50,8 +50,6 @@ export function PageFrame({
 }) {
   return (
     <PageShell
-      wide={wide}
-      motionCascade
       className={cn(
         wide ? "max-w-7xl" : "max-w-lg lg:max-w-5xl",
         "mx-auto",

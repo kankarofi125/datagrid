@@ -42,7 +42,12 @@ export async function POST(req: Request) {
 
   if (!result.ok) {
     return privateJson(
-      { error: result.error, code: "code" in result ? result.code : undefined },
+      {
+        error: result.error,
+        code: "code" in result ? result.code : undefined,
+        attemptsLeft: "attemptsLeft" in result ? result.attemptsLeft : undefined,
+        retryAfterSec: "retryAfterSec" in result ? result.retryAfterSec : undefined,
+      },
       { status: result.status }
     );
   }

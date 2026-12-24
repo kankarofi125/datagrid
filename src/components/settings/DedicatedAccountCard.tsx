@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { cn } from "@/lib/cn";
+import { Icon } from "@/components/ui/Icon";
 
 export type DedicatedAccountInfo = {
   accountNumber: string;
@@ -92,7 +92,7 @@ export function DedicatedAccountCard({
         const va: DedicatedAccountInfo = data.virtualAccount;
         setAccount(va);
         setDocNumber("");
-        setSuccessMsg("Your permanent PalmPay account is live!");
+        setSuccessMsg("Your permanent PalmPay account is ready.");
         onActivated?.(va);
         router.refresh();
       } catch {
@@ -101,143 +101,105 @@ export function DedicatedAccountCard({
     });
   }
 
-  const shellClass = embedded
-    ? "space-y-3"
-    : "app-card space-y-3.5 p-4 sm:p-5";
+  const shellClass = embedded ? "space-y-4" : "surface space-y-4 p-5";
+
+  const feeNote = (
+    <p className="flex items-start gap-2 text-xs leading-relaxed text-ink/65">
+      <Icon name="info" size={16} className="mt-px shrink-0 text-info" />
+      <span>
+        Our bank transfer partner (Payrant / PalmPay) deducts 1% from each deposit. DataGrid
+        charges <span className="num">₦0</span>.
+      </span>
+    </p>
+  );
 
   if (activeAccount) {
     return (
       <section className={shellClass} aria-label="Dedicated bank account">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
-              Dedicated Bank Account
-            </p>
-            <h3 className="mt-0.5 text-[15px] font-semibold tracking-[-0.015em] text-ink">
+        <div className="flex items-center gap-3">
+          <span className="icon-tile">
+            <Icon name="bank" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-ink/65">Your bank account</p>
+            <h3 className="truncate text-[15px] font-semibold text-ink">
               {activeAccount.bankName || "PalmPay"}
             </h3>
           </div>
-          <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full bg-green/10 px-2.5 py-1 text-[10px] font-semibold text-green">
-            <span className="h-1.5 w-1.5 rounded-full bg-green" />
-            Auto-Credit
-          </span>
         </div>
 
-        <div className="rounded-[16px] border border-green/20 bg-[#f6f9f7] p-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink/48">
-                Account Number
-              </p>
-              <p className="font-mono-num mt-0.5 text-[22px] font-bold tracking-[0.04em] text-ink tabular-nums sm:text-[24px]">
-                {activeAccount.accountNumber}
-              </p>
-            </div>
-            <button
-              type="button"
+        <div className="rounded-control bg-well p-4">
+          <p className="text-xs text-ink/65">Account number</p>
+          <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="num text-[26px] font-bold tracking-[0.04em] text-ink">
+              {activeAccount.accountNumber}
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="max-lg:h-11"
               onClick={() => copyNumber(activeAccount.accountNumber)}
-              className={cn(
-                "pressable inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition",
-                copied
-                  ? "bg-green text-white"
-                  : "border border-green/25 bg-white text-green hover:bg-green/5"
-              )}
             >
-              {copied ? "Copied ✓" : "Copy"}
-            </button>
+              <Icon
+                name={copied ? "check" : "copy"}
+                size={16}
+                className={copied ? "pop text-success [--i:0]" : undefined}
+              />
+              <span aria-live="polite">{copied ? "Copied" : "Copy"}</span>
+            </Button>
           </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-ink/[0.07] pt-2.5 text-xs">
-            <div className="min-w-0">
-              <p className="font-mono-num text-[9.5px] uppercase tracking-wider text-ink/45">
-                Account Name
-              </p>
-              <p className="mt-0.5 truncate font-semibold text-ink">
-                {activeAccount.accountName}
-              </p>
-            </div>
-            <div className="text-right">
-              <p className="font-mono-num text-[9.5px] uppercase tracking-wider text-ink/45">
-                Bank
-              </p>
-              <p className="mt-0.5 font-semibold text-ink">
-                {activeAccount.bankName || "PalmPay"}
-              </p>
-            </div>
-          </div>
+          <p className="mt-3 border-t border-line pt-3 text-xs text-ink/65">Account name</p>
+          <p className="mt-0.5 break-words text-sm font-semibold text-ink">
+            {activeAccount.accountName}
+          </p>
         </div>
 
         {successMsg ? (
-          <p className="text-xs font-medium text-green" role="status">
+          <p className="rise flex items-center gap-2 text-[13px] font-medium text-success [--i:0]" role="status">
+            <Icon name="check-circle" size={16} />
             {successMsg}
           </p>
         ) : null}
 
-        <div className="rounded-xl border border-amber/30 bg-amber/[0.08] px-3 py-2.5 text-[11.5px] leading-relaxed text-ink/78">
-          <strong className="font-semibold text-amber-ink">
-            1% payment partner fee:
-          </strong>{" "}
-          Our bank transfer partner (Payrant / PalmPay) automatically deducts{" "}
-          <strong className="font-semibold text-ink">1%</strong> on each deposit.
-          DataGrid charges <strong className="font-semibold text-ink">₦0</strong>{" "}
-          — this charge is not from DataGrid.
-        </div>
-
-        <p className="text-[11.5px] leading-relaxed text-ink/55">
-          Transfer any amount to this permanent account from any Nigerian bank app. Your
-          DataGrid wallet credits automatically.
-        </p>
+        {feeNote}
       </section>
     );
   }
 
   return (
     <section className={shellClass} aria-label="Activate dedicated bank account">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
-            Dedicated Account · PalmPay
-          </p>
-          <h3 className="mt-0.5 text-[15px] font-semibold tracking-[-0.015em] text-ink">
-            Get your permanent deposit account
-          </h3>
-          <p className="mt-1 text-xs leading-relaxed text-ink/58">
-            Enter your 11-digit <strong className="font-semibold text-ink">NIN or BVN</strong>{" "}
-            once (CBN Tier-1 requirement) to generate a permanent PalmPay account number
-            bound to your name for instant wallet deposits anytime.
+      <div className="flex items-start gap-3">
+        <span className="icon-tile">
+          <Icon name="bank" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[15px] font-semibold text-ink">Get your own account number</h3>
+          <p className="mt-1 text-[13px] leading-relaxed text-ink/65">
+            Enter your 11-digit NIN or BVN once (CBN Tier 1 requirement). You get a permanent
+            PalmPay account in your name for adding money at any time.
           </p>
         </div>
-        {compact && !expanded ? (
-          <button
-            type="button"
-            onClick={() => setExpanded(true)}
-            className="pressable shrink-0 rounded-xl bg-[#07291d] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#104833]"
-          >
-            Activate
-          </button>
-        ) : null}
       </div>
 
-      <div className="rounded-xl border border-amber/30 bg-amber/[0.08] px-3 py-2.5 text-[11.5px] leading-relaxed text-ink/78">
-        <strong className="font-semibold text-amber-ink">
-          1% payment partner fee:
-        </strong>{" "}
-        Payrant / PalmPay deducts <strong className="font-semibold text-ink">1%</strong>{" "}
-        on every incoming bank transfer. DataGrid charges{" "}
-        <strong className="font-semibold text-ink">₦0</strong> deposit fee — this fee is
-        from the payment gateway, not DataGrid.
-      </div>
+      {feeNote}
+
+      {compact && !expanded ? (
+        <Button variant="secondary" fullWidth onClick={() => setExpanded(true)}>
+          Activate account
+        </Button>
+      ) : null}
 
       {expanded ? (
-        <form onSubmit={handleActivate} className="space-y-3 pt-1" noValidate>
-          <div
-            role="group"
-            aria-label="Identity document type"
-            className="inline-flex rounded-[11px] border border-ink/[0.08] bg-[#f5f4ef] p-[3px]"
-          >
+        <form
+          onSubmit={handleActivate}
+          // Only the compact card opens this on request; elsewhere it arrives with its page.
+          className={compact ? "rise space-y-3 [--i:0]" : "space-y-3"}
+          noValidate
+        >
+          <div role="group" aria-label="Identity document type" className="segmented flex">
             {(
               [
-                ["nin", "NIN (Recommended)"],
+                ["nin", "NIN (recommended)"],
                 ["bvn", "BVN"],
               ] as const
             ).map(([key, label]) => (
@@ -245,16 +207,11 @@ export function DedicatedAccountCard({
                 key={key}
                 type="button"
                 aria-pressed={docType === key}
+                className="max-lg:!min-h-11"
                 onClick={() => {
                   setDocType(key);
                   setError(null);
                 }}
-                className={cn(
-                  "min-h-8 rounded-[8px] px-3 py-1 text-[11px] font-semibold transition",
-                  docType === key
-                    ? "bg-[#07291d] text-white"
-                    : "text-ink/58 hover:text-ink"
-                )}
               >
                 {label}
               </button>
@@ -263,7 +220,7 @@ export function DedicatedAccountCard({
 
           <Input
             name="vaFullName"
-            label="Full name (bound to bank account)"
+            label="Full name on the account"
             autoComplete="name"
             placeholder="e.g. Yusuf Lawan"
             value={fullName}
@@ -304,33 +261,30 @@ export function DedicatedAccountCard({
                 if (error) setError(null);
               }}
             />
-            <div className="mt-1 flex items-center justify-between text-[10.5px] text-ink/48">
-              <span>Encrypted directly to Payrant · never stored raw</span>
-              <span className="font-mono-num tabular-nums">{docNumber.length}/11</span>
+            <div className="mt-1.5 flex items-center justify-between gap-3 text-xs text-ink/60">
+              <span>Sent encrypted to Payrant. Never stored raw.</span>
+              <span className="num">{docNumber.length}/11</span>
             </div>
           </div>
 
           {error ? (
             <p
               role="alert"
-              className="rounded-xl border border-danger/25 bg-danger/[0.06] px-3 py-2 text-xs font-medium text-danger"
+              className="rise flex items-start gap-2 rounded-control bg-danger-soft px-3 py-2.5 text-[13px] font-medium text-danger [--i:0]"
             >
+              <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
               {error}
             </p>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-2 pt-0.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" fullWidth={!compact} disabled={pending}>
-              {pending ? "Creating PalmPay account…" : "Activate Dedicated Account"}
+              {pending ? "Creating PalmPay account…" : "Activate account"}
             </Button>
             {compact ? (
-              <button
-                type="button"
-                onClick={() => setExpanded(false)}
-                className="min-h-10 rounded-xl px-3 text-xs font-semibold text-ink/55 hover:text-ink"
-              >
+              <Button variant="soft" onClick={() => setExpanded(false)}>
                 Later
-              </button>
+              </Button>
             ) : null}
           </div>
         </form>

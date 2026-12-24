@@ -5,7 +5,7 @@ import { createPublicMetadata } from "@/lib/site";
 export const metadata = createPublicMetadata({
   title: "Data Prices in Nigeria — MTN, Airtel, Glo & 9mobile",
   description:
-    "Compare current MTN, Airtel, Glo and 9mobile data plans on DataGrid, including SME, Corporate Gifting, SME2 and Gifting options with instant delivery.",
+    "Compare current MTN, Airtel, Glo and 9mobile data plans on DataGrid, including SME, Corporate Gifting, SME2 and Gifting options.",
   path: "/rates",
   keywords: [
     "data prices Nigeria",
@@ -19,7 +19,7 @@ export const metadata = createPublicMetadata({
 
 export default function RatesPage() {
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-canvas">
       <RatesClient>
         <RateBoard />
       </RatesClient>

@@ -82,7 +82,7 @@ export function RealtimeDot({ className }: { className?: string }) {
       <span
         className={
           connected
-            ? "inline-block h-1.5 w-1.5 rounded-full bg-green shadow-[0_0_6px_#008751]"
+            ? "inline-block h-1.5 w-1.5 rounded-full bg-success shadow-[0_0_6px_var(--success)]"
             : "inline-block h-1.5 w-1.5 rounded-full bg-ink/25"
         }
       />

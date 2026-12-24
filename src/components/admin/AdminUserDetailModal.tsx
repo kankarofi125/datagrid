@@ -3,13 +3,19 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Button } from "@/components/ui/Button";
+import { wholesalerLabel } from "@/components/admin/format";
+import { activeCopy, kycCopy, roleCopy } from "@/components/admin/confirm-copy";
+import { ChipFilter, ConfirmDialog, type ConfirmRequest, Fact, LoadError, Notice } from "@/components/admin/tables";
+import { EmptyState, ServiceTile } from "@/components/admin/ui";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { formatNigeriaDateTime } from "@/lib/time";
 
-type TabKey = "overview" | "transactions" | "accounts" | "balance";
+type TabKey = "overview" | "wallet" | "transactions" | "security";
 
 type UserDetailPayload = {
   user: {
@@ -100,18 +106,33 @@ type UserDetailPayload = {
 };
 
 const TABS: readonly { key: TabKey; label: string }[] = [
-  { key: "overview", label: "Basic Details" },
+  { key: "overview", label: "Overview" },
+  { key: "wallet", label: "Wallet" },
   { key: "transactions", label: "Transactions" },
-  { key: "accounts", label: "Account Details" },
-  { key: "balance", label: "Balance & Ledger" },
+  { key: "security", label: "Security" },
 ];
 
 const TAB_INDEX: Record<TabKey, number> = {
   overview: 0,
-  transactions: 1,
-  accounts: 2,
-  balance: 3,
+  wallet: 1,
+  transactions: 2,
+  security: 3,
 };
+
+const ROLE_LABELS: Record<string, string> = {
+  USER: "Customer",
+  AGENT: "Agent",
+  ADMIN: "Admin",
+  SUPER_ADMIN: "Super admin",
+};
+
+const TX_FILTERS = [
+  { value: "ALL", label: "All" },
+  { value: "DELIVERED", label: "Delivered" },
+  { value: "WALLET_FUND", label: "Deposits" },
+  { value: "PENDING", label: "Pending" },
+  { value: "FAILED", label: "Failed" },
+] as const;
 
 function userInitials(name: string | null, phone: string): string {
   if (name && name.trim()) {
@@ -121,10 +142,10 @@ function userInitials(name: string | null, phone: string): string {
         .split(/\s+/)
         .slice(0, 2)
         .map((p) => p[0]?.toUpperCase() || "")
-        .join("") || "DG"
+        .join("") || "IP"
     );
   }
-  return phone.slice(-2) || "DG";
+  return phone.slice(-2) || "IP";
 }
 
 interface AdminUserDetailModalProps {
@@ -132,6 +153,8 @@ interface AdminUserDetailModalProps {
   onClose: () => void;
   onMutateUser: (id: string, patch: Record<string, unknown>) => Promise<void>;
   mutating?: boolean;
+  /** Error from the last staff action, shown inside the panel. */
+  actionError?: string | null;
 }
 
 export function AdminUserDetailModal(props: AdminUserDetailModalProps) {
@@ -143,6 +166,7 @@ export function AdminUserDetailModal(props: AdminUserDetailModalProps) {
       onClose={props.onClose}
       onMutateUser={props.onMutateUser}
       mutating={props.mutating}
+      actionError={props.actionError}
     />
   );
 }
@@ -152,6 +176,7 @@ function AdminUserDetailDialog({
   onClose,
   onMutateUser,
   mutating = false,
+  actionError,
 }: Omit<AdminUserDetailModalProps, "userId"> & { userId: string }) {
   const titleId = useId();
   const tabBaseId = useId();
@@ -161,8 +186,8 @@ function AdminUserDetailDialog({
   const tabRefs = useRef<Record<TabKey, HTMLButtonElement | null>>({
     overview: null,
     transactions: null,
-    accounts: null,
-    balance: null,
+    wallet: null,
+    security: null,
   });
 
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
@@ -174,6 +199,7 @@ function AdminUserDetailDialog({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const onCloseRef = useRef(onClose);
 
   useEffect(() => {
@@ -239,6 +265,9 @@ function AdminUserDetailDialog({
     if (!dialog) return;
 
     const handleClose = () => {
+      // A close event queued by an effect re-run (dev Strict Mode) arrives after
+      // the dialog is open again; only a real close should dismiss the panel.
+      if (dialog.open) return;
       dialog.returnValue = "";
       dialog.removeAttribute("data-closing");
       onCloseRef.current();
@@ -399,116 +428,50 @@ function AdminUserDetailDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className="modal-animated m-auto h-[min(78dvh,560px)] w-[min(92vw,38rem)] flex-col overflow-hidden rounded-[22px] border border-ink/12 bg-[#f5f4ef] p-0 text-ink shadow-[0_28px_80px_-24px_rgba(4,24,16,0.45)] open:flex"
+      className="modal-animated my-0 ml-auto mr-0 h-dvh max-h-dvh w-full max-w-full flex-col overflow-hidden border-l border-line bg-canvas p-0 text-ink shadow-lift open:flex sm:w-[38rem] sm:rounded-l-sheet"
     >
-      {/* ── Fixed-Height Compact Header (prevents any vertical layout jump between loading & tabs) ── */}
-      <header className="shrink-0 border-b border-ink/[0.08] bg-white px-4 pb-0 pt-3.5 sm:px-5 sm:pt-4">
-        <div className="flex items-start justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="font-mono-num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#12553c] to-[#072d20] text-[11px] font-bold text-[#86efac] shadow-xs">
-              {u ? userInitials(u.name, u.phone) : "DG"}
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <h1
-                  id={titleId}
-                  className="truncate text-[15px] font-bold tracking-[-0.02em] text-ink sm:text-base"
-                >
-                  {u
-                    ? u.name || u.phone
-                    : loading
-                      ? "Loading user…"
-                      : "Customer Dossier"}
-                </h1>
-                {u ? (
-                  <>
-                    <StatusBadge
-                      status={u.isActive ? "ACTIVE" : "SUSPENDED"}
-                      size="xs"
-                    />
-                    <span className="font-mono-num rounded-md border border-ink/10 bg-[#f5f4ef] px-1.5 py-0.5 text-[9.5px] font-semibold text-ink/70">
-                      {u.role}
-                    </span>
-                  </>
-                ) : null}
+      <header className="shrink-0 border-b border-line bg-card px-4 pt-4 sm:px-6 sm:pt-5">
+        <div className="flex items-start gap-3">
+          <span
+            aria-hidden
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-info-soft text-sm font-semibold text-navy"
+          >
+            {u ? userInitials(u.name, u.phone) : <Icon name="user" size={20} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 id={titleId} className="truncate text-base font-semibold text-ink">
+              {u ? u.name || u.phone : loading ? "Loading customer…" : "Customer"}
+            </h2>
+            <p className="num truncate text-xs text-ink/60">
+              {u
+                ? `${u.phone}${u.email ? ` · ${u.email}` : ""}`
+                : "Profile, wallet, orders and security"}
+            </p>
+            {u ? (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={u.isActive ? "ACTIVE" : "SUSPENDED"} size="xs" />
+                <span className="rounded-full bg-well px-2 py-0.5 text-[11px] font-medium text-ink/72">
+                  {ROLE_LABELS[u.role] || u.role}
+                </span>
+                <span className="rounded-full bg-well px-2 py-0.5 text-[11px] font-medium text-ink/72">
+                  KYC {u.kycTier}
+                </span>
               </div>
-              <p className="font-mono-num mt-0.5 truncate text-[10.5px] text-ink/55">
-                {u
-                  ? `${u.phone}${u.email ? ` · ${u.email}` : ""} · KYC ${u.kycTier}`
-                  : "Inspect profile, balances, bank accounts, and orders"}
-              </p>
-            </div>
+            ) : null}
           </div>
-
           <button
             type="button"
             onClick={() => void requestAnimatedClose()}
             aria-label="Close user details"
-            className="pressable grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-ink/10 bg-[#f5f4ef] text-base leading-none text-ink/65 transition hover:bg-ink/[0.08] hover:text-ink"
+            className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-well text-ink hover:bg-info-soft"
           >
-            ×
+            <Icon name="x" size={18} />
           </button>
         </div>
 
-        {/* Fixed-Height Compact Top Balance Strip */}
-        <div className="mt-3 grid h-[52px] grid-cols-3 items-center gap-2 rounded-xl border border-ink/[0.07] bg-[#f8f7f3] px-3 sm:h-[56px] sm:gap-2.5">
-          {w && u ? (
-            <>
-              <div className="min-w-0">
-                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-ink/48">
-                  Main Balance
-                </p>
-                <p className="font-num mt-0.5 truncate text-sm font-bold tracking-[-0.03em] text-green sm:text-[15px]">
-                  {formatNaira(w.mainBalance, { compact: true })}
-                </p>
-              </div>
-              <div className="min-w-0 border-l border-ink/[0.07] pl-2.5">
-                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-ink/48">
-                  Commission
-                </p>
-                <p className="font-num mt-0.5 truncate text-sm font-bold tracking-[-0.03em] text-ink sm:text-[15px]">
-                  {formatNaira(w.commissionBalance, { compact: true })}
-                </p>
-              </div>
-              <div className="min-w-0 border-l border-ink/[0.07] pl-2.5">
-                <p className="font-mono-num text-[9px] font-semibold uppercase tracking-wider text-ink/48">
-                  Lifetime Vol
-                </p>
-                <p className="font-num mt-0.5 truncate text-sm font-bold tracking-[-0.03em] text-ink sm:text-[15px]">
-                  {formatNaira(u.lifetimeVolume, { compact: true })}
-                </p>
-              </div>
-            </>
-          ) : (
-            Array.from({ length: 3 }).map((_, idx) => (
-              <div
-                key={idx}
-                className={cn(
-                  "min-w-0 space-y-1",
-                  idx > 0 && "border-l border-ink/[0.07] pl-2.5"
-                )}
-              >
-                <div className="h-2 w-14 animate-pulse rounded bg-ink/10" />
-                <div className="h-4 w-16 animate-pulse rounded bg-ink/12" />
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Single-Row Scrollable Accessible Tablist with Gliding Active Indicator */}
-        <div
-          role="tablist"
-          aria-label="Customer information tabs"
-          className="no-scrollbar -mx-4 mt-2 flex flex-nowrap gap-0.5 overflow-x-auto px-4 sm:-mx-5 sm:px-5"
-        >
+        <div role="tablist" aria-label="Customer information tabs" className="mt-3 flex">
           {TABS.map((tab, idx) => {
             const selected = activeTab === tab.key;
-            const countBadge =
-              tab.key === "transactions" && data
-                ? data.transactions.length
-                : tab.key === "accounts" && data
-                  ? data.virtualAccounts.length
-                  : null;
             return (
               <button
                 key={tab.key}
@@ -523,21 +486,14 @@ function AdminUserDetailDialog({
                 onClick={() => selectTab(tab.key)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
                 className={cn(
-                  "relative flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-xs font-semibold transition-colors",
-                  selected ? "text-[#072d20]" : "text-ink/52 hover:text-ink"
+                  "relative flex min-h-11 flex-1 items-center justify-center gap-1 whitespace-nowrap px-1 text-[13px] transition-colors sm:flex-none sm:px-4",
+                  selected ? "font-semibold text-ink" : "font-medium text-ink/60 hover:text-ink"
                 )}
               >
                 <span>{tab.label}</span>
-                {countBadge !== null ? (
-                  <span
-                    className={cn(
-                      "font-mono-num rounded-full px-1.5 py-px text-[10px] transition-colors",
-                      selected
-                        ? "bg-green/12 text-green"
-                        : "bg-ink/[0.06] text-ink/50"
-                    )}
-                  >
-                    {countBadge}
+                {tab.key === "transactions" && data ? (
+                  <span className="num rounded-full bg-well px-1.5 text-[11px] text-ink/60">
+                    {data.transactions.length}
                   </span>
                 ) : null}
                 {selected ? (
@@ -548,7 +504,7 @@ function AdminUserDetailDialog({
                         ? { duration: 0.05 }
                         : { type: "spring", stiffness: 460, damping: 36 }
                     }
-                    className="absolute inset-x-1 bottom-0 h-[3px] rounded-t-full bg-[#168653]"
+                    className="absolute inset-x-1 bottom-0 h-[3px] rounded-t-full bg-brand"
                     aria-hidden
                   />
                 ) : null}
@@ -558,35 +514,24 @@ function AdminUserDetailDialog({
         </div>
       </header>
 
-      {/* ── Fixed-Frame Tab Viewport (constant height across every single tab) ── */}
+      {actionError ? (
+        <Notice tone="danger" className="mx-4 mt-3 shrink-0 sm:mx-6">
+          {actionError}
+        </Notice>
+      ) : null}
+
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {loading && !data ? (
-          <div
-            className="h-full space-y-3 overflow-y-auto p-3.5 sm:p-4"
-            aria-busy="true"
-          >
-            <div className="h-44 animate-pulse rounded-2xl bg-ink/[0.06]" />
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-16 animate-pulse rounded-xl bg-ink/[0.06]"
-                />
-              ))}
-            </div>
-            <div className="h-24 animate-pulse rounded-2xl bg-ink/[0.06]" />
+          <div className="h-full space-y-3 overflow-y-auto p-4 sm:px-6" aria-busy="true">
+            <span className="sr-only">Loading customer</span>
+            <Skeleton className="h-44 rounded-card" />
+            <Skeleton className="h-20 rounded-card" />
+            <Skeleton className="h-28 rounded-card" />
           </div>
         ) : error ? (
           <div className="flex h-full items-center justify-center p-6">
-            <div className="w-full max-w-sm rounded-2xl border border-danger/25 bg-white p-6 text-center">
-              <p className="text-sm font-semibold text-danger">{error}</p>
-              <Button
-                size="sm"
-                className="mt-3.5"
-                onClick={() => void reloadDetail()}
-              >
-                Retry
-              </Button>
+            <div className="w-full max-w-sm">
+              <LoadError title="Customer could not load" message={error} onRetry={() => void reloadDetail()} />
             </div>
           </div>
         ) : data && u && w ? (
@@ -604,290 +549,200 @@ function AdminUserDetailDialog({
                 duration: reduced ? 0.08 : 0.2,
                 ease: [0.16, 1, 0.3, 1],
               }}
-              className="flex h-full flex-col overflow-hidden"
+              className="h-full space-y-3 overflow-y-auto overscroll-contain p-4 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:px-6"
             >
-              {/* TAB 1: BASIC DETAILS */}
               {activeTab === "overview" ? (
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-4">
-                  <section className="rounded-2xl border border-ink/[0.08] bg-white p-4 sm:p-5">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-                      Identity &amp; Profile
-                    </p>
-                    <dl className="mt-3 grid grid-cols-1 gap-x-5 gap-y-3 text-xs sm:grid-cols-2 sm:text-[13px]">
-                      <InfoItem label="Full Name" value={u.name || "Not set"} />
-                      <InfoItem label="Phone" value={u.phone} mono />
-                      <InfoItem label="Email" value={u.email || "Not set"} />
-                      <InfoItem
-                        label="Referral Code"
-                        value={u.referralCode}
-                        mono
-                      />
-                      <InfoItem
-                        label="KYC Tier / Status"
-                        value={`${u.kycTier} · ${u.kycStatus}`}
-                        mono
-                      />
-                      <InfoItem
-                        label="Referred By"
+                <>
+                  <dl className="surface grid grid-cols-3 gap-3 p-4">
+                    <Fact label="Wallet balance" num value={formatNaira(w.mainBalance)} />
+                    <Fact label="Commission" num value={formatNaira(w.commissionBalance)} />
+                    <Fact label="Lifetime volume" num value={formatNaira(u.lifetimeVolume)} />
+                  </dl>
+
+                  <section className="surface p-4">
+                    <h3 className="text-[15px] font-semibold text-ink">Profile</h3>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3.5">
+                      <Fact label="Full name" value={u.name || "Not set"} />
+                      <Fact label="Phone" value={u.phone} num />
+                      <Fact label="Email" value={<span className="break-all">{u.email || "Not set"}</span>} />
+                      <Fact label="Referral code" value={u.referralCode} num />
+                      <Fact label="KYC tier and status" value={`${u.kycTier} · ${u.kycStatus.charAt(0)}${u.kycStatus.slice(1).toLowerCase()}`} />
+                      <Fact
+                        label="Referred by"
                         value={
                           u.referredBy
                             ? `${u.referredBy.name || "User"} (${u.referredBy.phoneLocal})`
                             : "Direct signup"
                         }
                       />
-                      <InfoItem
-                        label="Joined"
-                        value={formatNigeriaDateTime(u.createdAt)}
-                        mono
-                      />
-                      <InfoItem
-                        label="Last Sign-In"
-                        value={
-                          u.lastLoginAt
-                            ? formatNigeriaDateTime(u.lastLoginAt)
-                            : "Never recorded"
-                        }
-                        mono
-                      />
+                      <Fact label="Joined" value={formatNigeriaDateTime(u.createdAt)} num />
                     </dl>
-
-                    <div className="mt-4 flex flex-wrap gap-1.5 border-t border-ink/[0.07] pt-3">
-                      <SecurityChip label="Transaction PIN" active={u.hasPin} />
-                      <SecurityChip label="Email 2FA" active={u.totpEnabled} />
-                      <SecurityChip
-                        label="Google Linked"
-                        active={u.googleLinked}
-                      />
-                    </div>
                   </section>
 
-                  <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <MiniCount label="Orders" value={u.counts.transactions} />
-                    <MiniCount label="Referrals" value={u.counts.referrals} />
-                    <MiniCount label="Disputes" value={u.counts.disputes} />
-                    <MiniCount label="API Keys" value={u.counts.apiKeys} />
-                  </section>
+                  <dl className="surface grid grid-cols-4 gap-2 p-4 text-center">
+                    <Fact label="Orders" value={u.counts.transactions} num />
+                    <Fact label="Referrals" value={u.counts.referrals} num />
+                    <Fact label="Disputes" value={u.counts.disputes} num />
+                    <Fact label="API keys" value={u.counts.apiKeys} num />
+                  </dl>
 
-                  <section className="rounded-2xl border border-ink/[0.08] bg-white p-4 sm:p-5">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-                      Quick Staff Actions
-                    </p>
-                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <section className="surface p-4">
+                    <h3 className="text-[15px] font-semibold text-ink">Staff actions</h3>
+                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <ButtonLink
+                        href={`/admin/wallets?phone=${encodeURIComponent(u.phone)}`}
+                        variant="secondary"
+                        onClick={() => void requestAnimatedClose()}
+                      >
+                        Credit wallet
+                      </ButtonLink>
                       <Button
-                        size="sm"
                         variant="ghost"
                         disabled={mutating}
                         onClick={() =>
-                          void runAction({
-                            role: u.role === "AGENT" ? "USER" : "AGENT",
+                          setConfirm({
+                            ...roleCopy(u),
+                            onConfirm: () =>
+                              void runAction({ role: u.role === "AGENT" ? "USER" : "AGENT" }),
                           })
                         }
                       >
-                        {u.role === "AGENT"
-                          ? "Demote to User"
-                          : "Promote to Agent"}
+                        {u.role === "AGENT" ? "Demote to customer" : "Promote to agent"}
                       </Button>
                       <Button
-                        size="sm"
-                        variant={u.isActive ? "danger" : "primary"}
-                        disabled={mutating}
-                        onClick={() => void runAction({ isActive: !u.isActive })}
-                      >
-                        {u.isActive ? "Suspend Account" : "Reactivate Account"}
-                      </Button>
-                      <Button
-                        size="sm"
                         variant="ghost"
                         disabled={mutating}
                         onClick={() =>
-                          void runAction({ kycStatus: "APPROVED", kycTier: "T1" })
+                          setConfirm({
+                            ...kycCopy(u),
+                            onConfirm: () =>
+                              void runAction({ kycStatus: "APPROVED", kycTier: "T1" }),
+                          })
                         }
                       >
                         Approve KYC T1
                       </Button>
-                      <Link
-                        href={`/admin/wallets?phone=${encodeURIComponent(u.phone)}`}
-                        onClick={() => void requestAnimatedClose()}
-                        className="inline-flex min-h-9 items-center rounded-xl border border-green/25 bg-green/[0.08] px-3 text-xs font-semibold text-green transition hover:bg-green/15"
+                      <Button
+                        variant={u.isActive ? "danger" : "primary"}
+                        disabled={mutating}
+                        onClick={() =>
+                          setConfirm({
+                            ...activeCopy(u),
+                            onConfirm: () => void runAction({ isActive: !u.isActive }),
+                          })
+                        }
                       >
-                        Credit Wallet →
-                      </Link>
+                        {u.isActive ? "Suspend account" : "Reactivate account"}
+                      </Button>
                     </div>
                   </section>
-                </div>
+                </>
               ) : null}
 
-              {/* TAB 2: FULL-HEIGHT SCROLLABLE TRANSACTIONS */}
-              {activeTab === "transactions" ? (
-                <div className="flex h-full flex-col overflow-hidden p-3.5 sm:p-4">
-                  <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
-                    <div className="no-scrollbar flex max-w-full flex-nowrap gap-1 overflow-x-auto">
-                      {(
-                        [
-                          ["ALL", "All"],
-                          ["DELIVERED", "Delivered"],
-                          ["WALLET_FUND", "Deposits"],
-                          ["PENDING", "Pending"],
-                          ["FAILED", "Failed"],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <button
-                          key={key}
-                          type="button"
-                          aria-pressed={txFilter === key}
-                          onClick={() => setTxFilter(key)}
-                          className={cn(
-                            "font-mono-num min-h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold transition",
-                            txFilter === key
-                              ? "bg-[#072d20] text-white"
-                              : "border border-ink/[0.08] bg-white text-ink/60 hover:text-ink"
-                          )}
-                        >
-                          {label}
-                        </button>
-                      ))}
+              {activeTab === "wallet" ? (
+                <>
+                  <section className="navy-card p-5">
+                    <p className="text-[13px] font-medium text-steel-light">Spendable balance</p>
+                    <p className="num mt-1 break-words text-[32px] font-bold leading-10 tracking-[-0.03em] text-white">
+                      {formatNaira(w.mainBalance)}
+                    </p>
+                    <p className="mt-2 text-xs text-steel-light">
+                      Commission{" "}
+                      <span className="num font-semibold text-white">{formatNaira(w.commissionBalance)}</span>
+                    </p>
+                  </section>
+
+                  <dl className="surface grid grid-cols-3 gap-3 p-4">
+                    <Fact
+                      label={`Deposits (${w.depositCount})`}
+                      num
+                      value={formatNaira(w.totalDeposited)}
+                    />
+                    <Fact
+                      label={`Spent (${w.vtuOrderCount} orders)`}
+                      num
+                      value={formatNaira(w.totalSpent)}
+                    />
+                    <Fact
+                      label="Profit"
+                      num
+                      value={w.totalProfit != null ? formatNaira(w.totalProfit) : "—"}
+                    />
+                  </dl>
+
+                  <section className="surface overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+                      <h3 className="text-[15px] font-semibold text-ink">Bank accounts</h3>
+                      <span className="text-xs text-ink/60">{data.virtualAccounts.length} linked</span>
                     </div>
-                    <span className="font-mono-num text-[11px] text-ink/52">
-                      Showing {filteredTransactions.length} of{" "}
-                      {data.transactions.length}
-                    </span>
-                  </div>
-
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl border border-ink/[0.08] bg-white">
-                    {filteredTransactions.length === 0 ? (
-                      <div className="flex h-full min-h-[220px] items-center justify-center p-6 text-center text-xs text-ink/50">
-                        No transactions match this filter.
-                      </div>
+                    {data.virtualAccounts.length === 0 ? (
+                      <EmptyState
+                        icon="bank"
+                        title="No bank account yet"
+                        message="This customer has not activated a dedicated account."
+                      />
                     ) : (
-                      <ul className="divide-y divide-ink/[0.07]">
-                        {filteredTransactions.map((tx) => (
-                          <li key={tx.id}>
-                            <Link
-                              href={`/admin/transactions/${tx.orderRef}`}
-                              onClick={() => void requestAnimatedClose()}
-                              className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-[#f8f7f3]"
+                      <ul>
+                        {data.virtualAccounts.map((va) => (
+                          <li key={va.id} className="flex items-start gap-3 border-b border-line px-4 py-3 last:border-0">
+                            <div className="min-w-0 flex-1">
+                              <p className="num text-base font-semibold text-ink">{va.accountNumber}</p>
+                              <p className="text-[13px] text-ink/72">
+                                {va.accountName} · {va.bankName}
+                              </p>
+                              <p className="mt-0.5 break-all text-xs text-ink/60">
+                                {va.provider}
+                                {va.isActive ? "" : " (inactive)"} · Ref {va.providerRef || "—"} · Created{" "}
+                                {formatNigeriaDateTime(va.createdAt)}
+                              </p>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="max-lg:h-11"
+                              onClick={() => void copyText(`va-${va.id}`, va.accountNumber)}
                             >
-                              <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="truncate text-[13px] font-semibold text-ink">
-                                    {tx.planLabel ||
-                                      formatServiceLabel(tx.service)}
-                                  </span>
-                                  <StatusBadge status={tx.status} size="xs" />
-                                </div>
-                                <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/52">
-                                  {tx.orderRef}
-                                  {tx.recipient ? ` · ${tx.recipient}` : ""}
-                                  {tx.wholesaler
-                                    ? ` · ${tx.wholesaler.toUpperCase()}`
-                                    : ""}
-                                </p>
-                                <p className="font-mono-num text-[10.5px] text-ink/42">
-                                  {formatNigeriaDateTime(tx.createdAt)}
-                                </p>
-                              </div>
-
-                              <div className="shrink-0 text-right">
-                                <p className="font-mono-num text-[13px] font-semibold text-ink tabular-nums">
-                                  {formatNaira(tx.amount, { compact: true })}
-                                </p>
-                                {tx.profit !== null ? (
-                                  <p
-                                    className={cn(
-                                      "font-mono-num mt-0.5 text-[11px] font-semibold tabular-nums",
-                                      tx.profit >= 0
-                                        ? "text-green"
-                                        : "text-danger"
-                                    )}
-                                  >
-                                    {tx.profit >= 0 ? "+" : "−"}
-                                    {formatNaira(Math.abs(tx.profit), {
-                                      compact: true,
-                                    })}{" "}
-                                    net
-                                  </p>
-                                ) : null}
-                              </div>
-                            </Link>
+                              <Icon name={copiedKey === `va-${va.id}` ? "check" : "copy"} size={15} />
+                              {copiedKey === `va-${va.id}` ? "Copied" : "Copy"}
+                            </Button>
                           </li>
                         ))}
                       </ul>
                     )}
-                  </div>
-                </div>
-              ) : null}
+                  </section>
 
-              {/* TAB 3: ACCOUNT DETAILS (VIRTUAL ACCOUNTS & KYC) */}
-              {activeTab === "accounts" ? (
-                <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3.5 sm:p-4">
-                  <section className="rounded-2xl border border-ink/[0.08] bg-white p-4 sm:p-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-                        Dedicated Virtual Bank Accounts
-                      </p>
-                      <span className="font-mono-num text-[11px] text-ink/48">
-                        {data.virtualAccounts.length} linked
-                      </span>
+                  <section className="surface overflow-hidden">
+                    <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+                      <h3 className="text-[15px] font-semibold text-ink">Wallet ledger</h3>
+                      <span className="text-xs text-ink/60">Latest {w.ledger.length}</span>
                     </div>
-
-                    {data.virtualAccounts.length === 0 ? (
-                      <p className="mt-3 rounded-xl border border-dashed border-ink/12 bg-[#f8f7f3] px-4 py-8 text-center text-xs text-ink/55">
-                        This customer has not activated a dedicated bank account
-                        yet.
-                      </p>
+                    {w.ledger.length === 0 ? (
+                      <EmptyState icon="wallet" title="No wallet entries yet" />
                     ) : (
-                      <ul className="mt-3 space-y-2.5">
-                        {data.virtualAccounts.map((va) => {
-                          const isPayrant = va.provider === "PAYRANT";
+                      <ul>
+                        {w.ledger.map((row) => {
+                          const isCredit = row.direction === "CREDIT";
                           return (
                             <li
-                              key={va.id}
-                              className={cn(
-                                "rounded-xl border p-3.5",
-                                isPayrant && va.isActive
-                                  ? "border-green/25 bg-[#f6f9f7]"
-                                  : "border-ink/[0.08] bg-[#f8f7f3]"
-                              )}
+                              key={row.id}
+                              className="flex items-start justify-between gap-3 border-b border-line px-4 py-3 last:border-0"
                             >
-                              <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-mono-num text-base font-bold tracking-[0.03em] text-ink tabular-nums">
-                                      {va.accountNumber}
-                                    </span>
-                                    <span
-                                      className={cn(
-                                        "font-mono-num rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase",
-                                        isPayrant
-                                          ? "bg-green/12 text-green"
-                                          : "bg-ink/[0.07] text-ink/55"
-                                      )}
-                                    >
-                                      {va.provider}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1 text-xs font-semibold text-ink/80">
-                                    {va.accountName} · {va.bankName}
-                                  </p>
-                                  <p className="font-mono-num mt-0.5 text-[10.5px] text-ink/50">
-                                    Ref: {va.providerRef || "—"} · Created{" "}
-                                    {formatNigeriaDateTime(va.createdAt)}
-                                  </p>
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    void copyText(
-                                      `va-${va.id}`,
-                                      va.accountNumber
-                                    )
-                                  }
-                                  className="pressable min-h-8 rounded-lg border border-ink/12 bg-white px-2.5 text-[11px] font-semibold text-ink/75 transition hover:border-green/35 hover:text-green"
-                                >
-                                  {copiedKey === `va-${va.id}`
-                                    ? "Copied ✓"
-                                    : "Copy"}
-                                </button>
+                              <div className="min-w-0">
+                                <p className="break-words text-[13px] font-medium text-ink">
+                                  {row.memo || (isCredit ? "Credit" : "Debit")}
+                                </p>
+                                <p className="num mt-0.5 text-xs text-ink/60">
+                                  {formatNigeriaDateTime(row.createdAt)}
+                                </p>
+                              </div>
+                              <div className="shrink-0 text-right">
+                                <p className={cn("num text-[13px] font-semibold", isCredit ? "text-success" : "text-ink")}>
+                                  {isCredit ? "+" : "−"}
+                                  {formatNaira(row.amount)}
+                                </p>
+                                <p className="num text-xs text-ink/60">
+                                  Balance {formatNaira(row.balanceAfter)}
+                                </p>
                               </div>
                             </li>
                           );
@@ -895,221 +750,130 @@ function AdminUserDetailDialog({
                       </ul>
                     )}
                   </section>
+                </>
+              ) : null}
 
-                  <section className="rounded-2xl border border-ink/[0.08] bg-white p-4 sm:p-5">
-                    <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-                      KYC Verification Records
-                    </p>
-                    {data.kycDocuments.length === 0 ? (
-                      <p className="mt-3 text-xs text-ink/50">
-                        No KYC submissions on record.
-                      </p>
+              {activeTab === "transactions" ? (
+                <>
+                  <ChipFilter
+                    label="Filter orders"
+                    value={txFilter}
+                    onChange={setTxFilter}
+                    options={TX_FILTERS}
+                  />
+                  <p className="text-xs text-ink/60">
+                    Showing {filteredTransactions.length} of {data.transactions.length}
+                  </p>
+                  <div className="surface overflow-hidden">
+                    {filteredTransactions.length === 0 ? (
+                      <EmptyState icon="receipt" title="No orders match this filter" />
                     ) : (
-                      <ul className="mt-3 divide-y divide-ink/[0.07]">
-                        {data.kycDocuments.map((doc) => (
-                          <li
-                            key={doc.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                          >
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-mono-num text-xs font-semibold text-ink">
-                                  {doc.docType} ({doc.tier})
+                      <ul>
+                        {filteredTransactions.map((tx) => (
+                          <li key={tx.id}>
+                            <Link
+                              href={`/admin/transactions/${tx.orderRef}`}
+                              onClick={() => void requestAnimatedClose()}
+                              className="list-row items-start! !px-3.5 py-3"
+                            >
+                              <ServiceTile service={tx.service} networkCode={tx.networkCode} />
+                              <span className="min-w-0 flex-1">
+                                <span className="block truncate text-[13px] font-semibold text-ink">
+                                  {tx.planLabel || formatServiceLabel(tx.service)}
                                 </span>
-                                <StatusBadge status={doc.status} size="xs" />
-                              </div>
-                              <p className="font-mono-num mt-0.5 text-[11px] text-ink/52">
-                                {doc.masked
-                                  ? `ID: ${doc.masked}`
-                                  : "Verified record"}
-                                {doc.provider ? ` · ${doc.provider}` : ""}
-                                {doc.reviewNote ? ` · ${doc.reviewNote}` : ""}
+                                <span className="num block truncate text-xs text-ink/60">
+                                  {tx.recipient || tx.orderRef}
+                                  {tx.wholesaler ? ` · ${wholesalerLabel(tx.wholesaler)}` : ""}
+                                </span>
+                                <span className="num block truncate text-xs text-ink/60">
+                                  {formatNigeriaDateTime(tx.createdAt)}
+                                </span>
+                              </span>
+                              <span className="flex shrink-0 flex-col items-end gap-1">
+                                <span className="num text-[13px] font-semibold text-ink">
+                                  {formatNaira(tx.amount)}
+                                </span>
+                                <StatusBadge status={tx.status} size="xs" />
+                                {tx.profit !== null ? (
+                                  <span className={cn("num text-xs", tx.profit >= 0 ? "text-success" : "text-danger")}>
+                                    Profit {tx.profit >= 0 ? "+" : "−"}
+                                    {formatNaira(Math.abs(tx.profit))}
+                                  </span>
+                                ) : null}
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </>
+              ) : null}
+
+              {activeTab === "security" ? (
+                <>
+                  <section className="surface overflow-hidden">
+                    <h3 className="border-b border-line px-4 py-3 text-[15px] font-semibold text-ink">
+                      Sign-in and protection
+                    </h3>
+                    <ul>
+                      {[
+                        { label: "Transaction PIN", on: u.hasPin },
+                        { label: "Email two-factor", on: u.totpEnabled },
+                        { label: "Google linked", on: u.googleLinked },
+                      ].map((item) => (
+                        <li key={item.label} className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 text-[13px]">
+                          <span className="font-medium text-ink">{item.label}</span>
+                          <StatusBadge
+                            status={item.on ? "ENABLED" : "OFF"}
+                            label={item.on ? "On" : "Off"}
+                            size="xs"
+                          />
+                        </li>
+                      ))}
+                      <li className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-[13px]">
+                        <span className="font-medium text-ink">Last sign-in</span>
+                        <span className="num text-ink/72">
+                          {u.lastLoginAt ? formatNigeriaDateTime(u.lastLoginAt) : "Never recorded"}
+                        </span>
+                      </li>
+                    </ul>
+                  </section>
+
+                  <section className="surface overflow-hidden">
+                    <h3 className="border-b border-line px-4 py-3 text-[15px] font-semibold text-ink">
+                      KYC records
+                    </h3>
+                    {data.kycDocuments.length === 0 ? (
+                      <EmptyState icon="id-card" title="No KYC submissions" />
+                    ) : (
+                      <ul>
+                        {data.kycDocuments.map((doc) => (
+                          <li key={doc.id} className="border-b border-line px-4 py-3 last:border-0">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-[13px] font-medium text-ink">
+                                {doc.docType} ({doc.tier})
                               </p>
+                              <StatusBadge status={doc.status} size="xs" />
                             </div>
-                            <span className="font-mono-num text-[10.5px] text-ink/48">
-                              {formatNigeriaDateTime(doc.createdAt)}
-                            </span>
+                            <p className="mt-0.5 break-words text-xs text-ink/60">
+                              {doc.masked ? `ID ${doc.masked}` : "Verified record"}
+                              {doc.provider ? ` · ${doc.provider}` : ""}
+                              {doc.reviewNote ? ` · ${doc.reviewNote}` : ""}
+                            </p>
+                            <p className="num text-xs text-ink/60">{formatNigeriaDateTime(doc.createdAt)}</p>
                           </li>
                         ))}
                       </ul>
                     )}
                   </section>
-                </div>
-              ) : null}
-
-              {/* TAB 4: BALANCE & FULL-HEIGHT SCROLLABLE WALLET LEDGER */}
-              {activeTab === "balance" ? (
-                <div className="flex h-full flex-col gap-3 overflow-hidden p-3.5 sm:p-4">
-                  <div className="grid shrink-0 grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-2xl border border-green/20 bg-gradient-to-br from-[#104833] to-[#072d20] p-3.5 text-white">
-                      <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-[#f2a63d]">
-                        Main Wallet
-                      </p>
-                      <p className="font-num mt-1 truncate text-lg font-bold tracking-[-0.03em]">
-                        {formatNaira(w.mainBalance, { compact: true })}
-                      </p>
-                      <p className="mt-0.5 text-[10.5px] text-white/65">
-                        Spendable
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-ink/[0.08] bg-white p-3.5">
-                      <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/50">
-                        Commission
-                      </p>
-                      <p className="font-num mt-1 truncate text-lg font-bold tracking-[-0.03em] text-ink">
-                        {formatNaira(w.commissionBalance, { compact: true })}
-                      </p>
-                      <p className="mt-0.5 text-[10.5px] text-ink/52">
-                        Referral pool
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-ink/[0.08] bg-white p-3.5">
-                      <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/50">
-                        Total Deposits
-                      </p>
-                      <p className="font-num mt-1 truncate text-lg font-bold tracking-[-0.03em] text-green">
-                        {formatNaira(w.totalDeposited, { compact: true })}
-                      </p>
-                      <p className="mt-0.5 text-[10.5px] text-ink/52">
-                        {w.depositCount} inflows
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-ink/[0.08] bg-white p-3.5">
-                      <p className="font-mono-num text-[9.5px] font-semibold uppercase tracking-wider text-ink/50">
-                        VTU Spend
-                      </p>
-                      <p className="font-num mt-1 truncate text-lg font-bold tracking-[-0.03em] text-ink">
-                        {formatNaira(w.totalSpent, { compact: true })}
-                      </p>
-                      <p className="mt-0.5 truncate text-[10.5px] text-ink/52">
-                        {w.vtuOrderCount} orders
-                        {w.totalProfit != null
-                          ? ` · +${formatNaira(w.totalProfit, { compact: true })}`
-                          : ""}
-                      </p>
-                    </div>
-                  </div>
-
-                  <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-ink/[0.08] bg-white">
-                    <div className="flex shrink-0 items-center justify-between border-b border-ink/[0.07] px-4 py-2.5">
-                      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/52">
-                        Wallet Ledger Movements
-                      </p>
-                      <span className="font-mono-num text-[11px] text-ink/48">
-                        Latest {w.ledger.length}
-                      </span>
-                    </div>
-                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                      {w.ledger.length === 0 ? (
-                        <div className="flex h-full min-h-[140px] items-center justify-center px-4 py-8 text-center text-xs text-ink/50">
-                          No wallet ledger entries yet.
-                        </div>
-                      ) : (
-                        <ul className="divide-y divide-ink/[0.07]">
-                          {w.ledger.map((row) => {
-                            const isCredit = row.direction === "CREDIT";
-                            return (
-                              <li
-                                key={row.id}
-                                className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
-                              >
-                                <div className="min-w-0">
-                                  <p className="truncate font-semibold text-ink">
-                                    {row.memo || row.direction}
-                                  </p>
-                                  <p className="font-mono-num mt-0.5 text-[10.5px] text-ink/48">
-                                    {formatNigeriaDateTime(row.createdAt)}
-                                  </p>
-                                </div>
-                                <div className="shrink-0 text-right">
-                                  <p
-                                    className={cn(
-                                      "font-mono-num font-semibold tabular-nums",
-                                      isCredit ? "text-green" : "text-ink"
-                                    )}
-                                  >
-                                    {isCredit ? "+" : "−"}
-                                    {formatNaira(row.amount)}
-                                  </p>
-                                  <p className="font-mono-num text-[10.5px] text-ink/48 tabular-nums">
-                                    Bal{" "}
-                                    {formatNaira(row.balanceAfter, {
-                                      compact: true,
-                                    })}
-                                  </p>
-                                </div>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </div>
-                  </section>
-                </div>
+                </>
               ) : null}
             </motion.div>
           </AnimatePresence>
         ) : null}
       </div>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </dialog>
-  );
-}
-
-function InfoItem({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48">
-        {label}
-      </dt>
-      <dd
-        className={cn(
-          "mt-0.5 break-all text-[13px] font-medium text-ink",
-          mono && "font-mono-num"
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
-
-function SecurityChip({ label, active }: { label: string; active: boolean }) {
-  return (
-    <span
-      className={cn(
-        "font-mono-num inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10.5px] font-semibold",
-        active ? "bg-green/10 text-green" : "bg-ink/[0.06] text-ink/45"
-      )}
-    >
-      <span
-        className={cn(
-          "h-1.5 w-1.5 rounded-full",
-          active ? "bg-green" : "bg-ink/25"
-        )}
-      />
-      {label}: {active ? "On" : "Off"}
-    </span>
-  );
-}
-
-function MiniCount({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl border border-ink/[0.08] bg-white px-3.5 py-2.5">
-      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48">
-        {label}
-      </p>
-      <p className="font-num mt-0.5 text-base font-bold text-ink">{value}</p>
-    </div>
   );
 }

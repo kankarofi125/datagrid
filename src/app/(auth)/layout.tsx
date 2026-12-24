@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { GoogleOneTapHost } from "@/components/auth/GoogleOneTapHost";
 
 export const metadata: Metadata = {
@@ -7,6 +7,12 @@ export const metadata: Metadata = {
     follow: false,
     nocache: true,
   },
+};
+
+/** The header art runs under the status bar; the page shortens when the keyboard opens. */
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export default function AuthLayout({

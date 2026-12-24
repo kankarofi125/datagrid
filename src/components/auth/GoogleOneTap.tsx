@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
 import { classifyHost, resolveAppDestination } from "@/lib/domains";
 
 type Props = {
@@ -243,12 +244,13 @@ export function GoogleOneTap({
       className="pointer-events-none fixed right-3 top-3 z-[90] max-w-[min(92vw,320px)] sm:right-5 sm:top-4"
     >
       {busy && (
-        <div className="pointer-events-auto rounded-xl border border-line bg-paper/95 px-3 py-2 text-xs font-medium text-ink shadow-[0_12px_40px_-20px_rgba(14,33,26,.45)] backdrop-blur">
+        <div className="pointer-events-auto rounded-control border border-line bg-card px-3.5 py-2.5 text-xs font-medium text-ink shadow-lift">
           Signing you in with Google…
         </div>
       )}
       {error && !busy && (
-        <div className="pointer-events-auto rounded-xl border border-danger/20 bg-white px-3 py-2 text-xs text-danger shadow-[0_12px_40px_-20px_rgba(14,33,26,.45)]">
+        <div className="pointer-events-auto flex items-start gap-2 rounded-control border border-danger/25 bg-card px-3.5 py-2.5 text-xs text-danger shadow-lift">
+          <Icon name="alert" size={15} />
           {error}
         </div>
       )}

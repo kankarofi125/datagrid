@@ -90,6 +90,14 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      {
+        // Files in public/ are checked with the server on every use, which left
+        // the sign-in animation without its logo for as long as that took.
+        source: "/brand/:file*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" },
+        ],
+      },
     ];
   },
 };

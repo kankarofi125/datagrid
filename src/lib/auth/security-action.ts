@@ -70,6 +70,16 @@ export async function markSecurityVerified(
   return true;
 }
 
+/** After a proven PIN reset at sign-in: call it once signed in, then save the session. */
+export function allowNewPin(session: IronSession<SessionData>, userId: string) {
+  session.pendingSecurity = {
+    purpose: "pin_change",
+    userId,
+    verified: true,
+    expiresAt: Date.now() + SECURITY_ACTION_WINDOW_MS,
+  };
+}
+
 export async function consumeSecurityAction(
   session: IronSession<SessionData>,
   purpose: SecurityPurpose

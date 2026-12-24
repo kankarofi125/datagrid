@@ -9,9 +9,9 @@ import { AppProviders } from "@/components/providers/AppProviders";
 import { SessionIdleGuard } from "@/components/auth/SessionIdleGuard";
 
 /**
- * Customer App 2026 Shell (Option A + Desktop v2):
- * - Mobile (<lg): Edge-to-edge Option A hero on Home, frosted alabaster topbar on subpages, floating Liquid-Glass capsule dock
- * - Desktop (lg+): Slim forest-obsidian sidebar + frosted alabaster topbar with ⌘K command palette + warm alabaster canvas
+ * Customer app shell:
+ * - Mobile (<lg): white top bar on sub-pages and an anchored five-slot bottom bar
+ * - Desktop (lg+): white sidebar and top bar with the ⌘K command palette
  */
 export function AppShell({
   name,

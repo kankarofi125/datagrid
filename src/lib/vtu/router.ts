@@ -38,6 +38,7 @@ async function withFailover(
 ): Promise<VTUResult & { providerCode: string }> {
   const providers = await resolveProviderChain();
   let lastError = "Provider failed";
+  let lastRaw: VTUResult["raw"];
 
   for (const p of providers) {
     const t0 = Date.now();
@@ -53,6 +54,7 @@ async function withFailover(
       );
       if (result.success) return { ...result, providerCode: p.code };
       lastError = result.error || lastError;
+      lastRaw = result.raw ?? lastRaw;
       // Preserve ambiguous flag, providerRef, and raw metadata so caller can reconcile.
       if (result.retryable === false || result.ambiguous) {
         return {
@@ -72,6 +74,7 @@ async function withFailover(
   return {
     success: false,
     error: lastError,
+    raw: lastRaw,
     providerCode: providers[0]?.code ?? "NONE",
   };
 }

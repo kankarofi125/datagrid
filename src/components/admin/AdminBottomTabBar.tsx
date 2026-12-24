@@ -3,34 +3,33 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import {
   isAdminNavActive,
   type AdminNavItem,
 } from "@/components/admin/admin-nav";
 import { AdminIcon } from "@/components/admin/AdminNavIcon";
-import { LiquidDockIndicator } from "@/components/layout/LiquidDockIndicator";
+import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
 const MOBILE_DOCK_ITEMS: readonly AdminNavItem[] = [
   { href: "/admin", label: "Overview", group: "CORE", icon: "overview", exact: true },
   {
     href: "/admin/transactions",
-    label: "Ledger",
+    label: "Orders",
     group: "CORE",
     icon: "transactions",
-    matchPrefixes: ["/admin/transactions", "/admin/analytics"],
+    matchPrefixes: ["/admin/transactions"],
   },
   {
     href: "/admin/users",
-    label: "Users",
+    label: "Customers",
     group: "OPERATIONS",
     icon: "users",
     matchPrefixes: ["/admin/users", "/admin/wallets", "/admin/disputes"],
   },
   {
     href: "/admin/providers",
-    label: "Rails",
+    label: "Providers",
     group: "INFRASTRUCTURE",
     icon: "rails",
     matchPrefixes: ["/admin/providers", "/admin/gateways", "/admin/integrations"],
@@ -39,10 +38,10 @@ const MOBILE_DOCK_ITEMS: readonly AdminNavItem[] = [
 
 const MENU_TAB_INDEX = MOBILE_DOCK_ITEMS.length; // 4
 
-/**
- * Floating white Liquid-Glass capsule dock for Mobile Admin ERP —
- * unified 1-for-1 with the Option A Customer App dock using the water-droplet liquid engine.
- */
+const SLOT_CLASS =
+  "pressable relative flex h-full min-w-0 flex-col items-center justify-end gap-1 pb-2 text-[11px] leading-none transition-colors";
+
+/** Anchored white bottom bar, matching the customer app. */
 export function AdminBottomTabBar({
   menuOpen = false,
   drawerId,
@@ -53,7 +52,6 @@ export function AdminBottomTabBar({
   onOpenMenu?: () => void;
 }) {
   const pathname = usePathname();
-  const prefersReduced = useReducedMotion();
   const [optimistic, setOptimistic] = useState<{
     index: number;
     fromPath: string;
@@ -81,22 +79,6 @@ export function AdminBottomTabBar({
 
   const menuActive = activeIndex === MENU_TAB_INDEX;
 
-  // Subtle physical dock micro-slosh in the direction of water travel
-  const dockSloshX = useMotionValue(0);
-  const prevActiveRef = useRef(activeIndex);
-  useEffect(() => {
-    if (prevActiveRef.current === activeIndex) return;
-    const dir = activeIndex >= prevActiveRef.current ? 1 : -1;
-    prevActiveRef.current = activeIndex;
-    if (prefersReduced) return;
-    const ctrl = animate(dockSloshX, [0, dir * 3.2, -dir * 1.1, 0], {
-      duration: 0.48,
-      times: [0, 0.32, 0.68, 1],
-      ease: "easeInOut",
-    });
-    return () => ctrl.stop();
-  }, [activeIndex, dockSloshX, prefersReduced]);
-
   function beginOptimisticSwitch(index: number) {
     if (index === resolvedRouteIndex) {
       setOptimistic(null);
@@ -113,15 +95,9 @@ export function AdminBottomTabBar({
   return (
     <nav
       aria-label="Admin mobile navigation"
-      className="pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden"
-      style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
+      className="app-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
     >
-      <motion.div
-        style={{ x: prefersReduced ? 0 : dockSloshX }}
-        className="app-liquid-dock pointer-events-auto relative mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]"
-      >
-        <LiquidDockIndicator activeIndex={activeIndex} count={5} />
-
+      <div className="mx-auto grid h-(--tabbar-h) w-full max-w-lg grid-cols-5">
         {MOBILE_DOCK_ITEMS.map((item, idx) => {
           const active = activeIndex === idx;
           return (
@@ -131,40 +107,11 @@ export function AdminBottomTabBar({
               onClick={() => beginOptimisticSwitch(idx)}
               data-haptic="navigation"
               aria-current={active ? "page" : undefined}
-              className={cn(
-                "pressable relative z-10 flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-colors duration-200",
-                active ? "text-white" : "text-ink/52 hover:text-ink/82"
-              )}
+              className={cn(SLOT_CLASS, active ? "font-semibold text-brand" : "font-medium text-ink/60")}
             >
-              <motion.span
-                initial={false}
-                animate={
-                  prefersReduced
-                    ? undefined
-                    : active
-                      ? {
-                          scale: [1, 1.2, 0.96, 1.08],
-                          y: [0, -4, 0.8, -1.5],
-                        }
-                      : { scale: 1, y: 0 }
-                }
-                transition={
-                  active
-                    ? { duration: 0.46, times: [0, 0.35, 0.68, 1], ease: "easeOut" }
-                    : { type: "spring", stiffness: 360, damping: 24 }
-                }
-                className="inline-flex"
-              >
-                <AdminIcon
-                  name={item.icon}
-                  className={cn(
-                    "h-[17px] w-[17px] transition-colors duration-200",
-                    active ? "text-white" : "text-ink/55"
-                  )}
-                />
-              </motion.span>
-              <span className="leading-none tracking-tight">{item.label}</span>
-              <DockPending active={active} />
+              <AdminIcon name={item.icon} className="h-[22px] w-[22px]" />
+              <span className="max-w-full truncate">{item.label}</span>
+              <DockPending />
             </Link>
           );
         })}
@@ -179,71 +126,22 @@ export function AdminBottomTabBar({
           aria-label="Open admin menu"
           aria-expanded={menuOpen}
           aria-controls={drawerId}
-          className={cn(
-            "pressable relative z-10 flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-colors duration-200",
-            menuActive ? "text-white" : "text-ink/52 hover:text-ink/82"
-          )}
+          className={cn(SLOT_CLASS, menuActive ? "font-semibold text-brand" : "font-medium text-ink/60")}
         >
-          <motion.span
-            initial={false}
-            animate={
-              prefersReduced
-                ? undefined
-                : menuActive
-                  ? {
-                      scale: [1, 1.2, 0.96, 1.08],
-                      y: [0, -4, 0.8, -1.5],
-                      rotate: menuOpen ? 90 : 0,
-                    }
-                  : { scale: 1, y: 0, rotate: 0 }
-            }
-            transition={
-              menuActive
-                ? { duration: 0.46, times: [0, 0.35, 0.68, 1], ease: "easeOut" }
-                : { type: "spring", stiffness: 360, damping: 24 }
-            }
-            className="inline-flex"
-          >
-            <svg
-              width="17"
-              height="17"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={menuActive ? 2.15 : 1.9}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              {menuOpen ? (
-                <path d="M6 6l12 12M18 6 6 18" />
-              ) : (
-                <>
-                  <path d="M4 7h16" />
-                  <path d="M4 12h12" />
-                  <path d="M4 17h16" />
-                </>
-              )}
-            </svg>
-          </motion.span>
-          <span className="leading-none tracking-tight">Menu</span>
+          <Icon name={menuOpen ? "x" : "menu"} size={22} strokeWidth={menuActive ? 2.1 : 1.75} />
+          <span>Menu</span>
         </button>
-      </motion.div>
+      </div>
     </nav>
   );
 }
 
-function DockPending({ active }: { active: boolean }) {
+function DockPending() {
   const { pending } = useLinkStatus();
   if (!pending) return null;
   return (
     <span
-      className={cn(
-        "absolute right-2.5 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
-        active
-          ? "border-white/30 border-t-white"
-          : "border-green/25 border-t-green"
-      )}
+      className="absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px] border-brand/25 border-t-brand"
       aria-hidden
     />
   );

@@ -1,285 +1,174 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/Button";
-import { Picker } from "@/components/ui/Picker";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { MotionMobileHeader } from "@/components/motion/PageChrome";
-import { Reveal } from "@/components/motion/Reveal";
+import { Icon } from "@/components/ui/Icon";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
+import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { TokenReceipt } from "@/components/buy/TokenReceipt";
-import { Card } from "@/components/ui/Card";
-import { formatNaira } from "@/lib/money";
+import { CheckoutLayout, CheckoutUnavailable, FormBlock } from "@/components/services/CheckoutLayout";
+import { cn } from "@/lib/cn";
+import { formatPrice } from "@/lib/money";
+import { faceValueOf } from "@/lib/receipt-text";
 import { SkeletonPage } from "@/components/ui/Skeleton";
-import { useBlockingLoader } from "@/components/ui/BlockingLoader";
-
-type Biller = {
-  code: string;
-  name: string;
-  packages: { code: string; name: string; amount: number }[];
-};
+import { usePrices } from "@/hooks/usePrices";
+import { usePurchase } from "@/hooks/usePurchase";
 
 export default function ExamPinsService() {
   const router = useRouter();
-  const { runBlocking } = useBlockingLoader();
-  const [billers, setBillers] = useState<Biller[]>([]);
-  const [billerCode, setBillerCode] = useState("");
+  const { prices, failed, reload } = usePrices();
+  const purchase = usePurchase({ endpoint: "/api/vtu/pins", onPricesMoved: reload });
+  const { order } = purchase;
+  /** Null until there is a list to take the first one from. */
+  const [billerCode, setBillerCode] = useState<string | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const [balance, setBalance] = useState<number | null>(null);
-  const [pin, setPin] = useState("");
-  const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<"idle" | "processing" | "delivered" | "failed">("idle");
-  const [trail, setTrail] = useState<{ at: string; status: string; note?: string }[]>([]);
-  const [orderRef, setOrderRef] = useState<string | null>(null);
-  const [examPin, setExamPin] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [pending, start] = useTransition();
 
+  const billers = prices?.billers.filter((b) => b.category === "EXAM") ?? [];
+  if (billerCode === null && billers[0]) setBillerCode(billers[0].code);
   const biller = billers.find((b) => b.code === billerCode);
-  const unitAmount = biller?.packages[0]?.amount || 0;
-  const amount = unitAmount * quantity;
+  const unitPrice = biller?.packages[0]?.price ?? 0;
+  const total = Math.round(unitPrice * 100 * quantity) / 100;
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/catalog/billers?category=EXAM").then((r) => r.json()),
-      fetch("/api/wallet").then((r) => r.json()),
-    ]).then(([b, w]) => {
-      setBillers(b.billers || []);
-      if (b.billers?.[0]) setBillerCode(b.billers[0].code);
-      if (w.balance != null) setBalance(w.balance);
-    })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
-
-  function openConfirm() {
-    setError(null);
-    if (!biller) {
-      setError("Select an exam body");
-      return;
-    }
-    if (balance != null && balance < amount) {
-      setError("Insufficient balance — fund wallet");
-      return;
-    }
-    setPin("");
-    setStatus("idle");
-    setTrail([]);
-    setOpen(true);
+  if (failed) {
+    return (
+      <CheckoutUnavailable
+        title="Prices could not load"
+        text="Check your connection and try again."
+        onRetry={reload}
+      />
+    );
   }
-
-  function pay(pinCode?: string) {
-    const code = pinCode ?? pin;
-    if (code.length < 4) return;
-    if (pinCode) setPin(pinCode);
-    start(async () => {
-      await runBlocking(async () => {
-        setStatus("processing");
-        setError(null);
-        const res = await fetch("/api/vtu/pins", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ billerCode, quantity, pin: code }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setStatus("failed");
-          setError(data.error || "Failed");
-          if (data.transaction?.statusTrail) setTrail(data.transaction.statusTrail);
-          if (data.balance != null) setBalance(data.balance);
-          return;
-        }
-        setOrderRef(data.transaction.orderRef);
-        setExamPin(data.transaction.token);
-        setTrail(data.transaction.statusTrail || []);
-        if (data.balance != null) setBalance(data.balance);
-        setStatus("delivered");
-        router.refresh();
-      });
-    });
-  }
-
-  if (loading) {
+  if (!prices || !purchase.ready) {
     return <SkeletonPage variant="form" />;
   }
 
-  const form = (
-    <div className="space-y-5">
-      <p className="text-sm text-ink/65">
-        Result-checker pins delivered in-app. Copy and use on the exam body portal.
-      </p>
-      <Picker
-        label="Exam body"
-        value={billerCode}
-        placeholder="Select exam body…"
-        options={billers.map((b) => ({
-          value: b.code,
-          label: `${b.code} · ${b.packages[0]?.name || b.name}`,
-          price: formatNaira(b.packages[0]?.amount || 0),
-        }))}
-        onChange={setBillerCode}
-        hint={biller ? `${biller.packages[0]?.name || biller.name} · result-checker pin` : "Choose an exam body"}
-      />
+  function openSheet() {
+    purchase.setError(null);
+    if (!biller) {
+      purchase.setError("Select an exam body");
+      return;
+    }
+    purchase.begin(total, { billerCode: biller.code, quantity });
+  }
 
-      <div>
-        <p className="mb-1.5 text-xs font-semibold text-ink/70">Quantity (1–5 pins)</p>
-        <div className="grid grid-cols-5 gap-2" role="group" aria-label="Pin quantity">
-          {[1, 2, 3, 4, 5].map((q) => {
-            const active = quantity === q;
-            return (
-              <button
-                key={q}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setQuantity(q)}
-                className={
-                  active
-                    ? "pressable font-mono-num min-h-10 rounded-xl border border-green-deep bg-green-deep text-sm font-semibold text-paper shadow-[0_6px_16px_-10px_rgba(10,46,34,.8)] transition"
-                    : "pressable font-mono-num min-h-10 rounded-xl border border-line bg-paper/80 text-sm font-semibold text-ink/75 transition hover:border-green/50"
-                }
-              >
-                {q}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {balance != null && amount > 0 && (
-        <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
-          <span className="text-ink/60">Balance after</span>
-          <span
-            className={
-              balance < amount
-                ? "font-mono-num font-semibold text-danger tabular-nums"
-                : "font-mono-num font-semibold text-ink/80 tabular-nums"
-            }
-          >
-            {balance < amount
-              ? "Insufficient — fund wallet"
-              : formatNaira(Math.max(0, balance - amount))}
-          </span>
-        </div>
-      )}
-
-      {error && !open && (
-        <p
-          className="rounded-xl border border-danger/20 bg-danger/[0.06] px-3.5 py-2.5 text-sm text-danger"
-          role="alert"
-        >
-          {error}{" "}
-          {error.includes("fund") && (
-            <Link href="/wallet?action=fund" className="font-semibold underline">
-              Wallet
-            </Link>
-          )}
-        </p>
-      )}
-
-      <Button fullWidth size="lg" onClick={openConfirm} disabled={!biller}>
-        Buy pin · <span className="font-mono-num">{formatNaira(amount, { compact: true })}</span>
-      </Button>
-    </div>
-  );
-
-  const sheet = (
-    <ConfirmPurchaseSheet
-      open={open}
-      onClose={() => setOpen(false)}
-      rows={[
-        { label: "Exam", value: billerCode, mono: true },
-        { label: "Product", value: biller?.packages[0]?.name || "Result checker" },
-        { label: "Quantity", value: `${quantity} pin${quantity > 1 ? "s" : ""}`, mono: true },
-      ]}
-      amount={amount}
-      balanceAfter={balance != null ? Math.max(0, balance - amount) : null}
-      pin={pin}
-      onPinChange={setPin}
-      onPinDeniedReset={() => {
-        setError(null);
-        setStatus("idle");
-        setTrail([]);
-      }}
-      status={status}
-      trail={trail}
-      error={error}
-      pending={pending}
-      onConfirm={pay}
-      delivered={
-        orderRef && examPin ? (
-          <TokenReceipt
-            orderRef={orderRef}
-            token={examPin}
-            label={`${billerCode} PIN`}
-            amount={amount}
-            meta={biller?.packages[0]?.name}
-            onDone={() => {
-              setOpen(false);
-              router.push(`/history/${orderRef}`);
-            }}
-          />
-        ) : null
-      }
-    />
-  );
+  const product = biller?.packages[0]?.name || "Result checker";
+  const quantityLabel = `${quantity} pin${quantity > 1 ? "s" : ""}`;
+  const closeReceipt = () => router.push(`/history/${order?.orderRef}`);
 
   return (
     <>
-      <MobileOnly>
-        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Result checkers" title="Exam PINs" />
-          <Reveal delay={80}>
-            <Card className="p-4 sm:p-5">{form}</Card>
-          </Reveal>
-        </div>
-      </MobileOnly>
-      <DesktopOnly>
-        <div className="px-7 py-6 xl:px-9">
-          <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-12">
-            <Reveal delay={60} className="xl:col-span-7">
-              <Card className="p-6 xl:p-7">
-                <div className="mb-5 border-b border-ink/[0.07] pb-4">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
-                    Education · WAEC &amp; NECO
-                  </p>
-                  <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
-                    Instant exam checker PINs
-                  </h2>
-                </div>
-                {form}
-              </Card>
-            </Reveal>
-            <Reveal delay={120} className="xl:col-span-5">
-              <aside className="wallet-card sticky top-20 rounded-[24px] p-6 text-white">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f2a63d]">
-                    Instant PIN Preview
-                  </p>
-                  <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
-                    Permanent Receipt
+      <CheckoutLayout
+        onSubmit={openSheet}
+        service="Exam pins"
+        rows={[
+          { label: "Exam", value: biller?.code },
+          { label: "Product", value: biller ? product : "" },
+          { label: "Quantity", value: quantityLabel },
+          { label: "Price per pin", value: biller ? formatPrice(unitPrice) : "" },
+        ]}
+        total={total}
+        balance={purchase.balance}
+        disabled={!biller}
+        disabledHint="Choose an exam body"
+        error={purchase.error}
+      >
+        <FormBlock title="Exam body">
+          {billers.length === 0 ? (
+            <p className="rounded-control bg-well px-4 py-6 text-center text-sm text-ink/65">
+              No exam pins are available right now.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3" role="group" aria-label="Exam body">
+              {billers.map((b) => (
+                <button
+                  key={b.code}
+                  type="button"
+                  aria-pressed={billerCode === b.code}
+                  onClick={() => setBillerCode(b.code)}
+                  className="option-card pressable flex min-w-0 flex-col items-start gap-2 p-3.5 text-left"
+                >
+                  <Icon
+                    name="check-circle"
+                    size={18}
+                    className={cn("option-card-check", billerCode === b.code && "pop")}
+                  />
+                  <Icon name="cap" size={22} />
+                  <span className="min-w-0 max-w-full">
+                    <span className="block truncate text-base font-bold">{b.code}</span>
+                    <span className="line-clamp-2 text-xs text-ink/65">
+                      {b.packages[0]?.name || b.name}
+                    </span>
                   </span>
-                </div>
-                <p className="mt-4 text-xl font-bold tracking-[-0.02em] text-white">
-                  {biller?.code || "Select exam body"}
-                </p>
-                <p className="mt-1 text-sm text-white/70">
-                  {biller?.packages[0]?.name || "Result checker PIN"}
-                </p>
-                <p className="font-num mt-3 text-[38px] font-bold leading-none tracking-[-0.04em] text-white">
-                  {formatNaira(amount)}
-                </p>
-                <p className="mt-5 border-t border-white/12 pt-4 text-xs leading-relaxed text-white/62">
-                  Your PIN prints large on your receipt and stays permanently accessible anytime inside Activity.
-                </p>
-              </aside>
-            </Reveal>
+                  <span className="num mt-auto text-[15px] font-semibold">
+                    {formatPrice(b.packages[0].price)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-ink/65">
+            Result-checker pins arrive in the app. Copy the pin and use it on the exam body portal.
+          </p>
+        </FormBlock>
+
+        <FormBlock title="Quantity" aside={<span className="text-xs text-ink/60">1 to 5 pins</span>}>
+          <div className="flex items-center gap-4" role="group" aria-label="Pin quantity">
+            <button
+              type="button"
+              aria-label="Remove one pin"
+              disabled={quantity <= 1}
+              onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+              className="pressable grid h-12 w-12 place-items-center rounded-control border border-line-strong bg-card text-ink hover:bg-well disabled:opacity-40"
+            >
+              <span aria-hidden className="h-0.5 w-4 rounded-full bg-ink" />
+            </button>
+            <output aria-live="polite" className="num w-12 text-center text-3xl font-bold text-ink">
+              {quantity}
+            </output>
+            <button
+              type="button"
+              aria-label="Add one pin"
+              disabled={quantity >= 5}
+              onClick={() => setQuantity((q) => Math.min(5, q + 1))}
+              className="pressable grid h-12 w-12 place-items-center rounded-control border border-line-strong bg-card text-ink hover:bg-well disabled:opacity-40"
+            >
+              <Icon name="plus" size={18} />
+            </button>
           </div>
-        </div>
-      </DesktopOnly>
-      {sheet}
+        </FormBlock>
+      </CheckoutLayout>
+
+      <ConfirmPurchaseSheet
+        {...purchase.sheet}
+        what={billerCode && !product.includes(billerCode) ? `${billerCode} ${product}` : product}
+        rows={[{ label: "Quantity", value: quantityLabel, mono: true }]}
+        delivered={
+          !order ? null : order.token ? (
+            <TokenReceipt
+              orderRef={order.orderRef}
+              token={order.token}
+              label={`${billerCode} PIN`}
+              status={order.status}
+              issuedAt={order.deliveredAt}
+              amount={order.amount}
+              faceValue={faceValueOf(order.meta)}
+              meta={biller?.packages[0]?.name}
+              onDone={closeReceipt}
+            />
+          ) : (
+            <ReceiptCard
+              orderRef={order.orderRef}
+              service={`${billerCode} PIN`}
+              status={order.status}
+              issuedAt={order.deliveredAt}
+              amount={order.amount}
+              faceValue={faceValueOf(order.meta)}
+              planName={biller?.packages[0]?.name}
+              onClose={closeReceipt}
+            />
+          )
+        }
+      />
     </>
   );
 }

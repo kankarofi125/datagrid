@@ -1,138 +1,157 @@
-"use client";
-
-import Link from "next/link";
+import type { CSSProperties } from "react";
 import { BackButton } from "@/components/ui/BackButton";
-import { Button } from "@/components/ui/Button";
-import { HeroEnter, Reveal } from "@/components/motion/Reveal";
+import { ButtonLink } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import {
   MarketingFooter,
   MarketingHeader,
 } from "@/components/marketing/MarketingChrome";
+import { H1, LEAD, SectionHead, WRAP } from "@/components/marketing/parts";
+import { SITE_NAME } from "@/lib/site";
+import { cn } from "@/lib/cn";
+import { siteHref } from "@/lib/domains";
 
-const PILLARS = [
+const TRAIL = [
+  { title: "Order created", detail: "Reference issued" },
+  { title: "Wallet debited", detail: "Balance recorded" },
+  { title: "Sent to provider", detail: "Status: Processing" },
+  { title: "Delivered", detail: "Receipt ready" },
+];
+
+const PILLARS: { icon: IconName; title: string; body: string; wide?: boolean }[] = [
   {
-    code: "01",
-    title: "Idempotent wallet ledger",
-    body: "Every debit, refund, and funding webhook is double-entry logged with atomic balance locks so retries never double-charge your wallet.",
+    icon: "wallet",
+    title: "A ledger for every naira",
+    body: "Funding, debits and refunds are each recorded against your wallet. Purchases carry a unique key so a retry is not meant to charge you twice.",
+    wide: true,
   },
   {
-    code: "02",
-    title: "Multi-provider failover",
-    body: "Requests route across primary and fallback VTU adapters automatically. If every upstream fails, your wallet is refunded immediately.",
+    icon: "swap",
+    title: "Backup providers",
+    body: "If one provider rejects an order outright, another can be tried. A definite failure returns the money to your wallet.",
   },
   {
-    code: "03",
-    title: "Verified identity & PIN",
-    body: "Nigerian phone and email verification, scrypt-hashed 4-digit purchase PINs, and optional email 2FA protect every naira.",
+    icon: "lock",
+    title: "PIN and verification",
+    body: "Phone and email are verified, purchase PINs are stored hashed, and you can turn on email two-factor sign-in.",
   },
   {
-    code: "04",
-    title: "Verifiable receipts & NDPA",
-    body: "Every order generates a permanent status trail, shareable receipt reference, and data handling aligned with Nigeria Data Protection Act 2023.",
+    icon: "receipt",
+    title: "Receipts you can return to",
+    body: "Each order keeps its reference and status history. Tokens and exam pins stay on the receipt, ready to copy, download or share.",
+    wide: true,
   },
 ];
 
 export function AboutClient() {
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
-      <MarketingHeader showMobileSubnav />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <MarketingHeader />
 
       <main id="main" className="flex-1">
-        <section className="mx-auto max-w-6xl px-4 py-10 sm:py-14 lg:px-8 lg:py-16">
-          <HeroEnter delay={0}>
-            <div className="mb-4">
-              <BackButton fallbackHref="/" label="Back to previous page" />
-            </div>
-            <div className="wallet-card relative overflow-hidden rounded-[28px] border border-white/10 p-6 text-paper sm:p-10 lg:p-12">
-              <div className="grid items-end gap-8 lg:grid-cols-12">
-                <div className="lg:col-span-7">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.2em] text-amber">
-                    Infrastructure &amp; trust
-                  </p>
-                  <h1 className="font-display mt-3 text-[clamp(2.35rem,6vw,4.25rem)] leading-[0.94] text-paper">
-                    BUILT FOR RELIABILITY.
-                    <br />
-                    <span className="text-amber">NOT GUESSWORK.</span>
-                  </h1>
-                  <p className="mt-4 max-w-xl text-sm leading-relaxed text-paper/78 sm:text-base">
-                    DataGrid treats everyday Nigerian airtime, mobile data, and
-                    utility payments like financial infrastructure — deterministic
-                    wallet accounting, live carrier telemetry, and verifiable
-                    receipts on every single order.
-                  </p>
-                </div>
+        <section className={cn(WRAP, "py-8 lg:py-14")}>
+          {/* Installed app only: browsers have their own back button. */}
+          <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
+            <BackButton fallbackHref="/" label="Back to previous page" />
+          </div>
 
-                <div className="grid grid-cols-2 gap-3 lg:col-span-5">
-                  {[
-                    ["99.6%", "Measured network uptime"],
-                    ["< 15s", "Typical bundle delivery"],
-                    ["100%", "Auto-refund on failure"],
-                    ["NDPA", "2023 privacy aligned"],
-                  ].map(([metric, label]) => (
-                    <div
-                      key={label}
-                      className="rounded-2xl border border-white/12 bg-white/[0.07] p-4"
-                    >
-                      <p className="font-mono-num text-2xl font-bold text-amber">
-                        {metric}
-                      </p>
-                      <p className="mt-1 text-xs text-paper/72">{label}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+          <div className="motion-lg grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
+            <div className="rise-group">
+              <p className="eyebrow-pill">About {SITE_NAME}</p>
+              <h1 className={cn(H1, "mt-5 text-balance")}>
+                Know where <span className="block text-brand">your money is.</span>
+              </h1>
+              <p className={cn(LEAD, "mt-6 max-w-lg")}>
+                {SITE_NAME} is a Nigerian app for data, airtime, electricity, cable TV, exam pins
+                and identity slips. You pay from a wallet, and each order leaves a trail you can
+                read.
+              </p>
             </div>
-          </HeroEnter>
 
-          <Reveal delay={60}>
-            <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:mt-12 lg:gap-5">
-              {PILLARS.map((pillar) => (
-                <article
-                  key={pillar.code}
-                  className="surface flex flex-col justify-between p-5 transition duration-200 hover:-translate-y-0.5 sm:p-6"
-                >
-                  <div>
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-green/10 font-mono-num text-xs font-bold text-green">
-                      {pillar.code}
+            <div className="rise bezel" style={{ "--i": 2 } as CSSProperties}>
+              <div className="bezel-inner steel-panel p-4 sm:p-8">
+                <div className="surface p-5 sm:p-6">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[15px] font-semibold text-navy">An order, start to finish</p>
+                    <span className="rounded-full bg-well px-2.5 py-1 text-[11px] font-semibold text-ink/60">
+                      Example
                     </span>
-                    <h2 className="mt-4 text-lg font-bold text-ink">
-                      {pillar.title}
-                    </h2>
-                    <p className="mt-2 text-sm leading-relaxed text-ink/65">
-                      {pillar.body}
-                    </p>
                   </div>
-                </article>
-              ))}
+                  <ol className="mt-5">
+                    {TRAIL.map((step, i) => {
+                      const last = i === TRAIL.length - 1;
+                      return (
+                        <li key={step.title} className="relative flex gap-4 pb-5 last:pb-0">
+                          {!last && (
+                            <span
+                              aria-hidden
+                              data-reveal="line-y"
+                              className="grow-y absolute left-[15px] top-8 h-[calc(100%-2rem)] w-px bg-line-strong"
+                              style={{ "--i": 20 + i * 5, transformOrigin: "top" } as CSSProperties}
+                            />
+                          )}
+                          <span
+                            aria-hidden
+                            data-reveal="pop"
+                            style={{ "--i": 10 + i * 3 } as CSSProperties}
+                            className={cn(
+                              "pop grid h-8 w-8 shrink-0 place-items-center rounded-full",
+                              last ? "bg-success-soft text-success" : "bg-well text-navy"
+                            )}
+                          >
+                            <Icon name="check" size={16} />
+                          </span>
+                          <span data-reveal="up">
+                            <span className="block text-sm font-semibold text-navy">{step.title}</span>
+                            <span className="block text-xs text-ink/60">{step.detail}</span>
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              </div>
             </div>
-          </Reveal>
+          </div>
+        </section>
 
-          <Reveal delay={120}>
-            <div className="surface mt-8 flex flex-col items-start justify-between gap-5 p-6 sm:flex-row sm:items-center sm:p-8">
-              <div className="max-w-xl">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-                  Transparent policies
-                </p>
-                <h2 className="mt-1.5 text-xl font-bold text-ink">
-                  Read our plain-language privacy and service commitments.
-                </h2>
-                <p className="mt-1.5 text-sm text-ink/62">
-                  Google OAuth uses strictly minimal OpenID scopes, and every
-                  transaction includes an exportable receipt trail.
-                </p>
-              </div>
-              <div className="flex w-full flex-wrap gap-2.5 sm:w-auto sm:shrink-0">
-                <Link href="/privacy" className="flex-1 sm:flex-none">
-                  <Button variant="ghost" className="w-full">
-                    Privacy Policy
-                  </Button>
-                </Link>
-                <Link href="/signup" className="flex-1 sm:flex-none">
-                  <Button className="w-full">Open wallet →</Button>
-                </Link>
-              </div>
+        <section className={cn(WRAP, "py-12 lg:py-20")}>
+          <SectionHead eyebrow="How we handle it" title="The parts you do not see" />
+          <ul className="mt-10 grid gap-4 lg:grid-cols-12 lg:gap-5">
+            {PILLARS.map((pillar) => (
+              <li key={pillar.title} data-reveal="up" className={cn("bezel", pillar.wide ? "lg:col-span-7" : "lg:col-span-5")}>
+                <article className="bezel-inner h-full p-5 sm:p-7">
+                  <span className="icon-tile">
+                    <Icon name={pillar.icon} />
+                  </span>
+                  <h3 className="mt-5 text-xl font-semibold tracking-[-0.015em] text-navy">{pillar.title}</h3>
+                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink/72">{pillar.body}</p>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className={cn(WRAP, "pb-16 lg:pb-24")}>
+          <div data-reveal="up" className="navy-card flex flex-col gap-6 p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-xl">
+              <h2 className="text-2xl font-semibold tracking-[-0.015em]">Read the small print, in plain words</h2>
+              <p className="mt-2 text-sm leading-relaxed text-steel-light">
+                What we collect, how refunds work and what Google sign-in can see.
+              </p>
             </div>
-          </Reveal>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href="/privacy" variant="inverse" size="lg" pill>
+                Privacy Policy
+              </ButtonLink>
+              <ButtonLink href="/terms" variant="inverse-ghost" size="lg" pill>
+                Terms of Service
+              </ButtonLink>
+              <ButtonLink href={siteHref("/signup")} size="lg" pill arrow>
+                Create account
+              </ButtonLink>
+            </div>
+          </div>
         </section>
       </main>
 

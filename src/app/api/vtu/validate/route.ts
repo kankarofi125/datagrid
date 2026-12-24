@@ -1,7 +1,21 @@
 import { requireUser } from "@/lib/auth/session";
+import { prisma } from "@/lib/db";
 import { privateJson } from "@/lib/http-cache";
+import { offSale, readPricingRules, serviceOff } from "@/lib/pricing/quote";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { vtuRouter } from "@/lib/vtu/router";
+
+/** No point checking a meter or smartcard for something that cannot be paid for now. */
+async function notSold(service: "ELECTRICITY" | "CABLE", code: string) {
+  const [rules, biller] = await Promise.all([
+    readPricingRules(),
+    prisma.biller.findUnique({ where: { code }, select: { name: true, isActive: true } }),
+  ]);
+  const off =
+    serviceOff(rules, service) ??
+    (biller?.isActive === false ? offSale(`${biller.name} is not available right now.`) : null);
+  return off && privateJson({ error: off.error, code: off.code }, { status: off.status });
+}
 
 export async function POST(req: Request) {
   const session = await requireUser();
@@ -36,6 +50,8 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    const off = await notSold("ELECTRICITY", disco);
+    if (off) return off;
     const result = await vtuRouter.validateMeter({
       disco,
       meter,
@@ -66,6 +82,8 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
+    const off = await notSold("CABLE", biller);
+    if (off) return off;
     const result = await vtuRouter.validateIUC({
       biller,
       smartCard,

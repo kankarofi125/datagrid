@@ -11,7 +11,7 @@ import {
 } from "@/lib/payments/monnify";
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { isGatewayEnabled } from "@/lib/settings";
-import { appAbsoluteUrl } from "@/lib/domains";
+import { appAbsoluteUrl, ROOT_DOMAIN } from "@/lib/domains";
 import { creditWalletInTx, runWalletTransaction } from "@/lib/wallet/service";
 
 export async function POST(req: Request) {
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
     try {
       init = await initializePaystack({
         amountNaira: amount,
-        email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
+        email: user.email || `${user.phoneLocal.replace(/^0/, "")}@customers.${ROOT_DOMAIN}`,
         userId: user.id,
         callbackUrl: appAbsoluteUrl("/wallet"),
         reference: idem,
@@ -196,7 +196,7 @@ export async function POST(req: Request) {
     const idem = makeIdempotencyKey("flw");
     const init = await initializeFlutterwave({
       amountNaira: amount,
-      email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
+      email: user.email || `${user.phoneLocal.replace(/^0/, "")}@customers.${ROOT_DOMAIN}`,
       userId: user.id,
       phone: user.phoneLocal,
       callbackUrl: appAbsoluteUrl("/wallet"),
@@ -273,8 +273,8 @@ export async function POST(req: Request) {
     try {
       const init = await initializeMonnifyCheckout({
         amountNaira: amount,
-        email: user.email || `${user.phoneLocal.replace(/^0/, "")}@datagrid.ng`,
-        name: user.name || `DG ${user.phoneLocal}`,
+        email: user.email || `${user.phoneLocal.replace(/^0/, "")}@customers.${ROOT_DOMAIN}`,
+        name: user.name || `DataGrid ${user.phoneLocal}`,
         userId: user.id,
         paymentReference,
         callbackUrl,
@@ -321,7 +321,7 @@ export async function POST(req: Request) {
   try {
     vaData = await ensureVirtualAccount({
       userId: user.id,
-      accountName: user.name || `DG ${user.phoneLocal}`,
+      accountName: user.name || `DataGrid ${user.phoneLocal}`,
       email: user.email || undefined,
       existing: existing
         ? {

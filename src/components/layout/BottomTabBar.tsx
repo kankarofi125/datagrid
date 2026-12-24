@@ -2,43 +2,37 @@
 
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, type ComponentType } from "react";
-import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
-import { LiquidDockIndicator } from "@/components/layout/LiquidDockIndicator";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { MobileAppMenu } from "@/components/layout/MobileAppMenu";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
-export type ShellMobileTab = {
+type Tab = {
   href: string;
   label: string;
-  icon:
-    | "home"
-    | "services"
-    | "wallet"
-    | "history"
-    | "profile"
-    | "users"
-    | "ledger"
-    | "settings";
+  icon: IconName;
   exact?: boolean;
   matchPrefixes?: string[];
+  /** Raised centre action. */
+  raised?: boolean;
 };
 
-const CUSTOMER_TABS: ShellMobileTab[] = [
+const CUSTOMER_TABS: Tab[] = [
   { href: "/dashboard", label: "Home", icon: "home", exact: true },
+  { href: "/history", label: "Activity", icon: "activity" },
   {
     href: "/services",
-    label: "Services",
-    icon: "services",
+    label: "Pay",
+    icon: "grid",
     matchPrefixes: ["/services", "/buy"],
+    raised: true,
   },
   { href: "/wallet", label: "Wallet", icon: "wallet" },
-  { href: "/history", label: "Activity", icon: "history" },
 ];
 
 const MENU_TAB_INDEX = CUSTOMER_TABS.length; // 4
 
-function isTabActive(path: string, tab: ShellMobileTab): boolean {
+function isTabActive(path: string, tab: Tab): boolean {
   if (tab.exact) return path === tab.href;
   if (tab.matchPrefixes) {
     return tab.matchPrefixes.some(
@@ -47,6 +41,9 @@ function isTabActive(path: string, tab: ShellMobileTab): boolean {
   }
   return path === tab.href || path.startsWith(`${tab.href}/`);
 }
+
+const SLOT_CLASS =
+  "pressable group relative flex h-full min-w-0 flex-col items-center justify-end gap-1 pb-2 text-[11px] leading-none transition-colors";
 
 export function BottomTabBar({
   name,
@@ -58,13 +55,12 @@ export function BottomTabBar({
   kycTier?: string;
 }) {
   const path = usePathname();
-  const prefersReduced = useReducedMotion();
   const menuId = useId();
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
-  // Instant optimistic tab index so the water droplet starts flowing on tap
-  // before Next.js completes route navigation; auto-resets once `path` changes.
+  // Optimistic active tab so the slot lights up on tap, before Next.js
+  // completes route navigation; auto-resets once `path` changes.
   const [optimistic, setOptimistic] = useState<{
     index: number;
     fromPath: string;
@@ -90,22 +86,6 @@ export function BottomTabBar({
 
   const menuActive = activeIndex === MENU_TAB_INDEX;
 
-  // Subtle physical dock micro-slosh in the direction of water travel
-  const dockSloshX = useMotionValue(0);
-  const prevActiveRef = useRef(activeIndex);
-  useEffect(() => {
-    if (prevActiveRef.current === activeIndex) return;
-    const dir = activeIndex >= prevActiveRef.current ? 1 : -1;
-    prevActiveRef.current = activeIndex;
-    if (prefersReduced) return;
-    const ctrl = animate(dockSloshX, [0, dir * 3.2, -dir * 1.1, 0], {
-      duration: 0.48,
-      times: [0, 0.32, 0.68, 1],
-      ease: "easeInOut",
-    });
-    return () => ctrl.stop();
-  }, [activeIndex, dockSloshX, prefersReduced]);
-
   function beginOptimisticSwitch(index: number) {
     if (menuOpen) setMenuOpen(false);
     if (index === resolvedRouteIndex) {
@@ -123,19 +103,23 @@ export function BottomTabBar({
   return (
     <>
       <nav
-        className="pointer-events-none fixed inset-x-0 z-40 px-3 lg:hidden"
-        style={{ bottom: "max(14px, env(safe-area-inset-bottom, 0px))" }}
+        className="app-tabbar fixed inset-x-0 bottom-0 z-40 border-t border-line bg-card pb-[env(safe-area-inset-bottom,0px)] lg:hidden"
         aria-label="Primary mobile"
       >
-        <motion.div
-          style={{ x: prefersReduced ? 0 : dockSloshX }}
-          className="app-liquid-dock pointer-events-auto relative mx-auto grid h-[62px] w-full max-w-[424px] grid-cols-5 items-center rounded-full p-[5px]"
-        >
-          <LiquidDockIndicator activeIndex={activeIndex} count={5} />
-
+        <div className="relative mx-auto grid h-(--tabbar-h) w-full max-w-lg grid-cols-5">
+          {/* Slides to the current tab. The raised Pay button shows its own state. */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-0 top-0 flex w-1/5 justify-center transition-[transform,opacity] duration-300 ease-(--ease-out-expo) motion-reduce:transition-none"
+            style={{
+              transform: `translateX(${activeIndex * 100}%)`,
+              opacity: CUSTOMER_TABS[activeIndex]?.raised ? 0 : 1,
+            }}
+          >
+            <span className="h-[3px] w-6 rounded-b-full bg-brand" />
+          </span>
           {CUSTOMER_TABS.map((tab, idx) => {
             const active = activeIndex === idx;
-            const Icon = NAV_ICONS[tab.icon];
 
             return (
               <Link
@@ -145,33 +129,27 @@ export function BottomTabBar({
                 data-haptic="navigation"
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "pressable relative z-10 flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-colors duration-200",
-                  active ? "text-white" : "text-ink/52 hover:text-ink/82"
+                  SLOT_CLASS,
+                  active ? "font-semibold text-brand" : "font-medium text-ink/60"
                 )}
               >
-                <motion.span
-                  initial={false}
-                  animate={
-                    prefersReduced
-                      ? undefined
-                      : active
-                        ? {
-                            scale: [1, 1.2, 0.96, 1.08],
-                            y: [0, -4, 0.8, -1.5],
-                          }
-                        : { scale: 1, y: 0 }
-                  }
-                  transition={
-                    active
-                      ? { duration: 0.46, times: [0, 0.35, 0.68, 1], ease: "easeOut" }
-                      : { type: "spring", stiffness: 360, damping: 24 }
-                  }
-                  className="inline-flex"
-                >
-                  <Icon active={active} />
-                </motion.span>
-                <span className="leading-none tracking-tight">{tab.label}</span>
-                <NavPendingIndicator active={active} />
+                {tab.raised ? (
+                  <span
+                    className={cn(
+                      "absolute -top-4 grid h-[52px] w-[52px] place-items-center rounded-[18px] ring-4 ring-card transition-[color,background-color,scale] duration-150 group-active:scale-90 motion-reduce:transition-none",
+                      // On checkout pages the page's own red button is the action, so Pay steps back.
+                      active ? "bg-brand-soft text-brand" : "bg-brand text-white shadow-brand"
+                    )}
+                  >
+                    <Icon name={tab.icon} size={24} />
+                  </span>
+                ) : (
+                  <TabIcon active={active}>
+                    <Icon name={tab.icon} size={22} strokeWidth={active ? 2.1 : 1.75} />
+                  </TabIcon>
+                )}
+                <span>{tab.label}</span>
+                <NavPendingIndicator />
               </Link>
             );
           })}
@@ -187,35 +165,16 @@ export function BottomTabBar({
             aria-expanded={menuOpen}
             aria-controls={menuId}
             className={cn(
-              "pressable relative z-10 flex h-[50px] flex-col items-center justify-center gap-[2px] rounded-full text-[10px] font-semibold transition-colors duration-200",
-              menuActive ? "text-white" : "text-ink/52 hover:text-ink/82"
+              SLOT_CLASS,
+              menuActive ? "font-semibold text-brand" : "font-medium text-ink/60"
             )}
           >
-            <motion.span
-              initial={false}
-              animate={
-                prefersReduced
-                  ? undefined
-                  : menuActive
-                    ? {
-                        scale: [1, 1.2, 0.96, 1.08],
-                        y: [0, -4, 0.8, -1.5],
-                        rotate: menuOpen ? 90 : 0,
-                      }
-                    : { scale: 1, y: 0, rotate: 0 }
-              }
-              transition={
-                menuActive
-                  ? { duration: 0.46, times: [0, 0.35, 0.68, 1], ease: "easeOut" }
-                  : { type: "spring", stiffness: 360, damping: 24 }
-              }
-              className="inline-flex"
-            >
-              <MenuIcon active={menuActive} open={menuOpen} />
-            </motion.span>
-            <span className="leading-none tracking-tight">Menu</span>
+            <TabIcon active={menuActive}>
+              <Icon name="menu" size={22} strokeWidth={menuActive ? 2.1 : 1.75} />
+            </TabIcon>
+            <span>Menu</span>
           </button>
-        </motion.div>
+        </div>
       </nav>
 
       <MobileAppMenu
@@ -230,145 +189,28 @@ export function BottomTabBar({
   );
 }
 
-const NAV_ICONS = {
-  home: HomeIcon,
-  services: ServicesIcon,
-  wallet: WalletIcon,
-  history: ActivityIcon,
-  profile: ProfileIcon,
-  users: ProfileIcon,
-  ledger: ActivityIcon,
-  settings: ProfileIcon,
-} satisfies Record<ShellMobileTab["icon"], ComponentType<{ active?: boolean }>>;
+/** The current tab's icon lifts a little. A transition, so it never blinks. */
+function TabIcon({ active, children }: { active: boolean; children: React.ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "transition-[translate,scale] duration-200 ease-(--ease-out-expo) motion-reduce:transition-none",
+        active && "-translate-y-0.5 scale-110"
+      )}
+    >
+      {children}
+    </span>
+  );
+}
 
-function NavPendingIndicator({ active }: { active: boolean }) {
+function NavPendingIndicator() {
   const { pending } = useLinkStatus();
   if (!pending) return null;
 
   return (
     <span
-      className={cn(
-        "absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px]",
-        active
-          ? "border-white/30 border-t-white"
-          : "border-green/25 border-t-green"
-      )}
+      className="absolute right-2 top-2 h-2 w-2 animate-spin rounded-full border-[1.5px] border-brand/25 border-t-brand"
       aria-hidden
     />
-  );
-}
-
-function MenuIcon({ active, open }: { active?: boolean; open?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 2.1 : 1.85}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      {open ? (
-        <path d="M6 6l12 12M18 6 6 18" />
-      ) : (
-        <>
-          <path d="M4 7h16" />
-          <path d="M4 12h12" />
-          <path d="M4 17h16" />
-        </>
-      )}
-    </svg>
-  );
-}
-
-function HomeIcon({ active }: { active?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 2.1 : 1.85}
-      aria-hidden
-    >
-      <path
-        d="m3 10.5 9-7 9 7V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ServicesIcon({ active }: { active?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 2.1 : 1.85}
-      aria-hidden
-    >
-      <rect x="3" y="3" width="7" height="7" rx="2" />
-      <rect x="14" y="3" width="7" height="7" rx="2" />
-      <rect x="14" y="14" width="7" height="7" rx="2" />
-      <rect x="3" y="14" width="7" height="7" rx="2" />
-    </svg>
-  );
-}
-
-function WalletIcon({ active }: { active?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 2.1 : 1.85}
-      aria-hidden
-    >
-      <rect x="3" y="6" width="18" height="13" rx="3" />
-      <path d="M16 12.5h5" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ActivityIcon({ active }: { active?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 2.1 : 1.85}
-      aria-hidden
-    >
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5v5l3 2" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function ProfileIcon({ active }: { active?: boolean }) {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={active ? 2.1 : 1.85}
-      aria-hidden
-    >
-      <circle cx="12" cy="8.5" r="3.5" />
-      <path d="M5 19c1.5-3 4-4.5 7-4.5S17.5 16 19 19" strokeLinecap="round" />
-    </svg>
   );
 }

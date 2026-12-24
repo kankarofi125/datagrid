@@ -25,7 +25,9 @@ export function RegisterSW() {
           const cacheNames = await caches.keys();
           await Promise.all(
             cacheNames
-              .filter((name) => name.startsWith("datagrid-"))
+              .filter(
+                (name) => name.startsWith("datagrid-")
+              )
               .map((name) => caches.delete(name))
           );
         }

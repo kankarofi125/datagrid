@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { isNoticeClear, onNoticeChange } from "@/lib/cookie-notice";
 
 type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -43,10 +46,20 @@ function isInstalled() {
 /**
  * Offer installation after the second browsing session. A dismissal is durable
  * across routes and reloads, while the prompt can appear at most once per session.
+ * It waits for the cookie notice, so the two are never on screen together.
  */
 export function InstallPrompt() {
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [show, setShow] = useState(false);
+  // Whether the notice shows depends on the page, so look again on each one.
+  usePathname();
+  const noticeClear = useSyncExternalStore(onNoticeChange, isNoticeClear, () => false);
+  const visible = show && noticeClear;
+
+  // Counted as shown only once it can be seen.
+  useEffect(() => {
+    if (visible) writeStorage(sessionStorage, SHOWN_THIS_SESSION_KEY, "1");
+  }, [visible]);
 
   useEffect(() => {
     let visits = Number(readStorage(localStorage, VISITS_KEY) || "0");
@@ -67,7 +80,6 @@ export function InstallPrompt() {
 
     const reveal = () => {
       if (!shouldOfferInstall()) return;
-      writeStorage(sessionStorage, SHOWN_THIS_SESSION_KEY, "1");
       setShow(true);
     };
 
@@ -101,7 +113,7 @@ export function InstallPrompt() {
     };
   }, []);
 
-  if (!show) return null;
+  if (!visible) return null;
 
   function dismiss() {
     writeStorage(localStorage, DISMISSED_KEY, "1");
@@ -126,47 +138,37 @@ export function InstallPrompt() {
 
   return (
     <div
-      className="fixed inset-x-3 bottom-24 z-50 rounded-2xl border border-white/10 bg-green-deep p-3.5 text-paper shadow-2xl lg:bottom-6 lg:left-auto lg:right-8 lg:max-w-[340px] lg:p-4"
+      className="surface fixed inset-x-3 bottom-[calc(var(--tabbar-h)+2rem+env(safe-area-inset-bottom))] z-50 p-4 shadow-lift lg:bottom-6 lg:left-auto lg:right-8 lg:w-[340px]"
       role="dialog"
       aria-label="Install DataGrid"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden">
-          <BrandLogo variant="mark" tone="inverse" alt="" className="w-9" />
-        </span>
+        <BrandLogo alt="" className="w-10" />
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Install DataGrid</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-paper/65">
-            Faster access and offline receipts.
+          <p className="text-sm font-semibold text-ink">Install DataGrid</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink/65">
+            {deferred
+              ? "Open it straight from your home screen."
+              : "In your browser, tap Share, then Add to Home Screen."}
           </p>
         </div>
         <button
           type="button"
           onClick={dismiss}
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-paper/45 hover:bg-white/5 hover:text-paper"
+          className="pressable -mr-2 -mt-2 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink/60 hover:bg-well hover:text-ink"
           aria-label="Dismiss install prompt"
         >
-          ×
+          <Icon name="x" size={18} />
         </button>
       </div>
-      <div className="mt-3 flex gap-2 pl-[52px]">
+      <div className="mt-3 flex gap-2">
         {deferred && (
-          <Button
-            size="sm"
-            variant="amber"
-            className="flex-1"
-            onClick={install}
-          >
+          <Button size="md" className="flex-1" onClick={install}>
             Install
           </Button>
         )}
-        <Button
-          size="sm"
-          variant="ghost"
-          className="flex-1 border-white/20 text-paper"
-          onClick={dismiss}
-        >
-          Not now
+        <Button size="md" variant="ghost" className="flex-1" onClick={dismiss}>
+          {deferred ? "Not now" : "Got it"}
         </Button>
       </div>
     </div>

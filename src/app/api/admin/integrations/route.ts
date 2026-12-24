@@ -8,6 +8,7 @@ import { redisEnabled } from "@/lib/redis";
 import { isSendchampLive } from "@/lib/sendchamp";
 import { getPremblyMode } from "@/lib/identity/prembly";
 import { getRouterDiagnostics } from "@/lib/vtu/router-data";
+import { apiAbsoluteUrl } from "@/lib/domains";
 
 /** Live integration health for ERP dashboard */
 export async function GET() {
@@ -71,7 +72,7 @@ export async function GET() {
             name: "Payrant Payment Webhook",
             category: "Payment Webhook",
             status: process.env.PAYRANT_API_KEY?.trim() ? "ACTIVE" : "OFF",
-            detail: `https://api.datagrid-ng.com/webhooks/payrant${process.env.PAYRANT_WEBHOOK_SECRET?.trim() ? " · HMAC webhook secret" : " · HMAC API key"}`,
+            detail: `${apiAbsoluteUrl("/webhooks/payrant")}${process.env.PAYRANT_WEBHOOK_SECRET?.trim() ? " · HMAC webhook secret" : " · HMAC API key"}`,
           },
           {
             id: "paystack",
@@ -105,7 +106,7 @@ export async function GET() {
             name: "Alrahuz Order Webhook",
             category: "VTU Webhook",
             status: process.env.ALRAHUZ_TOKEN?.trim() ? "ACTIVE" : "OFF",
-            detail: `https://api.datagrid-ng.com/webhooks/alrahuz${process.env.ALRAHUZ_WEBHOOK_SECRET?.trim() ? " · secret enforced" : " · server-requery verified"}`,
+            detail: `${apiAbsoluteUrl("/webhooks/alrahuz")}${process.env.ALRAHUZ_WEBHOOK_SECRET?.trim() ? " · secret enforced" : " · server-requery verified"}`,
           },
           (() => {
             const mode = getPremblyMode();
@@ -125,7 +126,7 @@ export async function GET() {
           ...providers.map((provider) => {
             const isRouter = provider.code === "ROUTER_DATA";
             const routerSummary = isRouter
-              ? ` · ${engine.summary.dataEnabled} data / ${engine.summary.billsEnabled} bills rails`
+              ? ` · ${engine.summary.dataEnabled} data / ${engine.summary.billsEnabled} bills providers`
               : "";
             return {
               id: `vtu-${provider.code}`,

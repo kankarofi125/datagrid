@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import type { ScheduleFrequency } from "@prisma/client";
 import { CacheTags, invalidate } from "@/lib/cache";
+import { ORDER_ENDED } from "@/lib/receipt-text";
 
 /** Add 1 calendar month in UTC without overflowing days 29–31 into the following month. */
 function addMonthClamped(date: Date): Date {
@@ -149,13 +150,22 @@ export async function runDueSchedules(limit = 20) {
           .catch(() => {});
       } else {
         results.push({ id: s.id, ok: false, error: result.error });
+        const order = "transaction" in result ? result.transaction : undefined;
+        let body = result.error || "Unknown error";
+        if (order?.status === "REFUNDED") {
+          const amount = order.amount.toLocaleString("en-NG");
+          body = `${ORDER_ENDED.failed} ₦${amount} is back in your wallet. ${order.orderRef} · ${s.phone}`;
+        } else if ("code" in result && result.code === "OFF_SALE") {
+          body = `${result.error} You were not charged.`;
+        }
         await prisma.notification
           .create({
             data: {
               userId: s.userId,
               channel: "IN_APP",
               title: "Scheduled top-up failed",
-              body: result.error || "Unknown error",
+              body,
+              transactionId: order?.id,
             },
           })
           .catch(() => {});

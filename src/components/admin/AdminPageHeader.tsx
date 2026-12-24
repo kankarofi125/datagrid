@@ -1,9 +1,8 @@
 import { cn } from "@/lib/cn";
 
 /**
- * Sleek, compact Admin ERP workspace header strip.
- * Avoids repeating giant uppercase page headers beneath the unified topbar;
- * keeps focus on concise context and primary workspace actions.
+ * Page intro under the top bar: optional eyebrow and title, one line of context
+ * and the page's primary actions. Titles are shown as written (sentence case).
  */
 export function AdminPageHeader({
   kicker,
@@ -32,30 +31,21 @@ export function AdminPageHeader({
       )}
     >
       <div className="min-w-0">
-        {kicker ? (
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/45 lg:text-[11px]">
-            {kicker}
-          </p>
-        ) : null}
+        {kicker ? <p className="eyebrow">{kicker}</p> : null}
         {cleanTitle ? (
           <h1
             className={cn(
-              "break-words text-[18px] font-semibold tracking-[-0.02em] text-ink sm:text-[20px] lg:text-[22px]",
+              "break-words text-lg font-semibold tracking-[-0.015em] text-ink lg:text-[22px]",
               kicker && "mt-0.5",
-              monoTitle && "font-mono-num break-all text-base sm:text-lg lg:text-xl"
+              monoTitle && "num break-all text-base sm:text-lg lg:text-xl",
+              !preserveCase && !monoTitle && "first-letter:uppercase"
             )}
           >
-            {preserveCase || monoTitle
-              ? cleanTitle
-              : cleanTitle.length <= 28
-                ? cleanTitle
-                    .toLowerCase()
-                    .replace(/\b\w/g, (c) => c.toUpperCase())
-                : cleanTitle}
+            {cleanTitle}
           </h1>
         ) : null}
         {description ? (
-          <p className="mt-0.5 text-xs leading-snug text-ink/58 sm:text-[13px] lg:text-sm">
+          <p className="mt-0.5 text-[13px] leading-snug text-ink/60 lg:text-sm">
             {description}
           </p>
         ) : null}

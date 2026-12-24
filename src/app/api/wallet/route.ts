@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
 import { getMainWallet } from "@/lib/wallet/service";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
+import { keepOrdersMoving } from "@/lib/orders/watch";
 
 export async function GET() {
   const session = await requireUser();
@@ -10,6 +11,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  keepOrdersMoving();
   const userId = session.userId;
   const data = await cached(
     CacheKeys.wallet(userId),

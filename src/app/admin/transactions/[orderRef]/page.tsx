@@ -1,13 +1,19 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminReceiptActions } from "@/components/admin/AdminReceiptActions";
-import { Card } from "@/components/ui/Card";
+import { wholesalerLabel } from "@/components/admin/format";
+import { Fact } from "@/components/admin/tables";
+import { AdminPanel, ServiceTile } from "@/components/admin/ui";
+import { ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
 import { getAdminSession, isStaffRole } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
 import { prisma } from "@/lib/db";
 import { formatNaira } from "@/lib/money";
+import { LIMIT, type CheckState } from "@/lib/orders/decide";
+import { ORDER_SERVICES } from "@/lib/orders/settle";
+import { faceValueOf, isWaiting, valueRows } from "@/lib/receipt-text";
 import { formatNigeriaDateTime } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +37,25 @@ function parseJson(raw: string | null | undefined): Record<string, unknown> | nu
   } catch {
     return null;
   }
+}
+
+const LAST_ANSWER: Record<NonNullable<CheckState["last"]>, string> = {
+  delivered: "Delivered, code not sent yet",
+  working: "Still working on it",
+  not_found: "Has no such order",
+  failed: "Failed",
+  no_answer: "No clear answer",
+};
+
+/** How far the platform is with an order that has no outcome yet. */
+function waitingFacts(createdAt: Date, check: Partial<CheckState>) {
+  const next = check.nextAt ? new Date(check.nextAt) : null;
+  return [
+    { label: "Last answer", value: check.last ? LAST_ANSWER[check.last] : "Not asked yet" },
+    { label: "Times asked", value: check.asked ?? 0, num: true },
+    { label: "Next check", value: next && next.getTime() > Date.now() ? formatNigeriaDateTime(next) : "Due now", num: true },
+    { label: "Refunded at the latest", value: formatNigeriaDateTime(new Date(createdAt.getTime() + LIMIT)), num: true },
+  ];
 }
 
 export default async function AdminTransactionDetailPage({
@@ -82,6 +107,13 @@ export default async function AdminTransactionDetailPage({
       ? providerMeta.engineProvider.trim().toUpperCase()
       : tx.provider?.code?.toUpperCase() || "DIRECT";
 
+  // Failover history the routing engine stored with the order, if any.
+  const attempts = (Array.isArray(providerMeta?.attempts) ? providerMeta.attempts : [])
+    .filter(
+      (a): a is { providerId: string; ok?: boolean; status?: string; message?: string } =>
+        typeof a === "object" && a !== null && typeof a.providerId === "string"
+    );
+
   let trail: { at: string; status: string; note?: string }[] = [];
   try {
     const parsed = JSON.parse(tx.statusTrail);
@@ -90,14 +122,19 @@ export default async function AdminTransactionDetailPage({
     trail = [];
   }
 
+  const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatNaira(Math.abs(n))}`;
+  const canDispute = VTU_SERVICES.has(tx.service) && tx.status === "DELIVERED";
+  const waiting = isWaiting(tx.status) && ORDER_SERVICES.includes(tx.service);
+
   return (
-    <div className="space-y-4 lg:space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
+    <div className="rise-group space-y-4">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <Link
           href="/admin/transactions"
-          className="font-mono-num inline-flex min-h-9 items-center text-xs font-semibold text-green hover:underline lg:text-[13px]"
+          className="inline-flex min-h-11 items-center gap-1.5 self-start text-[13px] font-semibold text-ink/72 hover:text-ink lg:min-h-8"
         >
-          ← Back to transactions
+          <Icon name="arrow-left" size={16} />
+          All transactions
         </Link>
         <AdminReceiptActions
           receipt={{
@@ -113,145 +150,204 @@ export default async function AdminTransactionDetailPage({
             payerName: tx.user?.name || tx.user?.phoneLocal || null,
             token: tx.token,
             planName,
+            faceValue: faceValueOf(meta),
             issuedAt: (tx.deliveredAt || tx.createdAt).toISOString(),
           }}
         />
       </div>
 
-      <AdminPageHeader
-        kicker="ORDER AUDIT"
-        title={tx.orderRef}
-        monoTitle
-        description={`${formatServiceLabel(tx.service)}${planName ? ` · ${planName}` : ""}`}
-      />
-
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3.5">
-        <Card className="p-3.5 sm:p-4 lg:p-5">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/52 lg:text-[11px]">
-            Customer Paid
+      <div className="flex min-w-0 items-center gap-3">
+        <ServiceTile service={tx.service} networkCode={tx.networkCode} />
+        <div className="min-w-0 flex-1">
+          <h1 className="num break-all text-base font-semibold text-ink lg:text-xl">{tx.orderRef}</h1>
+          <p className="text-[13px] text-ink/60">
+            {formatServiceLabel(tx.service)}
+            {planName ? ` · ${planName}` : ""} · {formatNigeriaDateTime(tx.createdAt)}
           </p>
-          <p className="font-mono-num mt-1.5 truncate text-xl font-bold text-ink tabular-nums sm:text-2xl lg:text-[26px]">
-            {formatNaira(amount)}
-          </p>
-          <div className="mt-2">
-            <StatusBadge status={tx.status} size="xs" />
-          </div>
-        </Card>
-
-        <Card className="p-3.5 sm:p-4 lg:p-5">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/52 lg:text-[11px]">
-            Provider Cost
-          </p>
-          <p className="font-mono-num mt-1.5 truncate text-xl font-bold text-ink/80 tabular-nums sm:text-2xl lg:text-[26px]">
-            {cost != null ? formatNaira(cost) : "—"}
-          </p>
-          <p className="font-mono-num mt-2 truncate text-[11px] text-ink/55 lg:text-xs">
-            Provider: {wholesaler}
-          </p>
-        </Card>
-
-        <Card className="col-span-2 p-3.5 sm:col-span-1 sm:p-4 lg:p-5">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/52 lg:text-[11px]">
-            Your Net Spread
-          </p>
-          <p
-            className={cn(
-              "font-mono-num mt-1.5 truncate text-xl font-bold tabular-nums sm:text-2xl lg:text-[26px]",
-              profit !== null && profit > 0
-                ? "text-green"
-                : profit !== null && profit < 0
-                  ? "text-danger"
-                  : "text-ink/50"
-            )}
-          >
-            {profit !== null
-              ? `${profit >= 0 ? "+" : ""}${formatNaira(profit)}`
-              : "—"}
-          </p>
-          <p className="font-mono-num mt-2 truncate text-[11px] text-ink/55 lg:text-xs">
-            {marginPct !== null ? `${marginPct.toFixed(1)}% margin` : "Non-VTU / undelivered"}
-          </p>
-        </Card>
+        </div>
+        <StatusBadge status={tx.status} />
       </div>
+
+      {tx.failureReason ? (
+        <div className="flex items-start gap-2 rounded-control bg-danger-soft px-3.5 py-2.5 text-[13px] text-danger">
+          <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+          <p className="min-w-0 break-words">
+            <span className="font-semibold">Failure reason: </span>
+            {tx.failureReason}
+          </p>
+        </div>
+      ) : null}
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
-        <Card
-          className={cn(
-            "p-4 sm:p-5",
-            trail.length > 0 ? "lg:col-span-8" : "lg:col-span-12"
-          )}
-        >
-          <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55 lg:text-xs">
-            Fulfillment details
-          </h2>
-          <dl className="mt-3.5 grid grid-cols-1 gap-x-6 gap-y-3.5 text-[13px] sm:grid-cols-2 lg:grid-cols-3 lg:text-sm">
-            <DetailRow label="Customer" value={tx.user?.name || tx.user?.phoneLocal || "Guest"} />
-            <DetailRow label="Customer phone" value={tx.user?.phoneLocal || "—"} mono />
-            <DetailRow label="Recipient" value={tx.phone || tx.meterNumber || tx.smartCardNumber || "—"} mono />
-            <DetailRow label="Network / Biller" value={tx.networkCode || "—"} mono />
-            <DetailRow label="Package" value={planName || tx.packageCode || "—"} />
-            <DetailRow label="Customer name" value={tx.customerName || "—"} />
-            <DetailRow label="Provider ref" value={tx.providerRef || "—"} mono />
-            <DetailRow label="Token / PIN" value={tx.token || "—"} mono />
-            <DetailRow label="Created" value={formatNigeriaDateTime(tx.createdAt)} mono />
-            <DetailRow
-              label="Delivered"
-              value={tx.deliveredAt ? formatNigeriaDateTime(tx.deliveredAt) : "—"}
-              mono
-            />
-            {tx.failureReason ? (
-              <DetailRow label="Failure reason" value={tx.failureReason} />
+        <div className="min-w-0 space-y-4 lg:col-span-8">
+          <section aria-label="Amounts" className="navy-card p-5 lg:p-6">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-[13px] font-medium text-steel-light">Customer paid</p>
+                <p className="num mt-1 text-[32px] font-bold leading-10 tracking-[-0.03em] text-white lg:text-[40px] lg:leading-[48px]">
+                  {formatNaira(amount)}
+                </p>
+              </div>
+              <dl className="grid w-full grid-cols-3 gap-3 border-t border-white/12 pt-3 sm:w-auto sm:gap-7 sm:border-0 sm:pt-0">
+                <div>
+                  <dt className="text-xs text-steel-light">Provider cost</dt>
+                  <dd className="num mt-0.5 text-sm font-semibold text-white">
+                    {cost != null ? formatNaira(cost) : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-steel-light">Net profit</dt>
+                  <dd
+                    className={cn(
+                      "num mt-0.5 text-sm font-semibold",
+                      profit !== null && profit > 0
+                        ? "text-success-bright"
+                        : profit !== null && profit < 0
+                          ? "text-danger-bright"
+                          : "text-white"
+                    )}
+                  >
+                    {profit !== null ? signed(profit) : "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-steel-light">Margin</dt>
+                  <dd className="num mt-0.5 text-sm font-semibold text-white">
+                    {marginPct !== null ? `${marginPct.toFixed(1)}%` : "—"}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            {marginPct === null ? (
+              <p className="mt-3 text-xs text-steel-light">
+                Profit is counted only on delivered purchases.
+              </p>
             ) : null}
-          </dl>
-        </Card>
+          </section>
 
-        {trail.length > 0 ? (
-          <Card className="p-4 sm:p-5 lg:col-span-4">
-            <h2 className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/55 lg:text-xs">
-              Status timeline
-            </h2>
-            <ol className="mt-3.5 space-y-2.5">
-              {trail.map((step, idx) => (
-                <li
-                  key={`${step.at}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5 text-xs last:border-0 last:pb-0 lg:text-[13px]"
-                >
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <StatusBadge status={step.status} size="xs" />
-                    {step.note ? (
-                      <span className="break-words text-ink/75">{step.note}</span>
-                    ) : null}
-                  </div>
-                  <span className="font-mono-num shrink-0 text-[11px] text-ink/50">
-                    {formatNigeriaDateTime(step.at)}
-                  </span>
-                </li>
+          <AdminPanel title="Order details">
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-3">
+              <Fact label="Customer" value={tx.user?.name || tx.user?.phoneLocal || "Guest"} />
+              <Fact label="Customer phone" value={tx.user?.phoneLocal || "—"} num />
+              <Fact label="Recipient" value={tx.phone || tx.meterNumber || tx.smartCardNumber || "—"} num />
+              <Fact label="Network or biller" value={tx.networkCode || "—"} />
+              <Fact label="Package" value={planName || tx.packageCode || "—"} />
+              <Fact label="Customer name" value={tx.customerName || "—"} />
+              {valueRows(tx.service, amount, faceValueOf(meta)).map((row) => (
+                <Fact key={row.label} label={row.label} value={formatNaira(row.naira)} num />
               ))}
-            </ol>
-          </Card>
-        ) : null}
-      </div>
-    </div>
-  );
-}
+              <Fact
+                label="Token or PIN"
+                className="col-span-2 lg:col-span-3"
+                value={tx.token ? <span className="font-code break-all">{tx.token}</span> : "—"}
+              />
+            </dl>
+          </AdminPanel>
 
-function DetailRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <dt className="font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/48 lg:text-[11px]">
-        {label}
-      </dt>
-      <dd className={cn("mt-0.5 break-all font-medium text-ink", mono && "font-mono-num")}>
-        {value}
-      </dd>
+          <AdminPanel title="Provider">
+            <dl className="grid grid-cols-2 gap-x-5 gap-y-4 lg:grid-cols-3">
+              <Fact label="Fulfilled by" value={wholesalerLabel(wholesaler)} />
+              <Fact label="Provider reference" value={<span className="break-all">{tx.providerRef || "—"}</span>} num />
+              <Fact
+                label="Delivered"
+                value={tx.deliveredAt ? formatNigeriaDateTime(tx.deliveredAt) : "Not delivered"}
+                num
+              />
+            </dl>
+            {attempts.length > 0 ? (
+              <div className="mt-4 border-t border-line pt-3">
+                <h3 className="text-[13px] font-semibold text-ink">Provider attempts</h3>
+                <ol className="mt-1">
+                  {attempts.map((a, index) => (
+                    <li
+                      key={`${a.providerId}-${index}`}
+                      className="flex items-start gap-3 border-b border-line py-2.5 last:border-0 last:pb-0"
+                    >
+                      <span className="num w-4 shrink-0 text-xs text-ink/60">{index + 1}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[13px] font-medium text-ink">
+                          {wholesalerLabel(a.providerId)}
+                        </span>
+                        {a.message ? (
+                          <span className="block break-words text-xs text-ink/60">
+                            {String(a.message).slice(0, 200)}
+                          </span>
+                        ) : null}
+                      </span>
+                      <StatusBadge
+                        status={a.status === "pending" ? "PENDING" : a.ok ? "DELIVERED" : "FAILED"}
+                        label={a.status === "pending" ? "Pending" : a.ok ? "Succeeded" : "Failed"}
+                        size="xs"
+                      />
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+          </AdminPanel>
+        </div>
+
+        <div className="min-w-0 space-y-4 lg:col-span-4">
+          {waiting ? (
+            <AdminPanel title="Waiting for the provider">
+              <p className="text-[13px] text-ink/72">
+                Nothing to do here. The platform keeps asking the provider and ends this order by
+                itself: delivered, or refunded to the customer&apos;s wallet.
+              </p>
+              <dl className="mt-3 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-3">
+                {waitingFacts(tx.createdAt, (providerMeta?.check ?? {}) as Partial<CheckState>).map((fact) => (
+                  <Fact key={fact.label} {...fact} />
+                ))}
+              </dl>
+            </AdminPanel>
+          ) : null}
+
+          {trail.length > 0 ? (
+            <AdminPanel title="Status timeline">
+              <ol>
+                {trail.map((step, idx) => (
+                  <li key={`${step.at}-${idx}`} className="relative flex gap-3 pb-4 last:pb-0">
+                    {idx < trail.length - 1 ? (
+                      <span aria-hidden className="grow-y absolute bottom-0 left-[5px] top-4 w-px bg-line-strong" style={{ transformOrigin: "top" }} />
+                    ) : null}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full ring-4 ring-card",
+                        step.status === "DELIVERED"
+                          ? "bg-success"
+                          : step.status === "FAILED"
+                            ? "bg-danger"
+                            : step.status === "PENDING" || step.status === "PROCESSING"
+                              ? "bg-warning"
+                              : "bg-steel"
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <StatusBadge status={step.status} size="xs" />
+                      {step.note ? (
+                        <p className="mt-1 break-words text-[13px] text-ink/72">{step.note}</p>
+                      ) : null}
+                      <p className="num mt-0.5 text-xs text-ink/60">{formatNigeriaDateTime(step.at)}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </AdminPanel>
+          ) : null}
+
+          {canDispute ? (
+            <AdminPanel title="Problem with this order?">
+              <p className="text-[13px] text-ink/72">
+                Open a dispute with this reference to investigate it or refund the customer.
+              </p>
+              <ButtonLink href="/admin/disputes" variant="ghost" fullWidth className="mt-3">
+                Go to disputes
+              </ButtonLink>
+            </AdminPanel>
+          ) : null}
+        </div>
+      </div>
     </div>
   );
 }

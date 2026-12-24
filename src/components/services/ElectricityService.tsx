@@ -1,23 +1,26 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import Link from "next/link";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { Picker } from "@/components/ui/Picker";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { MotionMobileHeader } from "@/components/motion/PageChrome";
-import { Reveal } from "@/components/motion/Reveal";
 import { ConfirmPurchaseSheet } from "@/components/buy/ConfirmPurchaseSheet";
-import { Card } from "@/components/ui/Card";
+import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { TokenReceipt } from "@/components/buy/TokenReceipt";
-import { formatNaira } from "@/lib/money";
-import { cn } from "@/lib/cn";
+import {
+  CheckoutLayout,
+  CheckoutUnavailable,
+  FormBlock,
+  FormError,
+  VerifiedName,
+} from "@/components/services/CheckoutLayout";
+import { formatNaira, formatPrice } from "@/lib/money";
+import { electricityCharge } from "@/lib/pricing/rules";
+import { faceValueOf, numberCheckError, valueRows } from "@/lib/receipt-text";
 import { SkeletonPage } from "@/components/ui/Skeleton";
-import { useBlockingLoader } from "@/components/ui/BlockingLoader";
+import { usePrices } from "@/hooks/usePrices";
+import { usePurchase } from "@/hooks/usePurchase";
 
-type Biller = { id: string; code: string; name: string };
 type MeterType = "prepaid" | "postpaid";
 
 const QUICK = [1000, 2000, 5000, 10000];
@@ -38,411 +41,285 @@ const DISCO_LABELS: Record<string, string> = {
 
 export default function ElectricityService() {
   const router = useRouter();
-  const { runBlocking } = useBlockingLoader();
-  const [billers, setBillers] = useState<Biller[]>([]);
-  const [disco, setDisco] = useState("");
+  const { prices, failed, reload } = usePrices();
+  const purchase = usePurchase({ endpoint: "/api/vtu/electricity", onPricesMoved: reload });
+  const { order } = purchase;
+  /** Null until there is a list to take the first one from. */
+  const [disco, setDisco] = useState<string | null>(null);
   const [meterType, setMeterType] = useState<MeterType>("prepaid");
   const [meter, setMeter] = useState("");
   const [amount, setAmount] = useState("2000");
-  const [customerName, setCustomerName] = useState<string | null>(null);
-  const [validating, setValidating] = useState(false);
-  const [balance, setBalance] = useState<number | null>(null);
-  const [pin, setPin] = useState("");
-  const [open, setOpen] = useState(false);
-  const [status, setStatus] = useState<"idle" | "processing" | "delivered" | "failed">("idle");
-  const [trail, setTrail] = useState<{ at: string; status: string; note?: string }[]>([]);
-  const [orderRef, setOrderRef] = useState<string | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [pending, start] = useTransition();
+  /** The answer to the last check, tied to the company, meter type and number it was asked about. */
+  const [check, setCheck] = useState<{ key: string; name?: string; error?: string } | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  const latestCheck = useRef("");
 
+  const billers = prices?.billers.filter((b) => b.category === "ELECTRICITY") ?? [];
+  if (disco === null && billers[0]) setDisco(billers[0].code);
+  const biller = billers.find((b) => b.code === disco);
   const n = Number(amount) || 0;
+  const serviceCharge = biller?.serviceCharge ?? 0;
+  const total = n > 0 ? electricityCharge(n, serviceCharge) : 0;
   const meterClean = meter.replace(/\D/g, "");
+  const checkKey = `${biller?.code ?? ""}|${meterType}|${meterClean}`;
+  const current = check?.key === checkKey ? check : null;
+  const customerName = current?.name ?? null;
+  const validating = checking === checkKey;
 
-  useEffect(() => {
-    Promise.all([
-      fetch("/api/catalog/billers?category=ELECTRICITY").then((r) => r.json()),
-      fetch("/api/wallet").then((r) => r.json()),
-    ]).then(([b, w]) => {
-      setBillers(b.billers || []);
-      if (b.billers?.[0]) setDisco(b.billers[0].code);
-      if (w.balance != null) setBalance(w.balance);
-    })
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, []);
+  if (failed) {
+    return (
+      <CheckoutUnavailable
+        title="Prices could not load"
+        text="Check your connection and try again."
+        onRetry={reload}
+      />
+    );
+  }
+  if (!prices || !purchase.ready) {
+    return <SkeletonPage variant="form" />;
+  }
 
   async function validateMeter() {
-    setError(null);
-    setCustomerName(null);
-    if (!disco || meterClean.length < 10 || meterClean.length > 16) {
-      setError("Select a DisCo and enter a 10–16 digit meter / account number");
+    purchase.setError(null);
+    setCheck(null);
+    if (!biller || meterClean.length < 10 || meterClean.length > 16) {
+      purchase.setError("Select a DisCo and enter a 10–16 digit meter / account number");
       return;
     }
-    setValidating(true);
+    const key = checkKey;
+    latestCheck.current = key;
+    setChecking(key);
     try {
       const res = await fetch("/api/vtu/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          type: "METER",
-          disco,
-          meter: meterClean,
-          meterType,
-        }),
+        body: JSON.stringify({ type: "METER", disco: biller.code, meter: meterClean, meterType }),
       });
       const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Validation failed");
-        return;
+      if (latestCheck.current !== key) return;
+      if (data.code === "OFF_SALE") {
+        // Not tied to the company: it leaves the list on reload.
+        purchase.setError(data.error);
+        void reload();
+      } else if (!res.ok) {
+        setCheck({ key, error: numberCheckError(data.error) });
+      } else {
+        setCheck({ key, name: data.customerName });
       }
-      setCustomerName(data.customerName);
+    } catch {
+      if (latestCheck.current === key) setCheck({ key, error: numberCheckError(null) });
     } finally {
-      setValidating(false);
+      if (latestCheck.current === key) setChecking(null);
     }
   }
 
-  function openConfirm() {
-    setError(null);
-    if (!customerName) {
-      setError("Validate the meter number first to confirm the customer name");
+  function openSheet() {
+    purchase.setError(null);
+    if (!biller || !customerName) {
+      purchase.setError("Validate the meter number first to confirm the customer name");
       return;
     }
     if (n < 500 || n > 200000) {
-      setError("Amount must be ₦500 – ₦200,000");
+      purchase.setError("Amount must be ₦500 – ₦200,000");
       return;
     }
-    if (balance != null && balance < n) {
-      setError("Insufficient balance — fund wallet");
-      return;
-    }
-    setPin("");
-    setStatus("idle");
-    setTrail([]);
-    setOpen(true);
-  }
-
-  function pay(pinCode?: string) {
-    const code = pinCode ?? pin;
-    if (code.length < 4) return;
-    if (pinCode) setPin(pinCode);
-    start(async () => {
-      await runBlocking(async () => {
-        setStatus("processing");
-        setError(null);
-        const res = await fetch("/api/vtu/electricity", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            billerCode: disco,
-            meter: meterClean,
-            meterType,
-            amount: n,
-            pin: code,
-            customerName,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setStatus("failed");
-          setError(data.error || "Failed");
-          if (data.transaction?.statusTrail) setTrail(data.transaction.statusTrail);
-          if (data.balance != null) setBalance(data.balance);
-          return;
-        }
-        setOrderRef(data.transaction.orderRef);
-        setToken(data.transaction.token);
-        setTrail(data.transaction.statusTrail || []);
-        if (data.balance != null) setBalance(data.balance);
-        setStatus("delivered");
-        router.refresh();
-      });
+    purchase.begin(total, {
+      billerCode: biller.code,
+      meter: meterClean,
+      meterType,
+      amount: n,
+      customerName,
     });
   }
 
-  if (loading) {
-    return <SkeletonPage variant="form" />;
-  }
-
-  const form = (
-    <form
-      className="space-y-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (customerName) openConfirm();
-        else validateMeter();
-      }}
-    >
-      <Picker
-        label={`DisCo · ${billers.length} available`}
-        value={disco}
-        placeholder="Select DisCo…"
-        options={billers.map((b) => ({
-          value: b.code,
-          label: DISCO_LABELS[b.code.toUpperCase()] || b.name,
-        }))}
-        onChange={(v) => {
-          setDisco(v);
-          setCustomerName(null);
-          setError(null);
-        }}
-        hint={customerName ? `Validated · ${customerName}` : "Choose your distribution company"}
-      />
-
-      <div>
-        <p className="mb-1.5 text-xs font-semibold text-ink/70">Meter type</p>
-        <div
-          className="grid grid-cols-2 gap-2"
-          role="group"
-          aria-label="Meter type"
-        >
-          {(["prepaid", "postpaid"] as const).map((t) => {
-            const active = meterType === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setMeterType(t);
-                  setCustomerName(null);
-                  setError(null);
-                }}
-                className={cn(
-                  "pressable min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold capitalize transition",
-                  active
-                    ? "border-green-deep bg-green-deep text-paper shadow-[0_6px_16px_-10px_rgba(10,46,34,.8)]"
-                    : "border-line bg-paper/80 text-ink/75 hover:border-green/50"
-                )}
-              >
-                {t}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <Input
-        label={
-          meterType === "postpaid"
-            ? "Account / meter number (10–16 digits)"
-            : "Meter number (11–13 digits)"
-        }
-        mono
-        inputMode="numeric"
-        maxLength={16}
-        value={meter}
-        onChange={(e) => {
-          setMeter(e.target.value.replace(/\D/g, "").slice(0, 16));
-          setCustomerName(null);
-          setError(null);
-        }}
-        placeholder="04123456789"
-      />
-      <Button type="button" variant="ghost" fullWidth onClick={validateMeter} disabled={validating}>
-        {validating ? "Validating…" : "Validate meter"}
-      </Button>
-      {customerName && (
-        <div className="flex items-center gap-3 rounded-xl border border-green/35 bg-green/[0.06] px-3.5 py-3">
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green text-white"
-            aria-hidden
-          >
-            <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none">
-              <path
-                d="M3.5 8.5 6.5 11.5 12.5 5"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          <div className="min-w-0">
-            <p className="font-mono-num text-[10px] font-semibold tracking-widest text-green">
-              VERIFIED METER HOLDER
-            </p>
-            <p className="mt-0.5 truncate font-semibold text-ink">{customerName}</p>
-          </div>
-        </div>
-      )}
-
-      <Input
-        label="Amount (₦500 – ₦200,000)"
-        mono
-        inputMode="numeric"
-        value={amount}
-        onChange={(e) => setAmount(e.target.value)}
-      />
-      <div
-        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-        role="group"
-        aria-label="Quick electricity amounts"
-      >
-        {QUICK.map((q) => {
-          const active = n === q;
-          return (
-            <button
-              key={q}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setAmount(String(q))}
-              className={cn(
-                "pressable font-mono-num min-h-11 rounded-xl border px-3 py-2 text-sm font-semibold transition",
-                active
-                  ? "border-green bg-green text-white shadow-[0_6px_16px_-10px_rgba(22,134,83,.8)]"
-                  : "border-line bg-paper/80 text-ink/80 hover:border-green/50"
-              )}
-            >
-              {formatNaira(q, { compact: true })}
-            </button>
-          );
-        })}
-      </div>
-
-      {balance != null && n >= 500 && (
-        <div className="flex items-center justify-between rounded-xl border border-line bg-paper/85 px-3.5 py-2.5 text-xs">
-          <span className="text-ink/60">Balance after</span>
-          <span
-            className={cn(
-              "font-mono-num font-semibold tabular-nums",
-              balance < n ? "text-danger" : "text-ink/80"
-            )}
-          >
-            {balance < n
-              ? "Insufficient — fund wallet"
-              : formatNaira(Math.max(0, balance - n))}
-          </span>
-        </div>
-      )}
-
-      {error && !open && (
-        <p
-          className="rounded-xl border border-danger/20 bg-danger/[0.06] px-3.5 py-2.5 text-sm text-danger"
-          role="alert"
-        >
-          {error}{" "}
-          {error.includes("fund") && (
-            <Link href="/wallet?action=fund" className="font-semibold underline">
-              Wallet
-            </Link>
-          )}
-        </p>
-      )}
-
-      <Button type="submit" fullWidth size="lg" disabled={!customerName || n < 500}>
-        Continue · <span className="font-mono-num">{formatNaira(n, { compact: true })}</span>
-      </Button>
-    </form>
-  );
-
-  const sheet = (
-    <ConfirmPurchaseSheet
-      open={open}
-      onClose={() => setOpen(false)}
-      rows={[
-        { label: "DisCo", value: DISCO_LABELS[disco.toUpperCase()] || disco, mono: true },
-        { label: "Type", value: meterType === "postpaid" ? "Postpaid" : "Prepaid" },
-        { label: "Meter", value: meterClean, mono: true },
-        { label: "Customer", value: customerName || "—" },
-      ]}
-      amount={n}
-      balanceAfter={balance != null ? Math.max(0, balance - n) : null}
-      pin={pin}
-      onPinChange={setPin}
-      onPinDeniedReset={() => {
-        setError(null);
-        setStatus("idle");
-        setTrail([]);
-      }}
-      status={status}
-      trail={trail}
-      error={error}
-      pending={pending}
-      onConfirm={pay}
-      delivered={
-        orderRef && token ? (
-          <TokenReceipt
-            orderRef={orderRef}
-            token={token}
-            amount={n}
-            customerName={customerName}
-            meta={`${disco} · ${meterClean}`}
-            onDone={() => {
-              setOpen(false);
-              router.push(`/history/${orderRef}`);
-            }}
-          />
-        ) : null
-      }
-    />
-  );
+  const discoName = disco ? DISCO_LABELS[disco.toUpperCase()] || disco : "";
+  const meterTypeLabel = meterType === "postpaid" ? "Postpaid" : "Prepaid";
+  const metaLine = `${disco} · ${meterClean}`;
+  const naira = (rows: ReturnType<typeof valueRows>) =>
+    rows.map((row) => ({ label: row.label, value: formatNaira(row.naira) }));
+  const blockError = current?.error ?? purchase.error;
+  const closeReceipt = () => router.push(`/history/${order?.orderRef}`);
 
   return (
     <>
-      <MobileOnly>
-        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
-          <MotionMobileHeader kicker="Power tokens" title="Electricity" />
-          <Reveal delay={80}>
-            <Card className="p-4 sm:p-5">{form}</Card>
-          </Reveal>
-        </div>
-      </MobileOnly>
+      <CheckoutLayout
+        onSubmit={() => {
+          if (customerName) openSheet();
+          else validateMeter();
+        }}
+        service="Electricity"
+        rows={[
+          { label: "DisCo", value: biller ? discoName : "" },
+          { label: "Meter type", value: meterTypeLabel },
+          { label: "Meter", value: meterClean },
+          { label: "Customer", value: customerName },
+          ...naira(valueRows("ELECTRICITY", total, n)),
+        ]}
+        total={total}
+        balance={purchase.balance}
+        disabled={!customerName || n < 500}
+        disabledHint={
+          !biller
+            ? "Choose a distribution company"
+            : !customerName
+              ? "Validate your meter first"
+              : "Minimum is ₦500"
+        }
+        error={customerName ? purchase.error : null}
+      >
+        <FormBlock
+          title="Distribution company"
+          aside={<span className="num text-xs text-ink/60">{billers.length} available</span>}
+        >
+          {billers.length === 0 ? (
+            <p className="rounded-control bg-well px-4 py-6 text-center text-sm text-ink/65">
+              No distribution company is available right now.
+            </p>
+          ) : (
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-4" role="group" aria-label="Distribution company">
+              {billers.map((b) => {
+                const area = (DISCO_LABELS[b.code.toUpperCase()] || b.name).split(" — ").pop();
+                return (
+                  <button
+                    key={b.code}
+                    type="button"
+                    aria-pressed={disco === b.code}
+                    onClick={() => {
+                      setDisco(b.code);
+                      purchase.setError(null);
+                    }}
+                    className="option-card pressable flex min-h-16 min-w-0 flex-col justify-center gap-0.5 px-2.5 py-2 text-left"
+                  >
+                    <span className="truncate text-[13px] font-semibold">{b.code}</span>
+                    <span className="line-clamp-2 text-[11px] leading-4 text-ink/65">
+                      {area?.replace(/ (Electric)$/, "")}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </FormBlock>
 
-      <DesktopOnly>
-        <div className="px-7 py-6 xl:px-9">
-          <div className="grid max-w-6xl items-start gap-6 xl:grid-cols-12">
-            <Reveal delay={60} className="xl:col-span-7">
-              <Card className="p-6 xl:p-7">
-                <div className="mb-5 border-b border-ink/[0.07] pb-4">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-green">
-                    Electricity · All Major DisCos
-                  </p>
-                  <h2 className="mt-1 text-lg font-bold tracking-[-0.02em] text-ink">
-                    Validate meter &amp; get instant token
-                  </h2>
-                </div>
-                {form}
-              </Card>
-            </Reveal>
-            <Reveal delay={120} className="xl:col-span-5">
-              <aside className="wallet-card sticky top-20 rounded-[24px] p-6 text-white">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-[#f2a63d]">
-                    Power Token Preview
-                  </p>
-                  <span className="rounded-full border border-emerald-400/25 bg-emerald-400/15 px-2.5 py-0.5 font-mono-num text-[10px] font-semibold text-[#86efac]">
-                    Instant Token
-                  </span>
-                </div>
-                <p className="mt-4 text-xl font-bold tracking-[-0.02em] text-white">
-                  {disco || "Select DisCo"}
-                </p>
-                <p className="font-num mt-2 text-[38px] font-bold leading-none tracking-[-0.04em] text-white">
-                  {formatNaira(n || 0)}
-                </p>
-                {customerName ? (
-                  <div className="mt-5 border-t border-white/12 pt-4">
-                    <p className="font-mono-num text-[10px] uppercase tracking-wider text-[#86efac]">
-                      Verified Meter Holder
-                    </p>
-                    <p className="mt-1 font-semibold text-white">{customerName}</p>
-                    <p className="font-mono-num mt-0.5 text-xs text-white/65">
-                      Meter · {meterClean}
-                    </p>
-                  </div>
-                ) : (
-                  <p className="mt-5 border-t border-white/12 pt-4 text-xs leading-relaxed text-white/62">
-                    Validate your meter to verify the account holder before paying. Your token prints large and stays saved in Activity.
-                  </p>
-                )}
-              </aside>
-            </Reveal>
+        <FormBlock title="Meter">
+          <div className="segmented flex w-full" role="group" aria-label="Meter type">
+            {(["prepaid", "postpaid"] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={meterType === t}
+                onClick={() => {
+                  setMeterType(t);
+                  purchase.setError(null);
+                }}
+              >
+                {t === "prepaid" ? "Prepaid" : "Postpaid"}
+              </button>
+            ))}
           </div>
-        </div>
-      </DesktopOnly>
-      {sheet}
+          <Input
+            label={
+              meterType === "postpaid"
+                ? "Account / meter number (10–16 digits)"
+                : "Meter number (11–13 digits)"
+            }
+            mono
+            inputMode="numeric"
+            maxLength={16}
+            value={meter}
+            onChange={(e) => {
+              setMeter(e.target.value.replace(/\D/g, "").slice(0, 16));
+              purchase.setError(null);
+            }}
+            placeholder="04123456789"
+          />
+          {customerName ? (
+            <VerifiedName label="Verified meter holder" name={customerName} reference={metaLine} />
+          ) : (
+            <>
+              <Button variant="secondary" size="lg" fullWidth onClick={validateMeter} loading={validating}>
+                {validating ? "Validating…" : "Validate meter"}
+              </Button>
+              <FormError message={blockError} />
+            </>
+          )}
+        </FormBlock>
+
+        <FormBlock
+          title="Amount"
+          aside={
+            serviceCharge > 0 && (
+              <span className="num text-xs text-ink/60">
+                + {formatPrice(serviceCharge)} service charge
+              </span>
+            )
+          }
+        >
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label="Quick electricity amounts">
+            {QUICK.map((q) => (
+              <button
+                key={q}
+                type="button"
+                aria-pressed={n === q}
+                onClick={() => setAmount(String(q))}
+                className="chip num w-full"
+              >
+                {formatNaira(q, { compact: true })}
+              </button>
+            ))}
+          </div>
+          <Input
+            label="Or enter an amount"
+            mono
+            inputMode="numeric"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            hint="Minimum ₦500, maximum ₦200,000"
+          />
+        </FormBlock>
+      </CheckoutLayout>
+
+      <ConfirmPurchaseSheet
+        {...purchase.sheet}
+        what={`${meterTypeLabel} electricity`}
+        to={customerName || undefined}
+        rows={[
+          { label: "DisCo", value: discoName },
+          { label: "Meter type", value: meterTypeLabel },
+          { label: "Meter", value: meterClean, mono: true },
+          { label: "Customer", value: customerName ?? "" },
+          ...naira(valueRows("ELECTRICITY", purchase.amount, n)).map((row) => ({ ...row, mono: true })),
+        ]}
+        delivered={
+          !order ? null : order.token ? (
+            <TokenReceipt
+              orderRef={order.orderRef}
+              token={order.token}
+              service="ELECTRICITY"
+              status={order.status}
+              issuedAt={order.deliveredAt}
+              amount={order.amount}
+              faceValue={faceValueOf(order.meta)}
+              customerName={customerName}
+              meta={metaLine}
+              onDone={closeReceipt}
+            />
+          ) : (
+            <ReceiptCard
+              orderRef={order.orderRef}
+              service="ELECTRICITY"
+              status={order.status}
+              issuedAt={order.deliveredAt}
+              amount={order.amount}
+              faceValue={faceValueOf(order.meta)}
+              meterNumber={meterClean}
+              customerName={customerName}
+              planName={disco ?? undefined}
+              onClose={closeReceipt}
+            />
+          )
+        }
+      />
     </>
   );
 }

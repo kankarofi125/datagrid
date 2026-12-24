@@ -44,7 +44,6 @@ export function SearchField({
           enterKeyHint="search"
           autoComplete="off"
           fieldSize="sm"
-          mono
         />
       </div>
       <Button

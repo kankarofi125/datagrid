@@ -95,6 +95,7 @@ export type PayrantVirtualAccountResult = {
  */
 export function makePayrantAccountReference(userId: string): string {
   const hash = createHash("sha256")
+    // Input and "dg_" prefix deliberately unchanged: webhooks match the stored accountReference, so a new value would orphan linked accounts.
     .update(`datagrid-payrant-va:${userId}`)
     .digest("hex")
     .slice(0, 14);

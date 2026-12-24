@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { CARRIERS, carrierOf, formatSize } from "@/components/marketing/parts";
 import { formatNaira } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { Picker } from "@/components/ui/Picker";
+import { siteHref } from "@/lib/domains";
 
 type PlanRow = {
   id: string;
@@ -15,42 +17,63 @@ type PlanRow = {
   retailPrice: number;
   networkCode: string;
   networkName: string;
-  networkColor: string;
 };
 
-const NETWORKS = ["ALL", "MTN", "GLO", "AIRTEL", "NINEMOBILE"] as const;
-const CATEGORIES = ["ALL", "SME", "CG", "SME2", "GIFTING"] as const;
+const CATEGORIES = [
+  { value: "ALL", label: "All types" },
+  { value: "SME", label: "SME" },
+  { value: "CG", label: "Corporate gifting" },
+  { value: "SME2", label: "SME2" },
+  { value: "GIFTING", label: "Gifting" },
+] as const;
 
-const NETWORK_DOTS: Record<string, string> = {
-  MTN: "#ffcc00",
-  GLO: "#3dae2b",
-  AIRTEL: "#e4002b",
-  NINEMOBILE: "#00a94f",
-};
+const PREVIEW_ROWS = 6;
 
-const TYPE_STYLES: Record<string, string> = {
-  SME: "bg-green/10 text-green",
-  CG: "bg-amber/15 text-amber",
-  SME2: "bg-green-deep/10 text-green-deep",
-  GIFTING: "bg-ink/[0.06] text-ink/70",
-};
+function buyHref(plan: PlanRow) {
+  return siteHref(`/services?service=data&planId=${plan.id}`);
+}
 
-export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
+function typeLabel(type: string) {
+  return CATEGORIES.find((c) => c.value === type)?.label ?? type;
+}
+
+function validity(days: number) {
+  return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+/**
+ * Data price list from the public catalogue. `compact` is the landing preview:
+ * network tabs and the first few plans, with a link to the rest.
+ */
+export function RateBoard({
+  lockedNetwork,
+  compact = false,
+}: {
+  lockedNetwork?: string;
+  compact?: boolean;
+}) {
   const [plans, setPlans] = useState<PlanRow[]>([]);
   // lockedNetwork is static per page — initial state only, no sync effect.
-  const [network, setNetwork] = useState<string>(lockedNetwork || "ALL");
+  const [network, setNetwork] = useState<string>(
+    lockedNetwork || (compact ? "MTN" : "ALL")
+  );
   const [category, setCategory] = useState<string>("ALL");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/catalog/plans")
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return r.json();
+      })
       .then((d) => {
         if (!cancelled) setPlans((d.plans || []) as PlanRow[]);
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -63,136 +86,189 @@ export function RateBoard({ lockedNetwork }: { lockedNetwork?: string }) {
     let list = plans;
     if (network !== "ALL") list = list.filter((p) => p.networkCode === network);
     if (category !== "ALL") list = list.filter((p) => p.type === category);
+    // The preview leads with month-long plans, the ones people compare.
+    if (compact) {
+      list = [...list].sort(
+        (a, b) => Number(b.validityDays >= 30) - Number(a.validityDays >= 30)
+      );
+    }
     return list;
-  }, [plans, network, category]);
+  }, [plans, network, category, compact]);
 
-  // Derived, never synced: falls back to the first option when the filter moves.
-  const selected =
-    filtered.find((p) => p.id === selectedId) ?? filtered[0] ?? null;
+  const visible = compact ? filtered.slice(0, PREVIEW_ROWS) : filtered;
+  const tabs = [
+    ...(compact ? [] : [{ code: "ALL", name: "All networks", dot: "" }]),
+    ...CARRIERS,
+  ];
+  const slug = carrierOf(network)?.slug;
+  // New key on a tab or filter change, so the new rows rise in.
+  const view = `${network}-${category}`;
 
   return (
     <div className="surface overflow-hidden">
-      <div className="wallet-card flex items-center justify-between border-b border-white/10 px-5 py-4">
-        <div>
-          <h3 className="font-display text-xl text-paper">RATE BOARD</h3>
-          <p className="mt-0.5 font-mono-num text-[10px] text-paper/65">
-            Compare retail bundles across Nigerian carriers
-          </p>
-        </div>
-        <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber/30 bg-amber/15 px-2.5 py-1 font-mono-num text-[10px] font-semibold tracking-wider text-amber">
-          <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-amber" />
-          LIVE PRICING
-        </span>
-      </div>
-
-      {!lockedNetwork && (
-        <div className="no-scrollbar flex gap-2 overflow-x-auto border-b border-line px-4 py-3">
-          {NETWORKS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-pressed={network === n}
-              onClick={() => setNetwork(n)}
-              className={cn(
-                "pressable inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border px-3.5 font-mono-num text-xs font-semibold tracking-wide transition",
-                network === n
-                  ? "border-green bg-green text-white shadow-[0_6px_14px_-8px_rgba(22,134,83,.8)]"
-                  : "border-line bg-paper/70 text-ink/72 hover:border-green/40"
-              )}
+      {(!lockedNetwork || !compact) && (
+        <div className="space-y-3 border-b border-line p-4 sm:p-5">
+          {!lockedNetwork && (
+            <div role="group" aria-label="Network" className="segmented flex w-full max-w-xl">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.code}
+                  type="button"
+                  aria-pressed={network === tab.code}
+                  onClick={() => setNetwork(tab.code)}
+                  className={cn(
+                    "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-2 text-[13px] font-semibold transition",
+                    network === tab.code
+                      ? "bg-card text-navy shadow-soft"
+                      : "text-ink/60 hover:text-navy"
+                  )}
+                >
+                  {tab.dot && (
+                    <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full max-sm:hidden", tab.dot)} />
+                  )}
+                  {tab.code === "ALL" ? "All" : tab.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {!compact && (
+            <div
+              role="group"
+              aria-label="Plan type"
+              className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:-mx-5 sm:px-5"
             >
-              {NETWORK_DOTS[n] && (
-                <span
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: NETWORK_DOTS[n] }}
-                  aria-hidden
-                />
-              )}
-              {n === "NINEMOBILE" ? "9MOBILE" : n}
-            </button>
-          ))}
+              {CATEGORIES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  aria-pressed={category === c.value}
+                  onClick={() => setCategory(c.value)}
+                  className="chip min-h-11 shrink-0 whitespace-nowrap"
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pt-3">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c}
-            type="button"
-            onClick={() => setCategory(c)}
-            aria-pressed={category === c}
-            className={cn(
-              "pressable font-mono-num min-h-9 shrink-0 rounded-full border px-3.5 text-xs font-semibold tracking-wide transition",
-              category === c
-                ? "border-green-deep bg-green-deep text-white"
-                : "border-line bg-paper/70 text-ink/68 hover:border-green/40"
-            )}
-          >
-            {c === "ALL" ? "All types" : c}
-          </button>
-        ))}
-      </div>
+      <p className="sr-only" role="status">
+        {loading ? "Loading prices" : `${filtered.length} plans shown`}
+      </p>
 
-      <div className="space-y-3 p-4">
-        <Picker
-          label="Plan"
-          value={selected?.id ?? ""}
-          placeholder={filtered.length ? "Select a plan…" : "No plans for this filter"}
-          options={filtered.map((p) => ({
-            value: p.id,
-            label: `${network === "ALL" ? `${p.networkName} · ` : ""}${p.name}`,
-            meta: `${p.type} · ${p.validityDays} days validity`,
-            price: formatNaira(p.retailPrice),
-          }))}
-          onChange={setSelectedId}
-          disabled={loading || filtered.length === 0}
-          hint={
-            loading
-              ? "Loading live rates…"
-              : `${filtered.length} plan${filtered.length === 1 ? "" : "s"}${
-                  network !== "ALL" ? ` · ${network}` : ""
-                }${category !== "ALL" ? ` · ${category}` : ""}`
-          }
-        />
-
-        {selected && (
-          <div
-            className="edge-card flex items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3"
-            style={{
-              borderLeftWidth: 4,
-              borderLeftColor: selected.networkColor || undefined,
-            }}
-          >
-            <div className="min-w-0">
-              <p className="font-mono-num flex items-center gap-1.5 text-[11px] text-ink/50">
-                <span
-                  className={cn(
-                    "rounded px-1.5 py-px text-[10px] font-semibold tracking-wide",
-                    TYPE_STYLES[selected.type] || "bg-ink/[0.06] text-ink/70"
-                  )}
-                >
-                  {selected.type}
-                </span>
-                {selected.validityDays} days validity
-              </p>
-              <p className="font-mono-num mt-1 text-2xl font-semibold text-green tabular-nums">
-                {formatNaira(selected.retailPrice)}
-              </p>
-            </div>
-            <Link
-              href={`/services?service=data&planId=${selected.id}`}
-              className="font-mono-num shrink-0 rounded-xl bg-green px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#007a49]"
-            >
-              Buy
-            </Link>
+      {/* The preview keeps room for six rows, so changing network does not move the page. */}
+      <div className={cn(compact && "min-h-[389px] md:min-h-[358px]")}>
+        {loading ? (
+          <div aria-hidden className="space-y-3 p-4 sm:p-5">
+            {Array.from({ length: compact ? PREVIEW_ROWS : 8 }, (_, i) => (
+              <div key={i} className="skeleton h-10" />
+            ))}
           </div>
-        )}
+        ) : visible.length === 0 ? (
+          <div key={view} className="rise flex flex-col items-center px-5 py-12 text-center">
+            <span className="icon-tile">
+              <Icon name="search" />
+            </span>
+            <p className="mt-3 text-sm font-semibold text-navy">No plans to show</p>
+            <p className="mt-1 max-w-xs text-sm text-ink/60">
+              {failed
+                ? "Prices could not be loaded. Refresh the page to try again."
+                : plans.length
+                  ? "Try another network or plan type."
+                  : "Data is not on sale right now. Please check back soon."}
+            </p>
+          </div>
+        ) : (
+          <>
+            <table className="hidden w-full text-left md:table">
+              <caption className="sr-only">Data plans and prices</caption>
+              <thead className="bg-well text-xs text-ink/60">
+                <tr>
+                  <th scope="col" className="px-6 py-3 font-medium">Data</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Network</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Plan type</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Validity</th>
+                  <th scope="col" className="px-4 py-3 text-right font-medium">Price</th>
+                  <th scope="col" className="px-6 py-3">
+                    <span className="sr-only">Buy</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody key={view} className="rise-group">
+                {visible.map((plan) => (
+                  <tr key={plan.id} className="border-t border-line hover:bg-well/60">
+                    <th scope="row" className="num px-6 py-3 text-base font-bold text-navy">
+                      {formatSize(plan.sizeMb)}
+                    </th>
+                    <td className="px-4 py-3 text-sm text-navy">
+                      <span className="flex items-center gap-2">
+                        <span aria-hidden className={cn("h-2 w-2 rounded-full", carrierOf(plan.networkCode)?.dot)} />
+                        {carrierOf(plan.networkCode)?.name ?? plan.networkName}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-ink/72">{typeLabel(plan.type)}</td>
+                    <td className="num px-4 py-3 text-sm text-ink/72">{validity(plan.validityDays)}</td>
+                    <td className="num px-4 py-3 text-right text-base font-bold text-navy">
+                      {formatNaira(plan.retailPrice)}
+                    </td>
+                    <td className="px-6 py-2 text-right">
+                      <Link
+                        href={buyHref(plan)}
+                        aria-label={`Buy ${plan.name}`}
+                        className="inline-flex h-9 items-center rounded-full border border-line-strong bg-card px-5 text-[13px] font-semibold text-navy transition hover:border-brand hover:bg-brand hover:text-white"
+                      >
+                        Buy
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
 
-        {!loading && filtered.length === 0 && (
-          <p className="py-2 text-center text-sm text-ink/50">
-            No plans for this filter. Try another network or type.
-          </p>
+            <ul key={view} className="rise-group divide-y divide-line md:hidden">
+              {visible.map((plan) => (
+                <li key={plan.id}>
+                  <Link
+                    href={buyHref(plan)}
+                    aria-label={`Buy ${plan.name} for ${formatNaira(plan.retailPrice)}`}
+                    className="flex min-h-16 items-center gap-3 px-4 py-3 active:bg-well"
+                  >
+                    <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", carrierOf(plan.networkCode)?.dot)} />
+                    <span className="min-w-0 flex-1">
+                      <span className="num block text-base font-bold text-navy">
+                        {formatSize(plan.sizeMb)}
+                      </span>
+                      <span className="block text-xs text-ink/60">
+                        {/* The network is implied when the page or tab is locked to one. */}
+                        {network === "ALL" &&
+                          `${carrierOf(plan.networkCode)?.name ?? plan.networkName} · `}
+                        {typeLabel(plan.type)} · {validity(plan.validityDays)}
+                      </span>
+                    </span>
+                    <span className="num text-base font-bold text-navy">
+                      {formatNaira(plan.retailPrice)}
+                    </span>
+                    <Icon name="chevron-right" size={18} className="shrink-0 text-ink/40" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
+
+      {compact && !loading && (
+        <div className="border-t border-line bg-card px-4 py-2 text-center sm:px-6">
+          <Link
+            href={slug ? `/rates/${slug}` : "/rates"}
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-brand hover:text-brand-hover"
+          >
+            See all {carrierOf(network)?.name} plans
+            <Icon name="arrow-right" size={16} />
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

@@ -30,6 +30,7 @@ export async function parkPending2fa(
     googleSub?: string | null;
     googleAvatar?: string | null;
     googleName?: string | null;
+    resetPin?: boolean;
     ttlMs?: number;
   }
 ) {
@@ -52,6 +53,7 @@ export async function parkPending2fa(
     name: user.name,
     role: user.role,
     resends: 0,
+    resetPin: opts?.resetPin,
     expiresAt: Date.now() + (opts?.ttlMs ?? PENDING_2FA_SESSION_MS),
   };
   await session.save();
@@ -66,6 +68,7 @@ export async function startEmail2faChallenge(
     googleSub?: string | null;
     googleAvatar?: string | null;
     googleName?: string | null;
+    resetPin?: boolean;
   }
 ): Promise<
   | {
@@ -105,6 +108,7 @@ export async function startEmail2faChallenge(
     googleSub: opts?.googleSub || user.googleSub,
     googleAvatar: opts?.googleAvatar,
     googleName: opts?.googleName,
+    resetPin: opts?.resetPin,
     ttlMs: PENDING_2FA_SESSION_MS,
   });
 

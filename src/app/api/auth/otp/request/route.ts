@@ -197,6 +197,16 @@ export async function POST(req: Request) {
         Boolean(existing) &&
         pending2faLive?.userId === existing?.id;
 
+      if (matchesPending2fa && pending2faLive?.resetPin) {
+        return privateJson(
+          {
+            error: "Your phone is confirmed. Enter the code from your email to go on.",
+            code: "RESET_NEEDS_EMAIL",
+          },
+          { status: 403 }
+        );
+      }
+
       // Block public OTP as sole login when email 2FA is on (even if pendingGoogle is set).
       if (
         existing?.totpEnabled &&

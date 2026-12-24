@@ -1,40 +1,51 @@
-import { Skeleton, SkeletonCard } from "@/components/ui/Skeleton";
+import { Skeleton } from "@/components/ui/Skeleton";
 
+/** Mirrors MobileProfileView and DesktopProfileView. */
 export default function Loading() {
   return (
-    <div
-      className="space-y-3 px-3.5 pb-7 pt-4 lg:space-y-5 lg:px-8 lg:py-8 xl:px-10"
-      aria-busy="true"
-      aria-label="Loading profile"
-    >
+    <div aria-busy="true" aria-label="Loading profile">
       <span className="sr-only">Loading profile</span>
-      <div className="flex items-end justify-between gap-4">
+
+      <div className="mx-auto max-w-lg space-y-3.5 px-3.5 pb-8 pt-5 lg:hidden">
+        <div className="flex flex-col items-center pb-1">
+          <Skeleton className="h-20 w-20 rounded-full" />
+          <Skeleton className="mt-3 h-7 w-36" />
+          <Skeleton className="mt-1 h-4 w-28" />
+          <Skeleton className="mt-1 h-4 w-44" />
+          <Skeleton className="mt-2.5 h-6 w-32 rounded-full" />
+          <Skeleton className="mt-3 h-11 w-28 rounded-control" />
+        </div>
+        <Skeleton className="h-[200px] rounded-card" />
+        <Skeleton className="h-[67px] rounded-card" />
         <div>
-          <Skeleton className="h-2.5 w-24" />
-          <Skeleton className="mt-1.5 h-8 w-36" />
+          <Skeleton className="mb-2 h-5 w-20" />
+          <Skeleton className="h-[194px] rounded-card" />
         </div>
-        <Skeleton className="h-7 w-24 rounded-full lg:h-10 lg:w-36 lg:rounded-xl" />
       </div>
-      <div className="rounded-[22px] bg-green-deep/15 p-4 lg:p-6">
-        <div className="flex items-center gap-3.5">
-          <Skeleton className="h-12 w-12 shrink-0 rounded-2xl bg-amber/30 lg:h-14 lg:w-14" />
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-40 bg-green-deep/20" />
-            <Skeleton className="h-3 w-56 bg-green-deep/15" />
+
+      <div className="mx-auto hidden max-w-6xl grid-cols-[300px_minmax(0,1fr)] gap-5 px-7 py-6 lg:grid xl:grid-cols-[320px_minmax(0,1fr)] xl:px-9">
+        <div className="space-y-5">
+          <div className="surface p-6">
+            <Skeleton className="h-16 w-16 rounded-full" />
+            <Skeleton className="mt-4 h-7 w-36" />
+            <Skeleton className="mt-2 h-4 w-28" />
+            <Skeleton className="mt-2 h-4 w-44" />
+            <Skeleton className="mt-3 h-6 w-32 rounded-full" />
+            <Skeleton className="mt-3 h-10 w-full" />
+            <Skeleton className="mt-4 h-6 w-full" />
+            <div className="mt-5 grid grid-cols-2 gap-2 border-t border-line pt-4">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-[60px] rounded-control" />
+              ))}
+            </div>
+            <Skeleton className="mt-3 h-4 w-32" />
           </div>
+          <Skeleton className="h-64 rounded-card" />
         </div>
-      </div>
-      <div className="-mx-3.5 flex gap-2 overflow-hidden px-3.5 lg:mx-0 lg:grid lg:grid-cols-5 lg:px-0">
-        {Array.from({ length: 5 }).map((_, index) => (
-          <SkeletonCard
-            key={index}
-            className="h-[64px] w-[124px] shrink-0 lg:h-auto lg:w-auto"
-          />
-        ))}
-      </div>
-      <div className="grid gap-3 lg:grid-cols-2 lg:gap-5">
-        <Skeleton className="h-64 rounded-[20px] lg:h-72" />
-        <Skeleton className="hidden h-72 rounded-[20px] lg:block" />
+        <div className="space-y-5">
+          <Skeleton className="h-[492px] rounded-card" />
+          <Skeleton className="h-80 rounded-card" />
+        </div>
       </div>
     </div>
   );

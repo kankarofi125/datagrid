@@ -18,8 +18,8 @@ export function GoogleAuthButton({
     <a
       href={href}
       className={cn(
-        "pressable flex min-h-12 w-full items-center justify-center gap-3 rounded-2xl border border-ink/10 bg-white px-4 text-[15px] font-semibold text-ink",
-        "shadow-[0_8px_24px_-18px_rgba(7,31,23,.55)] active:bg-paper/80 hover:border-ink/18",
+        "pressable flex min-h-12 w-full items-center justify-center gap-3 rounded-control border border-line-strong bg-card px-4 text-[15px] font-semibold text-ink",
+        "transition-colors hover:border-navy/40 hover:bg-well",
         className
       )}
       data-haptic="navigation"
@@ -57,7 +57,7 @@ export function AuthOrDivider({ label = "Or continue with" }: { label?: string }
   return (
     <div className="flex items-center gap-3" aria-hidden>
       <span className="h-px flex-1 bg-line" />
-      <span className="font-mono-num text-[9px] uppercase tracking-[0.16em] text-ink/35">
+      <span className="text-xs text-ink/60">
         {label}
       </span>
       <span className="h-px flex-1 bg-line" />

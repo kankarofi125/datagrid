@@ -6,6 +6,7 @@ import {
   maskEmail,
   normalizeEmail,
 } from "@/lib/auth/resolve-identifier";
+import { pinLockedFor } from "@/lib/auth/pin-lockout";
 import { maskDestination } from "@/lib/auth/security-action";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -73,6 +74,7 @@ export async function POST(req: Request) {
         exists: Boolean(user),
         hasPin: Boolean(user?.pinHash),
         email2fa: Boolean(user?.totpEnabled && user?.email),
+        pinLockedSec: user?.pinHash ? await pinLockedFor("login", user.id) : 0,
         isNew: !user,
       });
     }
@@ -125,6 +127,7 @@ export async function POST(req: Request) {
       exists: Boolean(user),
       hasPin: Boolean(user?.pinHash),
       email2fa: Boolean(user?.totpEnabled && user?.email),
+      pinLockedSec: user?.pinHash ? await pinLockedFor("login", user.id) : 0,
       isNew: !user,
     });
   } catch (err) {

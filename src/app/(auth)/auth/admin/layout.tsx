@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Staff Sign In",
-  description: "Secure staff access to the DataGrid operations console.",
+  description: "Secure staff access to the DataGrid admin console.",
   robots: {
     index: false,
     follow: false,

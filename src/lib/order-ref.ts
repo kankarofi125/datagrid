@@ -22,3 +22,14 @@ export function makeOrderRef(date = new Date()) {
 export function makeIdempotencyKey(prefix = "idm") {
   return `${prefix}_${Date.now()}_${randomCode(12)}`;
 }
+
+/**
+ * Still being worked on. An order is PENDING only for the moment before the wallet is
+ * debited, so an old one was cut off and nothing more will happen to it.
+ */
+export function isOrderRunning(order: { status: string; createdAt: Date }): boolean {
+  return (
+    order.status === "PROCESSING" ||
+    (order.status === "PENDING" && Date.now() - order.createdAt.getTime() < 2 * 60_000)
+  );
+}

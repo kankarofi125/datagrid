@@ -11,6 +11,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 type BlockingOptions = {
   /** Prevent a quick response from flashing the overlay too briefly. */
@@ -27,36 +28,6 @@ type BlockingLoaderContextValue = {
 
 const BlockingLoaderContext = createContext<BlockingLoaderContextValue | null>(null);
 const LOADER_MINIMUM_MS = 1400;
-const INITIAL_READY_TIMEOUT_MS = 12000;
-
-function TypewrittenBrand() {
-  const reduced = useReducedMotion();
-  const word = "DataGrid";
-  const [length, setLength] = useState(0);
-
-  useEffect(() => {
-    if (reduced) return;
-
-    let index = 0;
-    const timer = window.setInterval(() => {
-      index += 1;
-      setLength(index);
-      if (index >= word.length) window.clearInterval(timer);
-    }, 120);
-
-    return () => window.clearInterval(timer);
-  }, [reduced]);
-
-  return (
-    <p
-      aria-hidden
-      className="font-mono-num min-h-6 text-[14px] font-semibold tracking-[0.08em] text-ink/64 sm:text-[15px] lg:text-[16px]"
-    >
-      {reduced ? word : word.slice(0, length)}
-      <span className="blocking-loader-caret" />
-    </p>
-  );
-}
 
 function BlockingOverlay({
   active,
@@ -78,26 +49,26 @@ function BlockingOverlay({
           aria-label="DataGrid is processing your request"
           data-blocking-loader-overlay
           tabIndex={-1}
-        className="fixed inset-0 z-[9999] flex cursor-wait items-center justify-center bg-paper/16 px-5 backdrop-blur-[4px]"
+          className="fixed inset-0 z-[9999] flex cursor-wait items-center justify-center bg-scrim/35 px-5"
           initial={reduced ? false : { opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={reduced ? undefined : { opacity: 0 }}
-          transition={{ duration: reduced ? 0 : 0.28, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
         >
           <motion.div
-            className="flex flex-col items-center gap-3.5 sm:gap-4"
-            initial={reduced ? false : { opacity: 0, y: 10, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduced ? undefined : { opacity: 0, y: 6, scale: 0.98 }}
-            transition={{ duration: reduced ? 0 : 0.42, ease: [0.16, 1, 0.3, 1] }}
+            className="flex w-full max-w-[15rem] flex-col items-center gap-4 rounded-card bg-card p-6 shadow-lift"
+            initial={reduced ? false : { y: 8, scale: 0.98 }}
+            animate={{ y: 0, scale: 1 }}
+            exit={reduced ? undefined : { y: 4, scale: 0.99 }}
+            transition={{ duration: reduced ? 0 : 0.2, ease: "easeOut" }}
           >
-            <div className="blocking-loader-mark" aria-hidden>
-              <span className="blocking-loader-cell blocking-loader-tl" />
-              <span className="blocking-loader-cell blocking-loader-tr" />
-              <span className="blocking-loader-cell blocking-loader-br" />
-              <span className="blocking-loader-cell blocking-loader-bl" />
+            <BrandLogo alt="" className="w-11" />
+            <p aria-hidden className="text-sm font-semibold text-ink">
+              Processing…
+            </p>
+            <div aria-hidden className="blocking-loader-track w-full">
+              <span className="blocking-loader-bar" />
             </div>
-            <TypewrittenBrand />
           </motion.div>
         </motion.div>
       )}
@@ -110,10 +81,7 @@ export function BlockingLoaderProvider({
 }: {
   children: React.ReactNode;
 }) {
-  // Starting at one server-renders the loader on a full refresh instead of
-  // waiting until hydration to reveal it.
-  const [activeJobs, setActiveJobs] = useState(1);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const [activeJobs, setActiveJobs] = useState(0);
   const overlayRef = useRef<HTMLDivElement>(null);
   const priorFocus = useRef<HTMLElement | null>(null);
   const active = activeJobs > 0;
@@ -144,59 +112,6 @@ export function BlockingLoaderProvider({
     },
     []
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    let readinessFrame = 0;
-    let onWindowLoad: (() => void) | null = null;
-
-    const minimumAnimation = new Promise<void>((resolve) => {
-      window.setTimeout(resolve, LOADER_MINIMUM_MS);
-    });
-    const windowLoaded = new Promise<void>((resolve) => {
-      if (document.readyState === "complete") {
-        resolve();
-        return;
-      }
-      onWindowLoad = () => resolve();
-      window.addEventListener("load", onWindowLoad, { once: true });
-    });
-
-    void Promise.all([minimumAnimation, windowLoaded]).then(() => {
-      const readinessStartedAt = performance.now();
-      let stableFrames = 0;
-
-      const releaseWhenContentIsReady = () => {
-        if (cancelled) return;
-
-        const content = contentRef.current;
-        const stillShowingSkeleton = Boolean(
-          content?.querySelector('[aria-busy="true"], .skeleton-shimmer')
-        );
-
-        stableFrames = stillShowingSkeleton ? 0 : stableFrames + 1;
-        const timedOut =
-          performance.now() - readinessStartedAt >= INITIAL_READY_TIMEOUT_MS;
-
-        if (stableFrames >= 2 || timedOut) {
-          setActiveJobs((count) => Math.max(0, count - 1));
-          return;
-        }
-
-        readinessFrame = requestAnimationFrame(releaseWhenContentIsReady);
-      };
-
-      readinessFrame = requestAnimationFrame(releaseWhenContentIsReady);
-    });
-
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(readinessFrame);
-      if (onWindowLoad) {
-        window.removeEventListener("load", onWindowLoad);
-      }
-    };
-  }, []);
 
   useEffect(() => {
     if (!active) return;
@@ -237,12 +152,10 @@ export function BlockingLoaderProvider({
   return (
     <BlockingLoaderContext.Provider value={{ active, runBlocking }}>
       <div
-        ref={contentRef}
         aria-busy={active}
         className={cn(
-          "flex min-h-full flex-1 flex-col transition-[filter,transform,opacity] duration-500 ease-[cubic-bezier(.16,1,.3,1)]",
-          active &&
-            "pointer-events-none select-none scale-[1.006] blur-[6px] saturate-[1.03] opacity-70"
+          "flex min-h-full flex-1 flex-col",
+          active && "pointer-events-none select-none"
         )}
       >
         {children}

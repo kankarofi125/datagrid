@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import type { BillerCategory } from "@prisma/client";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 import { publicCatalogJson } from "@/lib/http-cache";
+import { readPricingRules } from "@/lib/pricing/quote";
 
 const VALID_CATEGORIES = new Set<BillerCategory>([
   "ELECTRICITY",
@@ -31,10 +32,15 @@ export async function GET(req: Request) {
   const data = await cached(
     cacheKey,
     async () => {
+      const { services } = await readPricingRules();
+      const onSale: BillerCategory[] = [];
+      if (services.ELECTRICITY) onSale.push("ELECTRICITY");
+      if (services.CABLE) onSale.push("CABLE");
+      if (services.EXAM_PIN) onSale.push("EXAM");
       const billers = await prisma.biller.findMany({
         where: {
           isActive: true,
-          category: category || { not: "BETTING" },
+          category: { in: onSale.filter((c) => !category || c === category) },
         },
         include: {
           packages: {

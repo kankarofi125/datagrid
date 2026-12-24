@@ -10,49 +10,35 @@ import {
   type TouchEvent,
 } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
+import { ThemePicker } from "@/components/theme/ThemeControls";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
 import { formatKycTierLabel, getUserInitials } from "@/components/layout/app-nav";
 import { performClientLogout } from "@/lib/auth/client-logout";
 import { cn } from "@/lib/cn";
 import { resolveAuthDestination } from "@/lib/domains";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { step } from "@/components/layout/motion";
 
-type MenuTile = {
+type MenuRowItem = {
   href: string;
   label: string;
   caption: string;
-  icon: "analytics" | "schedules" | "referrals" | "agent";
-  tone: string;
+  icon: IconName;
+  badge?: string;
 };
 
-const BENTO_TILES: readonly MenuTile[] = [
+const TOOL_ROWS: readonly MenuRowItem[] = [
+  { href: "/analytics", label: "Analytics", caption: "Spend and insights", icon: "chart" },
+  { href: "/schedules", label: "Auto-pay", caption: "Scheduled bills", icon: "repeat" },
+  { href: "/referrals", label: "Referrals", caption: "Earn rewards", icon: "gift" },
+  { href: "/agent", label: "Agent & API", caption: "Reseller tools", icon: "code", badge: "Soon" },
   {
-    href: "/analytics",
-    label: "Analytics",
-    caption: "Spend & insights",
-    icon: "analytics",
-    tone: "bg-emerald-50 text-[#0f6b43] ring-emerald-500/15",
-  },
-  {
-    href: "/schedules",
-    label: "Auto-Pay",
-    caption: "Scheduled bills",
-    icon: "schedules",
-    tone: "bg-sky-50 text-sky-700 ring-sky-500/15",
-  },
-  {
-    href: "/referrals",
-    label: "Referrals",
-    caption: "Earn rewards",
-    icon: "referrals",
-    tone: "bg-amber-50 text-amber-700 ring-amber-500/20",
-  },
-  {
-    href: "/agent",
-    label: "Agent & API",
-    caption: "Coming soon",
-    icon: "agent",
-    tone: "bg-[#072d20]/[0.08] text-[#072d20] ring-[#072d20]/12",
+    href: "/services?service=identity",
+    label: "Identity verification",
+    caption: "NIN slip, BVN, TIN & CAC checks",
+    icon: "id-card",
+    badge: "New",
   },
 ];
 
@@ -124,7 +110,7 @@ export function MobileAppMenu({
   }, [onClose]);
 
   const initials = getUserInitials(name, phone);
-  const displayName = name?.trim() || "DataGrid Member";
+  const displayName = name?.trim() || "DataGrid member";
   const formattedPhone = phone ? formatPhoneDisplay(phone) : "";
   const tierLabel = formatKycTierLabel(kycTier);
 
@@ -351,7 +337,7 @@ export function MobileAppMenu({
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
-        className="flex max-h-[min(88dvh,700px)] flex-col overflow-hidden rounded-t-[28px] border-t border-white/85 bg-[#f5f4ef] shadow-[0_-24px_64px_-16px_rgba(4,24,16,0.45)]"
+        className="flex max-h-[min(92dvh,780px)] flex-col overflow-hidden rounded-t-sheet bg-canvas shadow-lift"
         style={{
           transform: dragY ? `translate3d(0, ${dragY}px, 0)` : undefined,
           transition: draggingUi
@@ -360,343 +346,127 @@ export function MobileAppMenu({
           paddingBottom: "max(16px, env(safe-area-inset-bottom, 0px))",
         }}
       >
-        {/* Drag Handle + Brand Header */}
+        {/* Drag handle and header */}
         <div
           data-menu-drag
-          className="shrink-0 cursor-grab touch-none select-none px-4 pb-3 pt-2.5 active:cursor-grabbing"
+          className="shrink-0 cursor-grab touch-none select-none px-4 pb-2 pt-2.5 active:cursor-grabbing"
         >
           <div
-            className="mx-auto mb-3 h-1 w-10 rounded-full bg-ink/18"
+            className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong"
             aria-hidden
           />
           <div className="flex items-center justify-between gap-3">
             <Link
               href="/dashboard"
               onClick={closeImmediately}
-              className="flex min-w-0 items-center gap-2.5"
+              className="flex min-h-11 min-w-0 items-center"
               aria-label="DataGrid home"
             >
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] border border-ink/[0.08] bg-white p-1 shadow-[0_2px_6px_-2px_rgba(6,28,20,0.12)]">
-                <BrandLogo
-                  variant="mark"
-                  tone="default"
-                  alt=""
-                  className="w-full"
-                />
-              </span>
-              <span className="truncate text-[16px] font-bold tracking-[-0.025em] text-ink">
-                DataGrid
-              </span>
-              <span className="font-mono-num rounded-full border border-ink/[0.08] bg-white px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ink/55">
-                Menu
-              </span>
+              <BrandLogo variant="lockup" />
             </Link>
 
             <button
               type="button"
               onClick={requestClose}
               aria-label="Close menu"
-              className="pressable grid h-9 w-9 shrink-0 place-items-center rounded-full border border-ink/[0.09] bg-white text-ink/65 shadow-[0_1px_2px_rgba(6,28,20,0.05)] transition hover:border-ink/20 hover:text-ink"
+              className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-card text-ink"
             >
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden
-              >
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.9"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon name="x" size={18} />
             </button>
           </div>
         </div>
 
-        {/* Scrollable Menu Content */}
-        <div className="no-scrollbar min-h-0 flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-4 pb-2 pt-0.5">
-          {/* Compact Account Identity Card (no wallet balance card) */}
+        {/* Plays again on every opening: a closed dialog is not rendered. */}
+        <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-2 pt-1 [--rise-step:30ms]">
           <Link
             href="/settings"
             onClick={closeImmediately}
-            className="pressable flex items-center justify-between gap-3 rounded-[20px] border border-ink/[0.07] bg-white p-3.5 shadow-[0_2px_10px_-6px_rgba(6,28,20,0.14)] transition hover:border-green/30"
+            className="surface pressable rise flex items-center gap-3 p-4"
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="font-mono-num grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#104833] to-[#072d20] text-[13px] font-bold text-[#86efac] shadow-[0_6px_14px_-8px_rgba(7,45,32,0.75)]">
-                {initials}
+            <span className="num grid h-12 w-12 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-white">
+              {initials}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold leading-tight text-ink">
+                {displayName}
               </span>
-              <div className="min-w-0">
-                <p className="truncate text-[14.5px] font-bold leading-tight tracking-[-0.015em] text-ink">
-                  {displayName}
-                </p>
-                <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/52">
-                  {formattedPhone || "Manage profile & security"}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5">
-              <span className="rounded-full border border-green/20 bg-green/[0.08] px-2.5 py-1 text-[10px] font-semibold text-green">
-                {tierLabel}
+              <span className="num mt-1 block truncate text-xs text-ink/60">
+                {formattedPhone || "Manage profile and security"}
               </span>
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                className="text-ink/35"
-                aria-hidden
-              >
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </div>
+              <span className="block truncate text-xs text-ink/60">{tierLabel}</span>
+            </span>
+            <Icon name="chevron-right" size={18} className="text-ink/60" />
           </Link>
 
-          {/* 2x2 Modern Bento Quick-Access Hub */}
-          <nav aria-label="App tools and features">
-            <p className="font-mono-num mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/45">
-              Explore &amp; Tools
-            </p>
-            <div className="grid grid-cols-2 gap-2.5">
-              {BENTO_TILES.map((tile) => {
-                const active = isPathActive(tile.href);
-                return (
-                  <Link
-                    key={tile.href}
-                    href={tile.href}
-                    onClick={closeImmediately}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "pressable group relative flex flex-col justify-between gap-3 rounded-[20px] border p-3.5 transition",
-                      active
-                        ? "border-green/35 bg-green/[0.06] shadow-[0_6px_18px_-12px_rgba(22,134,83,0.45)]"
-                        : "border-ink/[0.07] bg-white shadow-[0_2px_10px_-6px_rgba(6,28,20,0.1)] hover:border-green/25"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span
-                        className={cn(
-                          "grid h-10 w-10 place-items-center rounded-[13px] ring-1 ring-inset",
-                          tile.tone
-                        )}
-                      >
-                        <MenuTileIcon name={tile.icon} />
-                      </span>
-                      {active ? (
-                        <span className="h-2 w-2 rounded-full bg-green" aria-hidden />
-                      ) : (
-                        <svg
-                          width="13"
-                          height="13"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          className="text-ink/25 transition group-hover:text-ink/55"
-                          aria-hidden
-                        >
-                          <path d="M7 17 17 7M9 7h8v8" />
-                        </svg>
-                      )}
-                    </div>
-                    <div className="min-w-0">
-                      <p
-                        className={cn(
-                          "truncate text-[13.5px] font-bold leading-tight tracking-[-0.015em]",
-                          active ? "text-green" : "text-ink"
-                        )}
-                      >
-                        {tile.label}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-ink/50">
-                        {tile.caption}
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
+          <nav aria-label="App tools and features" className="surface overflow-hidden">
+            {TOOL_ROWS.map((row, index) => {
+              const active = !row.href.includes("?") && isPathActive(row.href);
+              return (
+                <Link
+                  key={row.href}
+                  href={row.href}
+                  onClick={closeImmediately}
+                  aria-current={active ? "page" : undefined}
+                  style={step(1 + index)}
+                  className={cn("list-row rise min-h-14 py-2", active && "bg-brand-soft")}
+                >
+                  <MenuRowBody {...row} active={active} />
+                </Link>
+              );
+            })}
           </nav>
 
-          {/* Grouped Account & Preferences Card */}
-          <div>
-            <p className="font-mono-num mb-2 px-1 text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/45">
-              Account &amp; Help
-            </p>
-            <div className="divide-y divide-ink/[0.06] overflow-hidden rounded-[20px] border border-ink/[0.07] bg-white shadow-[0_2px_10px_-6px_rgba(6,28,20,0.1)]">
-              <Link
-                href="/services?service=identity"
-                onClick={closeImmediately}
-                className="flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]"
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-[#0f6b43]">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <rect x="3" y="5" width="18" height="14" rx="2.5" />
-                    <circle cx="8.5" cy="10.5" r="2" />
-                    <path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4" />
-                    <path d="M14 9.5h4.5M14 13h3.5" />
-                  </svg>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-ink">
-                    Identity Verification
-                  </p>
-                  <p className="truncate text-[11px] text-ink/48">
-                    NIN slip, BVN, TIN &amp; CAC checks
-                  </p>
-                </div>
-                <span className="rounded-full bg-green/12 px-2 py-0.5 text-[10px] font-semibold text-green">
-                  New
-                </span>
-              </Link>
+          <div className="surface rise overflow-hidden" style={step(6)}>
+            <Link
+              href="/settings"
+              onClick={closeImmediately}
+              aria-current={isPathActive("/settings") ? "page" : undefined}
+              className={cn("list-row min-h-14 py-2", isPathActive("/settings") && "bg-brand-soft")}
+            >
+              <MenuRowBody
+                icon="shield"
+                label="Profile & security"
+                caption="PIN, 2FA and NIN verification"
+                active={isPathActive("/settings")}
+              />
+            </Link>
 
-              <Link
-                href="/settings"
-                onClick={closeImmediately}
-                aria-current={isPathActive("/settings") ? "page" : undefined}
-                className={cn(
-                  "flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]",
-                  isPathActive("/settings") && "bg-green/[0.05]"
-                )}
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f4ef] text-ink/75">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7l-8-4Z" />
-                  </svg>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-ink">
-                    Profile &amp; Security
-                  </p>
-                  <p className="truncate text-[11px] text-ink/48">
-                    PIN, 2FA &amp; NIN verification
-                  </p>
-                </div>
-                <RowChevron active={isPathActive("/settings")} />
-              </Link>
+            <button type="button" onClick={openSearch} className="list-row min-h-14 w-full py-2 text-left">
+              <MenuRowBody
+                icon="search"
+                label="Quick search"
+                caption="Jump to plans, receipts and transfers"
+              />
+            </button>
 
-              <button
-                type="button"
-                onClick={openSearch}
-                className="flex min-h-[52px] w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-green/[0.06]"
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f4ef] text-ink/75">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    aria-hidden
-                  >
-                    <circle cx="11" cy="11" r="7" />
-                    <path d="m20 20-3.5-3.5" />
-                  </svg>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-ink">
-                    Quick Search
-                  </p>
-                  <p className="truncate text-[11px] text-ink/48">
-                    Jump to plans, receipts &amp; transfers
-                  </p>
-                </div>
-                <RowChevron />
-              </button>
+            <Link
+              href="/help"
+              onClick={closeImmediately}
+              aria-current={isPathActive("/help") ? "page" : undefined}
+              className={cn("list-row min-h-14 py-2", isPathActive("/help") && "bg-brand-soft")}
+            >
+              <MenuRowBody
+                icon="help"
+                label="Help & support"
+                caption="Tickets, disputes and WhatsApp"
+                active={isPathActive("/help")}
+              />
+            </Link>
+          </div>
 
-              <Link
-                href="/help"
-                onClick={closeImmediately}
-                aria-current={isPathActive("/help") ? "page" : undefined}
-                className={cn(
-                  "flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition active:bg-green/[0.06]",
-                  isPathActive("/help") && "bg-green/[0.05]"
-                )}
-              >
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f5f4ef] text-ink/75">
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.9"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <circle cx="12" cy="12" r="9" />
-                    <path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4" />
-                    <circle cx="12" cy="17.5" r="0.6" fill="currentColor" />
-                  </svg>
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-ink">
-                    Help &amp; Support
-                  </p>
-                  <p className="truncate text-[11px] text-ink/48">
-                    Tickets, disputes &amp; live desk
-                  </p>
-                </div>
-                <RowChevron active={isPathActive("/help")} />
-              </Link>
-            </div>
+          <div className="surface rise p-2" style={step(7)}>
+            <ThemePicker className="flex" />
           </div>
         </div>
 
-        {/* Sign Out Footer */}
-        <div className="shrink-0 px-4 pt-3">
+        <div className="shrink-0 px-4 pt-2">
           <button
             type="button"
             onClick={signOut}
             disabled={signingOut}
-            className="pressable flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[16px] border border-danger/20 bg-danger/[0.06] text-[13px] font-semibold text-danger transition hover:bg-danger/[0.1] disabled:opacity-50"
+            className="pressable flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-danger/45 bg-card text-sm font-semibold text-danger disabled:opacity-50"
           >
-            <svg
-              width="15"
-              height="15"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden
-            >
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <path d="m16 17 5-5-5-5" />
-              <path d="M21 12H9" />
-            </svg>
+            <Icon name="logout" size={18} />
             <span>{signingOut ? "Signing out…" : "Sign out"}</span>
           </button>
         </div>
@@ -705,78 +475,41 @@ export function MobileAppMenu({
   );
 }
 
-function RowChevron({ active = false }: { active?: boolean }) {
-  if (active) {
-    return (
-      <span className="rounded-full bg-green/12 px-2 py-0.5 text-[10px] font-semibold text-green">
-        Here
-      </span>
-    );
-  }
+function MenuRowBody({
+  icon,
+  label,
+  caption,
+  badge,
+  active = false,
+}: {
+  icon: IconName;
+  label: string;
+  caption: string;
+  badge?: string;
+  active?: boolean;
+}) {
   return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-ink/30"
-      aria-hidden
-    >
-      <path d="m9 6 6 6-6 6" />
-    </svg>
+    <>
+      <span className={active ? "icon-tile-brand bg-card" : "icon-tile"}>
+        <Icon name={icon} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block truncate text-sm font-semibold",
+            active ? "text-brand-hover" : "text-ink"
+          )}
+        >
+          {label}
+        </span>
+        <span className="block truncate text-xs text-ink/60">{caption}</span>
+      </span>
+      {badge && (
+        <span className="shrink-0 rounded-full bg-well px-2 py-0.5 text-[11px] font-medium text-ink/60">
+          {badge}
+        </span>
+      )}
+      <Icon name="chevron-right" size={18} className="text-ink/40" />
+    </>
   );
-}
-
-function MenuTileIcon({ name }: { name: MenuTile["icon"] }) {
-  const props = {
-    width: 18,
-    height: 18,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.9,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true as const,
-  };
-  switch (name) {
-    case "analytics":
-      return (
-        <svg {...props}>
-          <path d="M4 19h16" />
-          <path d="M7 15v-4" />
-          <path d="M12 15V7" />
-          <path d="M17 15v-6" />
-        </svg>
-      );
-    case "schedules":
-      return (
-        <svg {...props}>
-          <path d="M21 12a9 9 0 1 1-2.6-6.4" />
-          <path d="M21 3v6h-6" />
-        </svg>
-      );
-    case "referrals":
-      return (
-        <svg {...props}>
-          <path d="M20 12v8H4v-8" />
-          <path d="M2 7h20v5H2z" />
-          <path d="M12 20V7" />
-          <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7Z" />
-          <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7Z" />
-        </svg>
-      );
-    case "agent":
-      return (
-        <svg {...props}>
-          <path d="m8 9-4 3 4 3" />
-          <path d="m16 9 4 3-4 3" />
-          <path d="m13.5 6-3 12" />
-        </svg>
-      );
-  }
 }

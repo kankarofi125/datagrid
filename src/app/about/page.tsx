@@ -2,16 +2,16 @@ import { AboutClient } from "@/components/marketing/AboutClient";
 import { createPublicMetadata } from "@/lib/site";
 
 export const metadata = createPublicMetadata({
-  title: "About DataGrid",
+  title: "About",
   description:
-    "Learn how DataGrid provides reliable airtime, data and bill-payment services in Nigeria with provider failover, secure money paths and clear order trails.",
+    "How DataGrid handles airtime, data and bill payments in Nigeria: wallet records, backup providers, PIN security and receipts for every order.",
   path: "/about",
-  keywords: ["about DataGrid", "reliable VTU Nigeria", "DataGrid Nigeria"],
+  keywords: ["about DataGrid", "VTU Nigeria", "DataGrid Nigeria"],
 });
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-canvas">
       <AboutClient />
     </div>
   );

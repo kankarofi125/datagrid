@@ -69,7 +69,7 @@ export async function POST(req: Request) {
           {
             error:
               emailOtp.error ||
-              "Phone verified, but we could not email a code. Tap resend or try again.",
+              "Phone verified, but we could not email a code.",
             code: "EMAIL_OTP_FAILED",
             phoneVerified: true,
           },

@@ -1,7 +1,10 @@
+import { afterResponse } from "@/lib/after-response";
 import { resolveApiKey, hasScope } from "@/lib/api-keys";
 import { prisma } from "@/lib/db";
 import { privateJson } from "@/lib/http-cache";
 import { AGENT_API_DISABLED_MESSAGE, isAgentApiEnabled } from "@/lib/features";
+import { isOpen } from "@/lib/orders/settle";
+import { checkOrder } from "@/lib/orders/watch";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 /** GET /api/public/v1/status?orderRef=DG-... (requires status:read) or wallet balance (requires wallet:read) */
@@ -34,6 +37,11 @@ export async function GET(req: Request) {
     });
     if (!tx) {
       return privateJson({ error: "Not found" }, { status: 404 });
+    }
+    if (isOpen(tx)) {
+      afterResponse(async () => {
+        await checkOrder(tx.id);
+      });
     }
     return privateJson({
       orderRef: tx.orderRef,

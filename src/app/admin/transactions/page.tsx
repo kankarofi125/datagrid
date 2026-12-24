@@ -4,15 +4,32 @@ import { formatNigeriaDateTime } from "@/lib/time";
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
-import { formatNaira } from "@/lib/money";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { cn } from "@/lib/cn";
-import { SearchField } from "@/components/ui/SearchField";
+import { formatCount, wholesalerLabel } from "@/components/admin/format";
+import { ChipFilter, LoadError, SearchForm, TABLE_SCROLL, TableSkeleton } from "@/components/admin/tables";
+import { EmptyState, ServiceTile, ROWS_IN } from "@/components/admin/ui";
+import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
-import { Card } from "@/components/ui/Card";
 import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
+import { formatNaira } from "@/lib/money";
+import { cn } from "@/lib/cn";
+import { useEntrance } from "@/components/buy/useEntrance";
+
+const STATUSES = ["PENDING", "PROCESSING", "DELIVERED", "FAILED", "REFUNDED"];
+const SERVICES = ["DATA", "AIRTIME", "ELECTRICITY", "CABLE", "EXAM_PIN", "WALLET_FUND"];
+/** The API returns at most this many, newest first. */
+const PAGE_LIMIT = 40;
+
+const statusLabel = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+
+function profitTone(profit: number) {
+  return profit > 0 ? "text-success" : profit < 0 ? "text-danger" : "text-ink/60";
+}
+
+function signed(amount: number) {
+  return `${amount > 0 ? "+" : amount < 0 ? "−" : ""}${formatNaira(Math.abs(amount))}`;
+}
 
 type Tx = {
   id: string;
@@ -30,6 +47,7 @@ type Tx = {
 };
 
 export default function AdminTransactionsPage() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [rows, setRows] = useState<Tx[]>([]);
@@ -76,258 +94,202 @@ export default function AdminTransactionsPage() {
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
-  const filters = (
-    <div className="grid grid-cols-2 gap-2.5 lg:flex lg:items-end lg:gap-3">
-      <SearchField
-        value={queryInput}
-        onChange={setQueryInput}
-        onSearch={() => setQ(queryInput.trim())}
-        placeholder="Ref or phone"
-        className="col-span-2 lg:max-w-md lg:flex-1"
-      />
-      <Select
-        label="Status"
-        value={status}
-        onChange={(e) => setStatus(e.target.value)}
-        fieldSize="sm"
-        wrapperClassName="lg:w-44"
-        mono
-      >
-        <option value="">All</option>
-        {["PENDING", "PROCESSING", "DELIVERED", "FAILED", "REFUNDED"].map((s) => (
-          <option key={s} value={s}>
-            {s}
-          </option>
-        ))}
-      </Select>
-      <Select
-        label="Service"
-        value={service}
-        onChange={(e) => setService(e.target.value)}
-        fieldSize="sm"
-        wrapperClassName="lg:w-48"
-        mono
-      >
-        <option value="">All</option>
-        {["DATA", "AIRTIME", "ELECTRICITY", "CABLE", "EXAM_PIN", "WALLET_FUND"].map(
-          (s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          )
-        )}
-      </Select>
-    </div>
-  );
+  const rowsKey = loading ? "" : `${q}|${status}|${service}`;
+  const rowsIn = useEntrance(rowsKey) ? ROWS_IN : undefined;
 
-  if (loading) {
-    return <SkeletonPage variant="adminTable" />;
-  }
+  const statusKeys = [
+    ...STATUSES,
+    ...Object.keys(statusCounts).filter((s) => !STATUSES.includes(s)),
+  ];
+  const filtered = Boolean(q || status || service);
 
-  if (loadError) {
-    return (
-      <LoadFailure
-        title="Transactions could not load"
-        message="Unable to load transaction ledger. Please retry."
-        onRetry={() => load(true)}
-      />
-    );
+  function clearFilters() {
+    setQueryInput("");
+    setQ("");
+    setStatus("");
+    setService("");
   }
 
   return (
-    <div className="space-y-4">
+    <div className="rise-group space-y-4">
       <AdminPageHeader
-        description="Search, filter, and audit every order, provider cost, and net profit spread."
+        description="Every order and wallet movement, with provider cost and profit."
+        actions={
+          <Button variant="ghost" size="sm" className="max-lg:h-11" onClick={() => load(true)}>
+            Refresh
+          </Button>
+        }
       />
 
-      <div className="no-scrollbar flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
-        {Object.entries(statusCounts).map(([s, c]) => (
-          <button
-            key={s}
-            type="button"
-            aria-pressed={status === s}
-            onClick={() => setStatus(status === s ? "" : s)}
-            className={cn(
-              "pressable font-mono-num inline-flex min-h-8 shrink-0 items-center whitespace-nowrap rounded-full border px-3 text-[11px] font-semibold transition lg:min-h-9 lg:text-xs",
-              status === s
-                ? "border-green/30 bg-green/12 text-green"
-                : "border-line bg-white text-ink/68 hover:border-ink/25 hover:text-ink"
-            )}
+      <div className="space-y-2.5">
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <SearchForm
+            value={queryInput}
+            onChange={setQueryInput}
+            onSearch={() => setQ(queryInput.trim())}
+            label="Search transactions"
+            placeholder="Order reference or phone"
+            className="sm:flex-1 lg:max-w-md"
+          />
+          <Select
+            aria-label="Service"
+            value={service}
+            onChange={(e) => setService(e.target.value)}
+            fieldSize="sm"
+            wrapperClassName="sm:w-48"
+            className="h-11! lg:h-9!"
           >
-            {s} {c}
-          </button>
-        ))}
+            <option value="">All services</option>
+            {SERVICES.map((s) => (
+              <option key={s} value={s}>
+                {formatServiceLabel(s)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <ChipFilter
+          label="Status"
+          value={status}
+          onChange={(s) => setStatus(status === s ? "" : s)}
+          options={[
+            { value: "", label: "All" },
+            ...statusKeys.map((s) => ({
+              value: s,
+              label: statusLabel(s),
+              count: statusCounts[s] ?? 0,
+            })),
+          ]}
+        />
       </div>
 
-      {filters}
-
-      <MobileOnly>
-        <ul className="surface overflow-hidden">
-          {rows.map((t, i) => (
-            <li
-              key={t.id}
-              className={cn(i > 0 && "border-t border-line")}
-            >
-              <Link
-                href={`/admin/transactions/${t.orderRef}`}
-                className="flex min-h-[64px] items-center justify-between gap-3 px-3.5 py-3 transition hover:bg-paper/65"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <p className="truncate text-[13px] font-semibold text-ink">
+      {loading ? (
+        <TableSkeleton />
+      ) : loadError ? (
+        <LoadError
+          title="Transactions could not load"
+          message="Check your connection and try again."
+          onRetry={() => load(true)}
+        />
+      ) : rows.length === 0 ? (
+        <div className="surface">
+          <EmptyState
+            icon="receipt"
+            title={filtered ? "No matching transactions" : "No transactions yet"}
+            message={filtered ? "Try a different reference, status or service." : "Orders will appear here."}
+            action={
+              filtered ? (
+                <Button variant="ghost" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : null
+            }
+          />
+        </div>
+      ) : (
+        <>
+          <ul className={cn("surface animate-none! overflow-hidden xl:hidden", rowsIn)}>
+            {rows.map((t) => (
+              <li key={t.id}>
+                <Link href={`/admin/transactions/${t.orderRef}`} className="list-row items-start! !px-3.5 py-3">
+                  <ServiceTile service={t.service} networkCode={t.networkCode} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-semibold text-ink">
                       {formatServiceLabel(t.service)}
-                      {t.networkCode ? (
-                        <span className="font-mono-num ml-1.5 text-[11px] font-normal text-ink/50">
-                          {t.networkCode}
-                        </span>
-                      ) : null}
-                    </p>
+                    </span>
+                    <span className="num block truncate text-xs text-ink/60">
+                      {t.phone || "Wallet"}
+                      {t.wholesaler || t.providerCode
+                        ? ` · ${wholesalerLabel(t.wholesaler || t.providerCode || "")}`
+                        : ""}
+                    </span>
+                    <span className="num block truncate text-xs text-ink/60">{t.orderRef}</span>
+                    <span className="num block truncate text-xs text-ink/60">
+                      {formatNigeriaDateTime(t.createdAt)}
+                    </span>
+                  </span>
+                  <span className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="num text-[13px] font-semibold text-ink">{formatNaira(t.amount)}</span>
                     <StatusBadge status={t.status} size="xs" />
-                  </div>
-                  <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/60">
-                    {t.phone || "Wallet"}
-                    {t.wholesaler ? ` · ${t.wholesaler}` : ""}
-                  </p>
-                  <p className="font-mono-num mt-0.5 truncate text-[10.5px] text-ink/45">
-                    {t.orderRef} · {formatNigeriaDateTime(t.createdAt)}
-                  </p>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className="font-mono-num text-[13px] font-semibold text-ink tabular-nums">
-                    {formatNaira(t.amount, { compact: true })}
-                  </p>
-                  {t.profit !== null ? (
-                    <p
-                      className={cn(
-                        "font-mono-num mt-0.5 text-[11px] font-semibold tabular-nums",
-                        t.profit > 0
-                          ? "text-green"
-                          : t.profit < 0
-                            ? "text-danger"
-                            : "text-ink/45"
-                      )}
-                    >
-                      {t.profit >= 0 ? "+" : ""}
-                      {formatNaira(t.profit, { compact: true })} net
-                    </p>
-                  ) : null}
-                </div>
-              </Link>
-            </li>
-          ))}
-          {rows.length === 0 && (
-            <li className="px-4 py-10 text-center text-xs text-ink/55">
-              No matching transactions
-            </li>
-          )}
-        </ul>
-      </MobileOnly>
-
-      <DesktopOnly>
-        <Card
-          role="region"
-          aria-label="Admin transactions ledger"
-          tabIndex={0}
-          className="overflow-x-auto"
-        >
-          <table className="w-full min-w-[820px] text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-line bg-ink/[0.03]">
-                {[
-                  { label: "REF", right: false },
-                  { label: "SERVICE", right: false },
-                  { label: "STATUS", right: false },
-                  { label: "PAID", right: true },
-                  { label: "COST", right: true },
-                  { label: "PROFIT", right: true },
-                  { label: "PHONE", right: false },
-                  { label: "PROVIDER", right: false },
-                  { label: "WHEN", right: false },
-                ].map((h) => (
-                  <th
-                    key={h.label}
-                    scope="col"
-                    className={cn(
-                      "font-mono-num whitespace-nowrap px-3.5 py-2.5 text-[11px] font-semibold tracking-wider text-ink/52 xl:px-4",
-                      h.right && "text-right"
-                    )}
-                  >
-                    {h.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => (
-                <tr key={t.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
-                  <th scope="row" className="whitespace-nowrap px-3.5 py-3 font-normal xl:px-4">
-                    <Link
-                      href={`/admin/transactions/${t.orderRef}`}
-                      className="font-mono-num text-xs font-semibold text-green hover:underline xl:text-[13px]"
-                    >
-                      {t.orderRef}
-                    </Link>
-                  </th>
-                  <td className="whitespace-nowrap px-3.5 py-3 font-medium xl:px-4">
-                    <span>{formatServiceLabel(t.service)}</span>
-                    {t.networkCode ? (
-                      <span className="font-mono-num ml-1.5 text-[11px] text-ink/48">
-                        {t.networkCode}
+                    {t.profit !== null ? (
+                      <span className={cn("num text-xs font-medium", profitTone(t.profit))}>
+                        Profit {signed(t.profit)}
                       </span>
                     ) : null}
-                  </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 xl:px-4">
-                    <StatusBadge status={t.status} size="xs" />
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right font-semibold tabular-nums xl:px-4">
-                    {formatNaira(t.amount, { compact: true })}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right text-xs text-ink/65 tabular-nums xl:px-4 xl:text-[13px]">
-                    {t.cost !== null ? formatNaira(t.cost, { compact: true }) : "—"}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-right text-xs font-semibold tabular-nums xl:px-4 xl:text-[13px]">
-                    {t.profit !== null ? (
-                      <span
-                        className={cn(
-                          t.profit > 0
-                            ? "text-green"
-                            : t.profit < 0
-                              ? "text-danger"
-                              : "text-ink/45"
-                        )}
-                      >
-                        {t.profit >= 0 ? "+" : ""}
-                        {formatNaira(t.profit, { compact: true })}
-                      </span>
-                    ) : (
-                      <span className="text-ink/35">—</span>
-                    )}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs xl:px-4 xl:text-[13px]">
-                    {t.phone || "—"}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs text-ink/70 xl:px-4">
-                    {t.wholesaler || t.providerCode || "—"}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap px-3.5 py-3 text-xs text-ink/55 xl:px-4">
-                    {formatNigeriaDateTime(t.createdAt)}
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div
+            role="region"
+            aria-label="Transactions"
+            tabIndex={0}
+            className={cn("surface animate-none! hidden xl:block", TABLE_SCROLL)}
+          >
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <td
-                    colSpan={9}
-                    className="px-4 py-10 text-center text-sm text-ink/55"
-                  >
-                    No matching transactions
-                  </td>
+                  <th scope="col">Order</th>
+                  <th scope="col">Service</th>
+                  <th scope="col">Recipient</th>
+                  <th scope="col">Provider</th>
+                  <th scope="col" className="amount">Paid</th>
+                  <th scope="col" className="amount">Cost</th>
+                  <th scope="col" className="amount">Profit</th>
+                  <th scope="col">Status</th>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </Card>
-      </DesktopOnly>
+              </thead>
+              <tbody className={rowsIn}>
+                {rows.map((t) => (
+                  <tr
+                    key={t.id}
+                    className="cursor-pointer"
+                    onClick={() => router.push(`/admin/transactions/${t.orderRef}`)}
+                  >
+                    <td className="whitespace-nowrap">
+                      <Link
+                        href={`/admin/transactions/${t.orderRef}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="num block font-semibold text-ink hover:text-brand"
+                      >
+                        {t.orderRef}
+                      </Link>
+                      <span className="num block text-xs text-ink/60">
+                        {formatNigeriaDateTime(t.createdAt)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap">
+                      <span className="flex items-center gap-2.5">
+                        <ServiceTile service={t.service} networkCode={t.networkCode} />
+                        {formatServiceLabel(t.service)}
+                      </span>
+                    </td>
+                    <td className="num whitespace-nowrap">{t.phone || "—"}</td>
+                    <td className="whitespace-nowrap">
+                      {t.wholesaler || t.providerCode
+                        ? wholesalerLabel(t.wholesaler || t.providerCode || "")
+                        : "—"}
+                    </td>
+                    <td className="amount num font-semibold">{formatNaira(t.amount)}</td>
+                    <td className="amount num text-ink/72">{t.cost !== null ? formatNaira(t.cost) : "—"}</td>
+                    <td className={cn("amount num font-semibold", profitTone(t.profit ?? 0))}>
+                      {t.profit !== null ? signed(t.profit) : "—"}
+                    </td>
+                    <td><StatusBadge status={t.status} size="xs" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="text-xs text-ink/60">
+            {rows.length >= PAGE_LIMIT
+              ? `Showing the latest ${PAGE_LIMIT}. Search or filter to find older orders.`
+              : `${formatCount(rows.length)} ${rows.length === 1 ? "transaction" : "transactions"}`}
+          </p>
+        </>
+      )}
     </div>
   );
 }

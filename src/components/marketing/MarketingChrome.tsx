@@ -2,227 +2,268 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
-import { Button } from "@/components/ui/Button";
+import { ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { WRAP } from "@/components/marketing/parts";
+import { ThemeButton, ThemePicker } from "@/components/theme/ThemeControls";
 import { cn } from "@/lib/cn";
+import { ROOT_DOMAIN } from "@/lib/domains";
+import { SITE_NAME } from "@/lib/site";
+import { siteHref } from "@/lib/domains";
 
 const NAV_LINKS = [
-  { href: "/#services", label: "Services", match: "/#services" },
-  { href: "/rates", label: "Rates", match: "/rates" },
-  { href: "/about", label: "Trust", match: "/about" },
-  { href: "/support", label: "Support", match: "/support" },
+  { href: "/", label: "Home" },
+  { href: "/#services", label: "Services" },
+  { href: "/rates", label: "Rates" },
+  { href: "/about", label: "About" },
+  { href: "/support", label: "Support" },
 ] as const;
 
-export function MarketingHeader({
-  showMobileSubnav = false,
-}: {
-  showMobileSubnav?: boolean;
-}) {
+function isActive(path: string, href: string) {
+  if (href.includes("#")) return false;
+  if (href === "/") return path === "/";
+  return path === href || path.startsWith(`${href}/`);
+}
+
+export function MarketingHeader() {
   const path = usePathname();
+  // Holds the path the menu was opened on, so navigating closes it.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const open = openOn === path;
+  // A marker at the very top of the page leaves the screen once it is scrolled.
+  const top = useRef<HTMLSpanElement>(null);
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    if (!top.current) return;
+    const observer = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting));
+    observer.observe(top.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpenOn(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-ink/[0.07] bg-[#f5f4ef]/90 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 lg:px-8">
-        <Link
-          href="/"
-          className="flex min-w-0 items-center gap-2.5"
-          aria-label="DataGrid home"
-        >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[11px] border border-ink/[0.09] bg-white p-1 shadow-[0_2px_8px_-4px_rgba(6,28,20,0.16)]">
-            <BrandLogo variant="mark" priority alt="" className="w-full" />
-          </span>
-          <span className="min-w-0 text-[18px] font-bold leading-none tracking-[-0.03em] text-ink sm:text-[19px]">
-            DataGrid
-          </span>
-        </Link>
-
-        <nav
-          aria-label="Primary navigation"
-          className="hidden items-center gap-1 rounded-full border border-ink/[0.08] bg-white/90 p-1 shadow-[0_2px_10px_-6px_rgba(6,28,20,0.16)] md:flex"
-        >
-          {NAV_LINKS.map((item) => {
-            const active =
-              item.match !== "/#services" &&
-              (path === item.match || path.startsWith(`${item.match}/`));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-sm font-semibold transition",
-                  active
-                    ? "bg-gradient-to-br from-[#104833] to-[#072d20] text-white shadow-sm"
-                    : "text-ink/65 hover:bg-[#f5f4ef] hover:text-ink"
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <Link href="/login">
-            <Button variant="ghost" size="sm" className="min-h-9 rounded-full px-3.5">
-              Log in
-            </Button>
+    <>
+      <span ref={top} aria-hidden className="pointer-events-none absolute left-0 top-0 h-2 w-px" />
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b border-line bg-card transition-shadow duration-200",
+          scrolled && "shadow-card"
+        )}
+      >
+        <div className={cn(WRAP, "flex h-16 items-center justify-between gap-4 lg:h-20")}>
+          <Link href="/" aria-label={`${SITE_NAME} home`} className="flex min-h-11 items-center">
+            <BrandLogo variant="lockup" priority />
           </Link>
-          <Link href="/signup">
-            <Button size="sm" className="min-h-9 rounded-full bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 shadow-[0_8px_18px_-10px_rgba(22,134,83,0.85)]">
+
+          <nav aria-label="Primary navigation" className="hidden items-center lg:flex">
+            {NAV_LINKS.map((item) => {
+              const active = isActive(path, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "group relative flex h-11 items-center rounded-control px-3 text-sm font-medium transition xl:px-4",
+                    active ? "text-brand" : "text-ink/72 hover:text-navy"
+                  )}
+                >
+                  {item.label}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute inset-x-3 bottom-1 h-0.5 rounded-full bg-brand xl:inset-x-4",
+                      // Each page has its own header, so the active line draws in afresh.
+                      active
+                        ? "grow-x"
+                        : "origin-left scale-x-0 motion-safe:transition-[scale] motion-safe:duration-200 group-hover:scale-x-100"
+                    )}
+                  />
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div className="flex items-center gap-1 sm:gap-2">
+            <ThemeButton className="h-11 w-11 text-navy hover:bg-well max-sm:hidden" />
+            <Link
+              href={siteHref("/login")}
+              className="hidden h-11 items-center whitespace-nowrap rounded-control px-3 text-sm font-semibold text-navy hover:text-brand sm:flex"
+            >
+              Log in
+            </Link>
+            <ButtonLink href={siteHref("/signup")} className="max-sm:px-3 max-sm:text-[13px]">
               <span className="sm:hidden">Sign up</span>
               <span className="hidden sm:inline">Create account</span>
-            </Button>
-          </Link>
+            </ButtonLink>
+            <button
+              type="button"
+              className="grid h-11 w-11 place-items-center rounded-control text-navy hover:bg-well lg:hidden"
+              aria-expanded={open}
+              aria-controls="marketing-menu"
+              aria-label={open ? "Close menu" : "Open menu"}
+              onClick={() => setOpenOn(open ? null : path)}
+            >
+              <Icon name={open ? "x" : "menu"} size={22} />
+            </button>
+          </div>
         </div>
-      </div>
 
-      {showMobileSubnav && (
-        <nav
-          aria-label="Quick sections"
-          className="no-scrollbar flex gap-1.5 overflow-x-auto border-t border-line/70 bg-white/75 px-4 py-2 md:hidden"
+        <div
+          id="marketing-menu"
+          inert={!open}
+          className={cn(
+            "absolute inset-x-0 top-full border-b border-line bg-card shadow-lift lg:hidden",
+            "motion-safe:transition-[opacity,translate,visibility] motion-safe:duration-200 [html.low-data_&]:transition-none",
+            open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0"
+          )}
         >
-          {[
-            { href: "/", label: "Home" },
-            { href: "/rates", label: "Rates" },
-            { href: "/about", label: "Trust" },
-            { href: "/support", label: "Support" },
-          ].map((item) => {
-            const active =
-              item.href === "/"
-                ? path === "/"
-                : path === item.href || path.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={cn(
-                  "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition",
-                  active
-                    ? "bg-green-deep text-paper"
-                    : "border border-line bg-paper text-ink/70"
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-      )}
-    </header>
+          <nav aria-label="Mobile navigation" className={cn(WRAP, "py-3")}>
+            {NAV_LINKS.map((item) => {
+              const active = isActive(path, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setOpenOn(null)}
+                  className={cn(
+                    "flex min-h-12 items-center justify-between rounded-control px-3 text-base font-medium",
+                    active ? "bg-brand-soft text-brand-hover" : "text-ink hover:bg-well"
+                  )}
+                >
+                  {item.label}
+                  <Icon name="chevron-right" size={18} className="text-ink/40" />
+                </Link>
+              );
+            })}
+            <ThemePicker className="mt-3 flex sm:hidden" />
+            <div className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-4">
+              <ButtonLink href={siteHref("/login")} variant="ghost" size="lg">
+                Log in
+              </ButtonLink>
+              <ButtonLink href={siteHref("/signup")} size="lg">
+                Create account
+              </ButtonLink>
+            </div>
+          </nav>
+        </div>
+      </header>
+    </>
   );
 }
 
+const FOOTER_COLUMNS = [
+  {
+    title: "Product",
+    links: [
+      { href: "/#services", label: "Services" },
+      { href: "/rates", label: "All data prices" },
+      { href: "/#faq", label: "Questions" },
+    ],
+  },
+  {
+    title: "Data plans",
+    links: [
+      { href: "/rates/mtn", label: "MTN" },
+      { href: "/rates/airtel", label: "Airtel" },
+      { href: "/rates/glo", label: "Glo" },
+      { href: "/rates/9mobile", label: "9mobile" },
+    ],
+  },
+  {
+    title: "Company",
+    links: [
+      { href: "/about", label: "About" },
+      { href: "/support", label: "Support" },
+      { href: "/privacy", label: "Privacy Policy" },
+      { href: "/terms", label: "Terms of Service" },
+    ],
+  },
+  {
+    title: "Account",
+    links: [
+      { href: siteHref("/login"), label: "Log in" },
+      { href: siteHref("/signup"), label: "Create account" },
+    ],
+  },
+] as const;
+
 export function MarketingFooter() {
+  const contactEmail =
+    process.env.NEXT_PUBLIC_LEGAL_EMAIL || `privacy@${ROOT_DOMAIN}`;
+
   return (
-    <footer className="bg-grid border-t border-white/10 text-paper">
-      <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:grid-cols-2 sm:gap-10 sm:py-14 lg:grid-cols-12 lg:px-8">
+    <footer className="border-t border-line bg-card">
+      <div className={cn(WRAP, "grid gap-10 py-12 lg:grid-cols-12 lg:py-16")}>
         <div className="lg:col-span-4">
-          <div className="flex items-center gap-3">
-            <BrandLogo tone="inverse" className="w-12" alt="DataGrid" />
-            <div>
-              <span className="font-display block text-xl leading-none tracking-tight text-paper">
-                DataGrid
-              </span>
-              <span className="mt-1 block font-mono-num text-[10px] uppercase tracking-[0.16em] text-amber">
-                Nigeria VTU Infrastructure
-              </span>
+          <BrandLogo variant="lockup" />
+          <p className="mt-4 max-w-xs text-sm leading-relaxed text-ink/72">
+            Data, airtime, electricity, cable TV, exam pins and identity slips,
+            paid from one wallet.
+          </p>
+          <p className="mt-5 text-xs text-ink/60">Privacy and data requests</p>
+          <a
+            href={`mailto:${contactEmail}`}
+            className="inline-flex min-h-11 items-center gap-2 break-all text-sm font-semibold text-navy hover:text-brand"
+          >
+            <Icon name="mail" size={18} />
+            {contactEmail}
+          </a>
+        </div>
+
+        <div className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-8">
+          {FOOTER_COLUMNS.map((column) => (
+            <div key={column.title}>
+              <p className="eyebrow">{column.title}</p>
+              <ul className="mt-2">
+                {column.links.map((link) => (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="flex min-h-11 items-center text-sm text-ink/72 hover:text-brand sm:min-h-9"
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </div>
-          <p className="mt-4 max-w-sm text-sm leading-relaxed text-paper/68">
-            Wallet-first mobile data, airtime, electricity tokens, cable TV, and
-            exam pins with automated failover and verifiable receipts.
-          </p>
-        </div>
-
-        <div className="lg:col-span-2">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-paper/50">
-            Product
-          </p>
-          <ul className="mt-3.5 space-y-2.5 text-sm text-paper/78">
-            <li>
-              <Link href="/#services" className="transition hover:text-amber">
-                Services
-              </Link>
-            </li>
-            <li>
-              <Link href="/rates" className="transition hover:text-amber">
-                Live rates
-              </Link>
-            </li>
-            <li>
-              <Link href="/rates/mtn" className="transition hover:text-amber">
-                MTN data plans
-              </Link>
-            </li>
-            <li>
-              <Link href="/rates/airtel" className="transition hover:text-amber">
-                Airtel data plans
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div className="lg:col-span-3">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-paper/50">
-            Company &amp; Trust
-          </p>
-          <ul className="mt-3.5 space-y-2.5 text-sm text-paper/78">
-            <li>
-              <Link href="/about" className="transition hover:text-amber">
-                About &amp; trust
-              </Link>
-            </li>
-            <li>
-              <Link href="/support" className="transition hover:text-amber">
-                Customer support
-              </Link>
-            </li>
-            <li>
-              <Link href="/privacy" className="transition hover:text-amber">
-                Privacy Policy
-              </Link>
-            </li>
-            <li>
-              <Link href="/terms" className="transition hover:text-amber">
-                Terms of Service
-              </Link>
-            </li>
-          </ul>
-        </div>
-
-        <div className="lg:col-span-3">
-          <div className="rounded-2xl border border-white/12 bg-white/[0.06] p-4">
-            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-amber">
-              Get started
-            </p>
-            <p className="mt-2 text-sm leading-relaxed text-paper/75">
-              Open a verified wallet in under a minute and buy across all four
-              networks.
-            </p>
-            <div className="mt-4 flex flex-col gap-2">
-              <Link
-                href="/signup"
-                className="pressable flex min-h-10 items-center justify-center rounded-xl bg-[#f9f8f3] px-4 text-xs font-bold text-[#052318]"
-              >
-                Create free account →
-              </Link>
-              <Link
-                href="/login"
-                className="flex min-h-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.07] text-xs font-semibold text-white/88 transition hover:bg-white/[0.14]"
-              >
-                Sign in to wallet
-              </Link>
-            </div>
-          </div>
+          ))}
         </div>
       </div>
 
-      <div className="border-t border-white/10 px-4 py-4">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 text-center font-mono-num text-[11px] text-paper/50 sm:flex-row lg:px-8">
-          <p>© {new Date().getFullYear()} DATAGRID · BUILT FOR NIGERIA</p>
-          <p className="flex items-center gap-2">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#58d68d]" />
-            WAT · ALL SYSTEMS MONITORED
+      <div className="border-t border-line">
+        <div
+          className={cn(
+            WRAP,
+            "flex flex-col gap-1 py-5 text-xs text-ink/60 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+          )}
+        >
+          <p>
+            © {new Date().getFullYear()} {SITE_NAME} · {ROOT_DOMAIN}
+          </p>
+          <p>
+            Crafted and Designed by{" "}
+            <a
+              href="https://www.innovatech-ng.com"
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-11 items-center font-semibold text-navy hover:text-brand sm:min-h-0"
+            >
+              InnovaTech
+            </a>
           </p>
         </div>
       </div>

@@ -1,10 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
-import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
+import { isOrderRunning, makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import {
   creditWalletInTx,
   debitWallet,
+  getWalletBalance,
   runWalletTransaction,
   WalletError,
 } from "@/lib/wallet/service";
@@ -26,12 +27,48 @@ import {
   isPremblyConfigured,
   type IdentityVerificationResult,
 } from "@/lib/identity/prembly";
-import { encryptIdentityRecord } from "@/lib/identity/vault-crypto";
+import { decryptIdentityRecord, encryptIdentityRecord } from "@/lib/identity/vault-crypto";
+import { openOrder } from "@/lib/orders/settle";
+import { offSale, priceRose, readPricingRules, serviceOff } from "@/lib/pricing/quote";
+import { ORDER_ENDED } from "@/lib/receipt-text";
 
 type TrailStep = { at: string; status: string; note?: string };
 
 function step(status: string, note?: string): TrailStep {
   return { at: new Date().toISOString(), status, note };
+}
+
+/** The result again, for a page that lost the answer on the way. Only verified ones are kept. */
+async function savedResult(order: {
+  orderRef: string;
+  amount: Prisma.Decimal;
+  deliveredAt: Date | null;
+}) {
+  const saved = await prisma.identityRetrieval.findUnique({ where: { orderRef: order.orderRef } });
+  const record =
+    saved &&
+    decryptIdentityRecord<IdentityVerificationResult["record"]>(saved.encryptedPayload);
+  if (!saved || !record) return null;
+  return {
+    ok: true as const,
+    transaction: {
+      orderRef: order.orderRef,
+      amount: Number(order.amount),
+      deliveredAt: order.deliveredAt,
+      maskedIdentifier: saved.maskedIdentifier,
+    },
+    verification: {
+      serviceCode: saved.serviceCode,
+      serviceName: saved.serviceName,
+      sandboxMode: saved.sandboxMode,
+      verified: saved.verified,
+      reference: saved.reference,
+      supportsPremiumSlip: saved.supportsPremium,
+      subjectName: saved.subjectName,
+      savedToVault: true,
+      record,
+    },
+  };
 }
 
 export async function purchaseIdentityVerification(input: {
@@ -40,6 +77,8 @@ export async function purchaseIdentityVerification(input: {
   identifier: string;
   companyType?: string;
   consent: boolean;
+  /** The price the customer saw and agreed to. */
+  expectedAmount?: number;
   pin: string;
   idempotencyKey?: string;
 }) {
@@ -69,10 +108,10 @@ export async function purchaseIdentityVerification(input: {
   }
 
   const service = await getIdentityService(rawCode);
-  if (!service || !service.isActive) {
+  if (!service) {
     return {
       ok: false as const,
-      error: "This verification service is currently disabled",
+      error: "Select a valid identity verification service",
       status: 400,
     };
   }
@@ -105,6 +144,8 @@ export async function purchaseIdentityVerification(input: {
       error: pinCheck.error,
       status: pinCheck.status,
       code: pinCheck.code,
+      attemptsLeft: pinCheck.attemptsLeft,
+      retryAfterSec: pinCheck.retryAfterSec,
     };
   }
 
@@ -118,19 +159,35 @@ export async function purchaseIdentityVerification(input: {
     where: { idempotencyKey, userId: user.id },
   });
   if (existing) {
+    if (isOrderRunning(existing)) {
+      return {
+        ok: false as const,
+        error: "This check is still running.",
+        status: 409,
+        code: "RUNNING",
+      };
+    }
+    const delivered = existing.status === "DELIVERED";
+    const again = delivered ? await savedResult(existing) : null;
+    if (again) return again;
     return {
       ok: false as const,
-      error:
-        existing.status === "DELIVERED"
-          ? "This verification request was already completed. Start a fresh lookup for a new slip."
-          : existing.failureReason || "Previous attempt failed. Start a new lookup.",
+      error: delivered
+        ? "This check already went through. Open the order in Activity."
+        : existing.failureReason || "Previous attempt failed. Start a new lookup.",
       status: 409,
+      code: "IDEMPOTENCY_FAILED",
     };
   }
 
+  const off = serviceOff(await readPricingRules(), "IDENTITY");
+  if (off) return off;
+  if (!service.isActive) return offSale(`${service.name} is not available right now.`);
   const amount = isAgentRole(user.role)
     ? service.resellerPrice
     : service.retailPrice;
+  const rise = priceRose(amount, input.expectedAmount);
+  if (rise) return rise;
   const orderRef = makeOrderRef();
   const steps: TrailStep[] = [
     step("PENDING", `${service.shortName} · ${validated.masked}`),
@@ -211,6 +268,7 @@ export async function purchaseIdentityVerification(input: {
         ok: false as const,
         error: e.message,
         status: e.code === "INSUFFICIENT" ? 402 : 400,
+        code: e.code,
       };
     }
     return { ok: false as const, error: "Wallet debit failed", status: 500 };
@@ -283,6 +341,7 @@ export async function purchaseIdentityVerification(input: {
       ok: false as const,
       error: result.message,
       status: 502,
+      code: "PROVIDER_FAILED",
       balance: refundedBalance,
       refunded: true,
     };
@@ -299,8 +358,8 @@ export async function purchaseIdentityVerification(input: {
     )
   );
 
-  const delivered = await prisma.transaction.update({
-    where: { id: tx.id },
+  const [delivered] = await prisma.transaction.updateManyAndReturn({
+    where: openOrder(tx.id),
     data: {
       status: "DELIVERED",
       providerRef: result.reference,
@@ -326,6 +385,17 @@ export async function purchaseIdentityVerification(input: {
       }),
     },
   });
+  if (!delivered) {
+    // It took so long that it was taken for cut off, and the money has gone back.
+    return {
+      ok: false as const,
+      error: ORDER_ENDED.interrupted,
+      status: 502,
+      code: "PROVIDER_FAILED",
+      balance: await getWalletBalance(user.id),
+      refunded: true,
+    };
+  }
 
   // Save verified slip in the user's encrypted Retrieval Vault so they can reprint,
   // download PDF/PNG, or share again anytime without paying twice.

@@ -29,7 +29,7 @@ type NotificationsCtxValue = {
 };
 
 const NotificationsCtx = createContext<NotificationsCtxValue | null>(null);
-const REFRESH_EVENTS = ["tx:delivered", "notifications:read", "invalidate"];
+const REFRESH_EVENTS = ["tx:delivered", "tx:refunded", "notifications:read", "invalidate"];
 
 /**
  * Single tab-wide notifications store so mounting both mobile & desktop

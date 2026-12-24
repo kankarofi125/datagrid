@@ -4,6 +4,7 @@ import { motion, useAnimationControls, useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { triggerHaptic } from "@/lib/haptics";
+import { Icon } from "@/components/ui/Icon";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫"];
 
@@ -16,6 +17,8 @@ export function PinPad({
   onDeniedReset,
   /** Fires once the full PIN is entered (e.g. auto-submit a purchase). */
   onComplete,
+  message,
+  below,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -24,6 +27,10 @@ export function PinPad({
   denied?: boolean;
   onDeniedReset?: () => void;
   onComplete?: (pin: string) => void;
+  /** Error shown under the dots (wrong PIN, attempts left, lockout). */
+  message?: string | null;
+  /** Sits between the dots and the keys, where it is seen without scrolling. */
+  below?: React.ReactNode;
 }) {
   const controls = useAnimationControls();
   const reduced = useReducedMotion();
@@ -136,18 +143,9 @@ export function PinPad({
   }, [disabled, denialLocked, press]);
 
   return (
-    <motion.div
-      animate={controls}
-      className={cn(
-        "rounded-2xl border p-3 transition-colors duration-200",
-        showDenial
-          ? "border-danger bg-danger/[0.06] shadow-[0_0_0_3px_rgba(229,72,77,.08)]"
-          : "border-transparent bg-transparent"
-      )}
-      aria-invalid={showDenial}
-    >
+    <motion.div animate={controls} aria-invalid={showDenial}>
       <div
-        className="mb-3.5 flex justify-center gap-2.5"
+        className="flex h-8 items-center justify-center gap-4"
         aria-label={`PIN entry, ${value.length} of ${maxLength} digits entered`}
         aria-live="polite"
       >
@@ -158,22 +156,31 @@ export function PinPad({
             <span
               key={i}
               className={cn(
-                "flex h-10 w-10 items-center justify-center rounded-xl border font-mono-num text-lg font-semibold transition-all duration-150",
+                "relative h-4 w-4 rounded-full border-2 transition-all duration-150",
                 showDenial
-                  ? "border-danger/45 bg-white text-danger"
+                  ? "border-danger bg-danger"
                   : filled
-                    ? "scale-[1.03] border-green/40 bg-green/[0.08] text-green-deep shadow-[0_4px_12px_-8px_rgba(22,134,83,.7)]"
+                    ? "scale-110 border-ink bg-ink"
                     : isNext
-                      ? "border-green/50 bg-white text-ink/30 ring-2 ring-green/10"
-                      : "border-line bg-white text-ink/22"
+                      ? "border-brand bg-card"
+                      : "border-line-strong bg-card"
               )}
             >
-              {filled ? "•" : ""}
+              {/* Pops over the empty ring, so the dot never blinks out. */}
+              {filled && !showDenial && <span className="pop absolute -inset-0.5 rounded-full bg-ink [--i:0]" />}
             </span>
           );
         })}
       </div>
-      <div className="mx-auto grid max-w-[272px] grid-cols-3 gap-2">
+      {/* The icon runs with the text, so it stays beside the first word when the line wraps. */}
+      {message && (
+        <p role="alert" className="rise mx-auto mt-1 max-w-[300px] text-balance text-center text-[13px] font-medium text-danger">
+          <Icon name="alert" size={15} className="mr-1.5 inline-block align-[-3px]" />
+          {message}
+        </p>
+      )}
+      {below}
+      <div className="mx-auto mt-3 grid max-w-[300px] grid-cols-3 gap-2">
         {KEYS.map((k, i) => (
           <button
             key={`${k}-${i}`}
@@ -182,23 +189,23 @@ export function PinPad({
             onClick={() => press(k)}
             data-haptic="key"
             className={cn(
-              "pressable font-mono-num h-14 rounded-xl text-xl font-semibold transition-[transform,background-color,border-color,box-shadow] duration-100",
+              "pressable num grid h-14 place-items-center rounded-control text-2xl font-semibold transition-[transform,background-color] duration-100 disabled:opacity-60",
               k === ""
                 ? "invisible"
                 : showDenial
-                  ? "border border-danger/25 bg-white text-danger"
+                  ? "bg-danger-soft text-danger"
                   : pressedKey === k
-                    ? "scale-95 border border-green bg-green/12 text-green-deep"
-                    : "border border-line bg-white text-ink shadow-[0_1px_0_rgba(14,33,26,.04)] hover:border-green/35 hover:bg-green/[0.03] active:bg-green/10"
+                    ? "scale-95 bg-info-soft text-ink"
+                    : "bg-well text-ink hover:bg-info-soft active:bg-info-soft"
             )}
             aria-label={k === "⌫" ? "Delete digit" : `Digit ${k}`}
           >
-            {k}
+            {k === "⌫" ? <Icon name="arrow-left" size={24} /> : k}
           </button>
         ))}
       </div>
-      <p className="mt-2.5 hidden text-center font-mono-num text-[10px] tracking-wide text-ink/40 sm:block">
-        Tap keypad or type 0–9 on your keyboard
+      <p className="mt-2 hidden text-center text-[11px] text-ink/60 sm:block">
+        You can also type on your keyboard
       </p>
     </motion.div>
   );

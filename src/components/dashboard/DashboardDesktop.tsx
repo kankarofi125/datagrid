@@ -3,25 +3,32 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { formatNaira } from "@/lib/money";
-import { formatPhoneDisplay, NETWORK_COLORS } from "@/lib/phone";
-import { cn } from "@/lib/cn";
+import { formatPhoneDisplay } from "@/lib/phone";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
+import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
+import { ButtonLink } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { InstantTopUpCard } from "./InstantTopUpCard";
+import { ActivityEmpty, ActivityRow, CardTitle, SpendCard, TxTile } from "./shared";
 import {
-  buildSparklineSvg,
-  FALLBACK_NETWORKS,
-  formatShortTxTime,
-  isCreditService,
   repeatHref,
-  txBadge,
-  txDotColor,
   txSubtitle,
   txTitle,
   type DashboardProps,
 } from "./types";
+import { step } from "@/components/layout/motion";
 
 type ActivityTab = "all" | "purchases" | "deposits" | "transfers";
+
+const SERVICES: { href: string; label: string; icon: IconName }[] = [
+  { href: "/services?service=data", label: "Data", icon: "data" },
+  { href: "/services?service=airtime", label: "Airtime", icon: "phone" },
+  { href: "/services?service=electricity", label: "Electricity", icon: "bolt" },
+  { href: "/services?service=cable", label: "Cable TV", icon: "tv" },
+  { href: "/services?service=pins", label: "Exam pins", icon: "cap" },
+  { href: "/services?service=identity", label: "NIN & BVN", icon: "id-card" },
+];
 
 export function DashboardDesktop({
   phone,
@@ -29,6 +36,7 @@ export function DashboardDesktop({
   recentTx,
   repeatTx,
   networks,
+  services,
   quickPlans,
   beneficiaries,
   spend,
@@ -36,11 +44,11 @@ export function DashboardDesktop({
   const { hidden } = useBalanceHidden();
   const [activityTab, setActivityTab] = useState<ActivityTab>("all");
   const [copiedId, setCopiedId] = useState(false);
+  // The list waits its turn on opening only; a change of tab starts at once.
+  const [switched, setSwitched] = useState(false);
+  const listStart = switched ? 0 : 2;
 
-  const networkRows = networks.length ? networks : FALLBACK_NETWORKS;
-  const operational = networkRows.filter((n) => n.status === "OPERATIONAL").length;
   const formattedPhone = phone ? formatPhoneDisplay(phone) : "";
-  const spark = buildSparklineSvg(spend.sparkline, 360, 56);
 
   const filteredTx = useMemo(() => {
     return recentTx
@@ -58,7 +66,7 @@ export function DashboardDesktop({
           tx.service !== "COMMISSION_PAYOUT"
         );
       })
-      .slice(0, 5);
+      .slice(0, 8);
   }, [recentTx, activityTab]);
 
   async function copyAccountId() {
@@ -73,389 +81,211 @@ export function DashboardDesktop({
   }
 
   return (
-    <div className="space-y-5 px-7 py-6 xl:px-9">
-      {/* ── Top Row: Radiant Forest-Green Hero Wallet (7) + Live Instant Top-Up (5) ── */}
-      <div className="grid grid-cols-12 items-stretch gap-5">
-        <section className="wallet-card col-span-7 flex flex-col justify-between overflow-hidden rounded-[24px] p-6 text-white xl:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
-              Main Wallet · NGN
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
+    <div className="mx-auto grid max-w-[1320px] grid-cols-1 items-start gap-5 px-7 py-6 xl:grid-cols-12 xl:px-9">
+      <div className="flex min-w-0 flex-col gap-5 xl:col-span-8">
+        {/* Balance */}
+        <section className="bezel rise" aria-label="Wallet balance">
+          <div className="bezel-inner navy-card p-6 xl:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5">
+                <h2 className="text-[13px] font-medium text-steel-light">Wallet balance</h2>
+                <BalanceEyeButton className="h-8 w-8 rounded-full text-steel-light opacity-100 hover:bg-white/10 hover:text-white" />
+              </div>
               {formattedPhone && (
                 <button
                   type="button"
                   onClick={copyAccountId}
-                  className="pressable font-mono-num inline-flex items-center gap-1.5 rounded-full border border-white/16 bg-white/10 px-3 py-1 text-[11px] text-white/90 transition hover:bg-white/16"
+                  aria-label="Copy wallet ID"
+                  className="pressable inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/8 pl-3.5 pr-3 text-xs text-white hover:bg-white/15"
                 >
-                  <span>{copiedId ? "Copied ✓" : `ID · ${formattedPhone}`}</span>
+                  <span className="text-steel-light">{copiedId ? "Copied" : "Wallet ID"}</span>
+                  <span className="num font-semibold">{formattedPhone}</span>
+                  <Icon
+                    name={copiedId ? "check" : "copy"}
+                    size={14}
+                    className={copiedId ? "pop text-success-bright [--i:0]" : "text-steel-light"}
+                  />
                 </button>
               )}
-              {spend.commissionBalance > 0 ? (
-                <Link
-                  href="/referrals"
-                  className="font-mono-num rounded-full border border-emerald-400/28 bg-emerald-400/16 px-3 py-1 text-[11px] font-semibold text-[#86efac] transition hover:bg-emerald-400/24"
-                >
-                  +{formatNaira(spend.commissionBalance, { compact: true })} rewards
-                </Link>
-              ) : (
-                <span className="font-mono-num inline-flex items-center gap-1.5 rounded-full border border-emerald-400/28 bg-emerald-400/16 px-3 py-1 text-[11px] font-semibold text-[#86efac]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80]" />
-                  {operational}/{networkRows.length} rails live
-                </span>
-              )}
             </div>
-          </div>
 
-          <div className="my-5">
-            <BalanceAmount
-              amount={balance}
-              hidden={hidden}
-              variant="hero"
-              className="text-[46px] text-white xl:text-[52px]"
-            />
-            <p className="mt-2.5 flex items-center gap-2 text-xs text-white/62">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#4ade80] shadow-[0_0_0_4px_rgba(74,222,128,0.18)]" />
-              <span>
-                Available balance · Instant Payrant funding &amp; auto-refund protection
-              </span>
-            </p>
-          </div>
+            <div className="mt-3">
+              <BalanceAmount amount={balance} hidden={hidden} variant="hero" className="text-white" />
+            </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/wallet?action=fund"
-              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] bg-[#f9f8f3] px-5 text-[13px] font-bold text-[#052318] shadow-sm transition hover:bg-white"
-            >
-              <span aria-hidden>+</span>
-              Add Money
-            </Link>
-            <Link
-              href="/wallet?action=send"
-              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-4 text-[13px] font-semibold text-white transition hover:bg-white/18"
-            >
-              <span aria-hidden>↗</span>
-              Send Money
-            </Link>
-            <Link
-              href="/wallet"
-              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] border border-white/18 bg-white/12 px-4 text-[13px] font-semibold text-white transition hover:bg-white/18"
-            >
-              <span aria-hidden>⇄</span>
-              Wallet &amp; Ledger
-            </Link>
-            <Link
-              href="/services?service=identity"
-              className="pressable inline-flex h-[42px] items-center gap-1.5 rounded-[13px] border border-emerald-400/28 bg-emerald-400/14 px-4 text-[13px] font-semibold text-[#bbf7d0] transition hover:bg-emerald-400/22"
-            >
-              <span aria-hidden>✦</span>
-              NIN &amp; BVN Slip
-            </Link>
+            {spend.commissionBalance > 0 && (
+              <Link
+                href="/referrals"
+                className="mt-2 inline-flex min-h-8 items-center gap-1.5 text-[13px] font-medium text-success-bright hover:underline"
+              >
+                <Icon name="gift" size={16} />
+                <span>
+                  <span className="num font-semibold">
+                    {formatNaira(spend.commissionBalance, { compact: true })}
+                  </span>{" "}
+                  in referral rewards
+                </span>
+                <Icon name="chevron-right" size={14} />
+              </Link>
+            )}
+
+            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <ButtonLink href="/wallet?action=fund" variant="inverse">
+                <Icon name="plus" size={18} />
+                Add money
+              </ButtonLink>
+              <ButtonLink href="/wallet?action=send" variant="inverse-ghost">
+                <Icon name="send" size={18} />
+                Send money
+              </ButtonLink>
+              <ButtonLink href="/wallet" variant="inverse-ghost">
+                <Icon name="wallet" size={18} />
+                Open wallet
+              </ButtonLink>
+            </div>
           </div>
         </section>
 
-        <div className="col-span-5">
-          <InstantTopUpCard
-            selfPhone={phone}
-            quickPlans={quickPlans}
-            beneficiaries={beneficiaries}
-          />
-        </div>
-      </div>
+        {/* Services */}
+        <nav
+          aria-label="Services"
+          className="rise grid grid-cols-6 gap-3 xl:gap-4"
+          style={step(1)}
+        >
+          {SERVICES.map((service) => (
+            <Link
+              key={service.href}
+              href={service.href}
+              className="surface surface-interactive group flex flex-col items-center gap-2.5 px-2 py-4 text-center"
+            >
+              <span className="icon-tile group-hover:bg-brand-soft group-hover:text-brand">
+                <Icon name={service.icon} />
+              </span>
+              <span className="text-[13px] font-semibold text-ink">{service.label}</span>
+            </Link>
+          ))}
+        </nav>
 
-      {/* ── Bottom Row: Recent Activity (7) + One-Tap Repeat & Monthly Spend (5) ── */}
-      <div className="grid grid-cols-12 items-start gap-5">
-        <section className="app-card col-span-7 p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
-              Recent Activity
-            </h2>
-            <div className="flex items-center gap-3">
-              <div
-                className="inline-flex rounded-[11px] border border-ink/[0.07] bg-[#f5f4ef] p-[3px]"
-                role="tablist"
-                aria-label="Filter recent activity"
-              >
-                {(
-                  [
-                    ["all", "All"],
-                    ["purchases", "Purchases"],
-                    ["deposits", "Deposits"],
-                    ["transfers", "Transfers"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={activityTab === key}
-                    onClick={() => setActivityTab(key)}
-                    className={cn(
-                      "rounded-[8px] px-2.5 py-1 text-[11px] font-semibold transition",
-                      activityTab === key
-                        ? "bg-[#07291d] text-white"
-                        : "text-ink/52 hover:text-ink"
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <Link
-                href="/history"
-                className="text-xs font-semibold text-green hover:underline"
-              >
-                View all →
-              </Link>
+        {/* Activity */}
+        <section className="surface overflow-hidden">
+          <div className="rise px-6 pt-5" style={step(2)} data-reveal>
+            <CardTitle href="/history" linkLabel="View all">
+              Recent activity
+            </CardTitle>
+            <div
+              className="segmented mb-3 mt-3"
+              role="tablist"
+              aria-label="Filter recent activity"
+            >
+              {(
+                [
+                  ["all", "All"],
+                  ["purchases", "Purchases"],
+                  ["deposits", "Deposits"],
+                  ["transfers", "Transfers"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activityTab === key}
+                  onClick={() => {
+                    setActivityTab(key);
+                    if (key !== activityTab) setSwitched(true);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 
           {filteredTx.length === 0 ? (
-            <div className="mt-5 flex min-h-[220px] flex-col items-center justify-center rounded-2xl border border-dashed border-ink/12 bg-[#f5f4ef]/60 px-6 text-center">
-              <p className="text-sm font-semibold text-ink/75">
-                {recentTx.length === 0
-                  ? "No transactions yet"
-                  : `No ${activityTab} transactions yet`}
-              </p>
-              <p className="mt-1 text-xs text-ink/50">
-                Your instant receipts, deposits, and bill tokens appear here automatically.
-              </p>
-              <Link
-                href="/services?service=data"
-                className="pressable mt-4 inline-flex h-9 items-center rounded-xl bg-[#07291d] px-4 text-xs font-semibold text-white"
-              >
-                Buy your first bundle →
-              </Link>
+            <div key={activityTab} className="rise border-t border-line" style={step(listStart)} data-reveal>
+              <ActivityEmpty
+                title={
+                  recentTx.length === 0
+                    ? "No transactions yet"
+                    : `No ${activityTab} to show`
+                }
+                body="Purchases, deposits and transfers appear here with their receipts."
+              />
             </div>
           ) : (
-            <div className="mt-4 divide-y divide-ink/[0.07]">
-              {filteredTx.map((tx) => {
-                const badge = txBadge(tx);
-                const credit = isCreditService(tx.service);
-                const delivered = tx.status === "DELIVERED";
-                const failed = tx.status === "FAILED" || tx.status === "CANCELLED";
-                return (
-                  <Link
-                    key={tx.id}
-                    href={`/history/${tx.orderRef}`}
-                    className="grid grid-cols-[2.2fr_1.15fr_1fr_1fr] items-center gap-3 py-3 text-[13px] transition hover:bg-[#f5f4ef]/55"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <span
-                        className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-full text-[10.5px] font-bold"
-                        style={{ backgroundColor: badge.bg, color: badge.color }}
-                      >
-                        {badge.label}
-                      </span>
-                      <div className="min-w-0">
-                        <p className="truncate font-semibold text-ink">{txTitle(tx)}</p>
-                        <p className="font-mono-num truncate text-[11px] text-ink/46">
-                          {txSubtitle(tx)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="font-mono-num truncate text-[11.5px] text-ink/50">
-                      {formatShortTxTime(tx.createdAt)}
-                    </span>
-
-                    <div>
-                      <span
-                        className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
-                          delivered
-                            ? "bg-green/[0.09] text-green"
-                            : failed
-                              ? "bg-danger/[0.09] text-danger"
-                              : "bg-amber/15 text-amber-ink"
-                        )}
-                      >
-                        <span className="text-[8px]" aria-hidden>●</span>
-                        {delivered
-                          ? credit
-                            ? "Settled"
-                            : "Delivered"
-                          : tx.status.charAt(0) + tx.status.slice(1).toLowerCase()}
-                      </span>
-                    </div>
-
-                    <span
-                      className={cn(
-                        "font-num text-right text-[13.5px] font-semibold tracking-[-0.02em]",
-                        credit ? "text-green" : "text-ink"
-                      )}
-                    >
-                      {credit ? "+" : "-"}
-                      {formatNaira(tx.amount)}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
+            // Keyed by tab, so the other list arrives instead of blinking in.
+            <ul key={activityTab} className="border-t border-line">
+              {filteredTx.map((tx, index) => (
+                <li key={tx.id} className="rise" style={step(listStart + index)} data-reveal>
+                  <ActivityRow tx={tx} wide />
+                </li>
+              ))}
+            </ul>
           )}
         </section>
+      </div>
 
-        <div className="col-span-5 flex flex-col gap-5">
-          {/* One-Tap Repeat Card */}
-          <section className="app-card p-5 xl:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
-                One-Tap Repeat
-              </h2>
-              <span className="font-mono-num text-[10.5px] text-ink/45">
-                Saved &amp; recent
-              </span>
-            </div>
+      <div className="grid min-w-0 grid-cols-2 items-start gap-5 xl:col-span-4 xl:flex xl:flex-col xl:items-stretch">
+        <InstantTopUpCard
+          order={1}
+          selfPhone={phone}
+          services={services}
+          quickPlans={quickPlans}
+          beneficiaries={beneficiaries}
+        />
 
-            <div className="mt-3 space-y-2.5">
-              {repeatTx.length > 0 ? (
-                repeatTx.slice(0, 2).map((tx) => (
-                  <div
-                    key={tx.id}
-                    className="flex items-center justify-between gap-3 rounded-[14px] border border-ink/[0.06] bg-[#f7f6f1] px-3 py-2.5"
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <span
-                        className="h-2 w-2 shrink-0 rounded-full"
-                        style={{ backgroundColor: txDotColor(tx) }}
-                      />
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-ink">
-                          {txTitle(tx)} · {formatNaira(tx.amount, { compact: true })}
-                        </p>
-                        <p className="font-mono-num truncate text-[10.5px] text-ink/48">
-                          {txSubtitle(tx)}
-                        </p>
-                      </div>
+        <Link
+          href="/wallet?action=fund"
+          className="surface surface-interactive rise order-last col-span-2 flex items-center gap-3 p-4 lg:px-5 xl:order-none"
+          style={step(2)}
+          data-reveal
+        >
+          <span className="icon-tile">
+            <Icon name="bank" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink">Fund by bank transfer</span>
+            <span className="block text-xs text-ink/65">See your account details</span>
+          </span>
+          <Icon name="chevron-right" size={18} className="text-ink/45" />
+        </Link>
+
+        <SpendCard spend={spend} networks={networks} order={3} />
+
+        <section className="surface col-span-2 overflow-hidden">
+          <div className="rise px-5 pb-3 pt-5 lg:px-6" style={step(4)} data-reveal>
+            <CardTitle>Buy again</CardTitle>
+          </div>
+          {repeatTx.length > 0 ? (
+            <ul className="border-t border-line">
+              {repeatTx.slice(0, 3).map((tx, index) => (
+                <li key={tx.id} className="rise" style={step(4 + index)} data-reveal>
+                  <div className="list-row px-5 lg:px-6">
+                    <TxTile tx={tx} />
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 text-sm font-medium text-ink">{txTitle(tx)}</p>
+                      <p className="num truncate text-xs text-ink/60">
+                        {formatNaira(tx.amount, { compact: true })} · {txSubtitle(tx)}
+                      </p>
                     </div>
-                    <Link
-                      href={repeatHref(tx)}
-                      className="pressable shrink-0 rounded-full bg-[#07291d] px-3 py-1.5 text-[11.5px] font-semibold text-white transition hover:bg-[#104833]"
-                    >
+                    <ButtonLink href={repeatHref(tx)} variant="soft" size="sm">
                       Repeat
-                    </Link>
+                    </ButtonLink>
                   </div>
-                ))
-              ) : (
-                <div className="rounded-[14px] border border-dashed border-ink/12 bg-[#f7f6f1]/70 px-4 py-4 text-center">
-                  <p className="text-xs font-medium text-ink/60">
-                    Your recent data &amp; bill purchases will appear here for 1-click reorders.
-                  </p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Monthly Spend Breakdown & Sparkline Card */}
-          <Link
-            href="/analytics"
-            className="app-card pressable flex flex-col justify-between gap-3 p-5 transition hover:border-green/30 xl:p-6"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.1em] text-ink/45">
-                  Monthly Spend
-                </p>
-                <p className="font-num mt-1 text-[28px] font-bold leading-none tracking-[-0.04em] text-ink">
-                  {formatNaira(spend.monthlyTotal, { compact: true })}
-                </p>
-              </div>
-              <span className="font-num inline-flex items-center rounded-full bg-green/[0.09] px-2.5 py-1 text-[11px] font-semibold text-green">
-                {spend.commissionBalance > 0
-                  ? `Earned ${formatNaira(spend.commissionBalance, { compact: true })}`
-                  : "Analytics →"}
-              </span>
-            </div>
-
-            <div>
-              <div className="flex h-[5px] gap-[2px] overflow-hidden rounded-full bg-[#e8ebe9]">
-                {spend.monthlyTotal > 0 ? (
-                  <>
-                    {spend.dataPct > 0 && (
-                      <div
-                        className="rounded-full bg-green"
-                        style={{ width: `${spend.dataPct}%` }}
-                      />
-                    )}
-                    {spend.powerPct > 0 && (
-                      <div
-                        className="rounded-full bg-[#0d3e2b]"
-                        style={{ width: `${spend.powerPct}%` }}
-                      />
-                    )}
-                    {spend.otherPct > 0 && (
-                      <div
-                        className="rounded-full bg-[#c9d3ce]"
-                        style={{ width: `${spend.otherPct}%` }}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <div className="w-full rounded-full bg-ink/[0.08]" />
-                )}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink/52">
-                <span>
-                  Data <strong className="text-ink">{spend.dataPct}%</strong>
-                </span>
-                <span>
-                  Power <strong className="text-ink">{spend.powerPct}%</strong>
-                </span>
-                <span>
-                  Other <strong className="text-ink">{spend.otherPct}%</strong>
-                </span>
-              </div>
-            </div>
-
-            <svg viewBox="0 0 360 56" className="h-[56px] w-full" aria-hidden>
-              <defs>
-                <linearGradient id="deskSpendGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#168653" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="#168653" stopOpacity="0.01" />
-                </linearGradient>
-              </defs>
-              <path d={spark.area} fill="url(#deskSpendGrad)" />
-              <path
-                d={spark.line}
-                fill="none"
-                stroke="#168653"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              />
-              <circle
-                cx={spark.lastX}
-                cy={spark.lastY}
-                r="4"
-                fill="#168653"
-                stroke="#ffffff"
-                strokeWidth="2"
-              />
-            </svg>
-
-            {/* Subtle Network Rail Health Footer */}
-            <div className="flex items-center justify-between border-t border-ink/[0.06] pt-2.5 text-[11px] text-ink/52">
-              <span className="font-mono-num text-[10px] uppercase tracking-wider">
-                Live rails
-              </span>
-              <div className="flex items-center gap-3">
-                {networkRows.map((net) => (
-                  <span key={net.code} className="inline-flex items-center gap-1 font-medium text-ink/70">
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{
-                        backgroundColor:
-                          net.status === "OPERATIONAL"
-                            ? NETWORK_COLORS[net.code]
-                            : "#e5484d",
-                      }}
-                    />
-                    {net.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          </Link>
-        </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p
+              className="rise border-t border-line px-5 py-5 text-[13px] leading-relaxed text-ink/65 lg:px-6"
+              style={step(5)}
+              data-reveal
+            >
+              Your delivered data, airtime and bill purchases appear here so you can buy them
+              again in one tap.
+            </p>
+          )}
+        </section>
       </div>
     </div>
   );

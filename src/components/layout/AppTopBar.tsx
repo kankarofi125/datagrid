@@ -8,6 +8,7 @@ import { APP_NAV } from "@/components/layout/app-nav";
 import { isShellNavActive } from "@/components/layout/shell-nav";
 import { BackButton } from "@/components/ui/BackButton";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
+import { Icon } from "@/components/ui/Icon";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { useMobileScrollChrome } from "@/hooks/useMobileScrollChrome";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
@@ -30,14 +31,14 @@ export function AppTopBar({
   const { hidden } = useBalanceHidden();
   const [bellOpen, setBellOpen] = useState(false);
 
-  const { scrolled, condensed, tucked } = useMobileScrollChrome({
+  const { tucked } = useMobileScrollChrome({
     floatThreshold: 14,
     tuckThreshold: 380,
     forceVisible: bellOpen,
     resetKey: path,
   });
 
-  // Dashboard mobile renders its own adaptive floating hero/sheet header pills.
+  // The dashboard renders its own greeting row.
   if (path === "/dashboard") {
     return null;
   }
@@ -56,87 +57,63 @@ export function AppTopBar({
             : path === "/history"
               ? "Activity"
               : path === "/schedules"
-                ? "Auto-Pay"
+                ? "Auto-pay"
                 : path === "/referrals"
                   ? "Referrals"
                   : activeItem?.label || "DataGrid";
-  const showBalancePill = path !== "/wallet";
-  const pillSurface = scrolled
-    ? "floating-glass-pill-elevated"
-    : "floating-glass-pill";
+  const showBalance = path !== "/wallet";
 
   return (
     <header
-      className="pointer-events-none sticky top-0 z-30 pb-1.5 lg:hidden"
-      style={{ paddingTop: "max(10px, env(safe-area-inset-top, 10px))" }}
+      className={cn(
+        "sticky top-0 z-30 border-b border-line bg-card pt-[env(safe-area-inset-top,0px)] focus-within:translate-y-0 lg:hidden",
+        "transition-[translate] duration-200 ease-out motion-reduce:transition-none",
+        tucked && "-translate-y-full"
+      )}
     >
-      <div
-        className={cn(
-          "mx-auto flex h-[44px] max-w-lg items-center justify-between gap-2 px-3.5 transition-[transform,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] sm:px-5",
-          "motion-reduce:transition-none",
-          "focus-within:translate-y-0 focus-within:opacity-100",
-          tucked && "-translate-y-[calc(100%+24px)] opacity-0"
-        )}
-      >
-        {/* Left Isolated Floating Back + Page Title Pill (condenses cleanly to ← orb on scroll) */}
-        <BackButton
-          variant="floating"
-          fallbackHref={resolveFallbackHref(path)}
-          label={title}
-          ariaLabel={`Back from ${title}`}
-          condensed={condensed}
-          className={pillSurface}
-        />
+      <div className="mx-auto grid h-14 max-w-lg grid-cols-[88px_minmax(0,1fr)_88px] items-center px-2">
+        <div className="justify-self-start">
+          <BackButton
+            variant="floating"
+            condensed
+            fallbackHref={resolveFallbackHref(path)}
+            label={title}
+            ariaLabel={`Back from ${title}`}
+            className="border-transparent! shadow-none!"
+          />
+        </div>
 
-        {/* Right Isolated Floating Controls (transparent gaps let page content breathe through) */}
-        <div className="flex shrink-0 items-center gap-1.5">
-          <button
-            type="button"
-            onClick={openCustomerCommandPalette}
-            aria-label="Quick search"
-            className={cn(
-              "pressable pointer-events-auto grid h-10 w-10 place-items-center rounded-full text-ink/75 transition hover:text-green active:scale-95",
-              pillSurface
-            )}
-          >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden
-            >
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-            </svg>
-          </button>
-
-          {showBalancePill && (
+        <div className="flex min-w-0 flex-col items-center text-center">
+          <p className="max-w-full truncate text-base font-semibold leading-tight tracking-[-0.015em] text-ink">
+            {title}
+          </p>
+          {showBalance && (
             <Link
               href="/wallet?action=fund"
-              aria-label="Wallet balance — tap to fund"
-              className={cn(
-                "pressable pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full pl-3 pr-1.5 transition active:scale-[0.98]",
-                pillSurface
-              )}
+              aria-label="Wallet balance, add money"
+              className="pressable relative mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[11px] after:absolute after:-inset-x-3 after:-bottom-2 after:-top-6"
             >
               <BalanceAmount
                 amount={balance}
                 hidden={hidden}
                 variant="compact"
-                className="text-[11.5px] font-bold text-ink"
+                className="text-[11px] font-semibold text-ink/60"
               />
-              <span className="grid h-7 w-7 place-items-center rounded-full bg-[#072d20] text-xs font-bold leading-none text-white shadow-[0_4px_10px_-4px_rgba(7,45,32,0.7)]">
-                +
-              </span>
+              <span className="shrink-0 font-semibold text-brand">Add</span>
             </Link>
           )}
+        </div>
 
-          <div className="pointer-events-auto">
-            <NotificationBell tone="floating" onOpenChange={setBellOpen} />
-          </div>
+        <div className="flex items-center justify-self-end">
+          <button
+            type="button"
+            onClick={openCustomerCommandPalette}
+            aria-label="Quick search"
+            className="pressable grid h-11 w-11 place-items-center rounded-full text-ink transition hover:bg-well"
+          >
+            <Icon name="search" />
+          </button>
+          <NotificationBell tone="floating" onOpenChange={setBellOpen} />
         </div>
       </div>
     </header>

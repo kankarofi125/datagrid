@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { getSession } from "@/lib/auth/session";
 import { ReceiptViews } from "@/components/history/ReceiptViews";
+import { faceValueOf, transferInParties, type TransferIn } from "@/lib/receipt-text";
 
 export default async function ReceiptPage({
   params,
@@ -30,9 +31,15 @@ export default async function ReceiptPage({
   } catch {
     trail = [];
   }
+  let incoming = false;
+  let transferIn: TransferIn | null = null;
+  let faceValue: number | null = null;
   try {
     const meta = tx.meta ? JSON.parse(tx.meta) : null;
+    incoming = meta?.direction === "IN";
+    transferIn = transferInParties(tx.service, meta, tx.phone, tx.user);
     planName = typeof meta?.planName === "string" ? meta.planName : null;
+    faceValue = faceValueOf(meta);
   } catch {
     planName = null;
   }
@@ -59,13 +66,17 @@ export default async function ReceiptPage({
         amount: Number(tx.amount),
         phone: tx.phone,
         networkCode: tx.networkCode,
+        planId: tx.planId,
         meterNumber: tx.meterNumber,
         smartCardNumber: tx.smartCardNumber,
         customerName: tx.customerName,
         payerName: tx.user?.name || tx.user?.phoneLocal || null,
         channel,
+        incoming,
+        transferIn,
         token: tx.token,
         planName,
+        faceValue,
         issuedAt: (tx.deliveredAt || tx.createdAt).toISOString(),
         trail,
       }}

@@ -8,6 +8,7 @@ import {
   CacheTTL,
   invalidate,
 } from "@/lib/cache";
+import { keepOrdersMoving } from "@/lib/orders/watch";
 import { publishRealtime, userChannel } from "@/lib/realtime";
 
 export async function GET() {
@@ -16,6 +17,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  keepOrdersMoving();
   const userId = session.userId;
   const data = await cached(
     CacheKeys.notifications(userId),

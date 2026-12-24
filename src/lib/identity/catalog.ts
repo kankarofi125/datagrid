@@ -1,4 +1,4 @@
-import { getSettingJson } from "@/lib/settings";
+import { readSettingJson } from "@/lib/settings";
 
 export type IdentityServiceCode =
   | "NIN_VERIFY"
@@ -157,11 +157,14 @@ export function isIdentityServiceCode(value: string): value is IdentityServiceCo
 
 /** Merge default Prembly catalog with Admin DB overrides stored in Setting["identity.catalog"]. */
 export async function getIdentityCatalog(): Promise<IdentityServiceConfig[]> {
-  const overrides = await getSettingJson<IdentityCatalogOverride>(
-    IDENTITY_SETTING_KEY,
-    {}
+  return mergeIdentityCatalog(
+    await readSettingJson<IdentityCatalogOverride>(IDENTITY_SETTING_KEY, {})
   );
+}
 
+export function mergeIdentityCatalog(
+  overrides: IdentityCatalogOverride
+): IdentityServiceConfig[] {
   return DEFAULT_IDENTITY_CATALOG.map((item) => {
     const patch = overrides?.[item.code];
     if (!patch || typeof patch !== "object") return { ...item };

@@ -1,553 +1,521 @@
 "use client";
 
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminSubTabs, PLANS_TABS } from "@/components/admin/AdminSubTabs";
-import { DesktopOnly, MobileOnly } from "@/components/layout/Responsive";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+import { wholesalerLabel } from "@/components/admin/format";
+import { AdjustPricesSheet } from "@/components/admin/pricing/AdjustPricesSheet";
+import { readDraft, type Change } from "@/components/admin/pricing/drafts";
+import { PriceList } from "@/components/admin/pricing/PriceList";
+import { SaveBar } from "@/components/admin/pricing/SaveBar";
+import { usePricing } from "@/components/admin/pricing/usePricing";
+import {
+  checkedText,
+  isOff,
+  ITEM_NOUN,
+  needsAttention,
+  NETWORK_DOT,
+} from "@/components/admin/pricing/words";
+import {
+  ChipFilter,
+  ConfirmDialog,
+  LoadError,
+  Notice,
+  PageSkeleton,
+  SearchForm,
+  Switch,
+  type ConfirmRequest,
+} from "@/components/admin/tables";
+import { EmptyState, SegmentedControl } from "@/components/admin/ui";
 import { Button } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
-import { formatNaira } from "@/lib/money";
-import { Input } from "@/components/ui/Input";
-import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import {
+  SERVICE_NAMES,
+  SERVICES,
+  type PricingPage,
+  type ServiceCode,
+} from "@/lib/pricing/rules";
 
-type Plan = {
-  id: string;
-  name: string;
-  type: string;
-  networkCode: string;
-  retailPrice: number;
-  resellerPrice: number;
-  isActive: boolean;
+const SERVICE_ICON: Record<ServiceCode, IconName> = {
+  DATA: "data",
+  AIRTIME: "phone",
+  CABLE: "tv",
+  ELECTRICITY: "bolt",
+  EXAM_PIN: "cap",
+  IDENTITY: "id-card",
 };
 
-type IdentityRate = {
-  code: string;
-  name: string;
-  shortName: string;
-  category: string;
-  retailPrice: number;
-  resellerPrice: number;
-  isActive: boolean;
+const SERVICE_HELP: Partial<Record<ServiceCode, string>> = {
+  AIRTIME: "Prices are for every ₦100 of airtime. 98 means ₦1,000 of airtime costs ₦980.",
+  ELECTRICITY: "A service charge is added on top of every payment. 0 means none.",
 };
 
-export default function AdminRatesPage() {
-  const [plans, setPlans] = useState<Plan[]>([]);
-  const [identityRates, setIdentityRates] = useState<IdentityRate[]>([]);
-  const [identityMode, setIdentityMode] = useState<string>("UNCONFIGURED");
-  const [rateTab, setRateTab] = useState<"data" | "identity">("data");
-  const [networkFilter, setNetworkFilter] = useState<string>("ALL");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [pending, start] = useTransition();
+/** Providers publish no list for these. */
+const LEARNED_FROM_ORDERS: readonly ServiceCode[] = ["AIRTIME", "ELECTRICITY", "IDENTITY"];
 
-  const load = useCallback(() => {
-    setLoadError(false);
-    Promise.all([
-      fetch("/api/admin/plans").then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      }),
-      fetch("/api/admin/identity")
-        .then((r) => (r.ok ? r.json() : { services: [], mode: "UNCONFIGURED" }))
-        .catch(() => ({ services: [], mode: "UNCONFIGURED" })),
-    ])
-      .then(([planData, idData]) => {
-        setPlans(planData.plans || []);
-        setIdentityRates(idData.services || []);
-        if (idData.mode) setIdentityMode(idData.mode);
-      })
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false));
-  }, []);
+type Status = "all" | "attention" | "off";
 
+/** `ids` is fixed when the filter is chosen, so a row does not vanish as it is switched. */
+type Filter = { status: Status; ids: Set<string> | null };
+
+const EVERYTHING: Filter = { status: "all", ids: null };
+
+export default function AdminPricesPage() {
+  const pricing = usePricing();
+  const { page, changes, drafts, type, tidy, flip } = pricing;
+
+  const [service, setService] = useState<ServiceCode>("DATA");
+  const [group, setGroup] = useState("all");
+  const [filter, setFilter] = useState(EVERYTHING);
+  const [query, setQuery] = useState("");
+  const [adjusting, setAdjusting] = useState(false);
+  const [ask, setAsk] = useState<ConfirmRequest | null>(null);
+  const tabs = useRef<HTMLDivElement>(null);
+
+  const ready = page !== null;
   useEffect(() => {
-    const frame = requestAnimationFrame(() => load());
-    return () => cancelAnimationFrame(frame);
-  }, [load]);
+    const strip = tabs.current?.firstElementChild;
+    const tab = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !tab) return;
+    const box = strip.getBoundingClientRect();
+    const own = tab.getBoundingClientRect();
+    if (own.left < box.left) strip.scrollLeft -= box.left - own.left + 4;
+    else if (own.right > box.right) strip.scrollLeft += own.right - box.right + 4;
+  }, [service, ready]);
 
-  const networks = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of plans) set.add(p.networkCode);
-    return ["ALL", ...Array.from(set)];
-  }, [plans]);
+  const actions = useMemo(() => ({ type, tidy, flip }), [type, tidy, flip]);
 
-  const visiblePlans = useMemo(
-    () =>
-      networkFilter === "ALL"
-        ? plans
-        : plans.filter((p) => p.networkCode === networkFilter),
-    [plans, networkFilter]
-  );
-
-  function update(id: string, patch: Partial<Plan>) {
-    start(async () => {
-      setMsg(null);
-      setError(null);
-      const res = await fetch("/api/admin/plans", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...patch }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Update failed");
-        return;
-      }
-      setMsg("Saved");
-      load();
-    });
-  }
-
-  function updateIdentity(
-    code: string,
-    patch: Partial<Pick<IdentityRate, "retailPrice" | "resellerPrice" | "isActive">>
-  ) {
-    start(async () => {
-      setMsg(null);
-      setError(null);
-      const res = await fetch("/api/admin/identity", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, ...patch }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Identity rate update failed");
-        return;
-      }
-      setMsg("Identity rate saved");
-      load();
-    });
-  }
-
-  if (loading) {
-    return <SkeletonPage variant="adminTable" />;
-  }
-
-  if (loadError) {
-    return (
-      <LoadFailure
-        title="Plans could not load"
-        message="Unable to load rate catalog. Please retry."
-        onRetry={() => {
-          setLoading(true);
-          load();
-        }}
+  if (!page) {
+    return pricing.loadFailed ? (
+      <LoadError
+        title="Prices could not load"
+        message="Check your connection and try again."
+        onRetry={() => void pricing.load()}
       />
+    ) : (
+      <PageSkeleton />
     );
   }
 
+  const inService = page.items.filter((i) => i.service === service);
+  const groups = page.groups.filter((g) => g.service === service);
+  const inGroup = group === "all" ? inService : inService.filter((i) => i.group === group);
+  const words = query.trim().toLowerCase();
+  const listed = inGroup.filter(
+    (item) =>
+      (!filter.ids || filter.ids.has(item.id)) &&
+      (!words ||
+        `${groups.find((g) => g.id === item.group)?.name ?? ""} ${item.name} ${item.detail ?? ""}`
+          .toLowerCase()
+          .includes(words))
+  );
+  const searchable = inService.length > 8;
+  const narrowed = group !== "all" || filter.status !== "all" || words !== "";
+
+  const showAll = () => {
+    setGroup("all");
+    setFilter(EVERYTHING);
+    setQuery("");
+  };
+  const open = (next: ServiceCode) => {
+    setService(next);
+    showAll();
+  };
+  const choose = (status: Status) => {
+    const match = status === "off" ? isOff : needsAttention;
+    setFilter(
+      status === "all"
+        ? EVERYTHING
+        : { status, ids: new Set(inService.filter((i) => match(page, i)).map((i) => i.id)) }
+    );
+  };
+
+  /** Opens the tab of a price that cannot be saved and puts the cursor in it. */
+  const fix = ({ item, next }: Change) => {
+    open(item.service);
+    const typed = drafts[item.id];
+    // The reseller field when it is the one that was changed, or the only one that reads badly.
+    const reseller = next
+      ? next.customer === item.customer && next.reseller !== item.reseller
+      : typed && readDraft({ ...typed, reseller: "" }) !== null;
+    requestAnimationFrame(() => {
+      const input = document.querySelector<HTMLInputElement>(
+        `input[data-item="${CSS.escape(item.id)}"][data-price="${reseller ? "reseller" : "customer"}"]`
+      );
+      input?.scrollIntoView({ block: "center" });
+      input?.focus({ preventScroll: true });
+    });
+  };
+
+  const switchService = () => {
+    const name = SERVICE_NAMES[service];
+    const id = `service:${service}`;
+    if (!page.services[service]) return flip(id, true);
+    const what = name === "Cable TV" ? name : name.toLowerCase();
+    setAsk({
+      title: `Stop selling all ${what}?`,
+      message: `Customers cannot buy any ${what} until you switch it on again. Orders already paid for still go through.`,
+      confirmLabel: "Switch off",
+      tone: "danger",
+      onConfirm: () => flip(id, false),
+    });
+  };
+
+  const switchGroup = (g: PricingPage["groups"][number]) => {
+    if (!g.on) return flip(g.id, true);
+    const [one] = ITEM_NOUN[g.service];
+    setAsk({
+      title: `Stop selling all ${g.name} ${g.service === "DATA" ? "data" : "packages"}?`,
+      message: `Customers cannot buy any ${g.name} ${one} until you switch it on again. Orders already paid for still go through.`,
+      confirmLabel: "Switch off",
+      tone: "danger",
+      onConfirm: () => flip(g.id, false),
+    });
+  };
+
+  const attention = inService.filter((i) => needsAttention(page, i)).length;
+  const off = inService.filter((i) => isOff(page, i)).length;
+  const serviceOn = page.services[service];
+  const help = [
+    SERVICE_HELP[service],
+    LEARNED_FROM_ORDERS.includes(service) && inService.some((i) => i.provider.amount === null)
+      ? "The provider's price shows after an order, when the provider reports it."
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const { connected, checkedAt, silent } = page.prices;
+
+  const notice = pricing.error
+    ? { tone: "danger" as const, text: pricing.error }
+    : pricing.success
+      ? { tone: "success" as const, text: pricing.success }
+      : !connected
+        ? {
+            tone: "info" as const,
+            text: "No provider is connected yet, so their prices are not shown. You can still set your own prices.",
+          }
+        : silent.length > 0
+          ? {
+              tone: "warning" as const,
+              text: `${new Intl.ListFormat("en-GB").format(silent.map(wholesalerLabel))} did not answer the last check. ${silent.length > 1 ? "Their" : "Its"} earlier prices are still shown.`,
+            }
+          : null;
+  // What an action answered stays in view however far down the list it was done.
+  const answered = notice?.tone === "danger" || notice?.tone === "success";
+
+  const statusOptions = [
+    { value: "all" as const, label: "All" },
+    { value: "attention" as const, label: "Needs attention", count: attention },
+    { value: "off" as const, label: "Off", count: off },
+  ];
+
+  const panels = groups.length
+    ? groups
+        .filter((g) => group === "all" || g.id === group)
+        .map((g) => ({
+          group: g,
+          items: listed.filter((i) => i.group === g.id),
+          total: inService.filter((i) => i.group === g.id).length,
+        }))
+        .filter((p) => p.items.length > 0 || (!narrowed && p.total === 0))
+    : listed.length > 0
+      ? [{ group: undefined, items: listed, total: inService.length }]
+      : [];
+
+  const bar = page.canEditPrices && changes.length > 0;
+
   return (
-    <div className="space-y-4 lg:space-y-5">
-      <AdminSubTabs tabs={PLANS_TABS} ariaLabel="Plans and catalog sections" />
-      <AdminPageHeader
-        description="Bulk-friendly rate editor for Data plans and Prembly Identity verification channels."
-        actions={
-          <div
-            role="tablist"
-            aria-label="Rate category"
-            className="inline-flex rounded-xl border border-line bg-white p-0.5 shadow-2xs"
+    <div className={cn(bar && "max-lg:pb-36")}>
+      <div className="rise-group space-y-4">
+        <AdminPageHeader
+          description="What each provider charges you, what your customers pay, and what you keep before referral rewards."
+          actions={
+            connected ? (
+              <>
+                <span role="status" className="text-xs text-ink/60">
+                  {pricing.checking ? "Checking provider prices…" : checkedText(checkedAt, pricing.now)}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="max-lg:h-11"
+                  loading={pricing.checking}
+                  onClick={pricing.check}
+                >
+                  {pricing.checking ? null : <Icon name="refresh" size={15} />}
+                  Check provider prices
+                </Button>
+              </>
+            ) : null
+          }
+        />
+
+        {notice ? (
+          <Notice
+            key={notice.text}
+            tone={notice.tone}
+            className={cn(
+              answered &&
+                "sticky top-[calc(env(safe-area-inset-top,0px)+4.25rem)] z-20 shadow-card lg:top-[4.5rem]"
+            )}
           >
-            {(
-              [
-                ["data", `Data Plans (${plans.length})`],
-                ["identity", `Identity Checks (${identityRates.length})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={rateTab === key}
-                onClick={() => {
-                  setRateTab(key);
-                  setMsg(null);
-                  setError(null);
-                }}
+            {notice.text}
+          </Notice>
+        ) : null}
+
+        {!page.canEditPrices ? (
+          <p className="flex items-start gap-2 text-[13px] text-ink/72">
+            <Icon name="lock" size={16} className="mt-0.5 shrink-0" />
+            Only a super admin can change prices. You can still switch things on and off.
+          </p>
+        ) : null}
+
+        <div ref={tabs} className="min-w-0">
+          <SegmentedControl
+            mode="tab"
+            label="Service"
+            value={service}
+            onChange={open}
+            className="flex w-full lg:inline-flex lg:w-auto [&>button]:shrink-0"
+            options={SERVICES.map((code) => {
+              const problems = page.items.filter(
+                (i) => i.service === code && needsAttention(page, i)
+              ).length;
+              return {
+                value: code,
+                label: (
+                  <>
+                    {SERVICE_NAMES[code]}
+                    {!page.services[code] ? (
+                      <span className="text-xs font-medium text-ink/60">Off</span>
+                    ) : problems > 0 ? (
+                      <span className="num rounded-full bg-warning-soft px-1.5 text-[11px] font-semibold text-warning">
+                        {problems}
+                        <span className="sr-only"> need attention</span>
+                      </span>
+                    ) : null}
+                  </>
+                ),
+              };
+            })}
+          />
+        </div>
+
+        <div key={service} role="tabpanel" aria-label={SERVICE_NAMES[service]} className="space-y-4">
+          <div className="surface px-4 py-3 lg:px-5">
+            <div className="flex items-center gap-3">
+              <span className="icon-tile shrink-0" aria-hidden>
+                <Icon name={SERVICE_ICON[service]} size={20} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="text-[15px] font-semibold text-ink">{SERVICE_NAMES[service]}</h2>
+                <p className="text-xs text-ink/60">
+                  {serviceOn ? inService.length - off : 0} of {inService.length} on sale
+                  {attention > 0 ? (
+                    <>
+                      {" · "}
+                      <span className="whitespace-nowrap font-medium text-warning">
+                        {attention} {attention === 1 ? "needs" : "need"} attention
+                      </span>
+                    </>
+                  ) : null}
+                </p>
+              </div>
+              <Switch
+                checked={serviceOn}
+                onChange={switchService}
+                label={`All ${SERVICE_NAMES[service]} on sale`}
+                showState
+              />
+            </div>
+            {!serviceOn ? (
+              <p className="mt-2 flex items-start gap-1.5 text-[13px] font-medium text-warning">
+                <Icon name="alert" size={15} className="mt-0.5 shrink-0" />
+                {SERVICE_NAMES[service]}
+                {service === "EXAM_PIN" || service === "IDENTITY"
+                  ? " are off. Customers cannot buy any of them until you switch them on."
+                  : " is off. Customers cannot buy any of it until you switch it on."}
+              </p>
+            ) : null}
+            {help ? <p className="mt-2 text-[13px] text-ink/72">{help}</p> : null}
+          </div>
+
+          <div className="space-y-2">
+            {groups.length > 0 ? (
+              <ChipFilter
+                label={service === "DATA" ? "Network" : "Cable company"}
+                value={group}
+                onChange={setGroup}
+                options={[
+                  { value: "all", label: "All" },
+                  ...groups.map((g) => ({
+                    value: g.id,
+                    label: (
+                      <>
+                        {NETWORK_DOT[g.id] ? (
+                          <span aria-hidden className={cn("h-2 w-2 rounded-full", NETWORK_DOT[g.id])} />
+                        ) : null}
+                        {g.name}
+                      </>
+                    ),
+                  })),
+                ]}
+              />
+            ) : null}
+            <div className="flex items-center gap-2">
+              <SegmentedControl
+                label="Show"
+                value={filter.status}
+                onChange={choose}
+                options={statusOptions.map((o) => ({
+                  value: o.value,
+                  label: (
+                    <>
+                      {o.label}
+                      {o.count != null ? <span className="num">{o.count}</span> : null}
+                    </>
+                  ),
+                }))}
+                className="shrink-0 max-lg:hidden"
+              />
+              {/* Phones: the same choice behind one button, to keep the tools to two rows. */}
+              <label
                 className={cn(
-                  "font-mono-num min-h-9 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition",
-                  rateTab === key
-                    ? "bg-[#062419] text-white"
-                    : "text-ink/58 hover:text-ink"
+                  "relative grid h-11 w-11 shrink-0 place-items-center rounded-control border focus-within:ring-[3px] focus-within:ring-steel-light/60 lg:hidden",
+                  filter.status === "all"
+                    ? "border-line-strong bg-card text-ink"
+                    : "border-navy bg-navy text-white"
                 )}
               >
-                {label}
-              </button>
-            ))}
-          </div>
-        }
-      />
-
-      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
-      {msg && <p className="text-sm text-green" role="status">{msg}</p>}
-
-      {rateTab === "identity" ? (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-ink/60">
-              Prembly Identitypass verification pricing · Mode:{" "}
-              <strong className="font-mono-num text-ink">{identityMode}</strong>
-            </p>
-            <p className="font-mono-num text-xs text-ink/50">
-              Upstream cost auto-recorded per call
-            </p>
-          </div>
-
-          <MobileOnly>
-            <ul className="space-y-2.5">
-              {identityRates.map((svc) => (
-                <Card as="li" key={svc.code} className="p-3.5">
-                  <form
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const fd = new FormData(event.currentTarget);
-                      updateIdentity(svc.code, {
-                        retailPrice: Number(fd.get("retail")),
-                        resellerPrice: Number(fd.get("reseller")),
-                      });
-                    }}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="truncate text-[14px] font-semibold text-ink">
-                          {svc.name}
-                        </p>
-                        <p className="font-mono-num mt-0.5 text-[11px] text-ink/52">
-                          {svc.code} · {svc.category}
-                        </p>
-                      </div>
-                      <StatusBadge status={svc.isActive ? "ACTIVE" : "OFF"} size="xs" />
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2.5">
-                      <Input
-                        label="Retail (₦)"
-                        type="number"
-                        inputMode="numeric"
-                        name="retail"
-                        fieldSize="sm"
-                        defaultValue={svc.retailPrice}
-                        mono
-                      />
-                      <Input
-                        label="Reseller (₦)"
-                        type="number"
-                        inputMode="numeric"
-                        name="reseller"
-                        fieldSize="sm"
-                        defaultValue={svc.resellerPrice}
-                        mono
-                      />
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant={svc.isActive ? "secondary" : "ghost"}
-                        onClick={() => updateIdentity(svc.code, { isActive: !svc.isActive })}
-                      >
-                        {svc.isActive ? "Active · Turn OFF" : "Off · Turn ON"}
-                      </Button>
-                      <Button type="submit" size="xs" disabled={pending}>
-                        Save
-                      </Button>
-                    </div>
-                  </form>
-                </Card>
-              ))}
-            </ul>
-          </MobileOnly>
-
-          <DesktopOnly>
-            <Card className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="border-b border-line bg-paper text-left font-mono-num text-[11px] uppercase tracking-wider text-ink/55">
-                  <tr>
-                    <th className="px-4 py-3">Service</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3">Retail (₦)</th>
-                    <th className="px-4 py-3">Reseller (₦)</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {identityRates.map((svc) => (
-                    <tr key={svc.code} className="hover:bg-paper/60">
-                      <td className="px-4 py-2.5">
-                        <form
-                          id={`idv-${svc.code}`}
-                          onSubmit={(event) => {
-                            event.preventDefault();
-                            const fd = new FormData(event.currentTarget);
-                            updateIdentity(svc.code, {
-                              retailPrice: Number(fd.get("retail")),
-                              resellerPrice: Number(fd.get("reseller")),
-                            });
-                          }}
-                        />
-                        <p className="font-semibold text-ink">{svc.name}</p>
-                        <p className="font-mono-num text-[11px] text-ink/50">{svc.code}</p>
-                      </td>
-                      <td className="font-mono-num whitespace-nowrap px-4 py-2.5 text-xs text-ink/65">
-                        {svc.category}
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          inputMode="numeric"
-                          name="retail"
-                          form={`idv-${svc.code}`}
-                          fieldSize="xs"
-                          wrapperClassName="w-28 lg:w-32"
-                          defaultValue={svc.retailPrice}
-                          mono
-                        />
-                      </td>
-                      <td className="px-4 py-2">
-                        <Input
-                          type="number"
-                          inputMode="numeric"
-                          name="reseller"
-                          form={`idv-${svc.code}`}
-                          fieldSize="xs"
-                          wrapperClassName="w-28 lg:w-32"
-                          defaultValue={svc.resellerPrice}
-                          mono
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2">
-                        <Button
-                          size="xs"
-                          variant={svc.isActive ? "secondary" : "ghost"}
-                          onClick={() => updateIdentity(svc.code, { isActive: !svc.isActive })}
-                        >
-                          {svc.isActive ? "ON" : "OFF"}
-                        </Button>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-2 text-right">
-                        <Button
-                          type="submit"
-                          form={`idv-${svc.code}`}
-                          size="xs"
-                          disabled={pending}
-                        >
-                          Save
-                        </Button>
-                      </td>
-                    </tr>
+                <Icon name="filter" size={18} />
+                <select
+                  aria-label="Show"
+                  value={filter.status}
+                  onChange={(event) => choose(event.target.value as Status)}
+                  className="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0"
+                >
+                  {statusOptions.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                      {o.count != null ? ` (${o.count})` : ""}
+                    </option>
                   ))}
-                </tbody>
-              </table>
-            </Card>
-          </DesktopOnly>
-        </section>
-      ) : (
-        <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
-          {networks.map((net) => (
-            <button
-              key={net}
-              type="button"
-              aria-pressed={networkFilter === net}
-              onClick={() => setNetworkFilter(net)}
-              className={cn(
-                "font-mono-num min-h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[11px] font-semibold transition lg:min-h-9 lg:text-xs",
-                networkFilter === net
-                  ? "border-green/30 bg-green-deep text-paper"
-                  : "border-line bg-white text-ink/65 hover:border-ink/25 hover:text-ink"
-              )}
-            >
-              {net}
-            </button>
+                </select>
+              </label>
+              {searchable ? (
+                <SearchForm
+                  value={query}
+                  onChange={setQuery}
+                  label={`Search ${ITEM_NOUN[service][1]}`}
+                  placeholder="Search"
+                  className="min-w-0 flex-1 lg:ml-auto lg:max-w-64"
+                />
+              ) : null}
+              {page.canEditPrices ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className={cn("ml-auto shrink-0 max-lg:h-11", searchable && "lg:ml-0")}
+                  disabled={listed.length === 0}
+                  onClick={() => setAdjusting(true)}
+                >
+                  Adjust prices
+                </Button>
+              ) : null}
+            </div>
+            {filter.status !== "all" ? (
+              <p className="flex flex-wrap items-center gap-x-2 text-[13px] text-ink/72 lg:hidden">
+                Showing {filter.status === "off" ? "what is off" : "what needs attention"}
+                <button
+                  type="button"
+                  onClick={showAll}
+                  className="min-h-11 font-semibold text-steel underline underline-offset-2"
+                >
+                  Show all
+                </button>
+              </p>
+            ) : null}
+          </div>
+
+          {panels.map((panel) => (
+            <PriceList
+              key={panel.group?.id ?? service}
+              page={page}
+              group={panel.group}
+              items={panel.items}
+              total={panel.total}
+              drafts={drafts}
+              changes={changes}
+              now={pricing.now}
+              actions={actions}
+              onGroupSwitch={switchGroup}
+            />
           ))}
+          {panels.length === 0 ? (
+            <div className="surface">
+              {narrowed ? (
+                <EmptyState
+                  icon="search"
+                  title="Nothing to show"
+                  message={`No ${ITEM_NOUN[service][1]} match what you chose.`}
+                  action={
+                    <Button variant="ghost" onClick={showAll}>
+                      Show all
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState icon="tag" title={`No ${ITEM_NOUN[service][1]} yet`} />
+              )}
+            </div>
+          ) : null}
         </div>
-        <p className="font-mono-num text-xs text-ink/52">
-          {visiblePlans.length} plan{visiblePlans.length === 1 ? "" : "s"}
-        </p>
       </div>
 
-      {/* Mobile & Tablet Stacked Rate Editor Cards (zero horizontal scrolling) */}
-      <MobileOnly>
-        <ul className="space-y-2.5">
-          {visiblePlans.map((p) => (
-            <Card as="li" key={p.id} className="p-3.5">
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const data = new FormData(event.currentTarget);
-                  update(p.id, {
-                    retailPrice: Number(data.get("retail")),
-                    resellerPrice: Number(data.get("reseller")),
-                  });
-                }}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[14px] font-semibold text-ink">
-                      {p.networkCode} · {p.name}
-                    </p>
-                    <p className="font-mono-num mt-0.5 text-[11px] text-ink/52">
-                      {p.type}
-                    </p>
-                  </div>
-                  <StatusBadge status={p.isActive ? "ACTIVE" : "OFF"} size="xs" />
-                </div>
+      {bar ? (
+        <SaveBar
+          changes={changes}
+          service={service}
+          saving={pricing.saving}
+          onSave={pricing.save}
+          onDiscard={pricing.discard}
+          onFix={fix}
+        />
+      ) : null}
 
-                <div className="mt-3 grid grid-cols-2 gap-2.5">
-                  <Input
-                    label="Retail (₦)"
-                    type="number"
-                    inputMode="numeric"
-                    name="retail"
-                    fieldSize="xs"
-                    defaultValue={p.retailPrice}
-                    mono
-                  />
-                  <Input
-                    label="Reseller (₦)"
-                    type="number"
-                    inputMode="numeric"
-                    name="reseller"
-                    fieldSize="xs"
-                    defaultValue={p.resellerPrice}
-                    mono
-                  />
-                </div>
-
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-                  <Button
-                    size="xs"
-                    variant={p.isActive ? "secondary" : "ghost"}
-                    onClick={() => update(p.id, { isActive: !p.isActive })}
-                    disabled={pending}
-                  >
-                    {p.isActive ? "Active · Turn off" : "Off · Turn on"}
-                  </Button>
-                  <Button type="submit" size="xs" disabled={pending}>
-                    Save prices
-                  </Button>
-                </div>
-              </form>
-            </Card>
-          ))}
-          {visiblePlans.length === 0 && (
-            <Card as="li" className="p-8 text-center text-xs text-ink/55">
-              No plans in this filter
-            </Card>
-          )}
-        </ul>
-      </MobileOnly>
-
-      {/* Desktop Bulk Rate Table */}
-      <DesktopOnly>
-        <Card
-          role="region"
-          aria-label="Data plan rate catalog"
-          tabIndex={0}
-          className="overflow-x-auto"
-        >
-          <table className="w-full min-w-[740px] text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-line bg-ink/[0.03]">
-                {["NETWORK", "PLAN", "TYPE", "RETAIL (₦)", "RESELLER (₦)", "STATUS", ""].map((h) => (
-                  <th
-                    key={h}
-                    scope="col"
-                    className="font-mono-num whitespace-nowrap px-4 py-2.5 text-[11px] font-semibold tracking-wider text-ink/52"
-                  >
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visiblePlans.map((p) => (
-                <tr key={p.id} className="border-b border-line last:border-0 hover:bg-ink/[0.02]">
-                  <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-ink">
-                    <form
-                      id={`plan-${p.id}`}
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        const data = new FormData(event.currentTarget);
-                        update(p.id, {
-                          retailPrice: Number(data.get("retail")),
-                          resellerPrice: Number(data.get("reseller")),
-                        });
-                      }}
-                    />
-                    {p.networkCode}
-                  </td>
-                  <td className="px-4 py-2.5 font-medium text-ink">{p.name}</td>
-                  <td className="font-mono-num whitespace-nowrap px-4 py-2.5 text-xs text-ink/65">
-                    {p.type}
-                  </td>
-                  <td className="px-4 py-2">
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      name="retail"
-                      form={`plan-${p.id}`}
-                      fieldSize="xs"
-                      wrapperClassName="w-28 lg:w-32"
-                      defaultValue={p.retailPrice}
-                      mono
-                    />
-                  </td>
-                  <td className="px-4 py-2">
-                    <Input
-                      type="number"
-                      inputMode="numeric"
-                      name="reseller"
-                      form={`plan-${p.id}`}
-                      fieldSize="xs"
-                      wrapperClassName="w-28 lg:w-32"
-                      defaultValue={p.resellerPrice}
-                      mono
-                    />
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2">
-                    <Button
-                      size="xs"
-                      variant={p.isActive ? "secondary" : "ghost"}
-                      onClick={() => update(p.id, { isActive: !p.isActive })}
-                    >
-                      {p.isActive ? "ON" : "OFF"}
-                    </Button>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-2 text-right">
-                    <Button
-                      type="submit"
-                      form={`plan-${p.id}`}
-                      size="xs"
-                      disabled={pending}
-                    >
-                      Save
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-              {visiblePlans.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-sm text-ink/55">
-                    No plans in this filter
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </Card>
-      </DesktopOnly>
-
-      <p className="font-mono-num text-xs text-ink/48">
-        Live catalog: current retail example {plans[0] ? formatNaira(plans[0].retailPrice) : "—"}
-      </p>
-        </>
-      )}
+      {adjusting ? (
+        <AdjustPricesSheet
+          page={page}
+          service={service}
+          items={listed}
+          onFill={pricing.fill}
+          onClose={() => setAdjusting(false)}
+        />
+      ) : null}
+      <ConfirmDialog request={ask} onClose={() => setAsk(null)} />
+      <ConfirmDialog
+        request={
+          pricing.confirm
+            ? {
+                title: "Check these prices",
+                message: (
+                  <ul className="max-h-[45dvh] space-y-2.5 overflow-y-auto">
+                    {pricing.confirm.rows.map((row) => (
+                      <li key={row.id}>
+                        <span className="block font-semibold text-ink">{row.name}</span>
+                        {row.message}
+                      </li>
+                    ))}
+                  </ul>
+                ),
+                confirmLabel: "Save anyway",
+                onConfirm: () => pricing.saveAnyway(pricing.confirm!.sent),
+              }
+            : null
+        }
+        onClose={pricing.closeConfirm}
+      />
     </div>
   );
 }

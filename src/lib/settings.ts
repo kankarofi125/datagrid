@@ -45,20 +45,22 @@ export async function getSettingNumber(key: NumericSettingKey): Promise<number> 
   );
 }
 
+/** Straight from the database: what an order costs must never be a remembered value. */
+export async function readSettingJson<T>(key: string, fallback: T): Promise<T> {
+  const row = await prisma.setting.findUnique({ where: { key } });
+  if (!row) return fallback;
+  try {
+    return JSON.parse(row.value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export async function getSettingJson<T>(key: string, fallback: T): Promise<T> {
-  return cached(
-    CacheKeys.settingJson(key),
-    async () => {
-      const row = await prisma.setting.findUnique({ where: { key } });
-      if (!row) return fallback;
-      try {
-        return JSON.parse(row.value) as T;
-      } catch {
-        return fallback;
-      }
-    },
-    { ttl: CacheTTL.settings, tags: [CacheTags.settings] }
-  );
+  return cached(CacheKeys.settingJson(key), () => readSettingJson(key, fallback), {
+    ttl: CacheTTL.settings,
+    tags: [CacheTags.settings],
+  });
 }
 
 export async function isGatewayEnabled(

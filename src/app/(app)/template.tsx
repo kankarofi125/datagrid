@@ -1,14 +1,8 @@
-import { MotionCascade } from "@/components/motion/MotionCascade";
-import { RouteTransition } from "@/components/motion/RouteTransition";
-
-export default function AppRouteTemplate({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return (
-    <RouteTransition>
-      <MotionCascade>{children}</MotionCascade>
-    </RouteTransition>
-  );
+/**
+ * Kept although it adds nothing itself: a template is what makes `loading.tsx`
+ * show on every navigation, not only the first. Entrances belong to the page
+ * content (`.rise`), or the loading placeholder would use them up.
+ */
+export default function AppRouteTemplate({ children }: { children: React.ReactNode }) {
+  return children;
 }

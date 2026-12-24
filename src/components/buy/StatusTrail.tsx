@@ -1,8 +1,14 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { customerTrail } from "@/lib/receipt-text";
 
 const ORDER = ["PENDING", "PROCESSING", "DELIVERED", "FAILED", "REFUNDED"] as const;
+const DISPLAY = ["PENDING", "PROCESSING", "DELIVERED"] as const;
+
+function sentence(status: string) {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
 
 export function StatusTrail({
   steps,
@@ -12,43 +18,40 @@ export function StatusTrail({
   activeStatus?: string;
 }) {
   const current = (activeStatus || steps?.[steps.length - 1]?.status || "PENDING").toUpperCase();
-  const display = ["PENDING", "PROCESSING", "DELIVERED"] as const;
+  const ended = current === "FAILED" || current === "REFUNDED";
 
   return (
-    <div aria-live="polite" aria-atomic="false">
+    <div aria-live="polite" aria-atomic="false" className="rounded-control border border-line p-3">
       <ol className="flex items-center justify-between gap-1">
-        {display.map((s, i) => {
+        {DISPLAY.map((s, i) => {
           const idx = ORDER.indexOf(current as (typeof ORDER)[number]);
           const sIdx = ORDER.indexOf(s);
           const done =
-            current === "DELIVERED"
-              ? true
-              : current === "FAILED" || current === "REFUNDED"
-                ? sIdx <= 1
-                : sIdx <= idx;
-          const active = s === current || (current === "REFUNDED" && s === "DELIVERED");
+            current === "DELIVERED" ? true : ended ? sIdx <= 1 : sIdx <= idx;
           return (
             <li key={s} className="flex flex-1 flex-col items-center gap-1">
               <span
                 className={cn(
                   "h-2.5 w-2.5 rounded-full",
-                  done ? "bg-green" : "bg-ink/15",
-                  active && current === "PROCESSING" && "bg-amber pulse-dot",
-                  (current === "FAILED" || current === "REFUNDED") &&
-                    i === 2 &&
-                    "bg-danger"
+                  ended && i === 2
+                    ? current === "FAILED" ? "bg-danger" : "bg-steel"
+                    : current === "PROCESSING" && s === current
+                      ? "pulse-dot bg-warning"
+                      : done ? "bg-success" : "bg-line-strong"
                 )}
               />
-              <span className="font-mono-num text-[10px] tracking-wide text-ink/55">{s}</span>
+              <span className="text-[11px] text-ink/65">
+                {sentence(ended && i === 2 ? current : s)}
+              </span>
             </li>
           );
         })}
       </ol>
       {steps && steps.length > 0 && (
         <ul className="mt-3 max-h-28 space-y-1 overflow-y-auto border-t border-line pt-2">
-          {steps.map((s, i) => (
-            <li key={i} className="font-mono-num text-[10px] text-ink/50">
-              <span className="text-ink/80">{s.status}</span>
+          {customerTrail(steps).map((s, i) => (
+            <li key={i} className="num text-[11px] text-ink/60">
+              <span className="font-semibold text-ink">{sentence(s.status)}</span>
               {s.note ? ` · ${s.note}` : ""}
             </li>
           ))}

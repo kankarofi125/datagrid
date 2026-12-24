@@ -1,5 +1,5 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { AdminOverviewSkeleton } from "@/components/admin/AdminSkeletons";
 
 export default function AdminLoading() {
-  return <SkeletonPage variant="admin" />;
+  return <AdminOverviewSkeleton />;
 }

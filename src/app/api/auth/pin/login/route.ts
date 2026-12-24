@@ -4,12 +4,8 @@ import {
   openRouteSession,
 } from "@/lib/auth/session";
 import { prisma } from "@/lib/db";
-import { isValidPin, verifyPin } from "@/lib/auth/pin";
-import {
-  clearPinFailures,
-  getPinLockStatus,
-  recordPinFailure,
-} from "@/lib/auth/pin-lockout";
+import { isValidPin } from "@/lib/auth/pin";
+import { checkPin } from "@/lib/auth/pin-lockout";
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { resolveUserByIdentifier } from "@/lib/auth/resolve-identifier";
 import { CacheKeys, invalidate } from "@/lib/cache";
@@ -79,19 +75,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const lockKey = user.phone;
-    const lock = await getPinLockStatus(lockKey);
-    if (lock.locked) {
-      return privateJson(
-        {
-          error: `Too many incorrect PINs. Try again in ${lock.retryAfterSec}s.`,
-          code: "PIN_LOCKED",
-          retryAfterSec: lock.retryAfterSec,
-        },
-        { status: 429 }
-      );
-    }
-
     if (!user.pinHash) {
       return privateJson(
         { error: "Set up your PIN with OTP first.", code: "PIN_REQUIRED" },
@@ -99,29 +82,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const ok = await verifyPin(pin, user.pinHash);
-    if (!ok) {
-      const fail = await recordPinFailure(lockKey);
-      if (fail.locked) {
-        return privateJson(
-          {
-            error: `Too many incorrect PINs. Try again in ${fail.retryAfterSec}s.`,
-            code: "PIN_LOCKED",
-            retryAfterSec: fail.retryAfterSec,
-          },
-          { status: 429 }
-        );
-      }
+    const check = await checkPin("login", user.id, pin, user.pinHash);
+    if (!check.ok) {
       return privateJson(
         {
-          error: "Incorrect PIN",
-          attemptsLeft: fail.attemptsLeft,
+          error: check.error,
+          code: check.code,
+          attemptsLeft: check.attemptsLeft,
+          retryAfterSec: check.retryAfterSec,
         },
-        { status: 401 }
+        { status: check.status }
       );
     }
-
-    await clearPinFailures(lockKey);
 
     const { session, applyCookies } = await openRouteSession(req);
     delete session.adminUsername;

@@ -3,10 +3,9 @@ import "server-only";
 import { getRedis } from "@/lib/redis";
 
 /**
- * Atomic login/PIN attempt lockout backed by Redis `INCR`/`EXPIRE`
+ * Administrator password lockout backed by Redis `INCR`/`EXPIRE`
  * (with bounded process-local fallback when Redis is unavailable).
- * Keys are namespaced so customer PIN, transaction PIN, and admin password
- * do not share counters.
+ * Customer PINs have their own rules in pin-policy.ts.
  */
 
 const MAX_ATTEMPTS = 5;
@@ -156,15 +155,4 @@ export async function clearLoginFailures(namespace: string, id: string) {
       /* ignore */
     }
   }
-}
-
-/** PIN login convenience wrappers (same counters as before). */
-export async function getPinLockStatus(phoneE164: string) {
-  return getLoginLockStatus("pin", phoneE164);
-}
-export async function recordPinFailure(phoneE164: string) {
-  return recordLoginFailure("pin", phoneE164);
-}
-export async function clearPinFailures(phoneE164: string) {
-  return clearLoginFailures("pin", phoneE164);
 }

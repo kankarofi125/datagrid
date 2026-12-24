@@ -5,39 +5,62 @@ import { useRouter } from "next/navigation";
 import {
   detectNetwork,
   formatPhoneDisplay,
-  NETWORK_COLORS,
   NETWORK_LABELS,
   toLocalPhone,
   type NetworkCode,
 } from "@/lib/phone";
-import { formatNaira } from "@/lib/money";
+import { formatNaira, formatPrice } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import type { DashboardBeneficiary, DashboardQuickPlan } from "./types";
+import { Button } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import type { DashboardBeneficiary, DashboardProps, DashboardQuickPlan } from "./types";
+import { step } from "@/components/layout/motion";
 
-type TabMode = "data" | "airtime" | "electricity" | "cable";
+const TABS = [
+  { key: "data", code: "DATA", label: "Data" },
+  { key: "airtime", code: "AIRTIME", label: "Airtime" },
+  { key: "electricity", code: "ELECTRICITY", label: "Electricity" },
+  { key: "cable", code: "CABLE", label: "Cable" },
+] as const;
+type TabMode = (typeof TABS)[number]["key"];
 
 const NETWORK_PILLS: { code: NetworkCode; label: string; dot: string }[] = [
-  { code: "MTN", label: "MTN", dot: "#f5b800" },
-  { code: "AIRTEL", label: "Airtel", dot: "#e4002b" },
-  { code: "GLO", label: "Glo", dot: "#2fb344" },
-  { code: "NINEMOBILE", label: "9mobile", dot: "#008751" },
+  { code: "MTN", label: "MTN", dot: "bg-mtn" },
+  { code: "AIRTEL", label: "Airtel", dot: "bg-airtel" },
+  { code: "GLO", label: "Glo", dot: "bg-glo" },
+  { code: "NINEMOBILE", label: "9mobile", dot: "bg-ninemobile" },
 ];
 
 const AIRTIME_AMOUNTS = [500, 1000, 2000];
 const DISCO_QUICK = ["IKEDC", "EKEDC", "AEDC", "IBEDC", "KEDCO", "PHED"];
 const CABLE_QUICK = ["DStv", "GOtv", "StarTimes"];
 
+/** "500MB SME (7-Day)" -> size "500MB", type "SME"; the validity has its own line. */
+function splitPlanName(name: string): { size: string; type: string } {
+  const match = /^([\d.]+\s?[KMGT]B)\s*(.*)$/i.exec(name.replace(/\s*\([^)]*\)\s*$/, "").trim());
+  return match ? { size: match[1], type: match[2] } : { size: name, type: "" };
+}
+
 export function InstantTopUpCard({
   selfPhone,
+  services,
   quickPlans,
   beneficiaries,
+  order,
 }: {
+  /** Place in the page's entrance sequence. */
+  order: number;
   selfPhone: string;
+  services: DashboardProps["services"];
   quickPlans: DashboardQuickPlan[];
   beneficiaries: DashboardBeneficiary[];
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<TabMode>("data");
+  const tabs = TABS.filter((tab) => services[tab.code]);
+  const [picked, setPicked] = useState<TabMode>("data");
+  const mode = (tabs.find((tab) => tab.key === picked) ?? tabs[0])?.key;
+  // The first panel arrives with the card; only a change of service animates it.
+  const [switched, setSwitched] = useState(false);
   const defaultPhone = beneficiaries[0]?.phone || selfPhone || "";
   const [phone, setPhone] = useState(defaultPhone);
   const [manualNetwork, setManualNetwork] = useState<NetworkCode>(() => {
@@ -65,8 +88,8 @@ export function InstantTopUpCard({
     if (!cleaned) return null;
     const matchedBen = beneficiaries.find((b) => toLocalPhone(b.phone || "") === cleaned);
     if (matchedBen) return `Saved · ${matchedBen.label}`;
-    if (selfPhone && toLocalPhone(selfPhone) === cleaned) return "My line";
-    if (detected) return `${NETWORK_LABELS[detected]} line`;
+    if (selfPhone && toLocalPhone(selfPhone) === cleaned) return "My number";
+    if (detected) return `${NETWORK_LABELS[detected]} number`;
     return null;
   }, [phone, beneficiaries, selfPhone, detected]);
 
@@ -89,190 +112,145 @@ export function InstantTopUpCard({
     router.push(`/services?service=${mode}`);
   }
 
+  if (!mode) return null;
+
   return (
-    <section className="app-card flex h-full flex-col justify-between gap-3.5 p-5 xl:p-6">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">
-          Instant Top-Up
-        </h2>
-        <div
-          className="inline-flex rounded-[11px] border border-ink/[0.07] bg-[#f5f4ef] p-[3px]"
-          role="tablist"
-          aria-label="Service type"
-        >
-          {(
-            [
-              ["data", "Data"],
-              ["airtime", "Airtime"],
-              ["electricity", "Power"],
-              ["cable", "Cable"],
-            ] as const
-          ).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={mode === key}
-              onClick={() => setMode(key)}
-              className={cn(
-                "rounded-[8px] px-2.5 py-1 text-[11px] font-semibold transition",
-                mode === key
-                  ? "bg-[#07291d] text-white shadow-xs"
-                  : "text-ink/52 hover:text-ink"
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+    <section
+      className="surface rise flex flex-col gap-4 p-5 lg:p-6"
+      style={step(order)}
+      data-reveal
+    >
+      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Quick top-up</h2>
+
+      <div className="segmented flex [&>button]:px-1.5" role="tablist" aria-label="Service type">
+        {tabs.map(({ key, label }) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={mode === key}
+            onClick={() => {
+              setPicked(key);
+              if (key !== mode) setSwitched(true);
+            }}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {mode === "data" || mode === "airtime" ? (
-        <>
-          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Network">
-            {NETWORK_PILLS.map((net) => {
-              const active = activeNetwork === net.code;
-              return (
-                <button
-                  key={net.code}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setManualNetwork(net.code);
-                    setSelectedPlanId("");
-                  }}
-                  className={cn(
-                    "pressable flex h-9 items-center justify-center gap-1.5 rounded-[11px] border px-1.5 text-[11.5px] font-semibold whitespace-nowrap transition",
-                    active
-                      ? "border-[#07291d] bg-[#07291d] text-white"
-                      : "border-ink/[0.07] bg-[#f5f4ef] text-ink/72 hover:border-ink/20"
-                  )}
-                >
-                  <span
-                    className="h-2 w-2 shrink-0 rounded-full"
-                    style={{ backgroundColor: net.dot }}
-                  />
-                  {net.label}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="flex h-[42px] items-center justify-between gap-2 rounded-[13px] border border-ink/10 bg-[#f8f7f3] px-3.5 focus-within:border-green focus-within:bg-white focus-within:ring-2 focus-within:ring-green/15">
-            <input
-              type="tel"
-              inputMode="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="0803 123 4567"
-              aria-label="Recipient phone number"
-              className="font-mono-num min-w-0 flex-1 bg-transparent text-[13.5px] font-semibold text-ink placeholder:text-ink/35 focus:outline-none"
-            />
-            {savedLabel ? (
-              <span className="shrink-0 text-[11px] font-semibold text-green">
-                {savedLabel}
-              </span>
-            ) : selfPhone ? (
-              <button
-                type="button"
-                onClick={() => setPhone(formatPhoneDisplay(selfPhone))}
-                className="shrink-0 text-[11px] font-semibold text-green hover:underline"
-              >
-                Use my line
-              </button>
-            ) : null}
-          </div>
-
-          {mode === "data" ? (
-            <div className="grid grid-cols-3 gap-2">
-              {networkPlans.length > 0 ? (
-                networkPlans.map((plan) => {
-                  const active = activePlan?.id === plan.id;
-                  return (
-                    <button
-                      key={plan.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setSelectedPlanId(plan.id)}
-                      className={cn(
-                        "pressable rounded-[12px] border px-2.5 py-2 text-left transition",
-                        active
-                          ? "border-green bg-green/[0.08]"
-                          : "border-ink/[0.08] bg-[#f8f7f3] hover:border-ink/20"
-                      )}
-                    >
-                      <p className="truncate text-[12px] font-bold text-ink">
-                        {plan.name}
-                      </p>
-                      <p className="font-mono-num mt-0.5 truncate text-[10.5px] font-semibold text-green">
-                        {formatNaira(plan.retailPrice, { compact: true })} ·{" "}
-                        {plan.validityDays}d
-                      </p>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="col-span-3 rounded-[12px] border border-dashed border-ink/15 bg-[#f8f7f3] px-3 py-2.5 text-center text-xs text-ink/55">
-                  Browse all {NETWORK_LABELS[activeNetwork]} bundles in Services
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-2">
-              {AIRTIME_AMOUNTS.map((amt) => {
-                const active = airtimeAmount === amt;
+      <div key={mode} className={cn("flex flex-col gap-4", switched && "rise [--i:0]")}>
+        {mode === "data" || mode === "airtime" ? (
+          <>
+            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Network">
+              {NETWORK_PILLS.map((net) => {
+                const active = activeNetwork === net.code;
                 return (
                   <button
-                    key={amt}
+                    key={net.code}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setAirtimeAmount(amt)}
-                    className={cn(
-                      "pressable rounded-[12px] border px-2.5 py-2 text-left transition",
-                      active
-                        ? "border-green bg-green/[0.08]"
-                        : "border-ink/[0.08] bg-[#f8f7f3] hover:border-ink/20"
-                    )}
+                    onClick={() => {
+                      setManualNetwork(net.code);
+                      setSelectedPlanId("");
+                    }}
+                    className="option-card pressable flex h-14 min-w-0 flex-col items-center justify-center gap-1.5 text-xs font-semibold"
                   >
-                    <p className="font-num text-[13px] font-bold text-ink">
-                      {formatNaira(amt, { compact: true })}
-                    </p>
-                    <p className="mt-0.5 text-[10.5px] font-medium text-ink/50">
-                      Instant VTU
-                    </p>
+                    <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", net.dot)} />
+                    {net.label}
                   </button>
                 );
               })}
             </div>
-          )}
 
-          <button
-            type="button"
-            onClick={handleContinue}
-            className="pressable flex h-[44px] w-full items-center justify-center gap-2 rounded-[13px] bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,0.85)] transition hover:brightness-105"
-          >
+            <div className="flex h-12 items-center justify-between gap-2 rounded-control border border-line-strong bg-card pl-3.5 pr-2 focus-within:border-navy focus-within:ring-3 focus-within:ring-steel-light/40">
+              <input
+                type="tel"
+                inputMode="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="0803 123 4567"
+                aria-label="Recipient phone number"
+                className="num w-0 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink placeholder:font-medium placeholder:text-ink/40 focus:outline-none"
+              />
+              {savedLabel ? (
+                <span className="max-w-[45%] shrink-0 truncate rounded-lg bg-well px-2 py-1 text-xs font-medium text-steel">
+                  {savedLabel}
+                </span>
+              ) : selfPhone ? (
+                <button
+                  type="button"
+                  onClick={() => setPhone(formatPhoneDisplay(selfPhone))}
+                  className="min-h-8 shrink-0 rounded-lg px-2 text-xs font-semibold text-brand hover:bg-brand-soft"
+                >
+                  Use my number
+                </button>
+              ) : null}
+            </div>
+
             {mode === "data" ? (
-              activePlan ? (
-                <>
-                  Buy {activeNetwork} {activePlan.name} ·{" "}
-                  {formatNaira(activePlan.retailPrice, { compact: true })} →
-                </>
-              ) : (
-                <>Continue to {NETWORK_LABELS[activeNetwork]} Data →</>
-              )
+              <div className="grid grid-cols-3 gap-2">
+                {networkPlans.length > 0 ? (
+                  networkPlans.map((plan) => {
+                    const active = activePlan?.id === plan.id;
+                    const { size, type } = splitPlanName(plan.name);
+                    return (
+                      <button
+                        key={plan.id}
+                        type="button"
+                        aria-pressed={active}
+                        title={plan.name}
+                        onClick={() => setSelectedPlanId(plan.id)}
+                        className="option-card pressable min-w-0 px-2.5 py-2.5 text-left"
+                      >
+                        <span className="block truncate text-[13px] font-semibold">{size}</span>
+                        <span className="num block truncate text-sm font-bold">
+                          {formatPrice(plan.price)}
+                        </span>
+                        <span className="num block truncate text-[11px] text-ink/60">
+                          {type ? `${type} · ` : ""}
+                          {plan.validityDays} {plan.validityDays === 1 ? "day" : "days"}
+                        </span>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <div className="col-span-3 rounded-control bg-well px-3 py-3 text-center text-[13px] text-ink/72">
+                    See all {NETWORK_LABELS[activeNetwork]} plans in Services
+                  </div>
+                )}
+              </div>
             ) : (
-              <>
-                Buy {NETWORK_LABELS[activeNetwork]} Airtime ·{" "}
-                {formatNaira(airtimeAmount, { compact: true })} →
-              </>
+              <div className="grid grid-cols-3 gap-2">
+                {AIRTIME_AMOUNTS.map((amt) => (
+                  <button
+                    key={amt}
+                    type="button"
+                    aria-pressed={airtimeAmount === amt}
+                    onClick={() => setAirtimeAmount(amt)}
+                    className="option-card pressable num h-12 text-sm font-bold"
+                  >
+                    {formatNaira(amt, { compact: true })}
+                  </button>
+                ))}
+              </div>
             )}
-          </button>
-        </>
-      ) : mode === "electricity" ? (
-        <div className="flex flex-1 flex-col justify-between gap-3">
-          <div className="space-y-2.5">
-            <p className="text-xs leading-relaxed text-ink/58">
-              Validate prepaid or postpaid meters across major Nigerian DisCos and receive your token instantly.
+
+            <Button size="lg" fullWidth onClick={handleContinue} className="min-w-0">
+              <span className="truncate">
+                {mode === "data"
+                  ? activePlan
+                    ? `Buy ${activePlan.name} · ${formatPrice(activePlan.price)}`
+                    : `Continue to ${NETWORK_LABELS[activeNetwork]} data`
+                  : `Buy ${formatNaira(airtimeAmount, { compact: true })} airtime`}
+              </span>
+              <Icon name="arrow-right" size={18} />
+            </Button>
+          </>
+        ) : mode === "electricity" ? (
+          <>
+            <p className="text-[13px] leading-relaxed text-ink/65">
+              Check a prepaid or postpaid meter, pay the bill and get your token.
             </p>
             <div className="grid grid-cols-3 gap-2">
               {DISCO_QUICK.map((disco) => (
@@ -280,30 +258,21 @@ export function InstantTopUpCard({
                   key={disco}
                   type="button"
                   onClick={() => router.push("/services?service=electricity")}
-                  className="pressable flex h-10 items-center justify-center gap-1.5 rounded-[11px] border border-ink/[0.08] bg-[#f8f7f3] text-xs font-semibold text-ink transition hover:border-green/35 hover:bg-white"
+                  className="option-card pressable h-12 text-[13px] font-semibold"
                 >
-                  <span
-                    className="h-2 w-2 rounded-full"
-                    style={{ backgroundColor: "#f2a63d" }}
-                  />
                   {disco}
                 </button>
               ))}
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleContinue}
-            className="pressable flex h-[44px] w-full items-center justify-center gap-2 rounded-[13px] bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,0.85)]"
-          >
-            Pay Electricity Bill →
-          </button>
-        </div>
-      ) : (
-        <div className="flex flex-1 flex-col justify-between gap-3">
-          <div className="space-y-2.5">
-            <p className="text-xs leading-relaxed text-ink/58">
-              Verify your smartcard or IUC number first and renew your TV bouquet without downtime.
+            <Button size="lg" fullWidth onClick={handleContinue}>
+              Pay electricity bill
+              <Icon name="arrow-right" size={18} />
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="text-[13px] leading-relaxed text-ink/65">
+              Check your smartcard or IUC number, then renew your TV package.
             </p>
             <div className="grid grid-cols-3 gap-2">
               {CABLE_QUICK.map((tv) => (
@@ -311,28 +280,20 @@ export function InstantTopUpCard({
                   key={tv}
                   type="button"
                   onClick={() => router.push("/services?service=cable")}
-                  className="pressable flex h-12 flex-col items-center justify-center rounded-[12px] border border-ink/[0.08] bg-[#f8f7f3] text-xs font-semibold text-ink transition hover:border-green/35 hover:bg-white"
+                  className="option-card pressable flex h-16 flex-col items-center justify-center gap-1 text-[13px] font-semibold"
                 >
-                  <span>{tv}</span>
-                  <span
-                    className="mt-0.5 text-[10px] font-medium"
-                    style={{ color: NETWORK_COLORS.NINEMOBILE }}
-                  >
-                    Instant IUC
-                  </span>
+                  <Icon name="tv" size={18} className="text-steel" />
+                  {tv}
                 </button>
               ))}
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleContinue}
-            className="pressable flex h-[44px] w-full items-center justify-center gap-2 rounded-[13px] bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 text-[13px] font-semibold text-white shadow-[0_10px_22px_-12px_rgba(22,134,83,0.85)]"
-          >
-            Renew Cable TV →
-          </button>
-        </div>
-      )}
+            <Button size="lg" fullWidth onClick={handleContinue}>
+              Renew cable TV
+              <Icon name="arrow-right" size={18} />
+            </Button>
+          </>
+        )}
+      </div>
     </section>
   );
 }

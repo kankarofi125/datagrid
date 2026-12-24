@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
 
 export type IdentifierMode = "phone" | "email";
@@ -11,7 +12,7 @@ type Props = {
   className?: string;
 };
 
-/** Phone | Email segmented control — large mobile tap targets. */
+/** Phone | Email pill switch with a sliding thumb; 44px tap targets. */
 export function IdentifierToggle({
   value,
   onChange,
@@ -23,47 +24,40 @@ export function IdentifierToggle({
       role="tablist"
       aria-label="Sign in with"
       className={cn(
-        "grid grid-cols-2 gap-1 rounded-2xl border border-line bg-ink/[0.035] p-1",
+        "relative grid w-full max-w-[248px] grid-cols-2 rounded-full bg-ink/[0.06] p-1",
+        disabled && "opacity-50",
         className
       )}
     >
+      <span
+        aria-hidden
+        className={cn(
+          "absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-navy shadow-soft transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+          value === "email" && "translate-x-full"
+        )}
+      />
       {(
         [
-          { id: "phone" as const, label: "Phone", hint: "Nigerian line" },
-          { id: "email" as const, label: "Email", hint: "Inbox login" },
+          { id: "phone" as const, label: "Phone" },
+          { id: "email" as const, label: "Email" },
         ] as const
-      ).map((opt) => {
-        const active = value === opt.id;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            disabled={disabled}
-            onClick={() => onChange(opt.id)}
-            className={cn(
-              "flex min-h-12 flex-col items-center justify-center rounded-[14px] px-2 py-2 transition-all",
-              active
-                ? "bg-white text-green shadow-[0_2px_8px_-2px_rgba(14,33,26,0.12)] ring-1 ring-black/[0.03]"
-                : "text-ink/45 active:bg-white/50",
-              disabled && "opacity-50"
-            )}
-          >
-            <span className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.12em]">
-              {opt.label}
-            </span>
-            <span
-              className={cn(
-                "mt-0.5 text-[10px] leading-none",
-                active ? "text-ink/40" : "text-ink/30"
-              )}
-            >
-              {opt.hint}
-            </span>
-          </button>
-        );
-      })}
+      ).map((opt) => (
+        <button
+          key={opt.id}
+          type="button"
+          role="tab"
+          aria-selected={value === opt.id}
+          disabled={disabled}
+          onClick={() => onChange(opt.id)}
+          className={cn(
+            "relative flex min-h-11 items-center justify-center gap-2 rounded-full text-[13px] font-semibold transition-colors",
+            value === opt.id ? "text-white" : "text-ink/70 hover:text-ink"
+          )}
+        >
+          <Icon name={opt.id === "phone" ? "phone" : "mail"} size={16} />
+          {opt.label}
+        </button>
+      ))}
     </div>
   );
 }

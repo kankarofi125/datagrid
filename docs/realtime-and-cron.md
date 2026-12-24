@@ -7,8 +7,32 @@
 | Path | `vercel.json` (Hobby default) | Recommended (Pro / QStash) | Job |
 |------|-------------------------------|----------------------------|-----|
 | `/api/cron/schedules` | `0 0 * * *` (daily 00:00 UTC) | `*/5 * * * *` | Run due scheduled top-ups |
-| `/api/cron/reconcile` | `0 3 * * *` (daily 03:00 UTC) | `*/5 * * * *` | Reconcile ambiguous `PROCESSING` VTU orders with providers |
+| `/api/cron/reconcile` | `0 3 * * *` (daily 03:00 UTC) | `*/5 * * * *` | Settle waiting orders (see below) |
 | `/api/cron/provider-health` | `0 6 * * *` (daily 06:00 UTC) | `*/10 * * * *` | Probe VTU providers |
+
+### Waiting orders
+
+An order whose provider reply was lost or unclear is settled without an admin. `src/lib/orders/watch.ts` asks the provider about it, `src/lib/orders/decide.ts` decides:
+
+| The provider says | What happens |
+|---|---|
+| Delivered | Delivered. If the token or PIN is missing, it keeps asking for up to 30 minutes first. After that nothing asks again, and the customer is told to report a problem: someone has to get the code from the provider |
+| Failed | Refunded |
+| It never got the order | Refunded once it has said so 3 times, at least 3 minutes apart, for an order at least 10 minutes old |
+| Still working, or no clear answer | Asked again later, less and less often |
+| Nothing clear for 24 hours | Refunded |
+
+An exam PIN order at Alrahuz, or any order at ClubKonnect, cannot be looked up if its reply never came. Only the 24 hours apply to those.
+
+The checks always run after a reply has been sent, so they never hold up a purchase or a page:
+
+- for about 40 seconds after the purchase itself
+- when the customer has the order open (`GET /api/orders/[orderRef]`), or an agent asks for its status
+- on ordinary visits: `GET /api/wallet`, `/api/notifications` and `/api/admin/notifications` start a round at most once a minute for the whole site
+- when Alrahuz sends a notification
+- from the reconcile job, which covers times without visitors
+
+`pnpm test` covers these rules and how each provider's replies are read.
 
 ### Setup
 

@@ -1,50 +1,60 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter } from "next/navigation";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { cn } from "@/lib/cn";
+import { step } from "@/components/layout/motion";
 
 type CommandAction = {
   id: string;
   label: string;
   subtitle: string;
-  group: "Quick Actions" | "Services" | "Account";
+  group: "Quick actions" | "Services" | "Account";
   href: string;
   keywords: string;
-  accent?: string;
+  icon: IconName;
 };
 
 const COMMAND_ACTIONS: CommandAction[] = [
   {
     id: "buy-data",
-    label: "Buy Data Bundle",
+    icon: "data",
+    label: "Buy data bundle",
     subtitle: "MTN SME, Airtel, Glo & 9mobile instant delivery",
-    group: "Quick Actions",
+    group: "Quick actions",
     href: "/services?service=data",
     keywords: "data bundle sme gifting mtn airtel glo 9mobile internet",
-    accent: "#168653",
   },
   {
     id: "fund-wallet",
-    label: "Add Money to Wallet",
+    icon: "plus",
+    label: "Add money to wallet",
     subtitle: "Fund instantly via Monnify card or bank transfer",
-    group: "Quick Actions",
+    group: "Quick actions",
     href: "/wallet?action=fund",
     keywords: "fund deposit add money wallet topup bank transfer payrant palmpay nin dedicated account",
-    accent: "#168653",
   },
   {
     id: "send-money",
-    label: "Send Money (P2P)",
+    icon: "send",
+    label: "Send money",
     subtitle: "Instant zero-fee transfer to any DataGrid user",
-    group: "Quick Actions",
+    group: "Quick actions",
     href: "/wallet?action=send",
     keywords: "send transfer p2p money pay friend phone",
-    accent: "#168653",
   },
   {
     id: "buy-airtime",
-    label: "Buy Airtime",
+    icon: "phone",
+    label: "Buy airtime",
     subtitle: "VTU recharge across all Nigerian networks",
     group: "Services",
     href: "/services?service=airtime",
@@ -52,7 +62,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "buy-electricity",
-    label: "Pay Electricity Bill",
+    icon: "bolt",
+    label: "Pay electricity bill",
     subtitle: "IKEDC, EKEDC, AEDC, IBEDC & instant meter tokens",
     group: "Services",
     href: "/services?service=electricity",
@@ -60,7 +71,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "buy-cable",
-    label: "Cable TV Subscription",
+    icon: "tv",
+    label: "Cable TV subscription",
     subtitle: "DStv, GOtv & StarTimes with IUC verification",
     group: "Services",
     href: "/services?service=cable",
@@ -68,7 +80,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "buy-pins",
-    label: "Exam Result Pins",
+    icon: "cap",
+    label: "Exam result pins",
     subtitle: "WAEC, NECO & NABTEB instant scratch pins",
     group: "Services",
     href: "/services?service=pins",
@@ -76,7 +89,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "identity-verify",
-    label: "Identity Verification (NIN, BVN & CAC)",
+    icon: "id-card",
+    label: "Identity verification (NIN, BVN & CAC)",
     subtitle: "Verify NIN slip, retrieve NIN by phone, BVN, TIN & CAC",
     group: "Services",
     href: "/services?service=identity",
@@ -84,7 +98,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "schedules",
-    label: "Auto-Pay Schedules",
+    icon: "repeat",
+    label: "Auto-pay schedules",
     subtitle: "Automate daily, weekly or monthly top-ups",
     group: "Services",
     href: "/schedules",
@@ -92,7 +107,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "history",
-    label: "Activity & Receipts",
+    icon: "receipt",
+    label: "Activity & receipts",
     subtitle: "Search orders, download PDF receipts or check status",
     group: "Account",
     href: "/history",
@@ -100,7 +116,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "analytics",
-    label: "Monthly Spend & Analytics",
+    icon: "chart",
+    label: "Monthly spend & analytics",
     subtitle: "30-day spending breakdown and delivery rate",
     group: "Account",
     href: "/analytics",
@@ -108,7 +125,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "referrals",
-    label: "Referrals & Rewards",
+    icon: "gift",
+    label: "Referrals & rewards",
     subtitle: "Invite friends and earn referral commissions",
     group: "Account",
     href: "/referrals",
@@ -116,7 +134,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "agent",
-    label: "Agent & Developer API",
+    icon: "code",
+    label: "Agent & developer API",
     subtitle: "Coming soon — wholesale tier & API keys",
     group: "Account",
     href: "/agent",
@@ -124,7 +143,8 @@ const COMMAND_ACTIONS: CommandAction[] = [
   },
   {
     id: "settings",
-    label: "Profile & Security",
+    icon: "settings",
+    label: "Profile & security",
     subtitle: "Edit name, email, transaction PIN & 2FA",
     group: "Account",
     href: "/settings",
@@ -157,10 +177,9 @@ export function CustomerCommandPalette() {
     );
   }, [query]);
 
+  // Nothing is reset here, so the list holds still while the panel fades out.
   const closePalette = useCallback(() => {
     setOpen(false);
-    setQuery("");
-    setActiveIdx(0);
     if (dialogRef.current?.open) {
       dialogRef.current.close();
     }
@@ -187,7 +206,8 @@ export function CustomerCommandPalette() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        setOpen((prev) => !prev);
+        if (dialogRef.current?.open) closePalette();
+        else openPalette();
       }
     };
     const onCustomOpen = () => openPalette();
@@ -197,7 +217,7 @@ export function CustomerCommandPalette() {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("datagrid:open-command", onCustomOpen);
     };
-  }, [openPalette]);
+  }, [openPalette, closePalette]);
 
   const navigateTo = useCallback(
     (href: string) => {
@@ -219,22 +239,10 @@ export function CustomerCommandPalette() {
         }
       }}
       aria-label="Quick search and actions"
-      className="fixed left-1/2 top-[12vh] z-50 m-0 w-[min(92vw,540px)] -translate-x-1/2 overflow-hidden rounded-[22px] border border-ink/10 bg-white p-0 text-ink shadow-[0_28px_80px_-20px_rgba(4,28,19,0.55)]"
+      className="modal-animated fixed left-1/2 top-[max(12px,8vh)] z-50 m-0 w-[min(calc(100vw-24px),560px)] -translate-x-1/2 overflow-hidden rounded-card border border-line bg-card p-0 text-ink shadow-lift backdrop:bg-scrim/40"
     >
-      <div className="flex items-center gap-3 border-b border-ink/[0.08] px-4 py-3.5">
-        <svg
-          width="17"
-          height="17"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="shrink-0 text-ink/45"
-          aria-hidden
-        >
-          <circle cx="11" cy="11" r="7" />
-          <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-        </svg>
+      <div className="flex items-center gap-3 border-b border-line py-2 pl-4 pr-2">
+        <Icon name="search" size={18} className="text-ink/60" />
         <input
           ref={inputRef}
           type="search"
@@ -257,53 +265,75 @@ export function CustomerCommandPalette() {
               navigateTo(filtered[safeIdx].href);
             }
           }}
-          placeholder="Buy data, send money, pay electricity, find receipt…"
-          className="w-full bg-transparent text-sm text-ink placeholder:text-ink/40 focus:outline-none"
+          placeholder="Search services and pages"
+          aria-label="Search services and pages"
+          className="h-11 min-w-0 flex-1 bg-transparent text-[15px] text-ink placeholder:text-ink/60 focus:outline-none focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         <button
           type="button"
           onClick={closePalette}
-          className="shrink-0 rounded-lg border border-ink/10 bg-[#f5f4ef] px-2 py-1 font-mono-num text-[10px] font-semibold text-ink/55 hover:text-ink"
+          aria-label="Close search"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/60 transition hover:bg-well hover:text-ink"
         >
-          ESC
+          <Icon name="x" size={18} />
         </button>
       </div>
 
-      <div className="max-h-[58vh] overflow-y-auto p-2">
+      <div className="max-h-[min(60vh,480px)] overflow-y-auto overscroll-contain p-2">
         {filtered.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-ink/50">
+          <p className="px-4 py-10 text-center text-sm text-ink/60">
             No matching services or pages for &ldquo;{query}&rdquo;.
           </p>
         ) : (
-          <ul role="listbox" className="space-y-0.5">
+          // A quicker setting than a page, so typing never waits.
+          <ul role="listbox" className="space-y-0.5 [--rise-step:18ms] [--rise-time:0.24s]">
             {filtered.map((item, idx) => {
               const selected = idx === safeIdx;
               return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onMouseEnter={() => setActiveIdx(idx)}
-                    onClick={() => navigateTo(item.href)}
-                    className={cn(
-                      "flex w-full items-center justify-between gap-3 rounded-[14px] px-3.5 py-2.5 text-left transition",
-                      selected ? "bg-[#f5f4ef]" : "hover:bg-[#f5f4ef]/70"
-                    )}
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13.5px] font-semibold text-ink">
-                        {item.label}
-                      </p>
-                      <p className="truncate text-xs text-ink/50">
-                        {item.subtitle}
-                      </p>
-                    </div>
-                    <span className="shrink-0 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-ink/40">
+                <Fragment key={item.id}>
+                  {filtered[idx - 1]?.group !== item.group && (
+                    <li
+                      role="presentation"
+                      className="rise px-3 pb-1 pt-2 text-xs font-medium text-ink/60"
+                      style={step(idx)}
+                    >
                       {item.group}
-                    </span>
-                  </button>
-                </li>
+                    </li>
+                  )}
+                  <li className="rise" style={step(idx)}>
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selected}
+                      onMouseEnter={() => setActiveIdx(idx)}
+                      onClick={() => navigateTo(item.href)}
+                      className={cn(
+                        "flex w-full items-center gap-3 rounded-control px-3 py-2 text-left transition",
+                        selected ? "bg-well" : "hover:bg-well"
+                      )}
+                    >
+                      <span
+                        className={selected ? "icon-tile-brand" : "icon-tile"}
+                        aria-hidden
+                      >
+                        <Icon name={item.icon} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-semibold text-ink">
+                          {item.label}
+                        </span>
+                        <span className="block truncate text-xs text-ink/60">
+                          {item.subtitle}
+                        </span>
+                      </span>
+                      <Icon
+                        name="arrow-right"
+                        size={16}
+                        className={cn("text-brand", !selected && "invisible")}
+                      />
+                    </button>
+                  </li>
+                </Fragment>
               );
             })}
           </ul>

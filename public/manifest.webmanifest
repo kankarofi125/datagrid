@@ -4,15 +4,15 @@
   "description": "Buy data, airtime, electricity tokens, cable TV and exam pins in Nigeria.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#F3F4EC",
-  "theme_color": "#04291C",
+  "background_color": "#f9f8fa",
+  "theme_color": "#ffffff",
   "orientation": "portrait-primary",
   "icons": [
     {
       "src": "/brand/datagrid-mark.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icons/icon-192.png",

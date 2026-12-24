@@ -11,16 +11,3 @@ export function isShellNavActive(path: string, item: ShellNavItem) {
     ? path === item.href
     : path === item.href || path.startsWith(`${item.href}/`);
 }
-
-export function groupShellNav(items: readonly ShellNavItem[]) {
-  const groups = new Map<string, ShellNavItem[]>();
-  for (const item of items) {
-    const group = groups.get(item.group) || [];
-    group.push(item);
-    groups.set(item.group, group);
-  }
-  return Array.from(groups, ([label, groupedItems]) => ({
-    label,
-    items: groupedItems,
-  }));
-}

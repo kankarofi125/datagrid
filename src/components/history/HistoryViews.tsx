@@ -3,65 +3,73 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { formatNaira } from "@/lib/money";
-import { formatNigeriaShort } from "@/lib/time";
-import { Reveal } from "@/components/motion/Reveal";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 import { StatusBadge, formatServiceLabel } from "@/components/ui/StatusBadge";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
+import { TxTile } from "@/components/dashboard/shared";
+import {
+  isCreditService,
+  txSubtitle,
+  txTitle,
+  type DashboardTx,
+} from "@/components/dashboard/types";
 import { cn } from "@/lib/cn";
+import { groupByDay, lagosTime } from "./day";
+import { RefreshWhenEnded } from "./RefreshWhenEnded";
+import { step } from "@/components/layout/motion";
 
-export type HistoryRow = {
-  id: string;
-  orderRef: string;
-  service: string;
-  status: string;
-  amount: number;
-  phone: string | null;
-  networkCode?: string | null;
-  createdAt: string;
+export type HistoryRow = DashboardTx & {
+  /** True for money received from another wallet. */
+  incoming?: boolean;
 };
 
+const MOVING_ROWS = 10;
 const STATUS_FILTERS = ["ALL", "DELIVERED", "PROCESSING", "FAILED", "REFUNDED"] as const;
 
-function rowBadge(row: HistoryRow): { label: string; bg: string; color: string } {
-  if (
-    row.service === "WALLET_FUND" ||
-    row.service === "COMMISSION_PAYOUT" ||
-    row.service === "REFUND"
-  ) {
-    return { label: "↙", bg: "#e6f6ee", color: "#168653" };
-  }
-  if (row.service === "WALLET_TRANSFER") {
-    return { label: "↗", bg: "#eef2f0", color: "#0b4a33" };
-  }
-  if (row.service === "ELECTRICITY") {
-    return { label: "⚡", bg: "#f4f3ee", color: "#0d1f18" };
-  }
-  if (row.service === "CABLE") {
-    return { label: "TV", bg: "#f4f3ee", color: "#0d1f18" };
-  }
-  if (row.service === "EXAM_PIN") {
-    return { label: "PIN", bg: "#f4f3ee", color: "#0d1f18" };
-  }
-  if (row.networkCode === "MTN") {
-    return { label: "MTN", bg: "#fef3c7", color: "#92400e" };
-  }
-  if (row.networkCode === "AIRTEL") {
-    return { label: "AIR", bg: "#fee2e2", color: "#b91c1c" };
-  }
-  if (row.networkCode === "GLO") {
-    return { label: "GLO", bg: "#dcfce7", color: "#166534" };
-  }
-  if (row.networkCode === "NINEMOBILE") {
-    return { label: "9M", bg: "#e6f6ee", color: "#0b4a33" };
-  }
-  return { label: "DG", bg: "#f4f3ee", color: "#0d1f18" };
+function statusFilterLabel(status: string): string {
+  return status === "ALL" ? "All" : status.charAt(0) + status.slice(1).toLowerCase();
 }
 
-function isCredit(service: string): boolean {
+function isCredit(row: HistoryRow): boolean {
+  return Boolean(row.incoming) || isCreditService(row.service);
+}
+
+function rowTitle(row: HistoryRow): string {
+  if (row.service !== "WALLET_TRANSFER") return txTitle(row);
+  const direction = row.incoming ? "from" : "to";
+  return row.customerName
+    ? `Transfer ${direction} ${row.customerName}`
+    : row.incoming
+      ? "Transfer received"
+      : "Transfer sent";
+}
+
+function RowTile({ row }: { row: HistoryRow }) {
+  if (row.incoming) {
+    return (
+      <span className="icon-tile bg-success-soft text-success">
+        <Icon name="arrow-down-left" size={18} />
+      </span>
+    );
+  }
+  return <TxTile tx={row} />;
+}
+
+function Amount({ row, className }: { row: HistoryRow; className?: string }) {
+  const credit = isCredit(row);
+  // Money that never left (failed) or came back (refunded) is not shown as a live debit.
+  const voided = row.status === "FAILED" || row.status === "REFUNDED";
   return (
-    service === "WALLET_FUND" ||
-    service === "COMMISSION_PAYOUT" ||
-    service === "REFUND"
+    <span
+      className={cn(
+        "num whitespace-nowrap text-sm font-semibold",
+        voided ? "text-ink/60" : credit ? "text-success" : "text-ink",
+        className
+      )}
+    >
+      {voided ? "" : credit ? "+" : "−"}
+      {formatNaira(row.amount)}
+    </span>
   );
 }
 
@@ -94,18 +102,33 @@ export function HistoryViews({ rows }: { rows: HistoryRow[] }) {
         row.orderRef.toLowerCase().includes(q) ||
         (row.phone || "").toLowerCase().includes(q) ||
         row.service.toLowerCase().includes(q) ||
-        formatServiceLabel(row.service).toLowerCase().includes(q)
+        formatServiceLabel(row.service).toLowerCase().includes(q) ||
+        rowTitle(row).toLowerCase().includes(q)
       );
     });
   }, [rows, query, statusFilter, serviceFilter]);
 
-  const deliveredVolume = useMemo(
-    () =>
-      filtered
-        .filter((r) => r.status === "DELIVERED")
-        .reduce((sum, r) => sum + r.amount, 0),
-    [filtered]
-  );
+  const totals = useMemo(() => {
+    let moneyIn = 0;
+    let moneyOut = 0;
+    for (const row of filtered) {
+      if (row.status !== "DELIVERED") continue;
+      if (isCredit(row)) moneyIn += row.amount;
+      else moneyOut += row.amount;
+    }
+    return { moneyIn, moneyOut };
+  }, [filtered]);
+
+  const groups = useMemo(() => groupByDay(filtered), [filtered]);
+  // A change of filter brings the list in again. Typing does not, or it would blink on every letter.
+  const view = `${statusFilter}|${serviceFilter}`;
+  // Only the first rows move, so a fast scroll down a long list never meets blank ones.
+  const entrance = (row: HistoryRow) => {
+    const index = filtered.indexOf(row);
+    return index < MOVING_ROWS
+      ? { rise: "rise", props: { style: step(1 + index), "data-reveal": "" } }
+      : { rise: "", props: {} };
+  };
 
   const hasActiveFilters =
     Boolean(query.trim()) || statusFilter !== "ALL" || serviceFilter !== "ALL";
@@ -116,327 +139,278 @@ export function HistoryViews({ rows }: { rows: HistoryRow[] }) {
     setServiceFilter("ALL");
   }
 
-  const filterBar = rows.length > 0 && (
-    <div className="space-y-3">
-      <search className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <svg
-            viewBox="0 0 20 20"
-            className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
-            fill="none"
-            aria-hidden
-          >
-            <circle cx="9" cy="9" r="5.5" stroke="currentColor" strokeWidth="1.7" />
-            <path
-              d="m13.5 13.5 3.5 3.5"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-            />
-          </svg>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search reference, phone, or service…"
-            aria-label="Search transactions"
-            autoComplete="off"
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="h-11 w-full rounded-[14px] border border-ink/[0.09] bg-white pl-10 pr-16 text-sm text-ink shadow-[0_1px_2px_rgba(6,28,20,0.03)] outline-none transition placeholder:text-ink/38 focus:border-green focus:ring-2 focus:ring-green/15"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md bg-ink/[0.06] px-2 py-0.5 font-mono-num text-[10px] font-semibold text-ink/60 hover:bg-ink/10 hover:text-ink"
-            >
-              Clear
-            </button>
-          )}
-        </div>
-        {services.length > 2 && (
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto pb-0.5">
-            {services.map((svc) => (
-              <button
-                key={svc}
-                type="button"
-                onClick={() => setServiceFilter(svc)}
-                aria-pressed={serviceFilter === svc}
-                className={cn(
-                  "pressable shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition",
-                  serviceFilter === svc
-                    ? "border-[#07291d] bg-[#07291d] text-white"
-                    : "border-ink/[0.08] bg-white text-ink/62 hover:border-green/35 hover:text-ink"
-                )}
-              >
-                {svc === "ALL" ? "All types" : formatServiceLabel(svc)}
-              </button>
-            ))}
-          </div>
-        )}
-      </search>
-
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="flex flex-wrap gap-1.5"
-          role="group"
-          aria-label="Filter by status"
-        >
-          {STATUS_FILTERS.map((st) => {
-            const count = statusCounts[st] || 0;
-            if (st !== "ALL" && count === 0) return null;
-            const active = statusFilter === st;
-            return (
-              <button
-                key={st}
-                type="button"
-                onClick={() => setStatusFilter(st)}
-                aria-pressed={active}
-                className={cn(
-                  "pressable inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold transition",
-                  active
-                    ? "border-green bg-green text-white"
-                    : "border-ink/[0.08] bg-white text-ink/65 hover:border-green/40"
-                )}
-              >
-                <span>
-                  {st === "ALL" ? "All" : st.charAt(0) + st.slice(1).toLowerCase()}
-                </span>
-                <span
-                  className={cn(
-                    "font-num",
-                    active ? "text-white/80" : "text-ink/40"
-                  )}
-                >
-                  {count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <p className="font-mono-num text-[10.5px] text-ink/50">
-          {filtered.length} shown · Delivered{" "}
-          <strong className="text-green">
-            {formatNaira(deliveredVolume, { compact: true })}
-          </strong>
-        </p>
-      </div>
-    </div>
+  const visibleStatuses = STATUS_FILTERS.filter(
+    (st) => st === "ALL" || (statusCounts[st] || 0) > 0
   );
-
-  const emptyState = (
-    <div className="app-card px-4 py-10 text-center">
-      <p className="text-sm font-semibold text-ink/75">
-        {rows.length === 0
-          ? "No transactions yet"
-          : "No matching transactions"}
-      </p>
-      <p className="mt-1 text-xs text-ink/50">
-        {rows.length === 0
-          ? "Your receipts and delivery statuses will appear here after your first order."
-          : "Try adjusting your search or status filter."}
-      </p>
-      {hasActiveFilters ? (
-        <button
-          type="button"
-          onClick={clearFilters}
-          className="mt-3 rounded-full border border-green/25 bg-green/8 px-3.5 py-1.5 text-xs font-semibold text-green hover:bg-green/12"
-        >
-          Clear filters
-        </button>
-      ) : (
-        <Link
-          href="/services?service=data"
-          className="mt-3 inline-flex rounded-full bg-[#07291d] px-4 py-2 text-xs font-semibold text-white"
-        >
-          Buy data or airtime →
-        </Link>
-      )}
-    </div>
-  );
+  const serviceName = (svc: string) => (svc === "ALL" ? "All types" : formatServiceLabel(svc));
 
   return (
-    <>
-      <MobileOnly>
-        <div className="space-y-4 px-4 pb-6 pt-4 sm:px-5">
-          <div>
-            <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
-              Activity
-            </p>
-            <h1 className="mt-0.5 text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">
-              Transactions &amp; Receipts
-            </h1>
-          </div>
+    <div className="mx-auto max-w-[1320px] px-4 py-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+      {/* The app shell shows the visible page title. */}
+      <h1 className="sr-only">Activity and receipts</h1>
+      <RefreshWhenEnded orders={rows} />
 
-          {filterBar}
+      {rows.length > 0 && (
+        <div className="rise mb-4 space-y-3">
+          <search className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
+            <div className="relative min-w-0 flex-1 lg:min-w-64">
+              <Icon
+                name="search"
+                size={18}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45"
+              />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search name or reference"
+                aria-label="Search transactions"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                className="h-12 w-full rounded-control border border-line-strong bg-card pl-11 pr-12 text-base text-ink outline-none placeholder:text-ink/45 focus:border-navy focus:ring-[3px] focus:ring-steel-light/40 lg:h-11 lg:text-sm [&::-webkit-search-cancel-button]:hidden"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                  className="absolute right-0.5 top-1/2 grid h-11 w-11 -translate-y-1/2 place-items-center rounded-control text-ink/60 hover:text-ink"
+                >
+                  <Icon name="x" size={16} />
+                </button>
+              )}
+            </div>
 
-          {filtered.length === 0 ? (
-            emptyState
+            {/* Desktop controls */}
+            <div className="segmented hidden lg:inline-flex" role="group" aria-label="Filter by status">
+              {visibleStatuses.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  aria-pressed={statusFilter === st}
+                >
+                  {statusFilterLabel(st)}
+                  <span className="num text-ink/60">{statusCounts[st] || 0}</span>
+                </button>
+              ))}
+            </div>
+            {services.length > 2 && (
+              <div className="relative hidden lg:block">
+                <select
+                  value={serviceFilter}
+                  onChange={(e) => setServiceFilter(e.target.value)}
+                  aria-label="Filter by type"
+                  className="h-11 appearance-none rounded-control border border-line-strong bg-card pl-3.5 pr-10 text-sm font-medium text-ink outline-none focus:border-navy focus:ring-[3px] focus:ring-steel-light/40"
+                >
+                  {services.map((svc) => (
+                    <option key={svc} value={svc}>
+                      {serviceName(svc)}
+                    </option>
+                  ))}
+                </select>
+                <Icon
+                  name="chevron-down"
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink/60"
+                />
+              </div>
+            )}
+
+            {/* Mobile chips */}
+            <div
+              className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:-mx-5 sm:px-5 lg:hidden"
+              role="group"
+              aria-label="Filter by status"
+            >
+              {visibleStatuses.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  aria-pressed={statusFilter === st}
+                  className="chip"
+                >
+                  {statusFilterLabel(st)}
+                  <span className="num">{statusCounts[st] || 0}</span>
+                </button>
+              ))}
+            </div>
+            {services.length > 2 && (
+              <div
+                className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:-mx-5 sm:px-5 lg:hidden"
+                role="group"
+                aria-label="Filter by type"
+              >
+                {services.map((svc) => (
+                  <button
+                    key={svc}
+                    type="button"
+                    onClick={() => setServiceFilter(svc)}
+                    aria-pressed={serviceFilter === svc}
+                    className="chip"
+                  >
+                    {serviceName(svc)}
+                  </button>
+                ))}
+              </div>
+            )}
+          </search>
+
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink/65" role="status">
+            <span>
+              <span className="num font-semibold text-ink">{filtered.length}</span> shown from your
+              latest 50
+            </span>
+            <span>
+              Money in{" "}
+              <span className="num font-semibold text-success">
+                {formatNaira(totals.moneyIn, { compact: true })}
+              </span>
+            </span>
+            <span>
+              Money out{" "}
+              <span className="num font-semibold text-ink">
+                {formatNaira(totals.moneyOut, { compact: true })}
+              </span>
+            </span>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="-my-3 min-h-11 font-semibold text-brand hover:text-brand-hover lg:-my-1 lg:min-h-6"
+              >
+                Clear filters
+              </button>
+            )}
+          </p>
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <div key={view} className="surface rise flex flex-col items-center px-6 py-12 text-center [--i:1]">
+          <span className="icon-tile">
+            <Icon name={rows.length === 0 ? "receipt" : "search"} />
+          </span>
+          <p className="mt-3 text-sm font-semibold text-ink">
+            {rows.length === 0 ? "No transactions yet" : "No matching transactions"}
+          </p>
+          <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-ink/65">
+            {rows.length === 0
+              ? "Your receipts and delivery statuses appear here after your first order."
+              : "Try a different name, number or reference, or change the filters."}
+          </p>
+          {hasActiveFilters ? (
+            <Button variant="ghost" className="mt-4" onClick={clearFilters}>
+              Clear filters
+            </Button>
           ) : (
-            <ul className="app-card divide-y divide-ink/[0.07] overflow-hidden">
-              {filtered.map((t) => {
-                const badge = rowBadge(t);
-                const credit = isCredit(t.service);
-                return (
-                  <li key={t.id}>
-                    <Link
-                      href={`/history/${t.orderRef}`}
-                      className="flex min-h-[64px] items-center justify-between gap-3 px-4 py-3 transition hover:bg-[#f5f4ef]/60"
-                    >
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <span
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-[10.5px] font-bold"
-                          style={{ backgroundColor: badge.bg, color: badge.color }}
-                        >
-                          {badge.label}
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate text-[13px] font-semibold leading-tight text-ink">
-                              {formatServiceLabel(t.service)}
-                            </p>
-                            <StatusBadge status={t.status} size="xs" />
-                          </div>
-                          <p className="font-mono-num mt-0.5 truncate text-[10.5px] text-ink/50">
-                            {t.phone ? `${t.phone} · ` : ""}
-                            {formatNigeriaShort(t.createdAt)}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <p
-                          className={cn(
-                            "font-num text-[13.5px] font-semibold tracking-[-0.02em]",
-                            credit ? "text-green" : "text-ink"
-                          )}
-                        >
-                          {credit ? "+" : "-"}
-                          {formatNaira(t.amount)}
-                        </p>
-                        <p className="font-mono-num mt-0.5 text-[9.5px] text-ink/38">
-                          Receipt →
-                        </p>
-                      </div>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <ButtonLink href="/services?service=data" variant="secondary" className="mt-4">
+              Buy data or airtime
+            </ButtonLink>
           )}
         </div>
-      </MobileOnly>
-
-      <DesktopOnly>
-        <div className="space-y-5 px-7 py-6 xl:px-9">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="font-mono-num text-[10.5px] font-semibold uppercase tracking-[0.15em] text-green">
-                Activity Ledger
-              </p>
-              <h1 className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.03em] text-ink">
-                Activity &amp; Receipts
-              </h1>
-            </div>
-            <Link
-              href="/services?service=data"
-              className="pressable inline-flex h-10 items-center rounded-[13px] bg-gradient-to-br from-[#168653] to-[#0c5837] px-4 text-sm font-semibold text-white shadow-[0_8px_18px_-10px_rgba(22,134,83,0.85)]"
-            >
-              + New purchase
-            </Link>
+      ) : (
+        <>
+          {/* Mobile list */}
+          <div key={view} className="surface overflow-hidden lg:hidden">
+            {groups.map((group, index) => (
+              <section key={group.key} aria-label={group.label}>
+                <h2
+                  {...entrance(group.rows[0]!).props}
+                  className={cn(
+                    entrance(group.rows[0]!).rise,
+                    "bg-well px-4 py-2 text-xs font-medium text-ink/65",
+                    index > 0 && "border-t border-line"
+                  )}
+                >
+                  {group.label}
+                </h2>
+                <ul>
+                  {group.rows.map((t) => (
+                    <li key={t.id} className={entrance(t).rise} {...entrance(t).props}>
+                      <Link href={`/history/${t.orderRef}`} className="list-row border-t border-line">
+                        <RowTile row={t} />
+                        <span className="min-w-0 flex-1">
+                          <span className="line-clamp-2 text-sm font-medium text-ink">{rowTitle(t)}</span>
+                          <span className="num block truncate text-xs text-ink/60">
+                            {lagosTime(t.createdAt)} · {txSubtitle(t)}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 flex-col items-end gap-1">
+                          <Amount row={t} />
+                          {t.status !== "DELIVERED" && <StatusBadge status={t.status} size="xs" />}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
 
-          {filterBar}
-
-          {filtered.length === 0 ? (
-            <Reveal delay={60}>{emptyState}</Reveal>
-          ) : (
-            <Reveal delay={60}>
-              <div
-                role="region"
-                aria-label="Transaction history table"
-                tabIndex={0}
-                className="app-card overflow-x-auto"
-              >
-                <table className="w-full min-w-[700px] text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-ink/[0.07] bg-[#f8f7f3]">
-                      {["Service", "Reference", "Recipient", "Status", "When", "Amount"].map(
-                        (h, idx) => (
-                          <th
-                            key={h}
-                            scope="col"
-                            className={cn(
-                              "font-mono-num px-5 py-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/48",
-                              idx === 5 && "text-right"
-                            )}
-                          >
-                            {h}
-                          </th>
-                        )
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink/[0.07]">
-                    {filtered.map((t) => {
-                      const badge = rowBadge(t);
-                      const credit = isCredit(t.service);
-                      return (
-                        <tr
-                          key={t.id}
-                          className="transition hover:bg-[#f5f4ef]/60"
-                        >
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-3">
-                              <span
-                                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[10px] font-bold"
-                                style={{ backgroundColor: badge.bg, color: badge.color }}
-                              >
-                                {badge.label}
-                              </span>
-                              <span className="font-semibold text-ink">
-                                {formatServiceLabel(t.service)}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-5 py-3.5">
+          {/* Desktop table */}
+          <div
+            key={`table-${view}`}
+            role="region"
+            aria-label="Transaction history table"
+            tabIndex={0}
+            className="surface hidden overflow-x-auto lg:block"
+          >
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th scope="col" className="!pl-5">Transaction</th>
+                  <th scope="col" className="hidden xl:table-cell">Reference</th>
+                  <th scope="col">Time</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="amount !pr-5">Amount</th>
+                </tr>
+              </thead>
+              {groups.map((group) => (
+                <tbody key={group.key}>
+                  <tr className={entrance(group.rows[0]!).rise} {...entrance(group.rows[0]!).props}>
+                    <th scope="rowgroup" colSpan={5} className="!h-8 border-y border-line !pl-5">
+                      {group.label}
+                    </th>
+                  </tr>
+                  {group.rows.map((t) => (
+                    <tr key={t.id} className={cn("relative", entrance(t).rise)} {...entrance(t).props}>
+                      <td className="!pl-5">
+                        <div className="flex items-center gap-3">
+                          <RowTile row={t} />
+                          <div className="min-w-0">
+                            {/* The stretched link makes the whole row open the receipt. */}
                             <Link
                               href={`/history/${t.orderRef}`}
-                              className="font-mono-num text-xs font-semibold text-green hover:underline"
+                              className="block max-w-64 truncate text-sm font-medium text-ink after:absolute after:inset-0 hover:text-brand"
                             >
-                              {t.orderRef}
+                              {rowTitle(t)}
                             </Link>
-                          </td>
-                          <td className="font-mono-num px-5 py-3.5 text-xs text-ink/60">
-                            {t.phone || "—"}
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <StatusBadge status={t.status} />
-                          </td>
-                          <td className="font-mono-num px-5 py-3.5 text-xs text-ink/50">
-                            {formatNigeriaShort(t.createdAt)}
-                          </td>
-                          <td
-                            className={cn(
-                              "font-num px-5 py-3.5 text-right text-sm font-semibold tracking-[-0.02em]",
-                              credit ? "text-green" : "text-ink"
-                            )}
-                          >
-                            {credit ? "+" : "-"}
-                            {formatNaira(t.amount)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Reveal>
-          )}
-        </div>
-      </DesktopOnly>
-    </>
+                            <span className="num block text-xs text-ink/60">{txSubtitle(t)}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="num hidden whitespace-nowrap text-ink/65 xl:table-cell">
+                        {t.orderRef}
+                      </td>
+                      <td className="num text-ink/65">{lagosTime(t.createdAt)}</td>
+                      <td>
+                        <StatusBadge status={t.status} />
+                      </td>
+                      <td className="amount !pr-5">
+                        <Amount row={t} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        </>
+      )}
+    </div>
   );
 }

@@ -33,18 +33,17 @@ const STATUS_TONE: Record<string, Tone> = {
 };
 
 const TONE_CLASSES: Record<Tone, string> = {
-  success: "border-green/20 bg-green/10 text-green",
-  warning: "border-amber/35 bg-amber/15 text-[#7a4b06]",
-  danger: "border-danger/20 bg-danger/10 text-danger",
-  neutral: "border-ink/12 bg-ink/[0.05] text-ink/70",
+  success: "bg-success-soft text-success",
+  warning: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
+  neutral: "bg-info-soft text-info",
 };
 
-const DOT_CLASSES: Record<Tone, string> = {
-  success: "bg-green",
-  warning: "bg-amber",
-  danger: "bg-danger",
-  neutral: "bg-ink/40",
-};
+/** "IN_PROGRESS" → "In progress" */
+function sentenceCase(key: string): string {
+  const words = key.replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
 
 export function formatServiceLabel(service: string): string {
   const map: Record<string, string> = {
@@ -52,19 +51,19 @@ export function formatServiceLabel(service: string): string {
     AIRTIME: "Airtime",
     ELECTRICITY: "Electricity",
     CABLE: "Cable TV",
-    EXAM_PIN: "Exam Pin",
+    EXAM_PIN: "Exam PIN",
     IDENTITY: "Identity",
-    WALLET_FUND: "Wallet Fund",
+    WALLET_FUND: "Wallet funding",
     WALLET_TRANSFER: "Transfer",
     COMMISSION_PAYOUT: "Commission",
-    MANUAL_CREDIT: "Manual Credit",
+    MANUAL_CREDIT: "Manual credit",
   };
   return (
     map[service] ||
     service
       .replace(/_/g, " ")
       .toLowerCase()
-      .replace(/\b\w/g, (c) => c.toUpperCase())
+      .replace(/^\w/, (c) => c.toUpperCase())
   );
 }
 
@@ -86,23 +85,17 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border font-mono-num font-semibold uppercase tracking-[0.08em]",
-        size === "xs"
-          ? "px-2 py-0.5 text-[10px] lg:text-[11px]"
-          : "px-2.5 py-0.5 text-[11px] lg:text-xs",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-medium",
+        size === "xs" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs",
         TONE_CLASSES[tone],
         className
       )}
     >
       <span
-        className={cn(
-          "h-1.5 w-1.5 shrink-0 rounded-full",
-          DOT_CLASSES[tone],
-          pulse && "pulse-dot"
-        )}
+        className={cn("h-1.5 w-1.5 shrink-0 rounded-full bg-current", pulse && "pulse-dot")}
         aria-hidden
       />
-      <span>{label || key}</span>
+      <span>{label || sentenceCase(key)}</span>
     </span>
   );
 }

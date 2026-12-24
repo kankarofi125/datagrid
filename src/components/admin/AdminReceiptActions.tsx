@@ -1,12 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { cn } from "@/lib/cn";
 import {
   downloadReceiptFile,
   preloadReceiptAssets,
   shareReceiptFile,
   type ReceiptExportInput,
 } from "@/lib/receipt-export";
+
+const ACTION =
+  "pressable inline-flex min-h-11 items-center gap-1.5 rounded-control px-3.5 text-[13px] font-semibold lg:min-h-9";
+const OUTLINE =
+  "border border-line-strong bg-card text-ink hover:border-navy/40 hover:bg-well disabled:cursor-not-allowed disabled:border-line disabled:bg-well disabled:text-ink/45";
 
 export function AdminReceiptActions({
   receipt,
@@ -44,33 +51,37 @@ export function AdminReceiptActions({
     <div className="flex flex-wrap items-center gap-2">
       <a
         href={`/api/receipts/${encodedRef}?format=pdf`}
-        className="pressable inline-flex min-h-9 items-center rounded-xl bg-[#072d20] px-3.5 text-xs font-semibold text-white transition hover:bg-[#0e4230] lg:text-[13px]"
+        className={cn(ACTION, "bg-navy text-white hover:bg-navy-3")}
       >
+        <Icon name="download" size={16} />
         Download PDF
       </a>
       <button
         type="button"
         onClick={() => void saveImage()}
         disabled={busy !== null}
-        className="pressable inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green disabled:opacity-50 lg:text-[13px]"
+        className={cn(ACTION, OUTLINE)}
       >
-        {busy === "image" ? "Saving…" : "Save Image"}
+        <Icon name="receipt" size={16} />
+        {busy === "image" ? "Saving…" : "Save image"}
       </button>
       <button
         type="button"
         onClick={() => void shareImage()}
         disabled={busy !== null}
-        className="pressable inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green disabled:opacity-50 lg:text-[13px]"
+        className={cn(ACTION, OUTLINE)}
       >
+        <Icon name="share" size={16} />
         {busy === "share" ? "Preparing…" : "Share PNG"}
       </button>
       <a
         href={`/api/receipts/${encodedRef}?format=html`}
         target="_blank"
         rel="noreferrer"
-        className="pressable inline-flex min-h-9 items-center rounded-xl border border-line bg-white px-3 text-xs font-semibold text-ink/75 transition hover:border-green/35 hover:text-green lg:text-[13px]"
+        className={cn(ACTION, OUTLINE)}
       >
-        View / Print
+        <Icon name="print" size={16} />
+        View or print
       </a>
     </div>
   );

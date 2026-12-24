@@ -3,19 +3,23 @@ import { isAgentRole } from "@/lib/commissions";
 import { privateJson } from "@/lib/http-cache";
 import { getIdentityCatalog } from "@/lib/identity/catalog";
 import { getPremblyMode, isPremblyConfigured } from "@/lib/identity/prembly";
+import { readPricingRules } from "@/lib/pricing/quote";
 
 export async function GET() {
   const session = await getSession();
   const isAgent = session?.role ? isAgentRole(session.role) : false;
-  const catalog = await getIdentityCatalog();
+  const [catalog, rules] = await Promise.all([getIdentityCatalog(), readPricingRules()]);
+  const onSale = rules.services.IDENTITY;
   const mode = getPremblyMode();
 
   return privateJson({
     configured: isPremblyConfigured(),
     mode,
     sandboxMode: mode === "SANDBOX",
+    /** False: switched off by an admin. */
+    onSale,
     services: catalog
-      .filter((s) => s.isActive)
+      .filter((s) => onSale && s.isActive)
       .map((s) => ({
         code: s.code,
         name: s.name,

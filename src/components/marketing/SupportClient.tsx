@@ -1,159 +1,137 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/Button";
 import { BackButton } from "@/components/ui/BackButton";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
-import { HeroEnter, Reveal } from "@/components/motion/Reveal";
 import {
   MarketingFooter,
   MarketingHeader,
 } from "@/components/marketing/MarketingChrome";
+import { H1, LEAD, WRAP } from "@/components/marketing/parts";
+import { SITE_NAME } from "@/lib/site";
+import { cn } from "@/lib/cn";
+import { siteHref } from "@/lib/domains";
 
 const GUIDES = [
   {
     q: "Order still showing Processing?",
-    a: "Most orders settle within 15 seconds. If a provider delays, our reconciliation job automatically completes or refunds your wallet.",
+    a: "The network has not given a final answer yet. We keep asking, and the order changes to Delivered or Refunded by itself. After 24 hours without an answer, the money goes back to your wallet.",
   },
   {
     q: "Wallet funding not reflecting?",
-    a: "Bank transfers to your dedicated PalmPay account credit automatically once settlement clears. Open Wallet and refresh, or send your reference on WhatsApp.",
+    a: "Transfers to your dedicated account number are credited once settlement clears. Open Wallet and refresh, or send your payment reference on WhatsApp.",
   },
   {
     q: "Need an electricity token again?",
-    a: "Sign in and open History — every meter token and exam PIN stays permanently saved and copyable on your receipt.",
+    a: "Sign in and open your activity. Meter tokens and exam PINs stay saved on the receipt, where you can copy them.",
   },
+];
+
+const SHORTCUTS: { href: string; icon: IconName; title: string; sub: string }[] = [
+  { href: siteHref("/history"), icon: "receipt", title: "Order receipts", sub: "Track or dispute an order" },
+  { href: "/rates", icon: "data", title: "Data prices", sub: "Compare plans" },
+  { href: siteHref("/settings"), icon: "shield", title: "PIN and security", sub: "Manage your account" },
+  { href: "/privacy", icon: "lock", title: "Privacy", sub: "Your data rights" },
 ];
 
 export function SupportClient({ phone }: { phone: string }) {
   const [orderRef, setOrderRef] = useState("");
   const cleanRef = orderRef.trim();
   const waMessage = cleanRef
-    ? `Hi DataGrid support — I need help with order ${cleanRef}`
-    : "Hi DataGrid support — I need help with my account";
+    ? `Hi ${SITE_NAME} support — I need help with order ${cleanRef}`
+    : `Hi ${SITE_NAME} support — I need help with my account`;
   const waHref = `https://wa.me/${phone}?text=${encodeURIComponent(waMessage)}`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-paper">
-      <MarketingHeader showMobileSubnav />
+    <div className="flex min-h-screen flex-col bg-canvas">
+      <MarketingHeader />
 
-      <main id="main" className="flex-1 overflow-x-clip">
-        <section className="mx-auto max-w-6xl px-4 py-8 sm:py-14 lg:px-8 lg:py-16">
-          <HeroEnter delay={0}>
-            <div className="mb-4">
-              <BackButton fallbackHref="/" label="Back to previous page" />
-            </div>
-            <div className="max-w-2xl">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.2em] text-green">
-                Customer support · WAT
-              </p>
-              <h1 className="font-display mt-2 text-[clamp(2.35rem,6vw,4rem)] leading-[0.94] text-ink">
-                REAL HUMANS.
-                <br />
-                <span className="text-green">FAST RESOLUTION.</span>
+      <main id="main" className="flex-1">
+        <div className={cn(WRAP, "py-8 lg:py-14")}>
+          {/* Installed app only: browsers have their own back button. */}
+          <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
+            <BackButton fallbackHref="/" label="Back to previous page" />
+          </div>
+
+          <div className="motion-lg grid gap-10 lg:grid-cols-2 lg:items-center lg:gap-16">
+            <div className="rise-group">
+              <p className="eyebrow-pill">Support</p>
+              <h1 className={cn(H1, "mt-5 text-balance")}>
+                Order help, <span className="block text-brand">from a person.</span>
               </h1>
-              <p className="mt-3 text-sm leading-relaxed text-ink/65 sm:text-base">
-                WhatsApp is our primary support desk. Include an order reference
-                below so our team can pull up your exact ledger trail immediately.
+              <p className={cn(LEAD, "mt-6 max-w-lg")}>
+                Chat with us on WhatsApp. Add your order reference and we can find the exact order.
+              </p>
+              <p className="mt-6 flex items-center gap-2 text-sm font-medium text-navy">
+                <Icon name="clock" size={18} className="text-steel" />
+                Support hours: <span className="num">07:00 – 22:00 WAT</span>
               </p>
             </div>
-          </HeroEnter>
 
-          <div className="mt-8 grid grid-cols-1 items-start gap-6 lg:grid-cols-12 lg:gap-8">
-            <Reveal delay={50} className="min-w-0 lg:col-span-6">
-              <div className="wallet-card min-w-0 overflow-hidden rounded-[24px] border border-white/10 p-5 text-paper sm:p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-2 rounded-full border border-[#25D366]/35 bg-[#25D366]/15 px-3 py-1 font-mono-num text-[10px] font-semibold uppercase tracking-wider text-[#86edb0]">
-                    <span className="pulse-dot h-1.5 w-1.5 rounded-full bg-[#25D366]" />
-                    WhatsApp Live Desk
-                  </span>
-                  <span className="font-mono-num text-[10px] text-paper/65">
-                    07:00 – 22:00 WAT
-                  </span>
-                </div>
-
-                <h2 className="mt-4 text-xl font-bold text-paper">
-                  Start a support chat
-                </h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-paper/75">
-                  Optional: paste your DataGrid order reference (e.g.{" "}
-                  <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono-num text-xs text-amber">
-                    DG-…
-                  </code>
-                  ) to pre-fill your WhatsApp message.
+            <div data-reveal="up" className="rise bezel" style={{ "--i": 2 } as CSSProperties}>
+              <div className="bezel-inner p-5 sm:p-8">
+                <span className="icon-tile">
+                  <Icon name="whatsapp" />
+                </span>
+                <h2 className="mt-4 text-xl font-semibold text-navy">Start a support chat</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-ink/72">
+                  The reference starts with <span className="num font-semibold">IP-</span> and is on
+                  your receipt. You can leave it empty.
                 </p>
-
-                <div className="mt-5 rounded-2xl bg-white p-4 text-ink">
+                <div className="mt-5">
                   <Input
                     label="Order reference (optional)"
                     mono
                     value={orderRef}
                     onChange={(e) => setOrderRef(e.target.value)}
-                    placeholder="DG-2026-…"
+                    placeholder="DG-20260101-XXXXXXXX"
                   />
-                  <a
-                    href={waHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-4 block"
-                  >
-                    <Button
-                      fullWidth
-                      size="lg"
-                      className="bg-[#1fa855] hover:bg-[#199349]"
-                    >
-                      Open WhatsApp Support →
-                    </Button>
-                  </a>
                 </div>
+                <a
+                  href={waHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pressable mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-semibold text-white shadow-brand hover:bg-brand-hover"
+                >
+                  Open WhatsApp chat
+                  <Icon name="external" size={18} />
+                </a>
               </div>
-            </Reveal>
-
-            <Reveal delay={110} className="min-w-0 space-y-4 lg:col-span-6">
-              <div className="surface min-w-0 p-4 sm:p-6">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-                  Self-service shortcuts
-                </p>
-                <div className="mt-3.5 grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
-                  {[
-                    { href: "/history", title: "Order receipts", sub: "Track & dispute" },
-                    { href: "/rates", title: "Live data rates", sub: "Compare plans" },
-                    { href: "/settings", title: "PIN & 2FA", sub: "Account security" },
-                    { href: "/privacy", title: "Privacy & NDPA", sub: "Data rights" },
-                  ].map((item) => (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className="pressable min-w-0 rounded-xl border border-line bg-paper/75 p-3.5 transition hover:border-green/35 hover:bg-white"
-                    >
-                      <p className="truncate text-sm font-bold text-ink">{item.title}</p>
-                      <p className="mt-0.5 truncate font-mono-num text-[10px] uppercase tracking-wider text-ink/55">
-                        {item.sub}
-                      </p>
-                    </Link>
-                  ))}
-                </div>
-              </div>
-
-              <div className="surface min-w-0 p-4 sm:p-6">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-green">
-                  Quick answers
-                </p>
-                <dl className="mt-3.5 divide-y divide-line">
-                  {GUIDES.map((g) => (
-                    <div key={g.q} className="py-3 first:pt-0 last:pb-0">
-                      <dt className="text-sm font-bold text-ink">{g.q}</dt>
-                      <dd className="mt-1 text-xs leading-relaxed text-ink/65 sm:text-sm">
-                        {g.a}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </Reveal>
+            </div>
           </div>
-        </section>
+
+          <ul className="mt-12 grid gap-3 sm:grid-cols-2 lg:mt-20 lg:grid-cols-4 lg:gap-5">
+            {SHORTCUTS.map((item, i) => (
+              <li key={item.href} data-reveal="up" className="rise" style={{ "--i": i + 4 } as CSSProperties}>
+                <Link href={item.href} className="surface surface-interactive flex h-full items-center gap-4 p-4 sm:p-5 lg:flex-col lg:items-start">
+                  <span className="icon-tile">
+                    <Icon name={item.icon} />
+                  </span>
+                  <span>
+                    <span className="block text-[15px] font-semibold text-navy">{item.title}</span>
+                    <span className="block text-xs text-ink/60">{item.sub}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <section aria-labelledby="quick-answers" className="mt-12 grid gap-6 pb-8 lg:mt-20 lg:grid-cols-12 lg:gap-12">
+            <h2 id="quick-answers" data-reveal="up" className="text-2xl font-semibold tracking-[-0.015em] text-navy lg:col-span-4">
+              Quick answers
+            </h2>
+            <dl data-reveal="up" className="surface divide-y divide-line lg:col-span-8">
+              {GUIDES.map((g) => (
+                <div key={g.q} className="p-5 sm:px-7">
+                  <dt className="text-base font-semibold text-navy">{g.q}</dt>
+                  <dd className="mt-2 text-sm leading-relaxed text-ink/72">{g.a}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
       </main>
 
       <MarketingFooter />

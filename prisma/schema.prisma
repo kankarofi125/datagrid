@@ -186,7 +186,7 @@ model OtpChallenge {
   phone       String    @default("")
   /// Optional email destination for Brevo email OTP.
   email       String?
-  /// Bound flow purpose: login | login_2fa | signup_phone | signup_email | pin_change | email_change | email_clear
+  /// Bound flow purpose: login | login_2fa | signup_phone | signup_email | pin_change | pin_reset | email_change | email_clear
   purpose     String    @default("login")
   /// sms | whatsapp | email | whatsapp+sms — how the code was delivered.
   channel     String    @default("sms")

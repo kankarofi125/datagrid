@@ -25,6 +25,11 @@ export function formatNaira(amount: number | string, opts?: { compact?: boolean 
   return opts?.compact ? nairaCompact.format(n) : nairaFmt.format(n);
 }
 
+/** A price, with kobo only when it has any: "₦280", "₦279.50". */
+export function formatPrice(amount: number): string {
+  return formatNaira(amount, { compact: Number.isInteger(amount) });
+}
+
 export function formatNairaMono(amount: number | string) {
   return formatNaira(amount);
 }

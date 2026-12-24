@@ -11,6 +11,7 @@ import {
 import { isPaymentSimulateMode } from "@/lib/payments/simulator";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { isGatewayEnabled } from "@/lib/settings";
+import { ROOT_DOMAIN } from "@/lib/domains";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const UNSAFE_NAME_CHARS = /[\u0000-\u001f\u007f"<>\\,;\r\n]/;
@@ -171,7 +172,7 @@ export async function POST(req: Request) {
   const effectiveEmail =
     user.email?.trim().toLowerCase() ||
     (EMAIL_PATTERN.test(inputEmail) ? inputEmail : "") ||
-    `${user.phoneLocal.replace(/^0/, "")}@customers.datagrid-ng.com`;
+    `${user.phoneLocal.replace(/^0/, "")}@customers.${ROOT_DOMAIN}`;
 
   if (inputEmail && !user.email && !EMAIL_PATTERN.test(inputEmail)) {
     return privateJson(

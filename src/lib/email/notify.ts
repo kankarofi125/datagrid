@@ -12,6 +12,11 @@ import {
   buildPurchaseEmailSubject,
   buildPurchaseEmailText,
 } from "@/lib/email/templates/purchase";
+import {
+  buildRefundEmailHtml,
+  buildRefundEmailSubject,
+  buildRefundEmailText,
+} from "@/lib/email/templates/refund";
 
 /**
  * Branded transactional emails via Brevo.
@@ -25,25 +30,54 @@ async function userEmail(userId: string) {
   });
 }
 
+type Sent = { sent: boolean; reason?: string };
+
+async function emailCustomer(
+  kind: "fund" | "purchase" | "refund",
+  opts: { userId: string; orderRef: string },
+  write: (firstName?: string) => { subject: string; html: string; text: string }
+): Promise<Sent> {
+  try {
+    if (!isBrevoConfigured()) {
+      console.warn(`[email/notify] ${kind} skipped: Brevo not configured`);
+      return { sent: false, reason: "brevo_not_configured" };
+    }
+    const user = await userEmail(opts.userId);
+    if (!user?.email) {
+      console.warn(`[email/notify] ${kind} skipped: user has no email`, opts.userId);
+      return { sent: false, reason: "no_email" };
+    }
+
+    const firstName = user.name?.split(" ")[0];
+    const result = await sendBrevoEmail({
+      to: { email: user.email, name: firstName },
+      ...write(firstName),
+    });
+
+    if (!result.ok) {
+      console.error(`[email/notify] ${kind} failed`, result.error);
+      return { sent: false, reason: result.error };
+    }
+    console.info(`[email/notify] ${kind} sent`, {
+      to: user.email,
+      orderRef: opts.orderRef,
+    });
+    return { sent: true };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "error";
+    console.error(`[email/notify] ${kind} error`, reason);
+    return { sent: false, reason };
+  }
+}
+
 export async function emailWalletFunded(opts: {
   userId: string;
   amount: number;
   orderRef: string;
   balance?: number;
   method?: string;
-}): Promise<{ sent: boolean; reason?: string }> {
-  try {
-    if (!isBrevoConfigured()) {
-      console.warn("[email/notify] fund skipped: Brevo not configured");
-      return { sent: false, reason: "brevo_not_configured" };
-    }
-    const user = await userEmail(opts.userId);
-    if (!user?.email) {
-      console.warn("[email/notify] fund skipped: user has no email", opts.userId);
-      return { sent: false, reason: "no_email" };
-    }
-
-    const firstName = user.name?.split(" ")[0];
+}): Promise<Sent> {
+  return emailCustomer("fund", opts, (firstName) => {
     const payload = {
       firstName,
       amount: opts.amount,
@@ -51,33 +85,12 @@ export async function emailWalletFunded(opts: {
       balance: opts.balance,
       method: opts.method,
     };
-
-    const result = await sendBrevoEmail({
-      to: { email: user.email, name: firstName },
+    return {
       subject: buildFundEmailSubject(opts.amount),
       html: buildFundEmailHtml(payload),
       text: buildFundEmailText(payload),
-    });
-
-    if (!result.ok) {
-      console.error("[email/notify] fund failed", result.error);
-      return { sent: false, reason: result.error };
-    }
-    console.info("[email/notify] fund sent", {
-      to: user.email,
-      orderRef: opts.orderRef,
-    });
-    return { sent: true };
-  } catch (error) {
-    console.error(
-      "[email/notify] fund error",
-      error instanceof Error ? error.message : error
-    );
-    return {
-      sent: false,
-      reason: error instanceof Error ? error.message : "error",
     };
-  }
+  });
 }
 
 export async function emailPurchaseDelivered(opts: {
@@ -89,23 +102,12 @@ export async function emailPurchaseDelivered(opts: {
   planName?: string | null;
   networkCode?: string | null;
   token?: string | null;
+  noCode?: boolean;
   customerName?: string | null;
-}): Promise<{ sent: boolean; reason?: string }> {
-  try {
-    if (!isBrevoConfigured()) {
-      console.warn("[email/notify] purchase skipped: Brevo not configured");
-      return { sent: false, reason: "brevo_not_configured" };
-    }
-    const user = await userEmail(opts.userId);
-    if (!user?.email) {
-      console.warn(
-        "[email/notify] purchase skipped: user has no email",
-        opts.userId
-      );
-      return { sent: false, reason: "no_email" };
-    }
-
-    const firstName = user.name?.split(" ")[0];
+  /** Airtime or electricity delivered, when that is not what was paid. */
+  faceValue?: number | null;
+}): Promise<Sent> {
+  return emailCustomer("purchase", opts, (firstName) => {
     const payload = {
       firstName,
       amount: opts.amount,
@@ -115,33 +117,44 @@ export async function emailPurchaseDelivered(opts: {
       planName: opts.planName,
       networkCode: opts.networkCode,
       token: opts.token,
+      noCode: opts.noCode,
       customerName: opts.customerName,
+      faceValue: opts.faceValue,
     };
-
-    const result = await sendBrevoEmail({
-      to: { email: user.email, name: firstName },
+    return {
       subject: buildPurchaseEmailSubject(payload),
       html: buildPurchaseEmailHtml(payload),
       text: buildPurchaseEmailText(payload),
-    });
-
-    if (!result.ok) {
-      console.error("[email/notify] purchase failed", result.error);
-      return { sent: false, reason: result.error };
-    }
-    console.info("[email/notify] purchase sent", {
-      to: user.email,
-      orderRef: opts.orderRef,
-    });
-    return { sent: true };
-  } catch (error) {
-    console.error(
-      "[email/notify] purchase error",
-      error instanceof Error ? error.message : error
-    );
-    return {
-      sent: false,
-      reason: error instanceof Error ? error.message : "error",
     };
-  }
+  });
+}
+
+/** For an order that ended after the customer had left the screen. */
+export async function emailOrderRefunded(opts: {
+  userId: string;
+  amount: number;
+  orderRef: string;
+  service: string;
+  recipient?: string | null;
+  planName?: string | null;
+  reason: string;
+  balance?: number | null;
+}): Promise<Sent> {
+  return emailCustomer("refund", opts, (firstName) => {
+    const payload = {
+      firstName,
+      amount: opts.amount,
+      orderRef: opts.orderRef,
+      service: opts.service,
+      recipient: opts.recipient,
+      planName: opts.planName,
+      reason: opts.reason,
+      balance: opts.balance,
+    };
+    return {
+      subject: buildRefundEmailSubject(payload),
+      html: buildRefundEmailHtml(payload),
+      text: buildRefundEmailText(payload),
+    };
+  });
 }

@@ -1,7 +1,19 @@
 # DataGrid
 
 Nigerian airtime, data & bills VTU platform + reseller engine.  
-**Infrastructure Modernism** — control-room UI, phone-first, PWA-ready.
+Light, card-based design (see `docs/DESIGN.md`), phone-first, PWA-ready.
+
+## Before going live
+
+Domain: `datagrid-ng.com`.
+
+- DNS for `datagrid-ng.com` and `www.`, `app.`, `auth.`, `api.`, `admin.` subdomains
+- `NEXT_PUBLIC_APP_URL=https://www.datagrid-ng.com`
+- `NEXT_PUBLIC_ROOT_DOMAIN=datagrid-ng.com`
+- Google OAuth redirect URI: `https://auth.datagrid-ng.com/api/auth/google/callback` (also add the `www.`, apex and `app.` callbacks)
+- Payment and SMS webhook URLs: `https://api.datagrid-ng.com/webhooks/{monnify,paystack,payrant,alrahuz,sendchamp}`
+- Verify the sender domain in Brevo (`auth@datagrid-ng.com`)
+- Set `NEXT_PUBLIC_SUBDOMAINS_ACTIVE=true` once DNS is verified
 
 ## Stack
 
@@ -10,7 +22,7 @@ Nigerian airtime, data & bills VTU platform + reseller engine.
 - Upstash Redis (sessions revocation, distributed rate limits, VTU idempotency, realtime pub/sub, caching)
 - 6-digit OTP via **Sendchamp** (WhatsApp/SMS) & **Brevo** (Email SMTP) — simulated in dev (`OTP_MODE=simulate`)
 - Payments via **Monnify** & **Paystack** (webhooks + server verification; simulation blocked in production)
-- Vendored `api-router-data` VTU engine with multi-provider failover, price ceilings, and reconciliation cron
+- Vendored `api-router-data` VTU engine with multi-provider failover and price ceilings; orders without a clear outcome settle themselves
 
 ## Quick start
 
@@ -48,7 +60,7 @@ OTP: `OTP_MODE=simulate` logs 6-digit codes to the server console (dev only). Fo
 
 1. Sign in → **Wallet** → Fund via Monnify or Paystack (verified server-side + webhook idempotency).
 2. **Data** / **Airtime** / **Electricity** / **Cable** / **Exam Pins** → validate destination → 4-digit PIN pad → atomic wallet debit → VTU provider routing → receipt (`HTML` / `TXT`).
-3. Definitive provider failures auto-refund atomically. Ambiguous/timeout provider states remain `PROCESSING` and are reconciled by `/api/cron/reconcile`.
+3. A clear failure refunds at once. If the reply is lost or unclear, the order stays `PROCESSING` and settles itself: the platform asks the provider what became of it and delivers or refunds on the answer, 24 hours after the purchase at the latest. No admin step is involved. See [Waiting orders](docs/realtime-and-cron.md#waiting-orders).
 
 ```bash
 # Authenticated APIs (session cookie or Bearer token)
@@ -96,7 +108,7 @@ Staff authenticate with dedicated username + password credentials at `/auth/admi
 | `/admin` | GMV, revenue, success rate, recent orders |
 | `/admin/analytics` | Time-series charts, product/network mix |
 | `/admin/transactions` | Search, filter, and audit orders |
-| `/admin/rates` | Plan retail/reseller editor |
+| `/admin/rates` | Prices: provider price, what customers and resellers pay, on/off |
 | `/admin/providers` | Primary/fallback routing, health probes, logs |
 | `/admin/users` | Role, suspend (revokes sessions), KYC |
 | `/admin/wallets` | Manual credit dual-approval |
@@ -105,6 +117,7 @@ Staff authenticate with dedicated username + password credentials at `/auth/admi
 | `/admin/integrations` | Runtime rail health (Postgres, Redis, Sendchamp, Brevo, VTU) |
 | `/admin/settings` | Referral/agent thresholds and brand settings |
 | `/admin/audit` | Full audit trail with actor IP |
+| `/admin/team` | Change your own password; super admins add, reset and suspend admins |
 
 ## Environment
 

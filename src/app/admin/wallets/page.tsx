@@ -3,20 +3,22 @@
 import { formatNigeriaDateTime } from "@/lib/time";
 
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminSubTabs, CUSTOMERS_TABS } from "@/components/admin/AdminSubTabs";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { ConfirmDialog, type ConfirmRequest, LoadError, Notice, PageSkeleton } from "@/components/admin/tables";
+import { AdminPanel, EmptyState } from "@/components/admin/ui";
+import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { formatNaira } from "@/lib/money";
-import { Card } from "@/components/ui/Card";
+import { cn } from "@/lib/cn";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 
 type Req = {
   id: string;
   phone?: string;
+  name?: string | null;
   amount: number;
   reason: string;
   status: string;
@@ -33,9 +35,12 @@ export default function AdminWalletsPage() {
   const [reason, setReason] = useState("Support goodwill");
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Where the latest message belongs: the request form or the approval queue. */
+  const [messageAt, setMessageAt] = useState<"form" | "queue">("form");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [pending, start] = useTransition();
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const isDev = process.env.NODE_ENV === "development";
 
   function load() {
@@ -66,6 +71,7 @@ export default function AdminWalletsPage() {
     start(async () => {
       setError(null);
       setMsg(null);
+      setMessageAt("form");
       const res = await fetch("/api/admin/wallets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -86,6 +92,7 @@ export default function AdminWalletsPage() {
       await runBlocking(async () => {
         setError(null);
         setMsg(null);
+        setMessageAt("queue");
         const res = await fetch("/api/admin/wallets", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -96,21 +103,21 @@ export default function AdminWalletsPage() {
           setError(data.error || "Failed");
           return;
         }
-        setMsg(`${decision} · ${data.orderRef || data.status}`);
+        setMsg(`${decision === "APPROVE" ? "Approved" : "Rejected"} · ${data.orderRef || data.status}`);
         await load();
       });
     });
   }
 
   if (loading) {
-    return <SkeletonPage variant="adminSplit" />;
+    return <PageSkeleton rows={4} />;
   }
 
   if (loadError) {
     return (
-      <LoadFailure
+      <LoadError
         title="Wallet credit requests unavailable"
-        message="Unable to load manual credit requests. Please retry."
+        message="Check your connection and try again."
         onRetry={() => {
           setLoading(true);
           void load();
@@ -119,93 +126,131 @@ export default function AdminWalletsPage() {
     );
   }
 
-  return (
-    <div className="space-y-4 lg:space-y-5">
-      <AdminSubTabs tabs={CUSTOMERS_TABS} ariaLabel="Customers and wallets sections" />
-      <AdminPageHeader
-        description="Manual wallet credits require dual approval: one admin requests, another approves."
-      />
+  const customer = (r: Req) => (r.name ? `${r.name} (${r.phone})` : r.phone || "this customer");
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
-        <Card className="p-4 sm:p-5 lg:col-span-5 xl:col-span-4">
-          <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/52">
-            New Credit Request
-          </p>
+  function askApprove(r: Req, force?: boolean) {
+    setConfirm({
+      title: force ? "Force approve this credit?" : "Approve wallet credit?",
+      message: `${formatNaira(r.amount)} is added to the wallet of ${customer(r)}. Reason: ${r.reason}.${
+        force ? " This skips the second-admin rule (development only)." : ""
+      }`,
+      confirmLabel: `Approve ${formatNaira(r.amount)}`,
+      onConfirm: () => decide(r.id, "APPROVE", force),
+    });
+  }
+
+  function askReject(r: Req) {
+    setConfirm({
+      title: "Reject wallet credit?",
+      message: `The request for ${formatNaira(r.amount)} to ${customer(r)} is closed. No money moves.`,
+      confirmLabel: "Reject request",
+      tone: "danger",
+      onConfirm: () => decide(r.id, "REJECT"),
+    });
+  }
+
+  const waiting = requests.filter((r) => r.status === "PENDING").length;
+  const messages = (
+    <>
+      <Notice tone="success">{error ? null : msg}</Notice>
+      <Notice tone="danger">{error}</Notice>
+    </>
+  );
+
+  return (
+    <div className="rise-group space-y-4">
+      <AdminPageHeader description="Manual credits take two admins: one requests, a different one approves." />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <AdminPanel title="New credit request" className="lg:col-span-5 xl:col-span-4">
           <form
-            className="mt-3.5 space-y-3"
+            className="space-y-3"
             onSubmit={(event) => {
               event.preventDefault();
               create();
             }}
           >
-            <PhoneInput label="User phone" value={phone} onChange={setPhone} />
+            <PhoneInput label="Customer phone" value={phone} onChange={setPhone} />
             <Input
               label="Amount (₦)"
               inputMode="numeric"
-              fieldSize="sm"
               mono
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
-            <Input
-              label="Reason"
-              fieldSize="sm"
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            />
-            <Button type="submit" size="sm" className="h-10 rounded-xl" fullWidth disabled={pending}>
-              Create credit request
+            <Input label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <Button type="submit" fullWidth disabled={pending}>
+              Send for approval
             </Button>
-            {msg && <p className="text-xs font-medium text-green sm:text-sm">{msg}</p>}
-            {error && <p className="text-xs font-medium text-danger sm:text-sm">{error}</p>}
+            <p className="text-xs text-ink/60">No money moves until a second admin approves.</p>
+            {messageAt === "form" ? messages : null}
           </form>
-        </Card>
+        </AdminPanel>
 
-        <div className="space-y-2.5 lg:col-span-7 xl:col-span-8">
-          <div className="flex items-center justify-between px-0.5">
-            <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/52">
-              Approval Queue ({requests.length})
-            </p>
+        <section className="min-w-0 space-y-3 lg:col-span-7 xl:col-span-8" aria-labelledby="queue-title">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="queue-title" className="text-[15px] font-semibold text-ink">
+              Approval queue
+            </h2>
+            <span className="text-xs text-ink/60">
+              {waiting} waiting · {requests.length} total
+            </span>
           </div>
+          {messageAt === "queue" ? messages : null}
           {requests.length === 0 ? (
-            <Card className="p-8 text-center">
-              <p className="text-sm font-medium text-ink/60">No manual wallet credit requests yet.</p>
-              <p className="mt-1 text-xs text-ink/45">
-                Requests submitted on the left appear here for dual-control approval.
-              </p>
-            </Card>
+            <div className="surface">
+              <EmptyState
+                icon="wallet"
+                title="No credit requests yet"
+                message="Requests you send appear here for a second admin to approve."
+              />
+            </div>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="space-y-3">
               {requests.map((r) => (
-                <Card
-                  as="li"
+                <li
                   key={r.id}
-                  className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center"
+                  className={cn("surface overflow-hidden", r.status === "PENDING" && "border-warning!")}
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="font-mono-num text-base font-bold text-green tabular-nums">
+                  <div className="p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <p className="num text-2xl font-bold tracking-[-0.03em] text-ink">
                         {formatNaira(r.amount)}
                       </p>
-                      <StatusBadge status={r.status} size="xs" />
+                      <StatusBadge
+                        status={r.status}
+                        label={r.status === "PENDING" ? "Needs second approval" : undefined}
+                      />
                     </div>
-                    <p className="mt-1 break-words text-[13px] font-medium text-ink sm:text-sm">
-                      {r.phone} · {r.reason}
+                    <p className="mt-1 break-words text-[13px] text-ink">
+                      {r.name ? <span className="font-semibold">{r.name} · </span> : null}
+                      <span className="num">{r.phone}</span>
                     </p>
-                    <p className="font-mono-num mt-0.5 text-[11px] text-ink/50">
-                      {formatNigeriaDateTime(r.createdAt)}
-                    </p>
+                    <p className="break-words text-[13px] text-ink/72">{r.reason}</p>
+
+                    <ol className="mt-3 grid grid-cols-2 gap-2 border-t border-line pt-3">
+                      <Step
+                        done
+                        title="1. Requested"
+                        detail={formatNigeriaDateTime(r.createdAt)}
+                      />
+                      {r.status === "PENDING" ? (
+                        <Step title="2. Second admin" detail="Waiting. Must be someone else." />
+                      ) : r.status === "REJECTED" ? (
+                        <Step failed title="2. Rejected" detail="No money was moved." />
+                      ) : (
+                        <Step done title="2. Approved" detail="The wallet was credited." />
+                      )}
+                    </ol>
                   </div>
                   {r.status === "PENDING" && (
-                    <div className="flex w-full flex-wrap gap-2 sm:w-auto sm:shrink-0">
-                      <Button size="sm" onClick={() => decide(r.id, "APPROVE")} disabled={pending}>
-                        Approve
-                      </Button>
+                    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-well px-4 py-3">
                       {isDev && (
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => decide(r.id, "APPROVE", true)}
+                          className="mr-auto max-lg:h-11"
+                          onClick={() => askApprove(r, true)}
                           disabled={pending}
                         >
                           Force (dev)
@@ -214,19 +259,59 @@ export default function AdminWalletsPage() {
                       <Button
                         size="sm"
                         variant="danger"
-                        onClick={() => decide(r.id, "REJECT")}
+                        className="max-lg:h-11"
+                        onClick={() => askReject(r)}
                         disabled={pending}
                       >
                         Reject
                       </Button>
+                      <Button
+                        size="sm"
+                        className="max-lg:h-11"
+                        onClick={() => askApprove(r)}
+                        disabled={pending}
+                      >
+                        Approve credit
+                      </Button>
                     </div>
                   )}
-                </Card>
+                </li>
               ))}
             </ul>
           )}
-        </div>
+        </section>
       </div>
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </div>
+  );
+}
+
+function Step({
+  title,
+  detail,
+  done,
+  failed,
+}: {
+  title: string;
+  detail: string;
+  done?: boolean;
+  failed?: boolean;
+}) {
+  return (
+    <li className="flex items-start gap-2">
+      <span
+        aria-hidden
+        className={cn(
+          "grid h-6 w-6 shrink-0 place-items-center rounded-full",
+          done ? "bg-success-soft text-success" : failed ? "bg-danger-soft text-danger" : "bg-warning-soft text-warning"
+        )}
+      >
+        <Icon name={done ? "check" : failed ? "x" : "clock"} size={14} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[13px] font-semibold text-ink">{title}</span>
+        <span className="block text-xs text-ink/60">{detail}</span>
+      </span>
+    </li>
   );
 }

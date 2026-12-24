@@ -30,6 +30,7 @@ export type OtpPurpose =
   | "signup_phone"
   | "signup_email"
   | "pin_change"
+  | "pin_reset"
   | "email_change"
   | "email_clear";
 

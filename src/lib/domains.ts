@@ -1,5 +1,5 @@
 /**
- * Centralized multi-subdomain architecture for DataGrid Nigeria.
+ * Centralized multi-subdomain architecture for DataGrid.
  *
  * Host topology in production:
  * - Public marketing website      : https://www.datagrid-ng.com (and apex datagrid-ng.com)
@@ -173,6 +173,16 @@ export function resolveMarketingDestination(
     return `http://localhost${port}${path}`;
   }
   return `${MARKETING_ORIGIN}${path}`;
+}
+
+/**
+ * Link target from the public website to a sign-in or app page. With subdomains
+ * on it is the full address, so the browser goes straight there instead of
+ * prefetching a redirect to another origin, which it would block.
+ */
+export function siteHref(path: string): string {
+  if (!isSubdomainRoutingActive()) return path;
+  return `${/^\/(login|signup)\b/.test(path) ? AUTH_ORIGIN : APP_ORIGIN}${path}`;
 }
 
 /**

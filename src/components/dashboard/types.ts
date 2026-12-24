@@ -1,6 +1,7 @@
-import type { NetworkCode } from "@/lib/phone";
-import { NETWORK_COLORS } from "@/lib/phone";
+import { NETWORK_LABELS, type NetworkCode } from "@/lib/phone";
 import { formatServiceLabel } from "@/components/ui/StatusBadge";
+import type { IconName } from "@/components/ui/Icon";
+import type { ServiceCode } from "@/lib/pricing/rules";
 
 export type DashboardTx = {
   id: string;
@@ -15,7 +16,11 @@ export type DashboardTx = {
   meterNumber: string | null;
   smartCardNumber: string | null;
   customerName: string | null;
+  /** Airtime or electricity delivered, when that is not what was paid. */
+  faceValue?: number | null;
   createdAt: string;
+  /** True for money received from another wallet. */
+  incoming?: boolean;
 };
 
 export type DashboardQuickPlan = {
@@ -24,7 +29,8 @@ export type DashboardQuickPlan = {
   name: string;
   type: string;
   validityDays: number;
-  retailPrice: number;
+  /** What this customer pays: resellers may pay less. */
+  price: number;
 };
 
 export type DashboardBeneficiary = {
@@ -57,24 +63,19 @@ export type DashboardProps = {
   recentTx: DashboardTx[];
   repeatTx: DashboardTx[];
   networks: DashboardNetwork[];
+  /** False: switched off by an admin. */
+  services: Record<ServiceCode, boolean>;
   quickPlans: DashboardQuickPlan[];
   beneficiaries: DashboardBeneficiary[];
   spend: DashboardSpendSummary;
 };
-
-export const FALLBACK_NETWORKS: DashboardNetwork[] = [
-  { code: "MTN", name: "MTN", status: "OPERATIONAL", uptimePct: 99.7 },
-  { code: "AIRTEL", name: "Airtel", status: "OPERATIONAL", uptimePct: 99.6 },
-  { code: "GLO", name: "Glo", status: "OPERATIONAL", uptimePct: 99.4 },
-  { code: "NINEMOBILE", name: "9mobile", status: "OPERATIONAL", uptimePct: 99.2 },
-];
 
 export function repeatHref(tx: DashboardTx): string {
   if (tx.service === "DATA") {
     return `/services?service=data&phone=${encodeURIComponent(tx.phone || "")}&planId=${encodeURIComponent(tx.planId || "")}`;
   }
   if (tx.service === "AIRTIME") {
-    return `/services?service=airtime&phone=${encodeURIComponent(tx.phone || "")}&amount=${tx.amount}`;
+    return `/services?service=airtime&phone=${encodeURIComponent(tx.phone || "")}&amount=${tx.faceValue ?? tx.amount}`;
   }
   if (tx.service === "ELECTRICITY") {
     return "/services?service=electricity";
@@ -96,28 +97,42 @@ export function isCreditService(service: string): boolean {
   );
 }
 
+/** Money coming in: deposits, payouts, refunds and received transfers. */
+export function isCreditTx(tx: DashboardTx): boolean {
+  return Boolean(tx.incoming) || isCreditService(tx.service);
+}
+
+function networkLabel(code: string | null): string {
+  return code ? NETWORK_LABELS[code as NetworkCode] ?? code : "";
+}
+
 export function txTitle(tx: DashboardTx): string {
   if (tx.service === "DATA") {
     if (tx.planName) {
-      const net = tx.networkCode && !tx.planName.toUpperCase().includes(tx.networkCode)
-        ? `${tx.networkCode} `
-        : "";
+      const label = networkLabel(tx.networkCode);
+      const upper = tx.planName.toUpperCase();
+      const net =
+        label && !upper.includes(label.toUpperCase()) && !upper.includes(tx.networkCode!)
+          ? `${label} `
+          : "";
       return `${net}${tx.planName}`;
     }
-    return tx.networkCode ? `${tx.networkCode} Data` : "Data Bundle";
+    return tx.networkCode ? `${networkLabel(tx.networkCode)} data` : "Data bundle";
   }
   if (tx.service === "AIRTIME") {
-    return tx.networkCode ? `${tx.networkCode} Airtime` : "Airtime Top-Up";
+    return tx.networkCode ? `${networkLabel(tx.networkCode)} airtime` : "Airtime top-up";
   }
-  if (tx.service === "WALLET_FUND") return "Wallet Deposit";
+  if (tx.service === "WALLET_FUND") return "Wallet deposit";
   if (tx.service === "WALLET_TRANSFER") {
-    return tx.customerName ? `Transfer · ${tx.customerName}` : "Wallet Transfer";
+    // For transfers, customerName carries the other party's name.
+    if (tx.customerName) return `Transfer ${tx.incoming ? "from" : "to"} ${tx.customerName}`;
+    return tx.incoming ? "Transfer received" : "Transfer sent";
   }
-  if (tx.service === "ELECTRICITY") return "Electricity Token";
-  if (tx.service === "CABLE") return "Cable TV Renewal";
-  if (tx.service === "EXAM_PIN") return "Exam Result PIN";
-  if (tx.service === "IDENTITY") return tx.planName || "Identity Verification";
-  if (tx.service === "COMMISSION_PAYOUT") return "Referral Payout";
+  if (tx.service === "ELECTRICITY") return "Electricity token";
+  if (tx.service === "CABLE") return "Cable TV renewal";
+  if (tx.service === "EXAM_PIN") return "Exam result PIN";
+  if (tx.service === "IDENTITY") return tx.planName || "Identity verification";
+  if (tx.service === "COMMISSION_PAYOUT") return "Referral payout";
   return formatServiceLabel(tx.service);
 }
 
@@ -129,47 +144,28 @@ export function txSubtitle(tx: DashboardTx): string {
   return tx.orderRef;
 }
 
-export function txDotColor(tx: DashboardTx): string {
-  const net = tx.networkCode as NetworkCode | null;
-  if (net && NETWORK_COLORS[net]) return NETWORK_COLORS[net];
-  if (tx.service === "ELECTRICITY") return "#f2a63d";
-  if (tx.service === "WALLET_FUND" || tx.service === "COMMISSION_PAYOUT") return "#168653";
-  return "#0b4a33";
+const CARRIER_DOT: Record<string, string> = {
+  MTN: "bg-mtn",
+  AIRTEL: "bg-airtel",
+  GLO: "bg-glo",
+  NINEMOBILE: "bg-ninemobile",
+};
+
+export function carrierDotClass(code: string | null): string | null {
+  return (code && CARRIER_DOT[code]) || null;
 }
 
-export function txBadge(tx: DashboardTx): {
-  label: string;
-  bg: string;
-  color: string;
-} {
-  if (tx.service === "WALLET_FUND" || tx.service === "COMMISSION_PAYOUT" || tx.service === "REFUND") {
-    return { label: "↙", bg: "#e6f6ee", color: "#168653" };
-  }
-  if (tx.service === "WALLET_TRANSFER") {
-    return { label: "↗", bg: "#eef2f0", color: "#0b4a33" };
-  }
-  if (tx.service === "ELECTRICITY") {
-    return { label: "⚡", bg: "#f4f3ee", color: "#0d1f18" };
-  }
-  if (tx.service === "CABLE") {
-    return { label: "TV", bg: "#f4f3ee", color: "#0d1f18" };
-  }
-  if (tx.service === "EXAM_PIN") {
-    return { label: "PIN", bg: "#f4f3ee", color: "#0d1f18" };
-  }
-  if (tx.networkCode === "MTN") {
-    return { label: "MTN", bg: "#fef3c7", color: "#92400e" };
-  }
-  if (tx.networkCode === "AIRTEL") {
-    return { label: "AIR", bg: "#fee2e2", color: "#b91c1c" };
-  }
-  if (tx.networkCode === "GLO") {
-    return { label: "GLO", bg: "#dcfce7", color: "#166534" };
-  }
-  if (tx.networkCode === "NINEMOBILE") {
-    return { label: "9M", bg: "#e6f6ee", color: "#0b4a33" };
-  }
-  return { label: "DG", bg: "#f4f3ee", color: "#0d1f18" };
+/** Icon for a transaction tile. Carrier identity is shown as a small dot. */
+export function txIcon(tx: DashboardTx): IconName {
+  if (isCreditTx(tx)) return "arrow-down-left";
+  if (tx.service === "WALLET_TRANSFER") return "arrow-up-right";
+  if (tx.service === "ELECTRICITY") return "bolt";
+  if (tx.service === "CABLE") return "tv";
+  if (tx.service === "EXAM_PIN") return "cap";
+  if (tx.service === "IDENTITY") return "id-card";
+  if (tx.service === "AIRTIME") return "phone";
+  if (tx.service === "DATA") return "data";
+  return "receipt";
 }
 
 export function formatShortTxTime(iso: string): string {
@@ -195,7 +191,7 @@ export function formatShortTxTime(iso: string): string {
 }
 
 export function maskShortNumber(value: string | null): string {
-  if (!value) return "Saved line";
+  if (!value) return "Saved number";
   const digits = value.replace(/\s+/g, "");
   if (digits.length <= 8) return digits;
   return `${digits.slice(0, 4)}…${digits.slice(-4)}`;

@@ -1,22 +1,25 @@
 import { Prisma, type TxService } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
+import { isOrderRunning, makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { toLocalPhone } from "@/lib/phone";
 import { parseStrictAmount } from "@/lib/money";
-import {
-  creditWalletInTx,
-  debitWallet,
-  runWalletTransaction,
-  WalletError,
-} from "@/lib/wallet/service";
+import { debitWallet, WalletError } from "@/lib/wallet/service";
 import { vtuRouter } from "@/lib/vtu/router";
+import type { VTUResult } from "@/lib/vtu/types";
 import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
+import { finishOrder, sanitizeCustomerError } from "@/lib/orders/finish";
+import { isOpen } from "@/lib/orders/settle";
+import { followOrder } from "@/lib/orders/watch";
 import {
-  awardPurchaseCommission,
-  isAgentRole,
-  maybeSignupBonus,
-  trackVolumeAndMaybePromote,
-} from "@/lib/commissions";
+  offSale,
+  priceRose,
+  quoteElectricity,
+  readPricingRules,
+  rolePrice,
+  serviceOff,
+  type Refusal,
+} from "@/lib/pricing/quote";
+import type { PricingRules } from "@/lib/pricing/rules";
 
 type TrailStep = { at: string; status: string; note?: string };
 
@@ -25,14 +28,6 @@ function trail(steps: TrailStep[]) {
 }
 function step(status: string, note?: string): TrailStep {
   return { at: new Date().toISOString(), status, note };
-}
-
-function sanitizeCustomerError(err?: string): string {
-  if (!err) return "Delivery failed — wallet refunded";
-  if (/cost\s*₦|exceeds charged|APIKey|UserID|token=/i.test(err)) {
-    return "Delivery could not be completed — wallet refunded";
-  }
-  return err.slice(0, 220);
 }
 
 async function assertUserPin(userId: string, pin: string) {
@@ -48,6 +43,8 @@ async function assertUserPin(userId: string, pin: string) {
       error: check.error,
       status: check.status,
       code: check.code,
+      attemptsLeft: check.attemptsLeft,
+      retryAfterSec: check.retryAfterSec,
     };
   }
   return { ok: true as const, user };
@@ -114,12 +111,11 @@ function serializeTx(t: {
   };
 }
 
-async function runWalletPurchase(opts: {
-  userId: string;
-  service: TxService;
-  amount: number;
-  pin: string;
-  idempotencyKey?: string;
+/** What to charge and what to send, worked out once the buyer is known. */
+type BillOrder = {
+  ok: true;
+  /** What leaves the wallet. */
+  charge: number;
   fields: {
     phone?: string | null;
     meterNumber?: string | null;
@@ -127,21 +123,25 @@ async function runWalletPurchase(opts: {
     customerName?: string | null;
     packageCode?: string | null;
     billerId?: string | null;
-    meta?: Record<string, unknown>;
+    meta?: Record<string, unknown> & { faceValue?: number };
   };
-  execute: (idempotencyKey: string) => Promise<{
-    success: boolean;
-    ambiguous?: boolean;
-    retryable?: boolean;
-    providerCode: string;
-    providerRef?: string;
-    token?: string;
-    pin?: string;
-    error?: string;
-    customerName?: string;
-    costNgn?: number;
-    raw?: unknown;
-  }>;
+  execute: (idempotencyKey: string) => Promise<VTUResult & { providerCode: string }>;
+};
+
+type PlainRefusal = { ok: false; error: string; status: number };
+
+async function runWalletPurchase(opts: {
+  userId: string;
+  service: TxService;
+  pin: string;
+  idempotencyKey?: string;
+  /** The total the customer saw and agreed to. */
+  expectedAmount?: number;
+  /**
+   * Runs after the repeat check: an order that already went through must be found again
+   * even if its price has changed or it has been switched off since.
+   */
+  prepare: (role: string, rules: PricingRules) => Promise<BillOrder | Refusal | PlainRefusal>;
 }) {
   const pinCheck = await assertUserPin(opts.userId, opts.pin);
   if (!pinCheck.ok) return pinCheck;
@@ -157,12 +157,12 @@ async function runWalletPurchase(opts: {
     where: { idempotencyKey, userId: opts.userId },
   });
   if (existing) {
-    if (existing.status === "DELIVERED" || existing.status === "PROCESSING") {
+    if (existing.status === "DELIVERED" || isOrderRunning(existing)) {
       return {
         ok: true as const,
         transaction: serializeTx(existing),
         replayed: true,
-        pending: existing.status === "PROCESSING",
+        pending: existing.status !== "DELIVERED",
       };
     }
     return {
@@ -174,10 +174,15 @@ async function runWalletPurchase(opts: {
     };
   }
 
-  const amount = parseStrictAmount(opts.amount, { min: 50, max: 500_000 });
+  const order = await opts.prepare(pinCheck.user.role, await readPricingRules());
+  if (!order.ok) return order;
+  const { fields } = order;
+  const amount = parseStrictAmount(order.charge, { min: 50, max: 500_000 });
   if (amount === null) {
     return { ok: false as const, error: "Invalid amount", status: 400 };
   }
+  const rise = priceRose(amount, opts.expectedAmount);
+  if (rise) return rise;
 
   const orderRef = makeOrderRef();
   const steps: TrailStep[] = [step("PENDING", "Order created")];
@@ -190,17 +195,17 @@ async function runWalletPurchase(opts: {
         service: opts.service,
         status: "PENDING",
         amount,
-        phone: opts.fields.phone || null,
-        meterNumber: opts.fields.meterNumber || null,
-        smartCardNumber: opts.fields.smartCardNumber || null,
-        customerName: opts.fields.customerName || null,
-        packageCode: opts.fields.packageCode || null,
-        billerId: opts.fields.billerId || null,
+        phone: fields.phone || null,
+        meterNumber: fields.meterNumber || null,
+        smartCardNumber: fields.smartCardNumber || null,
+        customerName: fields.customerName || null,
+        packageCode: fields.packageCode || null,
+        billerId: fields.billerId || null,
         idempotencyKey,
         orderRef,
         isGuest: false,
         statusTrail: trail(steps),
-        meta: opts.fields.meta ? JSON.stringify(opts.fields.meta) : null,
+        meta: fields.meta ? JSON.stringify(fields.meta) : null,
       },
     });
   } catch (e) {
@@ -211,12 +216,12 @@ async function runWalletPurchase(opts: {
       const concurrent = await prisma.transaction.findFirst({
         where: { idempotencyKey, userId: opts.userId },
       });
-      if (concurrent && (concurrent.status === "DELIVERED" || concurrent.status === "PROCESSING")) {
+      if (concurrent && (concurrent.status === "DELIVERED" || isOrderRunning(concurrent))) {
         return {
           ok: true as const,
           transaction: serializeTx(concurrent),
           replayed: true,
-          pending: concurrent.status === "PROCESSING",
+          pending: concurrent.status !== "DELIVERED",
         };
       }
       return {
@@ -264,14 +269,14 @@ async function runWalletPurchase(opts: {
   }
 
   steps.push(step("PROCESSING", `Wallet debited · ₦${balanceAfter}`));
-  await prisma.transaction.update({
+  tx = await prisma.transaction.update({
     where: { id: tx.id },
     data: { status: "PROCESSING", statusTrail: trail(steps) },
   });
 
   let result;
   try {
-    result = await opts.execute(idempotencyKey);
+    result = await order.execute(idempotencyKey);
   } catch (e) {
     result = {
       success: false,
@@ -282,164 +287,22 @@ async function runWalletPurchase(opts: {
     };
   }
 
-  const provider = await prisma.provider.findUnique({
-    where: { code: result.providerCode },
-  });
-  const providerMeta = result.raw ? JSON.stringify(result.raw) : null;
-
-  // Ambiguous / pending provider outcome: keep in PROCESSING for reconciliation (no auto-refund).
-  if (!result.success && (result.ambiguous || result.retryable === false)) {
-    steps.push(step("PROCESSING", "Awaiting provider confirmation"));
-    const pendingTx = await prisma.transaction.update({
-      where: { id: tx.id },
-      data: {
-        status: "PROCESSING",
-        providerId: provider?.id,
-        providerRef: result.providerRef || null,
-        providerMeta,
-        failureReason: result.error || null,
-        statusTrail: trail(steps),
-      },
-    });
-    return {
-      ok: true as const,
-      pending: true,
-      transaction: serializeTx(pendingTx),
-      balance: balanceAfter,
-    };
-  }
-
-  // Definitive failure — atomically transition PROCESSING → REFUNDED and credit wallet.
-  if (!result.success) {
-    steps.push(step("FAILED", sanitizeCustomerError(result.error)));
-    const { refundBal, failed } = await runWalletTransaction(
-      async (db) => {
-        const claimed = await db.transaction.updateMany({
-          where: { id: tx.id, status: "PROCESSING" },
-          data: {
-            status: "REFUNDED",
-            failureReason: sanitizeCustomerError(result.error),
-            providerId: provider?.id,
-            providerRef: result.providerRef || null,
-            providerMeta,
-          },
-        });
-        if (claimed.count !== 1) {
-          const current = await db.transaction.findUnique({ where: { id: tx.id } });
-          return { refundBal: balanceAfter, failed: current || tx };
-        }
-        const nextBal = await creditWalletInTx(db, {
-          userId: opts.userId,
-          amount,
-          transactionId: tx.id,
-          memo: `Refund ${orderRef}`,
-        });
-        steps.push(step("REFUNDED", `Auto-refund · ₦${nextBal}`));
-        const updated = await db.transaction.update({
-          where: { id: tx.id },
-          data: { statusTrail: trail(steps) },
-        });
-        return { refundBal: nextBal, failed: updated };
-      },
-      [opts.userId]
-    );
+  const { order: done, balance } = await finishOrder(tx, result);
+  if (!isOpen(done) && done.status !== "DELIVERED") {
     return {
       ok: false as const,
       error: sanitizeCustomerError(result.error),
       status: 502,
       code: "PROVIDER_FAILED",
-      transaction: serializeTx(failed),
-      balance: refundBal,
+      transaction: serializeTx(done),
+      balance: balance ?? balanceAfter,
     };
   }
-
-  const deliveredToken = result.token || result.pin || null;
-  steps.push(step("DELIVERED", result.providerRef || result.providerCode));
-  const delivered = await prisma.transaction.update({
-    where: { id: tx.id },
-    data: {
-      status: "DELIVERED",
-      providerId: provider?.id,
-      providerRef: result.providerRef,
-      providerMeta,
-      token: deliveredToken,
-      customerName: result.customerName || opts.fields.customerName,
-      deliveredAt: new Date(),
-      statusTrail: trail(steps),
-      cost: result.costNgn ?? null,
-    },
-  });
-
-  await trackVolumeAndMaybePromote({ userId: opts.userId, amount });
-  await awardPurchaseCommission({
-    buyerId: opts.userId,
-    amount,
-    transactionId: delivered.id,
-    cost: delivered.cost != null ? Number(delivered.cost) : null,
-  });
-  await maybeSignupBonus({ userId: opts.userId, transactionId: delivered.id });
-
-  await prisma.notification.create({
-    data: {
-      userId: opts.userId,
-      transactionId: delivered.id,
-      channel: "IN_APP",
-      title: `${opts.service} delivered`,
-      body: `${orderRef} · ₦${amount.toLocaleString("en-NG")}`,
-    },
-  });
-
-  try {
-    const { emailPurchaseDelivered } = await import("@/lib/email/notify");
-    await emailPurchaseDelivered({
-      userId: opts.userId,
-      amount,
-      orderRef,
-      service: opts.service,
-      phone:
-        opts.fields.phone ||
-        opts.fields.meterNumber ||
-        opts.fields.smartCardNumber,
-      planName: opts.fields.packageCode,
-      token: deliveredToken,
-      customerName: result.customerName || opts.fields.customerName,
-    });
-  } catch (e) {
-    console.error("[purchase-bills] email notify", e);
-  }
-
-  try {
-    const { invalidate, CacheKeys, CacheTags } = await import("@/lib/cache");
-    const { publishRealtime, userChannel, adminChannel } = await import(
-      "@/lib/realtime"
-    );
-    await invalidate([
-      CacheKeys.wallet(opts.userId),
-      CacheKeys.notifications(opts.userId),
-      CacheKeys.analytics(7),
-      CacheKeys.analytics(14),
-      CacheKeys.analytics(30),
-    ]);
-    await invalidate(
-      [
-        CacheTags.wallet(opts.userId),
-        CacheTags.analytics,
-        CacheTags.admin,
-      ],
-      true
-    );
-    await publishRealtime(userChannel(opts.userId), "tx:delivered", {
-      orderRef,
-      service: opts.service,
-    });
-    await publishRealtime(adminChannel(), "tx:delivered", { orderRef });
-  } catch {
-    /* non-fatal */
-  }
-
+  if (isOpen(done)) followOrder(done.id);
   return {
     ok: true as const,
-    transaction: serializeTx(delivered),
+    pending: isOpen(done),
+    transaction: serializeTx(done),
     balance: balanceAfter,
   };
 }
@@ -449,7 +312,9 @@ export async function purchaseElectricity(input: {
   billerCode: string;
   meter: string;
   meterType?: "prepaid" | "postpaid";
+  /** Electricity to buy, in naira. A service charge may come on top. */
   amount: number;
+  expectedAmount?: number;
   pin: string;
   customerName?: string;
   idempotencyKey?: string;
@@ -464,8 +329,8 @@ export async function purchaseElectricity(input: {
   }
   const meterType: "prepaid" | "postpaid" =
     input.meterType === "postpaid" ? "postpaid" : "prepaid";
-  const amount = parseStrictAmount(input.amount, { min: 500, max: 200_000 });
-  if (amount === null) {
+  const value = parseStrictAmount(input.amount, { min: 500, max: 200_000 });
+  if (value === null) {
     return {
       ok: false as const,
       error: "Electricity amount must be ₦500 – ₦200,000",
@@ -473,36 +338,45 @@ export async function purchaseElectricity(input: {
     };
   }
 
-  const biller = await prisma.biller.findFirst({
-    where: {
-      code: input.billerCode.toUpperCase(),
-      category: "ELECTRICITY",
-      isActive: true,
-    },
-  });
-  if (!biller) return { ok: false as const, error: "Unknown DisCo", status: 400 };
-
   return runWalletPurchase({
     userId: input.userId,
     service: "ELECTRICITY",
-    amount,
     pin: input.pin,
     idempotencyKey: input.idempotencyKey,
-    fields: {
-      meterNumber: meter,
-      customerName: input.customerName,
-      billerId: biller.id,
-      meta: { disco: biller.code, discoName: biller.name, meterType },
+    expectedAmount: input.expectedAmount,
+    prepare: async (role, rules) => {
+      const biller = await prisma.biller.findFirst({
+        where: { code: input.billerCode.toUpperCase(), category: "ELECTRICITY" },
+      });
+      if (!biller) return { ok: false, error: "Unknown DisCo", status: 400 };
+      const quote = quoteElectricity(rules, { discoCode: biller.code, value, role });
+      if (!quote.ok) return quote;
+      if (!biller.isActive) return offSale(`${biller.name} is not available right now.`);
+      return {
+        ok: true,
+        charge: quote.charge,
+        fields: {
+          meterNumber: meter,
+          customerName: input.customerName,
+          billerId: biller.id,
+          meta: {
+            disco: biller.code,
+            discoName: biller.name,
+            meterType,
+            ...(quote.faceValue ? { faceValue: quote.faceValue } : null),
+          },
+        },
+        execute: async (idem) =>
+          vtuRouter.buyToken({
+            disco: biller.code,
+            meter,
+            meterType,
+            amount: value,
+            idempotencyKey: idem,
+            phone: await contactPhone(input.userId),
+          }),
+      };
     },
-    execute: async (idem) =>
-      vtuRouter.buyToken({
-        disco: biller.code,
-        meter,
-        meterType,
-        amount,
-        idempotencyKey: idem,
-        phone: await contactPhone(input.userId),
-      }),
   });
 }
 
@@ -511,6 +385,7 @@ export async function purchaseCable(input: {
   billerCode: string;
   smartCard: string;
   packageCode: string;
+  expectedAmount?: number;
   pin: string;
   customerName?: string;
   idempotencyKey?: string;
@@ -524,118 +399,104 @@ export async function purchaseCable(input: {
     };
   }
 
-  const [biller, user] = await Promise.all([
-    prisma.biller.findFirst({
-      where: {
-        code: input.billerCode.toUpperCase(),
-        category: "CABLE",
-        isActive: true,
-      },
-      include: { packages: { where: { isActive: true } } },
-    }),
-    prisma.user.findUnique({
-      where: { id: input.userId },
-      select: { role: true },
-    }),
-  ]);
-  if (!biller) return { ok: false as const, error: "Unknown cable biller", status: 400 };
-
-  const pkg = biller.packages.find((p) => p.code === input.packageCode);
-  if (!pkg) return { ok: false as const, error: "Unknown package", status: 400 };
-
-  const useReseller =
-    user &&
-    isAgentRole(user.role) &&
-    pkg.resellerPrice != null &&
-    Number(pkg.resellerPrice) > 0;
-  const amount = useReseller ? Number(pkg.resellerPrice) : Number(pkg.amount);
-
   return runWalletPurchase({
     userId: input.userId,
     service: "CABLE",
-    amount,
     pin: input.pin,
     idempotencyKey: input.idempotencyKey,
-    fields: {
-      smartCardNumber: card,
-      customerName: input.customerName,
-      packageCode: pkg.code,
-      billerId: biller.id,
-      meta: { biller: biller.code, packageName: pkg.name },
+    expectedAmount: input.expectedAmount,
+    prepare: async (role, rules) => {
+      const off = serviceOff(rules, "CABLE");
+      if (off) return off;
+      const biller = await prisma.biller.findFirst({
+        where: { code: input.billerCode.toUpperCase(), category: "CABLE" },
+        include: { packages: { where: { code: input.packageCode } } },
+      });
+      if (!biller) return { ok: false, error: "Unknown cable biller", status: 400 };
+      if (!biller.isActive) return offSale(`${biller.name} is not available right now.`);
+      const pkg = biller.packages[0];
+      if (!pkg) return { ok: false, error: "Unknown package", status: 400 };
+      if (!pkg.isActive) return offSale(`${pkg.name} is not available right now.`);
+      const charge = rolePrice(pkg.amount, pkg.resellerPrice, role);
+      return {
+        ok: true,
+        charge,
+        fields: {
+          smartCardNumber: card,
+          customerName: input.customerName,
+          packageCode: pkg.code,
+          billerId: biller.id,
+          meta: { biller: biller.code, packageName: pkg.name },
+        },
+        execute: async (idem) =>
+          vtuRouter.buyCable({
+            biller: biller.code,
+            smartCard: card,
+            packageCode: pkg.code,
+            amount: charge,
+            idempotencyKey: idem,
+            phone: await contactPhone(input.userId),
+          }),
+      };
     },
-    execute: async (idem) =>
-      vtuRouter.buyCable({
-        biller: biller.code,
-        smartCard: card,
-        packageCode: pkg.code,
-        amount,
-        idempotencyKey: idem,
-        phone: await contactPhone(input.userId),
-      }),
   });
 }
 
 export async function purchaseExamPin(input: {
   userId: string;
   billerCode: string;
+  expectedAmount?: number;
   pin: string;
   quantity?: number;
   idempotencyKey?: string;
 }) {
-  const rawQty = input.quantity === undefined ? 1 : Number(input.quantity);
-  if (!Number.isInteger(rawQty) || rawQty < 1 || rawQty > 5) {
+  const qty = input.quantity === undefined ? 1 : Number(input.quantity);
+  if (!Number.isInteger(qty) || qty < 1 || qty > 5) {
     return {
       ok: false as const,
       error: "Quantity must be a whole number between 1 and 5",
       status: 400,
     };
   }
-  const qty = rawQty;
-
-  const [biller, user] = await Promise.all([
-    prisma.biller.findFirst({
-      where: {
-        code: input.billerCode.toUpperCase(),
-        category: "EXAM",
-        isActive: true,
-      },
-      include: { packages: { where: { isActive: true }, take: 1 } },
-    }),
-    prisma.user.findUnique({
-      where: { id: input.userId },
-      select: { role: true },
-    }),
-  ]);
-  if (!biller || !biller.packages[0]) {
-    return { ok: false as const, error: "Unknown exam pin product", status: 400 };
-  }
-  const pkg = biller.packages[0];
-  const useReseller =
-    user &&
-    isAgentRole(user.role) &&
-    pkg.resellerPrice != null &&
-    Number(pkg.resellerPrice) > 0;
-  const unitPrice = useReseller ? Number(pkg.resellerPrice) : Number(pkg.amount);
-  const amount = unitPrice * qty;
 
   return runWalletPurchase({
     userId: input.userId,
     service: "EXAM_PIN",
-    amount,
     pin: input.pin,
     idempotencyKey: input.idempotencyKey,
-    fields: {
-      packageCode: pkg.code,
-      billerId: biller.id,
-      meta: { biller: biller.code, packageName: pkg.name, quantity: qty },
+    expectedAmount: input.expectedAmount,
+    prepare: async (role, rules) => {
+      const off = serviceOff(rules, "EXAM_PIN");
+      if (off) return off;
+      const biller = await prisma.biller.findFirst({
+        where: { code: input.billerCode.toUpperCase(), category: "EXAM" },
+        include: { packages: { orderBy: [{ isActive: "desc" }, { sortOrder: "asc" }], take: 1 } },
+      });
+      const pkg = biller?.packages[0];
+      if (!biller || !pkg) {
+        return { ok: false, error: "Unknown exam pin product", status: 400 };
+      }
+      if (!biller.isActive || !pkg.isActive) {
+        return offSale(`${biller.name} pins are not available right now.`);
+      }
+      const charge = Math.round(rolePrice(pkg.amount, pkg.resellerPrice, role) * 100 * qty) / 100;
+      return {
+        ok: true,
+        charge,
+        fields: {
+          packageCode: pkg.code,
+          billerId: biller.id,
+          meta: { biller: biller.code, packageName: pkg.name, quantity: qty },
+        },
+        execute: async (idem) =>
+          vtuRouter.buyExamPin({
+            biller: biller.code,
+            quantity: qty,
+            amount: charge,
+            idempotencyKey: idem,
+            phone: await contactPhone(input.userId),
+          }),
+      };
     },
-    execute: async (idem) =>
-      vtuRouter.buyExamPin({
-        biller: biller.code,
-        quantity: qty,
-        amount,
-        idempotencyKey: idem,
-        phone: await contactPhone(input.userId),
-      }),
   });
 }

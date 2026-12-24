@@ -25,17 +25,19 @@ export async function GET(req: Request) {
     CacheKeys.adminUsers(q),
     async () => {
       const users = await prisma.user.findMany({
-        where: q
-          ? {
-              OR: [
-                { phoneLocal: { contains: q } },
-                { phone: { contains: q } },
-                { name: { contains: q, mode: "insensitive" } },
-                { email: { contains: q, mode: "insensitive" } },
-                { referralCode: { contains: q.toUpperCase() } },
-              ],
-            }
-          : undefined,
+        // Staff are managed on /admin/team.
+        where: {
+          role: { in: ["USER", "AGENT"] },
+          ...(q && {
+            OR: [
+              { phoneLocal: { contains: q } },
+              { phone: { contains: q } },
+              { name: { contains: q, mode: "insensitive" } },
+              { email: { contains: q, mode: "insensitive" } },
+              { referralCode: { contains: q.toUpperCase() } },
+            ],
+          }),
+        },
         include: {
           wallets: true,
           virtualAccounts: {

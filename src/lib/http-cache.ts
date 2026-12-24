@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 
 const PRIVATE_NO_STORE = "private, no-store, max-age=0";
-const PUBLIC_CATALOG = "public, max-age=30, s-maxage=120, stale-while-revalidate=300";
+/** A new price or a switched-off item must reach visitors within about a minute. */
+const PUBLIC_CATALOG = "public, max-age=15, s-maxage=30, stale-while-revalidate=15";
 
 function withCacheHeaders(init: ResponseInit | undefined, cacheControl: string) {
   const headers = new Headers(init?.headers);

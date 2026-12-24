@@ -1,13 +1,9 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useRef,
-  type ClipboardEvent,
-  type KeyboardEvent,
-} from "react";
+import { useId } from "react";
 import { cn } from "@/lib/cn";
+import { FIELD_CONTROL_CLASS, FIELD_ERROR_CLASS, FIELD_LABEL_CLASS, FieldLabel, FieldMessage } from "@/components/ui/Field";
+import { useDigitBoxes } from "@/components/ui/useDigitBoxes";
 
 type Props = {
   label?: string;
@@ -88,13 +84,7 @@ export function DigitField({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <label
-          htmlFor={id}
-          className="font-mono-num flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-ink/70"
-        >
-          <span className="inline-block h-3 w-0.5 rounded-full bg-green" aria-hidden />
-          {label}
-        </label>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
       )}
       <input
         id={id}
@@ -109,13 +99,9 @@ export function DigitField({
         aria-label={ariaLabel || label || "Digit entry"}
         aria-invalid={Boolean(error)}
         className={cn(
-          "h-12 w-full rounded-xl border border-line bg-white px-3.5 text-base text-ink shadow-[0_1px_0_rgba(14,33,26,.02)]",
-          "font-mono-num tracking-[0.18em]",
-          "placeholder:tracking-[0.18em] placeholder:text-ink/25",
-          "outline-none ring-0",
-          "focus:border-green focus:outline-none focus:ring-2 focus:ring-green/12",
-          error && "border-danger focus:border-danger focus:ring-danger/10",
-          disabled && "opacity-60"
+          "num h-12 w-full rounded-control px-3.5 text-base tracking-[0.18em] placeholder:text-ink/25",
+          FIELD_CONTROL_CLASS,
+          error && FIELD_ERROR_CLASS
         )}
         onChange={(e) => {
           const next = e.target.value.replace(/\D/g, "").slice(0, length);
@@ -123,13 +109,7 @@ export function DigitField({
           if (next.length === length) onComplete?.(next);
         }}
       />
-      {error ? (
-        <p className="text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : hint ? (
-        <p className="font-mono-num text-[11px] text-ink/50">{hint}</p>
-      ) : null}
+      <FieldMessage error={error} hint={hint} />
     </div>
   );
 }
@@ -165,102 +145,14 @@ function DigitBoxes({
   onChange: (value: string) => void;
   onComplete?: (value: string) => void;
 }) {
-  const refs = useRef<Array<HTMLInputElement | null>>([]);
-  const completedRef = useRef("");
-
-  useEffect(() => {
-    if (digits.length < length) {
-      completedRef.current = "";
-    }
-  }, [digits, length]);
-
-  useEffect(() => {
-    if (!autoFocus || disabled) return;
-    const idx = Math.min(digits.length, length - 1);
-    const t = window.setTimeout(() => refs.current[idx]?.focus(), 40);
-    return () => window.clearTimeout(t);
-    // Focus once when the field mounts / becomes enabled
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoFocus, disabled]);
-
-  function applyValue(next: string, focusIndex?: number) {
-    const cleaned = next.replace(/\D/g, "").slice(0, length);
-    onChange(cleaned);
-    if (cleaned.length === length) {
-      if (completedRef.current !== cleaned) {
-        completedRef.current = cleaned;
-        onComplete?.(cleaned);
-      }
-    } else {
-      completedRef.current = "";
-    }
-    if (typeof focusIndex === "number") {
-      window.requestAnimationFrame(() => {
-        refs.current[Math.max(0, Math.min(focusIndex, length - 1))]?.focus();
-      });
-    }
-  }
-
-  function handleChange(index: number, raw: string) {
-    const cleaned = raw.replace(/\D/g, "");
-    if (!cleaned) {
-      applyValue(digits.slice(0, index) + digits.slice(index + 1), index);
-      return;
-    }
-    // Multi-digit (paste or autofill into one cell) fills from this index
-    if (cleaned.length > 1) {
-      const merged = (digits.slice(0, index) + cleaned)
-        .replace(/\D/g, "")
-        .slice(0, length);
-      applyValue(merged, Math.min(merged.length, length - 1));
-      return;
-    }
-    if (index > digits.length) {
-      applyValue((digits + cleaned).slice(0, length), digits.length);
-      return;
-    }
-    const next = (
-      digits.slice(0, index) +
-      cleaned +
-      digits.slice(index + 1)
-    )
-      .replace(/\D/g, "")
-      .slice(0, length);
-    applyValue(next, Math.min(index + 1, length - 1));
-  }
-
-  function handleKeyDown(index: number, e: KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Backspace") {
-      e.preventDefault();
-      if (digits[index]) {
-        applyValue(digits.slice(0, index) + digits.slice(index + 1), index);
-      } else if (index > 0) {
-        applyValue(
-          digits.slice(0, index - 1) + digits.slice(index),
-          index - 1
-        );
-      }
-      return;
-    }
-    if (e.key === "ArrowLeft" && index > 0) {
-      e.preventDefault();
-      refs.current[index - 1]?.focus();
-    }
-    if (e.key === "ArrowRight" && index < length - 1) {
-      e.preventDefault();
-      refs.current[index + 1]?.focus();
-    }
-  }
-
-  function handlePaste(e: ClipboardEvent<HTMLInputElement>) {
-    e.preventDefault();
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, length);
-    if (!pasted) return;
-    applyValue(pasted, Math.min(pasted.length, length - 1));
-  }
+  const { boxProps } = useDigitBoxes({
+    digits,
+    length,
+    autoFocus,
+    disabled,
+    onChange,
+    onComplete,
+  });
 
   // 6 OTP boxes need tighter gaps on narrow phones; 4 PIN boxes can breathe.
   const gapClass = length >= 6 ? "gap-1.5 sm:gap-2" : "gap-2 sm:gap-2.5";
@@ -268,14 +160,7 @@ function DigitBoxes({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <span
-          id={`${id}-label`}
-          className="font-mono-num flex items-center gap-2 text-[11px] uppercase tracking-[0.14em] text-ink/70"
-        >
-          <span
-            className="inline-block h-3 w-0.5 rounded-full bg-green"
-            aria-hidden
-          />
+        <span id={`${id}-label`} className={FIELD_LABEL_CLASS}>
           {label}
         </span>
       )}
@@ -291,9 +176,7 @@ function DigitBoxes({
           return (
             <input
               key={`${id}-${i}`}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
+              {...boxProps(i)}
               id={i === 0 ? id : `${id}-${i}`}
               type="text"
               inputMode={inputMode}
@@ -306,29 +189,17 @@ function DigitBoxes({
               aria-invalid={Boolean(error)}
               className={cn(
                 // min 44px touch height; slightly taller on small phones for OTP
-                "h-12 min-h-12 min-w-0 flex-1 rounded-[12px] border bg-white text-center font-mono-num text-base font-semibold text-ink sm:h-[3.25rem] sm:text-lg",
-                "shadow-[0_1px_0_rgba(14,33,26,.02)] outline-none transition-[border-color,box-shadow] duration-150",
-                "focus:border-green focus:ring-2 focus:ring-green/12",
-                filled ? "border-green/30 bg-green/[0.03]" : "border-line",
-                error &&
-                  "border-danger focus:border-danger focus:ring-danger/10",
-                disabled && "opacity-60"
+                // min 44px touch height; slightly taller on larger screens
+                "num h-12 min-h-12 min-w-0 flex-1 rounded-control text-center text-lg font-semibold sm:h-[3.25rem]",
+                FIELD_CONTROL_CLASS,
+                filled && "border-navy/45",
+                error && FIELD_ERROR_CLASS
               )}
-              onChange={(e) => handleChange(i, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(i, e)}
-              onPaste={handlePaste}
-              onFocus={(e) => e.target.select()}
             />
           );
         })}
       </div>
-      {error ? (
-        <p className="text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : hint ? (
-        <p className="font-mono-num text-[11px] text-ink/50">{hint}</p>
-      ) : null}
+      <FieldMessage error={error} hint={hint} />
     </div>
   );
 }

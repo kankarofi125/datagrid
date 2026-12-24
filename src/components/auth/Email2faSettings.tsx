@@ -3,9 +3,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { DigitField } from "@/components/ui/DigitField";
+import { PinField } from "@/components/auth/PinField";
+import { readPinProblem, type PinProblem } from "@/lib/pin-feedback";
 import { usePendingAction } from "@/hooks/usePendingAction";
-import { cn } from "@/lib/cn";
+import { Icon } from "@/components/ui/Icon";
+import { SettingLine, Switch } from "@/components/settings/SettingsUI";
 
 /**
  * Login email 2FA (stored as User.totpEnabled).
@@ -22,6 +24,7 @@ export function Email2faSettings({
   const [enabledOverride, setEnabledOverride] = useState<boolean | null>(null);
   const [emailOverride, setEmailOverride] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pinProblem, setPinProblem] = useState<PinProblem | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const { pending, run } = usePendingAction<"enable" | "disable">();
   const [confirmOff, setConfirmOff] = useState(false);
@@ -58,6 +61,9 @@ export function Email2faSettings({
         }),
       });
       const data = await res.json().catch(() => ({}));
+      const problem = res.ok ? null : readPinProblem(data);
+      setPinProblem(problem);
+      if (problem) return;
       if (!res.ok) {
         setError(data.error || "Could not update 2FA.");
         if (data.code === "PIN_REQUIRED") setConfirmOff(true);
@@ -78,80 +84,70 @@ export function Email2faSettings({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-ink">Email two-factor (2FA)</p>
-          <p className="mt-1 text-xs leading-relaxed text-ink/55">
-            After your PIN (or Google sign-in), we email a one-time code to{" "}
+      <SettingLine
+        icon="mail"
+        title="Email two-factor (2FA)"
+        description={
+          <>
+            After your PIN or Google sign-in, we email a one-time code to{" "}
             {hasEmail ? (
-              <span className="font-mono-num text-ink/70">{email}</span>
+              <span className="num break-words font-semibold text-ink">{email}</span>
             ) : (
               <span className="text-danger">no email on file</span>
             )}
             .
-          </p>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={enabled}
-          aria-busy={pending || undefined}
-          disabled={pending || (!hasEmail && !enabled)}
-          onClick={() => {
-            if (enabled) {
-              setConfirmOff(true);
-              setError(null);
-            } else {
-              set2fa(true);
-            }
-          }}
-          className={cn(
-            "relative h-8 w-14 shrink-0 rounded-full transition pressable",
-            enabled ? "bg-green" : "bg-ink/15",
-            (pending || (!hasEmail && !enabled)) && "opacity-50"
-          )}
-        >
-          <span
-            className={cn(
-              "absolute top-1 h-6 w-6 rounded-full bg-white shadow transition",
-              enabled ? "left-7" : "left-1"
-            )}
+          </>
+        }
+        trailing={
+          <Switch
+            checked={enabled}
+            label="Email two-factor sign-in"
+            busy={pending}
+            disabled={pending || (!hasEmail && !enabled)}
+            onClick={() => {
+              if (enabled) {
+                setConfirmOff(true);
+                setError(null);
+              } else {
+                set2fa(true);
+              }
+            }}
           />
-        </button>
-      </div>
+        }
+      />
 
       {confirmOff && enabled && (
-        <div className="space-y-2 rounded-xl border border-line bg-paper/60 p-3">
-          <p className="text-xs text-ink/60">
+        <div className="space-y-3 rounded-control bg-well p-4">
+          <p className="text-[13px] leading-relaxed text-ink/72">
             Enter your 4-digit transaction PIN to turn off email 2FA.
           </p>
-          <DigitField
+          <PinField
             label="PIN"
-            length={4}
             value={pin}
             onChange={setPin}
-            masked
+            problem={pinProblem}
+            onResetDone={() => setPinProblem(null)}
             autoFocus
+            className="max-w-sm"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              size="sm"
               loading={pending}
               disabled={pending || pin.length < 4}
               onClick={() => set2fa(false, pin)}
             >
-              {pending ? "Working…" : "Confirm turn off"}
+              {pending ? "Working…" : "Turn off 2FA"}
             </Button>
             <Button
               type="button"
-              size="sm"
               variant="ghost"
               disabled={pending}
               onClick={() => {
                 setConfirmOff(false);
                 setPin("");
                 setError(null);
+                setPinProblem(null);
               }}
             >
               Cancel
@@ -161,17 +157,20 @@ export function Email2faSettings({
       )}
 
       {!hasEmail && (
-        <p className="text-xs text-amber">
-          Verify an email under Personal details (code to inbox), then enable 2FA.
+        <p className="flex items-start gap-1.5 text-[13px] text-warning">
+          <Icon name="info" size={15} className="mt-0.5 shrink-0" />
+          Verify an email under Personal details, then turn on 2FA.
         </p>
       )}
       {error && (
-        <p className="text-sm text-danger" role="alert">
+        <p className="flex items-start gap-1.5 text-[13px] font-medium text-danger" role="alert">
+          <Icon name="alert" size={15} className="mt-0.5 shrink-0" />
           {error}
         </p>
       )}
       {message && (
-        <p className="text-sm text-green" role="status">
+        <p className="flex items-start gap-1.5 text-[13px] font-medium text-success" role="status">
+          <Icon name="check-circle" size={15} className="mt-0.5 shrink-0" />
           {message}
         </p>
       )}

@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 import { cn } from "@/lib/cn";
 import { triggerHaptic } from "@/lib/haptics";
 import { formatNaira } from "@/lib/money";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { ROOT_DOMAIN } from "@/lib/domains";
 import {
   buildBarcodeWeights,
   downloadReceiptFile,
@@ -21,6 +29,7 @@ import {
   shareReceiptFile,
   type ReceiptExportInput,
 } from "@/lib/receipt-export";
+import { receiptAmountLabel, tokenChunks, valueRows, waitingNote, type TransferIn } from "@/lib/receipt-text";
 
 type Props = {
   orderRef: string;
@@ -31,16 +40,32 @@ type Props = {
   meterNumber?: string | null;
   smartCardNumber?: string | null;
   planName?: string;
+  /** Airtime or electricity delivered, when that is not what was paid. */
+  faceValue?: number | null;
   ussdHint?: string | null;
   status?: string;
   token?: string | null;
   tokenLabel?: string;
   customerName?: string | null;
   payerName?: string | null;
+  transferIn?: TransferIn | null;
   channel?: string | null;
   issuedAt?: string | Date | null;
   onClose?: () => void;
   celebrate?: boolean;
+  /** Shown between the ticket and the actions (the status timeline). */
+  timeline?: ReactNode;
+  /** Extra actions under share and download (repeat, report a problem). */
+  extraActions?: ReactNode;
+  /** Ticket beside its actions on wide screens. For full pages, not sheets. */
+  split?: boolean;
+};
+
+const TONES: Record<string, { icon: IconName | "undo"; circle: string; text: string }> = {
+  success: { icon: "check", circle: "bg-success-soft text-success", text: "text-success" },
+  warning: { icon: "clock", circle: "bg-warning-soft text-warning", text: "text-warning" },
+  neutral: { icon: "undo", circle: "bg-info-soft text-info", text: "text-info" },
+  danger: { icon: "x", circle: "bg-danger-soft text-danger", text: "text-danger" },
 };
 
 type BusyAction =
@@ -59,18 +84,22 @@ export function ReceiptCard({
   meterNumber,
   smartCardNumber,
   planName,
+  faceValue,
   ussdHint,
   status = "DELIVERED",
   token,
   tokenLabel = "Token / PIN",
   customerName,
   payerName,
+  transferIn,
   channel,
-  issuedAt,
+  issuedAt: issuedAtProp,
   onClose,
   celebrate = false,
+  timeline,
+  extraActions,
+  split = false,
 }: Props) {
-  const reduced = useReducedMotion();
   const { active: transactionBlocking } = useBlockingLoader();
   const [copiedRef, setCopiedRef] = useState(false);
   const [copiedToken, setCopiedToken] = useState(false);
@@ -81,6 +110,9 @@ export function ReceiptCard({
     text: string;
   } | null>(null);
   const celebrated = useRef(false);
+  // A sheet opened straight after payment has no server time: keep the moment it was first shown.
+  const [firstShownAt] = useState(() => new Date());
+  const issuedAt = issuedAtProp || firstShownAt;
 
   const exportInput = useMemo<ReceiptExportInput>(
     () => ({
@@ -94,10 +126,12 @@ export function ReceiptCard({
       smartCardNumber,
       customerName,
       payerName,
+      transferIn,
       channel,
       token,
       tokenLabel,
       planName,
+      faceValue,
       issuedAt,
     }),
     [
@@ -111,34 +145,39 @@ export function ReceiptCard({
       smartCardNumber,
       customerName,
       payerName,
+      transferIn,
       channel,
       token,
       tokenLabel,
       planName,
+      faceValue,
       issuedAt,
     ]
   );
 
   const st = resolveReceiptStatus(status);
   const delivered = st.tone === "success";
-  const playCelebration = celebrate && delivered && !reduced;
   const serviceName = humanizeReceiptService(service);
   const issuedLabel = formatReceiptIssuedAt(issuedAt);
   const channelName = resolveReceiptChannel(exportInput);
-  const amountLabel =
-    service.toUpperCase() === "WALLET_FUND" ? "Amount Credited" : "Amount Paid";
+  const amountLabel = receiptAmountLabel(service, status, Boolean(transferIn));
+  const tone = TONES[st.tone] ?? TONES.danger!;
+  const note = waitingNote(service, status);
+  const tokens = token ? tokenChunks(token) : [];
 
   const formattedAmount = formatNaira(amount);
   const dotIdx = formattedAmount.lastIndexOf(".");
   const wholeAmount = dotIdx > 0 ? formattedAmount.slice(0, dotIdx) : formattedAmount;
   const fracAmount = dotIdx > 0 ? formattedAmount.slice(dotIdx) : "";
 
-  const summaryLine = [
-    planName || serviceName,
-    phone ? formatPhoneDisplay(phone) : meterNumber || smartCardNumber || "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const summaryLine = transferIn
+    ? `From ${transferIn.sender}`
+    : [
+        planName || serviceName,
+        phone ? formatPhoneDisplay(phone) : meterNumber || smartCardNumber || "",
+      ]
+        .filter(Boolean)
+        .join(" · ");
 
   const barcodeWeights = useMemo(
     () => buildBarcodeWeights(orderRef, 26),
@@ -239,304 +278,233 @@ export function ReceiptCard({
   }
 
   return (
-    <motion.section
-      className="space-y-3"
-      initial={
-        playCelebration
-          ? { opacity: 0, y: 24, scale: 0.98, filter: "blur(8px)" }
-          : false
-      }
-      animate={
-        playCelebration
-          ? { opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }
-          : undefined
-      }
-      transition={{
-        delay: playCelebration ? 0.08 : 0,
-        duration: playCelebration ? 0.62 : 0,
-        ease: [0.16, 1, 0.3, 1],
-      }}
+    <section
+      className={cn(
+        "space-y-4",
+        split && "lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(18rem,1fr)] lg:items-start lg:gap-6 lg:space-y-0"
+      )}
       aria-label={`DataGrid receipt for ${orderRef}`}
     >
-      {/* ── Matured Executive Transaction Receipt Sheet ── */}
-      <article className="relative overflow-hidden rounded-[20px] border border-ink/[0.11] bg-white shadow-[0_20px_54px_-30px_rgba(7,36,25,0.3)]">
-        {/* Top forest-green to warm-gold hairline accent */}
-        <div
-          className="h-[4px] w-full bg-gradient-to-r from-[#072d20] via-[#168653] to-[#d49430]"
-          aria-hidden
-        />
+      {/* Ticket: mirrors the exported image and PDF receipts. */}
+      <article className="overflow-hidden rounded-card border border-line bg-card shadow-card">
+        <header className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-7 sm:pt-6">
+          <BrandLogo variant="lockup" />
+          <p className="text-xs text-ink/65">Transaction receipt</p>
+        </header>
 
-        {/* Subtle security watermark */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 flex select-none flex-col items-center justify-center gap-20 -rotate-[22deg] opacity-[0.026]"
-        >
-          <span className="font-mono-num whitespace-nowrap text-xl font-extrabold tracking-[0.26em] text-[#072d20]">
-            DATAGRID · VERIFIED
+        <div className="flex flex-col items-center px-5 pt-6 text-center sm:px-7">
+          {/* Keyed so only a real status change pops it again. */}
+          <span
+            key={st.label}
+            className={cn(
+              "pop grid h-16 w-16 place-items-center rounded-full",
+              // Straight after paying, wait for the "Processing" overlay to fade off.
+              celebrate && "[--i:5]",
+              tone.circle
+            )}
+          >
+            {tone.icon === "undo" ? <UndoIcon /> : <Icon name={tone.icon} size={30} />}
           </span>
-          <span className="font-mono-num whitespace-nowrap text-xl font-extrabold tracking-[0.26em] text-[#072d20]">
-            DATAGRID · VERIFIED
-          </span>
+          <p role="status" className={cn("mt-3 text-[15px] font-semibold", tone.text)}>
+            {st.headline}
+          </p>
+          <p
+            className={cn(
+              "num mt-1 max-w-full whitespace-nowrap font-bold leading-tight tracking-[-0.03em] text-ink",
+              formattedAmount.length > 16
+                ? "text-[26px] sm:text-[32px]"
+                : "text-[36px] sm:text-[42px]"
+            )}
+          >
+            {wholeAmount}
+            {fracAmount ? (
+              <span className="text-[0.6em] font-semibold text-ink/60">{fracAmount}</span>
+            ) : null}
+          </p>
+          <p className="text-[13px] text-ink/65">{amountLabel}</p>
+          {summaryLine ? (
+            <p className="mt-1 break-words text-sm font-medium text-ink">{summaryLine}</p>
+          ) : null}
+          {note ? (
+            <p className="mt-4 flex items-start gap-2.5 rounded-control bg-warning-soft px-4 py-3 text-left text-[13px] leading-relaxed text-ink">
+              <span aria-hidden className="pulse-dot mt-1.5 h-2 w-2 shrink-0 rounded-full bg-warning" />
+              <span>{note}</span>
+            </p>
+          ) : null}
         </div>
 
-        <div className="relative z-10 p-4 sm:p-6">
-          {/* Masthead */}
-          <header className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-              <div className="rounded-[10px] border border-ink/[0.08] bg-white p-0.5 shadow-2xs">
-                <BrandLogo variant="mark" className="w-8 sm:w-9" alt="" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[17px] font-bold leading-tight tracking-[-0.025em] text-[#072419] sm:text-[18px]">
-                  DataGrid
-                </p>
-                <p className="font-mono-num mt-0.5 truncate text-[9.5px] font-semibold uppercase tracking-[0.14em] text-ink/50 sm:text-[10px]">
-                  Official Transaction Receipt
-                </p>
-              </div>
-            </div>
+        {/* Perforation */}
+        <div aria-hidden className="relative my-5 flex h-6 items-center px-6">
+          <span className="absolute -left-3 h-6 w-6 rounded-full border border-line bg-canvas" />
+          <span className="w-full border-t-2 border-dashed border-line" />
+          <span className="absolute -right-3 h-6 w-6 rounded-full border border-line bg-canvas" />
+        </div>
 
-            <div className="shrink-0 text-right">
-              <span
-                className="font-mono-num inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em]"
-                style={{
-                  backgroundColor: st.pillBg,
-                  borderColor: st.pillBorder,
-                  color: st.pillText,
-                }}
+        {/* The full page (split) already rises as a whole. */}
+        <dl className={cn("divide-y divide-line px-5 sm:px-7", !split && "rise [--i:2]")}>
+          <div className="flex items-center justify-between gap-3 pb-1.5">
+            <dt className="shrink-0 text-[13px] text-ink/65">Reference</dt>
+            <dd className="flex min-w-0 items-center justify-end gap-1">
+              <span className="num whitespace-nowrap text-right text-xs font-semibold tracking-tight text-ink min-[400px]:text-[13px] min-[400px]:tracking-normal">
+                {orderRef}
+              </span>
+              <button
+                type="button"
+                onClick={copyRef}
+                data-haptic="selection"
+                aria-label="Copy transaction reference"
+                className="pressable -mr-2.5 grid h-11 w-11 shrink-0 place-items-center rounded-control text-ink/65 hover:bg-well hover:text-ink"
               >
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ backgroundColor: st.dot }}
-                  aria-hidden
+                <Icon
+                  name={copiedRef ? "check" : "copy"}
+                  size={16}
+                  className={copiedRef ? "text-success" : undefined}
                 />
-                {st.label}
+              </button>
+              <span className="sr-only" role="status">
+                {copiedRef ? "Reference copied" : ""}
               </span>
-              <p className="font-mono-num mt-1.5 text-[10px] text-ink/48">
-                {issuedLabel}
-              </p>
-            </div>
-          </header>
+            </dd>
+          </div>
+          <StatementRow label="Date & time" value={issuedLabel} mono />
+          <StatementRow label="Service category" value={serviceName} />
+          {planName ? <StatementRow label="Product / package" value={planName} /> : null}
+          {valueRows(service, amount, faceValue).map((row) => (
+            <StatementRow key={row.label} label={row.label} value={formatNaira(row.naira)} mono />
+          ))}
+          {transferIn ? (
+            <>
+              <StatementRow label="Sender" value={transferIn.sender} />
+              <StatementRow label="Recipient" value={transferIn.recipient} />
+            </>
+          ) : phone ? (
+            <StatementRow label="Recipient" value={formatPhoneDisplay(phone)} mono />
+          ) : null}
+          {networkCode ? <StatementRow label="Network / provider" value={networkCode} /> : null}
+          {meterNumber ? <StatementRow label="Meter number" value={meterNumber} mono /> : null}
+          {smartCardNumber ? (
+            <StatementRow label="Smart card / IUC" value={smartCardNumber} mono />
+          ) : null}
+          {customerName ? (
+            <StatementRow label="Beneficiary / customer" value={customerName} />
+          ) : null}
+          {payerName && !transferIn ? <StatementRow label="Account holder" value={payerName} /> : null}
+          <StatementRow label="Payment channel" value={channelName} />
+          <StatementRow label="Status" value={st.label} className={tone.text} />
+        </dl>
 
-          {/* Amount Summary Band (private-banking alabaster card) */}
-          <section className="mt-4 rounded-[15px] border border-ink/[0.08] bg-[#f7f8f5] px-4 py-4 sm:mt-5 sm:px-5 sm:py-4.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-ink/52">
-                {amountLabel}
-              </p>
-              <p
-                className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.11em]"
-                style={{ color: st.pillText }}
+        {token ? (
+          <section className="navy-card mx-5 mt-4 p-4 sm:mx-7">
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-xs text-steel-light">{tokenLabel} · keep private</p>
+              <Button
+                variant="inverse"
+                size="sm"
+                className="shrink-0 max-lg:h-11"
+                onClick={copyToken}
+                data-haptic="selection"
+                aria-label={`Copy ${tokenLabel}`}
               >
-                {st.headline}
-              </p>
+                <Icon name={copiedToken ? "check" : "copy"} size={16} />
+                {copiedToken ? "Copied" : "Copy"}
+              </Button>
             </div>
-
-            <p
-              className={cn(
-                "font-num mt-2 whitespace-nowrap font-bold leading-none tracking-[-0.04em] text-[#072419]",
-                formattedAmount.length > 22
-                  ? "text-[22px] sm:text-[26px]"
-                  : formattedAmount.length > 16
-                    ? "text-[26px] sm:text-[32px]"
-                    : "text-[31px] sm:text-[38px]"
-              )}
-            >
-              {wholeAmount}
-              {fracAmount ? (
-                <span className="text-[0.6em] font-semibold text-[#072419]/45">
-                  {fracAmount}
-                </span>
-              ) : null}
-            </p>
-
-            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink/60">
-              <span className="min-w-0 truncate font-medium text-ink/75">
-                {summaryLine}
-              </span>
-              <span className="font-mono-num shrink-0 text-[11px] text-ink/50">
-                {channelName}
-              </span>
+            <div className="font-code mt-3 space-y-1 text-[17px] font-semibold leading-snug tracking-[0.04em] text-white sm:text-xl">
+              {tokens.map((chunks, row) => (
+                <p key={row}>
+                  {chunks.map((chunk, i) => (
+                    <span key={i} className="inline-block whitespace-pre">
+                      {chunk}
+                    </span>
+                  ))}
+                </p>
+              ))}
             </div>
           </section>
+        ) : null}
 
-          {/* Structured Statement Details Ledger */}
-          <div className="mt-5">
-            <p className="font-mono-num text-[10px] font-bold uppercase tracking-[0.15em] text-green">
-              Transaction Details
+        {ussdHint ? (
+          <p className="mx-5 mt-4 rounded-control bg-info-soft px-4 py-3 text-xs leading-relaxed text-ink sm:mx-7">
+            Check your balance: <span className="num font-semibold">{ussdHint}</span>
+          </p>
+        ) : null}
+
+        <footer className="mx-5 mt-4 flex flex-wrap items-end justify-between gap-3 border-t border-line pb-5 pt-4 sm:mx-7 sm:pb-6">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold text-ink">Verified by DataGrid</p>
+            <p className="mt-0.5 text-[11px] leading-relaxed text-ink/60">
+              Electronically generated record · {ROOT_DOMAIN}
+              <br />
+              Quote the reference for support
             </p>
-
-            <dl className="mt-2 divide-y divide-ink/[0.07] border-t border-ink/[0.11]">
-              {/* Reference Row with inline Copy */}
-              <div className="flex items-center justify-between gap-3 py-2.5 sm:py-3">
-                <dt className="shrink-0 text-xs text-ink/55">Reference</dt>
-                <dd className="flex min-w-0 items-center justify-end gap-2">
-                  <span className="font-mono-num truncate text-xs font-semibold text-ink sm:text-[13px]">
-                    {orderRef}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={copyRef}
-                    data-haptic="selection"
-                    aria-label="Copy transaction reference"
-                    className="pressable font-mono-num shrink-0 rounded-md border border-ink/12 bg-[#f5f4ef] px-2 py-0.5 text-[10px] font-semibold text-green transition hover:border-green/35 hover:bg-white"
-                  >
-                    {copiedRef ? "Copied ✓" : "Copy"}
-                  </button>
-                </dd>
-              </div>
-
-              <StatementRow label="Service" value={serviceName} />
-              {planName ? <StatementRow label="Product / Plan" value={planName} /> : null}
-              {phone ? (
-                <StatementRow
-                  label="Recipient"
-                  value={formatPhoneDisplay(phone)}
-                  mono
-                />
-              ) : null}
-              {networkCode ? (
-                <StatementRow label="Network / Provider" value={networkCode} mono />
-              ) : null}
-              {meterNumber ? (
-                <StatementRow label="Meter Number" value={meterNumber} mono />
-              ) : null}
-              {smartCardNumber ? (
-                <StatementRow label="Smart Card / IUC" value={smartCardNumber} mono />
-              ) : null}
-              {customerName ? (
-                <StatementRow label="Beneficiary" value={customerName} />
-              ) : null}
-              {payerName ? (
-                <StatementRow label="Account Holder" value={payerName} />
-              ) : null}
-              <StatementRow label="Payment Channel" value={channelName} />
-              <StatementRow label="Date & Time" value={issuedLabel} mono />
-              <StatementRow
-                label="Status"
-                value={st.label}
-                valueStyle={{ color: st.pillText }}
-              />
-            </dl>
           </div>
-
-          {/* Token / PIN Vault (Electricity & Education PINs) */}
-          {token ? (
-            <section className="mt-4 overflow-hidden rounded-[14px] border border-[#072d20] bg-[#072419] p-4 text-white">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-mono-num text-[10px] font-bold uppercase tracking-[0.15em] text-[#f2a63d]">
-                    {tokenLabel}
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-white/60">
-                    Keep this code private
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={copyToken}
-                  data-haptic="selection"
-                  aria-label={`Copy ${tokenLabel}`}
-                  className="pressable font-mono-num min-h-8 shrink-0 rounded-lg border border-white/15 bg-white/10 px-3 text-[10.5px] font-semibold text-white transition hover:bg-white/16"
-                >
-                  {copiedToken ? "Copied ✓" : "Copy code"}
-                </button>
-              </div>
-              <p className="font-mono-num mt-3.5 break-all text-[19px] font-bold leading-snug tracking-[0.12em] text-white sm:text-[22px]">
-                {token}
-              </p>
-            </section>
-          ) : null}
-
-          {ussdHint ? (
-            <p className="font-mono-num mt-3.5 rounded-xl border border-amber/25 bg-amber/[0.08] px-3 py-2.5 text-[11px] leading-relaxed text-ink/70">
-              Balance check · {ussdHint}
-            </p>
-          ) : null}
-
-          {/* Official Authenticity Footer + Micro-Barcode */}
-          <footer className="mt-5 flex flex-col items-start justify-between gap-3 border-t border-ink/[0.1] pt-4 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-2.5">
-              <span
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-green/[0.1] text-green"
-                aria-hidden
-              >
-                <ShieldCheckIcon />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-ink">
-                  Verified by DataGrid
-                </p>
-                <p className="mt-0.5 text-[11px] leading-snug text-ink/50">
-                  Electronically generated · datagrid-ng.com
-                </p>
-              </div>
-            </div>
-
-            <div className="shrink-0 sm:text-right">
-              <MicroBarcode weights={barcodeWeights} />
-              <p className="font-mono-num mt-1 text-[9.5px] tracking-[0.06em] text-ink/45">
-                {orderRef.slice(-12)}
-              </p>
-            </div>
-          </footer>
-        </div>
+          <div className="w-fit min-w-24 shrink-0">
+            <MicroBarcode weights={barcodeWeights} />
+            <p className="num mt-1 whitespace-nowrap text-right text-[11px] text-ink/60">{orderRef}</p>
+          </div>
+        </footer>
       </article>
 
-      {/* Inline status feedback */}
-      {feedback ? (
-        <p
-          role={feedback.tone === "error" ? "alert" : "status"}
-          className={cn(
-            "rounded-xl border px-3.5 py-2 text-xs font-medium",
-            feedback.tone === "ok"
-              ? "border-green/25 bg-green/[0.08] text-[#0a3c29]"
-              : "border-danger/25 bg-danger/[0.07] text-danger"
-          )}
-        >
-          {feedback.text}
-        </p>
-      ) : null}
+      <div className={cn("space-y-4", !split && "rise [--i:3]")}>
+        {timeline}
 
-      {/* Primary Export & Share Action Bar */}
-      <div className="grid grid-cols-3 gap-2">
-        <button
-          type="button"
-          onClick={() => void handleDownload("image")}
-          disabled={busy !== null}
-          className="pressable flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-ink/10 bg-white px-2 py-2 text-[11px] font-semibold text-ink/78 shadow-2xs transition hover:border-green/35 hover:text-green disabled:opacity-55"
-        >
-          {busy === "download-image" ? <Spinner className="h-4 w-4" /> : <ImageIcon />}
-          <span>Save Image</span>
-        </button>
+        {feedback ? (
+          <p
+            role={feedback.tone === "error" ? "alert" : "status"}
+            className={cn(
+              "flex items-start gap-2 rounded-control px-4 py-3 text-[13px] font-medium",
+              feedback.tone === "ok" ? "bg-success-soft text-success" : "bg-danger-soft text-danger"
+            )}
+          >
+            <Icon
+              name={feedback.tone === "ok" ? "check-circle" : "alert"}
+              size={16}
+              className="mt-0.5 shrink-0"
+            />
+            <span className="min-w-0 break-words">{feedback.text}</span>
+          </p>
+        ) : null}
 
-        <button
-          type="button"
-          onClick={() => void handleDownload("pdf")}
-          disabled={busy !== null}
-          className="pressable flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-ink/10 bg-white px-2 py-2 text-[11px] font-semibold text-ink/78 shadow-2xs transition hover:border-green/35 hover:text-green disabled:opacity-55"
-        >
-          {busy === "download-pdf" ? <Spinner className="h-4 w-4" /> : <PdfIcon />}
-          <span>Save PDF</span>
-        </button>
+        <div className="grid grid-cols-2 gap-2.5">
+          <Button
+            variant="secondary"
+            size="lg"
+            className="col-span-2"
+            onClick={() => setShareOpen(true)}
+            disabled={busy !== null}
+            aria-label="Share receipt as image or PDF"
+          >
+            <Icon name="share" size={18} />
+            Share receipt
+          </Button>
+          <Button
+            variant="ghost"
+            className="px-2"
+            onClick={() => void handleDownload("pdf")}
+            disabled={busy !== null}
+          >
+            {busy === "download-pdf" ? <Spinner className="h-4 w-4" /> : <Icon name="download" size={18} />}
+            Download PDF
+          </Button>
+          <Button
+            variant="ghost"
+            className="px-2"
+            onClick={() => void handleDownload("image")}
+            disabled={busy !== null}
+          >
+            {busy === "download-image" ? <Spinner className="h-4 w-4" /> : <Icon name="download" size={18} />}
+            Save image
+          </Button>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => setShareOpen(true)}
-          disabled={busy !== null}
-          className="pressable flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl bg-[#072d20] px-2 py-2 text-[11px] font-semibold text-white shadow-[0_12px_24px_-14px_rgba(7,45,32,0.8)] transition hover:bg-[#0e4230] disabled:opacity-55"
-          aria-label="Share receipt as image or PDF"
-        >
-          <ShareIcon />
-          <span>Share</span>
-        </button>
+        {extraActions}
+
+        {onClose ? (
+          <Button fullWidth size="lg" onClick={onClose}>
+            Done
+          </Button>
+        ) : null}
       </div>
-
-      {onClose ? (
-        <Button fullWidth size="lg" onClick={onClose}>
-          Done
-        </Button>
-      ) : null}
 
       {shareOpen ? (
         <ReceiptShareDialog
@@ -547,7 +515,7 @@ export function ReceiptCard({
           onClose={() => setShareOpen(false)}
         />
       ) : null}
-    </motion.section>
+    </section>
   );
 }
 
@@ -577,6 +545,8 @@ function ReceiptShareDialog({
     if (!dialog) return;
 
     const handleClose = () => {
+      // `close` is queued, so one from a re-run effect can arrive after the reopen.
+      if (dialog.open) return;
       dialog.returnValue = "";
       onCloseRef.current();
     };
@@ -629,22 +599,24 @@ function ReceiptShareDialog({
 
   const encodedRef = encodeURIComponent(receipt.orderRef);
 
+  const formats = [
+    { key: "image", title: "Share as image (PNG)", detail: "For WhatsApp, email and social apps" },
+    { key: "pdf", title: "Share as PDF", detail: "For email and record keeping" },
+  ] as const;
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: "any" } as Record<string, string>)}
-      className="modal-animated m-auto max-h-[90dvh] w-[min(94vw,26rem)] flex-col overflow-hidden rounded-[22px] border border-ink/12 bg-white p-0 text-ink shadow-[0_32px_90px_-24px_rgba(4,24,16,0.45)] open:flex"
+      className="modal-animated m-auto max-h-[90dvh] w-[min(94vw,26rem)] flex-col overflow-hidden rounded-card border border-line bg-card p-0 text-ink shadow-lift open:flex"
     >
-      <header className="flex items-start justify-between gap-3 border-b border-ink/[0.08] px-5 py-4">
+      <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
-          <h1
-            id={titleId}
-            className="text-base font-bold tracking-[-0.02em] text-ink"
-          >
-            Share Receipt
+          <h1 id={titleId} className="text-base font-semibold text-ink">
+            Share receipt
           </h1>
-          <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/52">
+          <p className="num mt-0.5 truncate text-xs text-ink/65">
             {receipt.orderRef} · {formatNaira(receipt.amount)}
           </p>
         </div>
@@ -652,92 +624,62 @@ function ReceiptShareDialog({
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Close share options"
-          className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-ink/10 bg-[#f5f4ef] text-lg leading-none text-ink/65 transition hover:text-ink"
+          className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-well text-ink hover:bg-info-soft"
         >
-          ×
+          <Icon name="x" size={18} />
         </button>
       </header>
 
       <div className="space-y-4 overflow-y-auto p-5">
-        {/* Image & PDF File Share Options Only */}
         <div className="space-y-2.5">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-ink/50">
-            Choose Receipt Format
-          </p>
-
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => void onShareFile("image")}
-            className="pressable flex w-full items-center justify-between gap-3 rounded-2xl border border-green/20 bg-[#f5faf7] px-4 py-3.5 text-left transition hover:border-green/40 disabled:opacity-55"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#072d20] text-[#86efac]">
-                {busy === "share-image" ? <Spinner className="h-4 w-4" /> : <ImageIcon />}
+          {formats.map((format) => (
+            <button
+              key={format.key}
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void onShareFile(format.key)}
+              className="option-card pressable flex w-full items-center gap-3 p-4 text-left disabled:opacity-55"
+            >
+              <span className="icon-tile">
+                {busy === `share-${format.key}` ? (
+                  <Spinner className="h-4 w-4" />
+                ) : (
+                  <Icon name="share" size={18} />
+                )}
               </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">
-                  Share as Image (PNG)
-                </p>
-                <p className="mt-0.5 text-xs text-ink/55">
-                  Send crisp receipt image to WhatsApp, Email &amp; social apps
-                </p>
-              </div>
-            </div>
-            <span className="font-mono-num shrink-0 text-xs font-semibold text-green">
-              PNG →
-            </span>
-          </button>
-
-          <button
-            type="button"
-            disabled={busy !== null}
-            onClick={() => void onShareFile("pdf")}
-            className="pressable flex w-full items-center justify-between gap-3 rounded-2xl border border-ink/10 bg-[#f8f7f3] px-4 py-3.5 text-left transition hover:border-green/35 disabled:opacity-55"
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-[#072d20] ring-1 ring-ink/10">
-                {busy === "share-pdf" ? <Spinner className="h-4 w-4" /> : <PdfIcon />}
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-ink">{format.title}</span>
+                <span className="block text-xs text-ink/65">{format.detail}</span>
               </span>
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink">
-                  Share as PDF Document
-                </p>
-                <p className="mt-0.5 text-xs text-ink/55">
-                  Send official PDF file to WhatsApp, Email &amp; archiving
-                </p>
-              </div>
-            </div>
-            <span className="font-mono-num shrink-0 text-xs font-semibold text-ink/70">
-              PDF →
-            </span>
-          </button>
+              <Icon name="chevron-right" size={16} className="shrink-0 text-ink/45" />
+            </button>
+          ))}
         </div>
 
-        {/* Direct Download & Print Row (Image / PDF Only) */}
-        <div className="grid grid-cols-3 gap-2 border-t border-ink/[0.08] pt-3.5">
-          <button
-            type="button"
+        <div className="grid grid-cols-3 gap-2 border-t border-line pt-4">
+          <Button
+            variant="soft"
+            className="max-sm:px-2"
             disabled={busy !== null}
             onClick={() => void onDownloadFile("image")}
-            className="pressable min-h-9 rounded-xl border border-ink/10 bg-[#f8f7f3] px-2 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink disabled:opacity-50"
           >
             Save PNG
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="soft"
+            className="max-sm:px-2"
             disabled={busy !== null}
             onClick={() => void onDownloadFile("pdf")}
-            className="pressable min-h-9 rounded-xl border border-ink/10 bg-[#f8f7f3] px-2 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink disabled:opacity-50"
           >
             Save PDF
-          </button>
+          </Button>
           <a
             href={`/api/receipts/${encodedRef}?format=html&print=1`}
             target="_blank"
             rel="noopener noreferrer"
-            className="pressable flex min-h-9 items-center justify-center rounded-xl border border-ink/10 bg-[#f8f7f3] px-2 text-xs font-semibold text-ink/75 transition hover:bg-white hover:text-ink"
+            className="pressable inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-well text-sm font-semibold text-ink hover:bg-info-soft"
           >
+            <Icon name="print" size={16} />
             Print
           </a>
         </div>
@@ -746,25 +688,45 @@ function ReceiptShareDialog({
   );
 }
 
+/** Same return arrow as the exported refund receipt. */
+function UndoIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="30"
+      height="30"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M9 14 4 9l5-5" />
+      <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </svg>
+  );
+}
+
 function StatementRow({
   label,
   value,
   mono = false,
-  valueStyle,
+  className,
 }: {
   label: string;
   value: string;
   mono?: boolean;
-  valueStyle?: React.CSSProperties;
+  className?: string;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5 sm:py-3">
-      <dt className="shrink-0 text-xs text-ink/55">{label}</dt>
+    <div className="flex items-start justify-between gap-4 py-2.5">
+      <dt className="shrink-0 text-[13px] text-ink/65">{label}</dt>
       <dd
-        style={valueStyle}
         className={cn(
-          "max-w-[66%] break-words text-right text-xs font-semibold leading-snug text-ink sm:text-[13px]",
-          mono && "font-mono-num"
+          "min-w-0 break-words text-right text-[13px] font-semibold leading-snug",
+          mono && "num",
+          className ?? "text-ink"
         )}
       >
         {value}
@@ -789,10 +751,11 @@ function MicroBarcode({ weights }: { weights: number[] }) {
 
   return (
     <svg
-      width="96"
+      width="100%"
       height="24"
       viewBox="0 0 96 24"
-      className="inline-block fill-[#072419]/75"
+      preserveAspectRatio="none"
+      className="block fill-navy"
       aria-hidden
     >
       {rects.map((bar, idx) => (
@@ -805,86 +768,6 @@ function MicroBarcode({ weights }: { weights: number[] }) {
           rx="0.5"
         />
       ))}
-    </svg>
-  );
-}
-
-function ShieldCheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <path
-        d="M12 3.5 19 6v5.2c0 4.2-2.8 7.8-7 9.3-4.2-1.5-7-5.1-7-9.3V6l7-2.5Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-      <path
-        d="m9 12 2 2 4-4"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ImageIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <rect
-        x="3.5"
-        y="4.5"
-        width="17"
-        height="15"
-        rx="2.5"
-        stroke="currentColor"
-        strokeWidth="1.7"
-      />
-      <circle cx="9" cy="9.5" r="1.4" fill="currentColor" />
-      <path
-        d="m4.5 17 4.8-4.5 3.2 3 3-2.6 4 4.1"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function PdfIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <path
-        d="M7 3.5h6.5L18.5 8.5V19a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 19V5A1.5 1.5 0 0 1 7 3.5Z"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M13.5 3.5v5h5M8.5 13.5h7M8.5 16.5h4.5"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function ShareIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden>
-      <circle cx="18" cy="5" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="6" cy="12" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <circle cx="18" cy="19" r="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <path
-        d="m8.3 10.9 7.4-4.6M8.3 13.1l7.4 4.6"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
     </svg>
   );
 }

@@ -21,27 +21,25 @@ export function BalanceAmount({
   const size =
     variant === "compact"
       ? length > 20
-        ? "text-[10px]"
-        : length > 14
-          ? "text-[11px]"
-          : "text-xs"
+        ? "text-[11px]"
+        : "text-xs"
       : variant === "kpi"
         ? length > 18
-          ? "text-[22px] xl:text-[26px]"
+          ? "text-[20px] xl:text-[24px]"
           : length > 13
-            ? "text-[24px] xl:text-[30px]"
-            : "text-[28px] xl:text-[34px]"
+            ? "text-[22px] xl:text-[28px]"
+            : "text-[26px] xl:text-[32px]"
       : variant === "card"
         ? length > 21
           ? "text-[22px] sm:text-[26px]"
           : length > 16
-            ? "text-[26px] sm:text-[32px]"
-            : "text-[34px] sm:text-[40px]"
+            ? "text-[24px] sm:text-[30px]"
+            : "text-[32px] sm:text-[40px]"
         : length > 21
-          ? "text-[26px] sm:text-[32px]"
+          ? "text-[24px] sm:text-[30px]"
           : length > 16
-            ? "text-[32px] sm:text-[40px]"
-            : "text-[42px] sm:text-[50px]";
+            ? "text-[28px] sm:text-[38px]"
+            : "text-[36px] sm:text-[44px]";
 
   const dotIdx = !hidden && !compact ? formatted.lastIndexOf(".") : -1;
   const whole = dotIdx > 0 ? formatted.slice(0, dotIdx) : formatted;
@@ -50,7 +48,7 @@ export function BalanceAmount({
   return (
     <span
       className={cn(
-        "font-num inline-block max-w-full whitespace-nowrap font-bold leading-none tracking-[-0.045em]",
+        "num inline-block max-w-full whitespace-nowrap font-bold leading-none tracking-[-0.03em]",
         size,
         className
       )}
@@ -60,7 +58,9 @@ export function BalanceAmount({
       {frac && (
         <span
           className={cn(
-            "text-[0.64em] font-semibold tracking-[-0.02em] opacity-48",
+            "font-medium tracking-[-0.01em]",
+            // At compact sizes a scaled-down kobo is too small to read.
+            variant === "compact" ? "opacity-85" : "text-[0.6em] opacity-60",
             koboClassName
           )}
         >

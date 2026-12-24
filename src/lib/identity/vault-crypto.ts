@@ -8,6 +8,7 @@ import {
 const ALGO = "aes-256-gcm";
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
+// Deliberately unchanged: a new value would orphan already-encrypted rows.
 const SALT = "datagrid:identity-vault:v1";
 const INFO = "aes-256-gcm";
 const VERSION_PREFIX = "v1";
@@ -22,6 +23,7 @@ function deriveVaultKey(): Buffer {
     return Buffer.from(
       hkdfSync(
         "sha256",
+        // Unchanged for the same reason as SALT (dev key material).
         "datagrid-local-dev-identity-vault-key-only",
         SALT,
         INFO,

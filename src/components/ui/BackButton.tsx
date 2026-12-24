@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/cn";
 import { canSafelyGoBackInApp } from "@/lib/navigation-history";
+import { Icon } from "@/components/ui/Icon";
 
 export function BackButton({
   fallbackHref = "/dashboard",
@@ -73,23 +74,7 @@ export function BackButton({
     router.push(fallbackHref);
   }
 
-  const arrow = (
-    <svg
-      width={variant === "inline" ? 15 : 16}
-      height={variant === "inline" ? 15 : 16}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0"
-      aria-hidden
-    >
-      <path d="M19 12H5" />
-      <path d="m12 19-7-7 7-7" />
-    </svg>
-  );
+  const arrow = <Icon name="arrow-left" size={variant === "inline" ? 16 : 18} />;
 
   if (variant === "floating") {
     return (
@@ -99,18 +84,16 @@ export function BackButton({
         data-haptic="navigation"
         aria-label={ariaLabel || `Go back (${label})`}
         className={cn(
-          "pressable pointer-events-auto inline-flex h-10 min-w-0 items-center rounded-full text-ink transition-[padding,box-shadow,background-color,color] duration-250 ease-out hover:text-green active:scale-95",
+          "pressable pointer-events-auto inline-flex h-11 min-w-0 items-center rounded-full border border-line bg-card text-ink shadow-soft hover:text-brand",
           condensed
-            ? "w-10 justify-center p-0"
-            : "max-w-[48vw] gap-1.5 pl-2.5 pr-3.5",
+            ? "w-11 justify-center p-0"
+            : "max-w-[48vw] gap-1.5 pl-3 pr-4",
           className
         )}
       >
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#f4f3ee] text-ink/80">
-          {arrow}
-        </span>
+        {arrow}
         {!condensed && (
-          <span className="truncate text-[13.5px] font-bold tracking-[-0.02em] text-ink">
+          <span className="truncate text-sm font-semibold">
             {label}
           </span>
         )}
@@ -126,7 +109,7 @@ export function BackButton({
         data-haptic="navigation"
         aria-label={ariaLabel || label}
         className={cn(
-          "pressable inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-green transition hover:text-[#0b4a33]",
+          "pressable inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-brand hover:text-brand-hover lg:min-h-9",
           className
         )}
       >
@@ -143,7 +126,7 @@ export function BackButton({
       data-haptic="navigation"
       aria-label={ariaLabel || label}
       className={cn(
-        "pressable inline-flex h-9 items-center gap-1.5 rounded-xl border border-ink/[0.1] bg-[#f5f4ef] px-3 text-xs font-semibold text-ink/80 transition hover:border-green/35 hover:bg-white hover:text-green",
+        "pressable inline-flex h-11 items-center gap-1.5 rounded-control border border-line-strong bg-card px-3.5 text-[13px] font-semibold text-ink hover:border-navy/40 hover:bg-well lg:h-9",
         className
       )}
     >

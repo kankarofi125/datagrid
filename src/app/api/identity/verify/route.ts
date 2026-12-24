@@ -1,5 +1,6 @@
 import { requireUser } from "@/lib/auth/session";
 import { privateJson } from "@/lib/http-cache";
+import { agreedAmount } from "@/lib/pricing/quote";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { purchaseIdentityVerification } from "@/lib/transactions/purchase-identity";
 
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
     identifier: String(body.identifier || ""),
     companyType: body.companyType ? String(body.companyType) : undefined,
     consent: body.consent === true,
+    expectedAmount: agreedAmount(body.expectedAmount),
     pin: String(body.pin || ""),
     idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
   });
@@ -38,6 +40,9 @@ export async function POST(req: Request) {
       {
         error: result.error,
         code: "code" in result ? result.code : undefined,
+        attemptsLeft: "attemptsLeft" in result ? result.attemptsLeft : undefined,
+        retryAfterSec: "retryAfterSec" in result ? result.retryAfterSec : undefined,
+        amount: "amount" in result ? result.amount : undefined,
         balance: "balance" in result ? result.balance : undefined,
         refunded: "refunded" in result ? result.refunded : undefined,
       },
@@ -47,7 +52,7 @@ export async function POST(req: Request) {
 
   return privateJson({
     ok: true,
-    balance: result.balance,
+    balance: "balance" in result ? result.balance : undefined,
     transaction: result.transaction,
     verification: result.verification,
   });

@@ -1,10 +1,20 @@
 "use client";
 
-import brandMark from "@/img/image.png";
+import brandMark from "@/img/datagrid-mark.png";
+import { BRAND, BRAND_TONES, type BrandTone } from "@/lib/brand-colors";
+import { loadCanvasFonts } from "@/lib/canvas-fonts";
+import {
+  faceValueOf,
+  receiptAmountLabel,
+  tokenLines,
+  valueRows,
+  type TransferIn,
+} from "@/lib/receipt-text";
 import { formatNaira } from "@/lib/money";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { buildImagePdf } from "@/lib/pdf-builder";
 import type { ReceiptData } from "@/lib/receipt";
+import { ROOT_DOMAIN } from "@/lib/domains";
 import { formatNigeriaDateTime } from "@/lib/time";
 
 export type ReceiptExportInput = {
@@ -18,10 +28,14 @@ export type ReceiptExportInput = {
   smartCardNumber?: string | null;
   customerName?: string | null;
   payerName?: string | null;
+  /** Set only for money received from another wallet. */
+  transferIn?: TransferIn | null;
   channel?: string | null;
   token?: string | null;
   tokenLabel?: string | null;
   planName?: string | null;
+  /** Airtime or electricity delivered, when that is not what was paid. */
+  faceValue?: number | null;
   issuedAt?: string | Date | null;
 };
 
@@ -49,55 +63,36 @@ export function humanizeReceiptService(value: string): string {
 export function resolveReceiptStatus(status: string): {
   label: string;
   headline: string;
-  tone: "success" | "warning" | "danger" | "neutral";
+  tone: BrandTone;
   pillBg: string;
   pillText: string;
   pillBorder: string;
   dot: string;
 } {
   const s = (status || "").toUpperCase();
+  const toned = (label: string, headline: string, tone: BrandTone) => ({
+    label,
+    headline,
+    tone,
+    pillBg: BRAND_TONES[tone].soft,
+    pillText: BRAND_TONES[tone].text,
+    pillBorder: BRAND_TONES[tone].line,
+    dot: BRAND_TONES[tone].text,
+  });
   if (s === "DELIVERED" || s === "COMPLETED" || s === "SUCCESS") {
-    return {
-      label: "Completed",
-      headline: "Transaction Successful",
-      tone: "success",
-      pillBg: "#ECFDF3",
-      pillText: "#0E6B42",
-      pillBorder: "#B7EBD0",
-      dot: "#168653",
-    };
+    return toned("Completed", "Transaction successful", "success");
   }
   if (s === "PENDING" || s === "PROCESSING") {
-    return {
-      label: "Processing",
-      headline: "Transaction Processing",
-      tone: "warning",
-      pillBg: "#FEF7E6",
-      pillText: "#8A5608",
-      pillBorder: "#F5D28C",
-      dot: "#D98E1F",
-    };
+    return toned("Processing", "Transaction processing", "warning");
   }
   if (s === "REFUNDED") {
-    return {
-      label: "Refunded",
-      headline: "Transaction Refunded",
-      tone: "neutral",
-      pillBg: "#F3F4F6",
-      pillText: "#374151",
-      pillBorder: "#D1D5DB",
-      dot: "#6B7280",
-    };
+    return toned("Refunded", "Transaction refunded", "neutral");
   }
-  return {
-    label: s ? s.charAt(0) + s.slice(1).toLowerCase() : "Failed",
-    headline: "Transaction Failed",
-    tone: "danger",
-    pillBg: "#FEF2F2",
-    pillText: "#B91C1C",
-    pillBorder: "#FECACA",
-    dot: "#DC2626",
-  };
+  return toned(
+    s ? s.charAt(0) + s.slice(1).toLowerCase() : "Failed",
+    "Transaction failed",
+    "danger"
+  );
 }
 
 export function resolveReceiptChannel(r: ReceiptExportInput): string {
@@ -159,6 +154,7 @@ function loadBrandLogo(): Promise<HTMLImageElement | null> {
 /** Pre-decodes the brand mark so Canvas PNG/PDF export finishes quickly inside a share gesture. */
 export function preloadReceiptAssets(): void {
   void loadBrandLogo();
+  void loadCanvasFonts();
 }
 
 function roundedRectPath(
@@ -206,330 +202,314 @@ function wrapCanvasLines(
   return lines.slice(0, 2);
 }
 
+/** Status glyph centred on (x, y), drawn as strokes so no font is involved. */
+function drawStatusIcon(
+  ctx: CanvasRenderingContext2D,
+  tone: BrandTone,
+  x: number,
+  y: number
+) {
+  ctx.save();
+  ctx.translate(x - 30, y - 30);
+  ctx.scale(2.5, 2.5);
+  ctx.strokeStyle = BRAND_TONES[tone].text;
+  ctx.lineWidth = 2;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  const paths: Record<BrandTone, string> = {
+    success: "M5 12.5l4.5 4.5L19 7.5",
+    warning: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 7.5V12l3 2",
+    danger: "M7 7l10 10M17 7L7 17",
+    neutral: "M9 7L5 11l4 4M5 11h9a5 5 0 0 1 0 10h-2",
+  };
+  ctx.stroke(new Path2D(paths[tone]));
+  ctx.restore();
+}
+
+/** Largest font size (down to `min`) at which `text` fits `maxWidth`. */
+function fitFontSize(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  font: (size: number) => string,
+  size: number,
+  min: number
+): number {
+  let s = size;
+  ctx.font = font(s);
+  while (s > min && ctx.measureText(text).width > maxWidth) {
+    s -= 2;
+    ctx.font = font(s);
+  }
+  return s;
+}
+
 /**
- * Renders the matured, executive DataGrid Transaction Receipt onto a crisp
- * 1080px-wide Retina HTML5 Canvas for PNG and PDF sharing.
+ * Renders the DataGrid receipt ticket onto a 1080px-wide canvas for PNG and
+ * PDF sharing.
  */
 export async function renderReceiptCanvas(
   r: ReceiptExportInput
 ): Promise<HTMLCanvasElement> {
   const W = 1080;
-  const padOuter = 56;
-  const cardX = padOuter;
-  const cardW = W - padOuter * 2; // 968
-  const innerX = cardX + 52;
-  const innerR = cardX + cardW - 52;
-  const innerW = innerR - innerX; // 864
+  const pad = 56;
+  const cardW = W - pad * 2;
+  const innerX = pad + 60;
+  const innerR = pad + cardW - 60;
+  const innerW = innerR - innerX;
 
   const st = resolveReceiptStatus(r.status);
   const service = humanizeReceiptService(r.service);
   const issued = formatReceiptIssuedAt(r.issuedAt);
   const channel = resolveReceiptChannel(r);
-  const amountLabel =
-    r.service.toUpperCase() === "WALLET_FUND" ? "AMOUNT CREDITED" : "AMOUNT PAID";
+  const amountLabel = receiptAmountLabel(r.service, r.status, Boolean(r.transferIn));
 
   const rows: Array<{ label: string; value: string; mono?: boolean; highlight?: boolean }> = [
-    { label: "Transaction Reference", value: r.orderRef, mono: true },
-    { label: "Date & Time", value: issued, mono: true },
-    { label: "Service Category", value: service },
+    { label: "Transaction reference", value: r.orderRef, mono: true },
+    { label: "Date & time", value: issued, mono: true },
+    { label: "Service category", value: service },
   ];
-  if (r.planName) rows.push({ label: "Product / Package", value: r.planName });
-  if (r.phone) rows.push({ label: "Recipient", value: formatPhoneDisplay(r.phone), mono: true });
-  if (r.networkCode) rows.push({ label: "Network / Provider", value: r.networkCode, mono: true });
-  if (r.meterNumber) rows.push({ label: "Meter Number", value: r.meterNumber, mono: true });
-  if (r.smartCardNumber) rows.push({ label: "Smart Card / IUC", value: r.smartCardNumber, mono: true });
-  if (r.customerName) rows.push({ label: "Beneficiary / Customer", value: r.customerName });
-  if (r.payerName) rows.push({ label: "Account Holder", value: r.payerName });
-  rows.push({ label: "Payment Channel", value: channel });
+  if (r.planName) rows.push({ label: "Product / package", value: r.planName });
+  for (const row of valueRows(r.service, r.amount, r.faceValue)) {
+    rows.push({ label: row.label, value: formatNaira(row.naira), mono: true });
+  }
+  if (r.transferIn) {
+    rows.push({ label: "Sender", value: r.transferIn.sender });
+    rows.push({ label: "Recipient", value: r.transferIn.recipient });
+  } else if (r.phone) {
+    rows.push({ label: "Recipient", value: formatPhoneDisplay(r.phone), mono: true });
+  }
+  if (r.networkCode) rows.push({ label: "Network / provider", value: r.networkCode });
+  if (r.meterNumber) rows.push({ label: "Meter number", value: r.meterNumber, mono: true });
+  if (r.smartCardNumber) rows.push({ label: "Smart card / IUC", value: r.smartCardNumber, mono: true });
+  if (r.customerName) rows.push({ label: "Beneficiary / customer", value: r.customerName });
+  if (r.payerName && !r.transferIn) rows.push({ label: "Account holder", value: r.payerName });
+  rows.push({ label: "Payment channel", value: channel });
   rows.push({ label: "Status", value: st.label, highlight: true });
 
-  const sans =
-    '"Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-  const mono =
-    '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  const [fonts, logoImg] = await Promise.all([loadCanvasFonts(), loadBrandLogo()]);
+  const sans = (w: number, s: number) => `${w} ${s}px ${fonts.sans}`;
+  const num = (w: number, s: number) => `${w} ${s}px ${fonts.num}`;
 
-  // Compute dynamic height accurately
-  const rowH = 66;
-  const tokenBlockH = r.token ? 182 : 0;
-  const cardH = 148 + 206 + 70 + rows.length * rowH + tokenBlockH + 168;
-  const H = cardH + padOuter * 2;
-
+  const headerH = 156;
+  const heroH = 380;
+  const tearH = 48;
+  const rowH = 68;
   const canvas = document.createElement("canvas");
-  canvas.width = W;
-  canvas.height = H;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D unavailable");
 
-  // Warm parchment page frame
-  ctx.fillStyle = "#F1EFE9";
+  const tokenFont = `600 36px ${fonts.code}`;
+  ctx.font = tokenFont;
+  const tokenText = r.token
+    ? tokenLines(r.token, (line) => ctx.measureText(line).width <= innerW - 64)
+    : [];
+  const tokenBoxH = 98 + tokenText.length * 52;
+  const tokenBlockH = r.token ? tokenBoxH + 38 : 0;
+  const footH = 168;
+  const cardH = headerH + heroH + tearH + rows.length * rowH + tokenBlockH + footH;
+  const H = cardH + pad * 2;
+
+  canvas.width = W;
+  canvas.height = H;
+
+  ctx.fillStyle = BRAND.canvas;
   ctx.fillRect(0, 0, W, H);
 
-  // Card drop shadow + pure white executive sheet
   ctx.save();
-  ctx.shadowColor = "rgba(7, 36, 25, 0.12)";
+  ctx.shadowColor = "rgba(12, 27, 46, 0.10)";
   ctx.shadowBlur = 44;
   ctx.shadowOffsetY = 18;
-  roundedRectPath(ctx, cardX, padOuter, cardW, cardH, 28);
-  ctx.fillStyle = "#FFFFFF";
+  roundedRectPath(ctx, pad, pad, cardW, cardH, 40);
+  ctx.fillStyle = BRAND.white;
   ctx.fill();
   ctx.restore();
+  roundedRectPath(ctx, pad, pad, cardW, cardH, 40);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = BRAND.line;
+  ctx.stroke();
 
-  // Clip everything inside the rounded card
-  ctx.save();
-  roundedRectPath(ctx, cardX, padOuter, cardW, cardH, 28);
-  ctx.clip();
+  const rule = (ruleY: number) => {
+    ctx.strokeStyle = BRAND.line;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(innerX, ruleY);
+    ctx.lineTo(innerR, ruleY);
+    ctx.stroke();
+  };
 
-  // Top 10px forest-green to gold executive hairline rule
-  const topGrad = ctx.createLinearGradient(cardX, 0, cardX + cardW, 0);
-  topGrad.addColorStop(0, "#072D20");
-  topGrad.addColorStop(0.68, "#168653");
-  topGrad.addColorStop(1, "#D49430");
-  ctx.fillStyle = topGrad;
-  ctx.fillRect(cardX, padOuter, cardW, 10);
-
-  // Subtle diagonal watermark behind statement body
-  ctx.save();
-  ctx.translate(W / 2, H / 2 + 40);
-  ctx.rotate(-0.42);
-  ctx.fillStyle = "rgba(10, 46, 34, 0.028)";
-  ctx.font = `700 54px ${sans}`;
-  ctx.textAlign = "center";
-  for (let wy = -320; wy <= 320; wy += 190) {
-    ctx.fillText("DATAGRID  ·  VERIFIED RECEIPT", 0, wy);
-  }
-  ctx.restore();
-
-  // ── Masthead ──
-  let y = padOuter + 52;
-  const logoImg = await loadBrandLogo();
-  if (logoImg) {
-    ctx.save();
-    roundedRectPath(ctx, innerX, y, 64, 64, 14);
-    ctx.clip();
-    ctx.drawImage(logoImg, innerX - 18, y - 16, 100, 100);
-    ctx.restore();
-  } else {
-    roundedRectPath(ctx, innerX, y, 64, 64, 14);
-    ctx.fillStyle = "#072D20";
-    ctx.fill();
-    ctx.fillStyle = "#86EFAC";
-    ctx.font = `700 24px ${mono}`;
-    ctx.textAlign = "center";
-    ctx.fillText("DG", innerX + 32, y + 41);
-  }
-
+  // Masthead
+  let y = pad + 52;
+  if (logoImg) ctx.drawImage(logoImg, innerX, y, 72, 72);
   ctx.textAlign = "left";
-  ctx.fillStyle = "#072419";
-  ctx.font = `700 32px ${sans}`;
-  ctx.fillText("DataGrid", innerX + 82, y + 30);
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = BRAND.navy;
+  ctx.font = sans(700, 34);
+  ctx.fillText("DataGrid", innerX + 92, y + 37);
+  ctx.textAlign = "right";
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = sans(500, 22);
+  ctx.fillText("Transaction receipt", innerR, y + 37);
 
-  ctx.fillStyle = "#66756D";
-  ctx.font = `600 16px ${mono}`;
-  ctx.fillText("OFFICIAL TRANSACTION RECEIPT", innerX + 82, y + 54);
-
-  // Right-side status pill + date
-  ctx.font = `700 17px ${mono}`;
-  const pillLabel = st.label.toUpperCase();
-  const pillTextW = ctx.measureText(pillLabel).width;
-  const pillW = pillTextW + 52;
-  const pillH = 38;
-  const pillX = innerR - pillW;
-  const pillY = y + 2;
-
-  roundedRectPath(ctx, pillX, pillY, pillW, pillH, 19);
+  // Status, amount, summary
+  y = pad + headerH;
+  const mid = W / 2;
+  ctx.textAlign = "center";
+  ctx.beginPath();
+  ctx.arc(mid, y + 66, 52, 0, Math.PI * 2);
   ctx.fillStyle = st.pillBg;
   ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = st.pillBorder;
-  ctx.stroke();
+  drawStatusIcon(ctx, st.tone, mid, y + 66);
 
-  ctx.beginPath();
-  ctx.arc(pillX + 20, pillY + pillH / 2, 5, 0, Math.PI * 2);
-  ctx.fillStyle = st.dot;
-  ctx.fill();
-
-  ctx.textAlign = "left";
   ctx.fillStyle = st.pillText;
-  ctx.fillText(pillLabel, pillX + 33, pillY + 25);
-
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#66756D";
-  ctx.font = `500 16px ${mono}`;
-  ctx.fillText(issued, innerR, y + 60);
-
-  // ── Executive Amount Summary Band ──
-  y += 96;
-  const bandH = 186;
-  roundedRectPath(ctx, innerX, y, innerW, bandH, 20);
-  ctx.fillStyle = "#F7F8F5";
-  ctx.fill();
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "rgba(14, 33, 26, 0.08)";
-  ctx.stroke();
-
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#5F6F67";
-  ctx.font = `600 17px ${mono}`;
-  ctx.fillText(amountLabel, innerX + 34, y + 46);
+  ctx.font = sans(600, 27);
+  ctx.fillText(st.headline, mid, y + 154);
 
   const formattedAmount = formatNaira(r.amount);
   const dotIdx = formattedAmount.lastIndexOf(".");
   const whole = dotIdx > 0 ? formattedAmount.slice(0, dotIdx) : formattedAmount;
   const frac = dotIdx > 0 ? formattedAmount.slice(dotIdx) : "";
-  const amtSize = formattedAmount.length > 16 ? 48 : 60;
-
-  ctx.fillStyle = "#072419";
-  ctx.font = `700 ${amtSize}px ${sans}`;
-  ctx.fillText(whole, innerX + 34, y + 114);
+  const amtSize = fitFontSize(ctx, formattedAmount, innerW, (s) => num(700, s), 84, 44);
+  ctx.font = num(700, amtSize);
+  const wholeW = ctx.measureText(whole).width;
+  const fracFont = num(600, Math.round(amtSize * 0.6));
+  ctx.font = fracFont;
+  const fracW = frac ? ctx.measureText(frac).width : 0;
+  const amtX = mid - (wholeW + fracW) / 2;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = BRAND.navy;
+  ctx.font = num(700, amtSize);
+  ctx.fillText(whole, amtX, y + 254);
   if (frac) {
-    const wholeW = ctx.measureText(whole).width;
-    ctx.fillStyle = "rgba(7, 36, 25, 0.45)";
-    ctx.font = `600 ${Math.round(amtSize * 0.62)}px ${sans}`;
-    ctx.fillText(frac, innerX + 34 + wholeW + 2, y + 114);
+    ctx.fillStyle = BRAND.muted;
+    ctx.font = fracFont;
+    ctx.fillText(frac, amtX + wholeW, y + 254);
   }
 
-  const subParts = [
-    r.planName || service,
-    r.phone ? formatPhoneDisplay(r.phone) : r.meterNumber || r.smartCardNumber || "",
-  ].filter(Boolean);
-  ctx.fillStyle = "#53635B";
-  ctx.font = `500 20px ${sans}`;
-  ctx.fillText(subParts.join("  ·  "), innerX + 34, y + 154);
+  ctx.textAlign = "center";
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = sans(500, 22);
+  ctx.fillText(amountLabel, mid, y + 298);
 
-  // Right-side transaction headline badge inside summary band
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#168653";
-  ctx.font = `600 16px ${mono}`;
-  ctx.fillText(st.headline.toUpperCase(), innerR - 34, y + 46);
-  ctx.fillStyle = "#6B7A72";
-  ctx.font = `500 16px ${sans}`;
-  ctx.fillText(channel, innerR - 34, y + 154);
+  const summary = r.transferIn
+    ? `From ${r.transferIn.sender}`
+    : [
+        r.planName || service,
+        r.phone ? formatPhoneDisplay(r.phone) : r.meterNumber || r.smartCardNumber || "",
+      ]
+        .filter(Boolean)
+        .join("  ·  ");
+  ctx.fillStyle = BRAND.navy;
+  fitFontSize(ctx, summary, innerW, (s) => sans(500, s), 26, 18);
+  ctx.fillText(summary, mid, y + 346);
 
-  // ── Structured Statement Ledger ──
-  y += bandH + 46;
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#168653";
-  ctx.font = `700 16px ${mono}`;
-  ctx.fillText("TRANSACTION DETAILS", innerX, y);
-
-  y += 18;
-  ctx.strokeStyle = "rgba(14, 33, 26, 0.12)";
-  ctx.lineWidth = 1.5;
+  // Ticket tear line with side notches
+  y += heroH;
+  const tearY = y + tearH / 2;
+  for (const [cx, from, to] of [
+    [pad, -Math.PI / 2, Math.PI / 2],
+    [pad + cardW, Math.PI / 2, -Math.PI / 2],
+  ]) {
+    ctx.beginPath();
+    ctx.arc(cx, tearY, 24, from, to);
+    ctx.fillStyle = BRAND.canvas;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = BRAND.line;
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.setLineDash([10, 10]);
+  ctx.strokeStyle = BRAND.line;
+  ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(innerX, y);
-  ctx.lineTo(innerR, y);
+  ctx.moveTo(pad + 44, tearY);
+  ctx.lineTo(pad + cardW - 44, tearY);
   ctx.stroke();
+  ctx.restore();
 
+  // Detail rows
+  y += tearH;
+  ctx.textBaseline = "middle";
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
-    const rowMidY = y + 42;
+    const rowMidY = y + rowH / 2;
     ctx.textAlign = "left";
-    ctx.fillStyle = "#62726A";
-    ctx.font = `500 20px ${sans}`;
+    ctx.fillStyle = BRAND.muted;
+    ctx.font = sans(500, 22);
     ctx.fillText(row.label, innerX, rowMidY);
 
     ctx.textAlign = "right";
-    ctx.font = row.mono ? `600 20px ${mono}` : `600 21px ${sans}`;
-    ctx.fillStyle = row.highlight ? st.pillText : "#0B2219";
+    ctx.font = row.mono ? num(600, 24) : sans(600, 23);
+    ctx.fillStyle = row.highlight ? st.pillText : BRAND.navy;
 
-    const lines = wrapCanvasLines(ctx, row.value, innerW * 0.58);
+    const lines = wrapCanvasLines(ctx, row.value, innerW * 0.6);
     if (lines.length === 1) {
       ctx.fillText(lines[0], innerR, rowMidY);
     } else {
-      ctx.fillText(lines[0], innerR, rowMidY - 11);
+      ctx.fillText(lines[0], innerR, rowMidY - 14);
       ctx.fillText(lines[1], innerR, rowMidY + 14);
     }
 
     y += rowH;
-    if (i < rows.length - 1) {
-      ctx.strokeStyle = "rgba(14, 33, 26, 0.08)";
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(innerX, y);
-      ctx.lineTo(innerR, y);
-      ctx.stroke();
-    }
+    if (i < rows.length - 1) rule(y);
   }
 
-  // ── Token / PIN Vault (Electricity / Exam PINs) ──
+  // Token / PIN (electricity and exam pins)
   if (r.token) {
     y += 24;
-    const tBoxH = 148;
-    roundedRectPath(ctx, innerX, y, innerW, tBoxH, 18);
-    ctx.fillStyle = "#072419";
+    roundedRectPath(ctx, innerX, y, innerW, tokenBoxH, 24);
+    ctx.fillStyle = BRAND.navy;
     ctx.fill();
 
     ctx.textAlign = "left";
-    ctx.fillStyle = "#F2A63D";
-    ctx.font = `700 16px ${mono}`;
-    ctx.fillText(
-      `${(r.tokenLabel || "TOKEN / PIN").toUpperCase()}  ·  KEEP PRIVATE`,
-      innerX + 28,
-      y + 42
-    );
+    ctx.fillStyle = BRAND.steelLight;
+    ctx.font = sans(500, 21);
+    ctx.fillText(`${r.tokenLabel || "Token / PIN"} · keep private`, innerX + 32, y + 46);
 
-    ctx.fillStyle = "#FFFFFF";
-    ctx.font = `700 34px ${mono}`;
-    ctx.fillText(r.token, innerX + 28, y + 104);
-    y += tBoxH + 10;
+    ctx.fillStyle = BRAND.white;
+    tokenText.forEach((line, idx) => {
+      // Shrinks only a single group that is wider than the box.
+      fitFontSize(ctx, line, innerW - 64, (s) => `600 ${s}px ${fonts.code}`, 36, 18);
+      ctx.fillText(line, innerX + 32, y + 102 + idx * 52);
+    });
+    y += tokenBlockH - 24;
   }
 
-  // ── Authenticity Footer + Deterministic Micro-Barcode ──
-  y += 32;
-  ctx.strokeStyle = "rgba(14, 33, 26, 0.12)";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(innerX, y);
-  ctx.lineTo(innerR, y);
-  ctx.stroke();
-
-  y += 38;
-  // Shield circle
-  ctx.beginPath();
-  ctx.arc(innerX + 22, y + 18, 22, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(22, 134, 83, 0.1)";
-  ctx.fill();
-  ctx.fillStyle = "#168653";
-  ctx.font = `700 22px ${sans}`;
-  ctx.textAlign = "center";
-  ctx.fillText("✓", innerX + 22, y + 26);
-
+  // Verification footer and barcode
+  y += 24;
+  rule(y);
   ctx.textAlign = "left";
-  ctx.fillStyle = "#0B2219";
-  ctx.font = `700 18px ${sans}`;
-  ctx.fillText("Verified by DataGrid", innerX + 58, y + 14);
-  ctx.fillStyle = "#66756D";
-  ctx.font = `500 16px ${sans}`;
+  ctx.fillStyle = BRAND.navy;
+  ctx.font = sans(600, 23);
+  ctx.fillText("Verified by DataGrid", innerX, y + 40);
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = sans(500, 18);
   ctx.fillText(
-    "Electronically generated official record · No signature required",
-    innerX + 58,
-    y + 39
+    `Electronically generated record · ${ROOT_DOMAIN}`,
+    innerX,
+    y + 76
   );
-  ctx.fillStyle = "#7D8B84";
-  ctx.font = `500 15px ${mono}`;
-  ctx.fillText("datagrid-ng.com  ·  Quote reference for support", innerX + 58, y + 66);
+  ctx.fillText("Quote the reference for support", innerX, y + 104);
 
-  // Right-side deterministic micro-barcode
   const bars = buildBarcodeWeights(r.orderRef, 26);
   const totalUnits = bars.reduce((a, b) => a + b + 1.2, 0);
-  const unitW = 148 / totalUnits;
-  let bx = innerR - 148;
-  ctx.fillStyle = "rgba(7, 36, 25, 0.72)";
+  // The block is as wide as the full reference printed under it.
+  ctx.font = num(600, 18);
+  const barsW = Math.max(190, ctx.measureText(r.orderRef).width);
+  const unitW = barsW / totalUnits;
+  let bx = innerR - barsW;
+  ctx.fillStyle = BRAND.navy;
   for (const w of bars) {
-    ctx.fillRect(bx, y - 2, w * unitW, 44);
+    ctx.fillRect(bx, y + 30, w * unitW, 48);
     bx += (w + 1.2) * unitW;
   }
   ctx.textAlign = "right";
-  ctx.fillStyle = "#66756D";
-  ctx.font = `600 13px ${mono}`;
-  ctx.fillText(r.orderRef.slice(-12), innerR, y + 62);
-
-  // Card outer hairline stroke
-  ctx.restore();
-  roundedRectPath(ctx, cardX, padOuter, cardW, cardH, 28);
-  ctx.lineWidth = 1.5;
-  ctx.strokeStyle = "rgba(14, 33, 26, 0.12)";
-  ctx.stroke();
+  ctx.fillStyle = BRAND.muted;
+  ctx.font = num(600, 18);
+  ctx.fillText(r.orderRef, innerR, y + 102);
+  ctx.textBaseline = "alphabetic";
 
   return canvas;
 }
@@ -651,9 +631,11 @@ export function toReceiptExportInput(r: ReceiptData): ReceiptExportInput {
     smartCardNumber: r.smartCardNumber,
     customerName: r.customerName,
     payerName: r.payerName,
+    transferIn: r.transferIn,
     channel: r.channel,
     token: r.token,
     planName: r.meta?.planName,
+    faceValue: faceValueOf(r.meta),
     issuedAt: r.deliveredAt || r.createdAt,
   };
 }

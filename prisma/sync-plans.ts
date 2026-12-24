@@ -2,7 +2,8 @@
  * Sync the canonical DATA catalog (./data-plans.ts) into a live database
  * WITHOUT deletes: match on (network, sizeMb, validityDays, type) and
  * update in place, create missing rows, and deactivate stale rows so
- * transaction history keeps resolving.
+ * transaction history keeps resolving. Prices and on/off belong to the
+ * admin's Prices page: a plan that exists keeps its own.
  *
  * Usage: npx tsx prisma/sync-plans.ts
  */
@@ -20,14 +21,7 @@ async function main() {
 
     const seenIds: string[] = [];
     for (const [i, p] of DATA_PLANS.entries()) {
-      const data = {
-        name: p.name,
-        retailPrice: p.retailPrice,
-        resellerPrice: p.resellerPrice,
-        providerCode: `ALR-${p.alrId}`,
-        sortOrder: i,
-        isActive: true,
-      };
+      const data = { name: p.name, providerCode: `ALR-${p.alrId}`, sortOrder: i };
       const existing = await prisma.plan.findFirst({
         where: {
           networkId: networkId.get(p.network)!,
@@ -48,6 +42,8 @@ async function main() {
             type: p.type,
             sizeMb: p.sizeMb,
             validityDays: p.validityDays,
+            retailPrice: p.retailPrice,
+            resellerPrice: p.resellerPrice,
             ...data,
           },
           select: { id: true },
@@ -64,7 +60,7 @@ async function main() {
     console.log(`deactivated stale: ${stale.count}`);
 
     const active = await prisma.plan.count({ where: { isActive: true } });
-    console.log(`active plans: ${active} (expected ${DATA_PLANS.length})`);
+    console.log(`active plans: ${active} of ${DATA_PLANS.length}`);
   } finally {
     await prisma.$disconnect();
   }

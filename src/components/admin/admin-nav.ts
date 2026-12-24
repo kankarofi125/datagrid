@@ -21,7 +21,7 @@ export type AdminNavItem = {
 };
 
 /**
- * Streamlined 8-workspace Admin ERP navigation (consolidated from 13 fragmented pages).
+ * The 8-workspace admin navigation (consolidated from 13 fragmented pages).
  * Legacy routes (/admin/wallets, /admin/services, /admin/gateways, /admin/integrations, /admin/audit)
  * stay mapped cleanly under their unified parent workspace tabs.
  */
@@ -42,14 +42,14 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   {
     href: "/admin/transactions",
     label: "Transactions",
-    shortLabel: "Ledger",
+    shortLabel: "Orders",
     group: "CORE",
     icon: "transactions",
   },
   {
     href: "/admin/users",
-    label: "Customers & Wallets",
-    shortLabel: "Users",
+    label: "Customers and wallets",
+    shortLabel: "Customers",
     group: "OPERATIONS",
     icon: "users",
     matchPrefixes: ["/admin/users", "/admin/wallets"],
@@ -63,16 +63,16 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   },
   {
     href: "/admin/rates",
-    label: "Plans & Pricing",
-    shortLabel: "Plans",
+    label: "Prices",
+    shortLabel: "Prices",
     group: "OPERATIONS",
     icon: "plans",
     matchPrefixes: ["/admin/rates", "/admin/services"],
   },
   {
     href: "/admin/providers",
-    label: "Providers & Rails",
-    shortLabel: "Rails",
+    label: "Providers",
+    shortLabel: "Providers",
     group: "INFRASTRUCTURE",
     icon: "rails",
     matchPrefixes: ["/admin/providers", "/admin/gateways", "/admin/integrations"],
@@ -80,11 +80,11 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   },
   {
     href: "/admin/settings",
-    label: "Settings & Audit",
+    label: "Settings and audit",
     shortLabel: "Settings",
     group: "GOVERNANCE",
     icon: "settings",
-    matchPrefixes: ["/admin/settings", "/admin/audit"],
+    matchPrefixes: ["/admin/settings", "/admin/audit", "/admin/team"],
   },
 ];
 

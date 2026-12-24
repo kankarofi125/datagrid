@@ -105,7 +105,7 @@ async function main() {
     for (const [i, pkg] of c.packages.entries()) {
       await prisma.billerPackage.upsert({
         where: { billerId_code: { billerId: b.id, code: pkg.code } },
-        update: { amount: pkg.amount, name: pkg.name },
+        update: { name: pkg.name },
         create: {
           billerId: b.id,
           code: pkg.code,

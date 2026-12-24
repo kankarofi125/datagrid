@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { Sheet } from "@/components/ui/Sheet";
+import { FIELD_CONTROL_CLASS, FIELD_ERROR_CLASS, FIELD_LABEL_CLASS, FieldMessage } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
 
 export type PickerOption = {
   value: string;
@@ -45,6 +47,8 @@ export function Picker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  // Rows arrive on opening only, not as a search filters them.
+  const [searched, setSearched] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef(new Map<string, HTMLButtonElement>());
   const listId = useId().replace(/:/g, "");
@@ -68,6 +72,7 @@ export function Picker({
   function openPicker() {
     if (disabled) return;
     setQuery("");
+    setSearched(false);
     setActive(() => {
       const i = options.findIndex((o) => o.value === value);
       return i >= 0 ? i : 0;
@@ -120,14 +125,7 @@ export function Picker({
   return (
     <div className={cn("flex flex-col gap-1.5", className)}>
       {label && (
-        <span
-          id={labelId}
-          className="font-mono-num flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-[0.14em] text-ink/75 sm:text-[11px]"
-        >
-          <span
-            className="inline-block h-3 w-0.5 rounded-full bg-green"
-            aria-hidden
-          />
+        <span id={labelId} className={FIELD_LABEL_CLASS}>
           {label}
         </span>
       )}
@@ -147,46 +145,24 @@ export function Picker({
           }
         }}
         className={cn(
-          "flex h-12 w-full items-center justify-between gap-2 rounded-xl border border-line bg-white py-3 pl-3.5 pr-2.5 text-left shadow-[0_1px_0_rgba(14,33,26,.02)] transition-[border-color,box-shadow] duration-150",
-          "hover:border-ink/25 outline-none ring-0 focus:border-green focus:outline-none focus:ring-2 focus:ring-green/15",
+          "flex h-12 w-full items-center justify-between gap-2 rounded-control py-3 pl-3.5 pr-3 text-left",
+          FIELD_CONTROL_CLASS,
           !selected && "text-ink/45",
-          selected && "font-semibold text-ink",
-          error && "border-danger",
-          "disabled:opacity-50"
+          selected && "font-medium",
+          error && FIELD_ERROR_CLASS
         )}
       >
-        <span className="font-mono-num min-w-0 flex-1 truncate text-[15px] tracking-wide sm:text-base">
+        <span className="num min-w-0 flex-1 truncate text-base">
           {selected ? selected.label : placeholder}
         </span>
         {selected?.price && (
-          <span className="font-mono-num shrink-0 text-xs font-semibold text-green tabular-nums">
+          <span className="num shrink-0 text-sm font-semibold text-ink">
             {selected.price}
           </span>
         )}
-        <span
-          aria-hidden
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-green/10"
-        >
-          <svg className="h-3.5 w-3.5 text-green" viewBox="0 0 16 16" fill="none">
-            <path
-              d="M4 6l4 4 4-4"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </span>
+        <Icon name="chevron-down" size={18} className="text-ink/60" />
       </button>
-      {error ? (
-        <p id={msgId} className="text-sm text-danger" role="alert">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={msgId} className="font-mono-num text-[11px] text-ink/55">
-          {hint}
-        </p>
-      ) : null}
+      <FieldMessage id={msgId} error={error} hint={hint} />
 
       <Sheet
         open={open}
@@ -194,34 +170,20 @@ export function Picker({
         title={label || "Choose"}
       >
         {showSearch && (
-          <div className="sticky top-0 z-10 bg-paper pb-3 pt-0.5">
+          <div className="sticky top-0 z-10 bg-card pb-3 pt-0.5">
             <div className="relative">
-              <svg
-                viewBox="0 0 20 20"
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40"
-                fill="none"
-                aria-hidden
-              >
-                <circle
-                  cx="9"
-                  cy="9"
-                  r="5.5"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                />
-                <path
-                  d="m13.5 13.5 3.5 3.5"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon
+                name="search"
+                size={18}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/45"
+              />
               <input
                 id={`${listId}-search`}
                 type="search"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
+                  setSearched(true);
                   setActive(0);
                 }}
                 onKeyDown={onListKeyDown}
@@ -230,7 +192,7 @@ export function Picker({
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="h-11 w-full rounded-xl border border-line bg-white pl-10 pr-20 text-base text-ink outline-none placeholder:text-ink/35 focus:border-green focus:ring-2 focus:ring-green/15"
+                className={cn("h-11 w-full rounded-control pl-10 pr-24 text-base placeholder:text-ink/40", FIELD_CONTROL_CLASS)}
               />
               <div className="absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-1.5">
                 {query && (
@@ -241,12 +203,12 @@ export function Picker({
                       setActive(0);
                     }}
                     aria-label="Clear search"
-                    className="rounded-md bg-ink/[0.06] px-1.5 py-0.5 font-mono-num text-[10px] font-semibold text-ink/60 hover:bg-ink/10 hover:text-ink"
+                    className="min-h-8 rounded-lg bg-well px-2 text-xs font-semibold text-ink/70 hover:text-ink"
                   >
                     Clear
                   </button>
                 )}
-                <span className="font-mono-num text-[10px] text-ink/40 tabular-nums">
+                <span className="num text-xs text-ink/60">
                   {visible.length}
                 </span>
               </div>
@@ -257,7 +219,7 @@ export function Picker({
           role="listbox"
           aria-label={label || "Options"}
           onKeyDown={onListKeyDown}
-          className="space-y-2"
+          className={cn("space-y-2", !searched && "rise-group")}
         >
           {visible.map((o, i) => {
             const isSelected = o.value === value;
@@ -275,42 +237,25 @@ export function Picker({
                 onClick={() => choose(o.value)}
                 onMouseEnter={() => setActive(i)}
                 className={cn(
-                  "pressable flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-3 text-left transition",
-                  isSelected
-                    ? "border-green bg-green/[0.065] shadow-[0_6px_18px_-14px_rgba(22,134,83,.7)]"
-                    : isActive
-                      ? "border-green/55 bg-white shadow-sm"
-                      : "border-line bg-white hover:border-green/35"
+                  "option-card pressable flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left",
+                  isActive && !isSelected && "border-line-strong bg-well"
                 )}
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 font-semibold text-ink">
                     {isSelected && (
-                      <svg
-                        className="h-4 w-4 shrink-0 text-green"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        aria-hidden
-                      >
-                        <path
-                          d="M3 8.5l3.5 3.5L13 4.5"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
+                      <Icon name="check" size={16} className="text-brand" />
                     )}
                     <span className="truncate">{o.label}</span>
                   </span>
                   {o.meta && (
-                    <span className="font-mono-num mt-0.5 block truncate text-[11px] text-ink/55">
+                    <span className="num mt-0.5 block truncate text-xs text-ink/65">
                       {o.meta}
                     </span>
                   )}
                 </span>
                 {o.price && (
-                  <span className="font-mono-num shrink-0 text-[15px] font-semibold text-green tabular-nums">
+                  <span className="num shrink-0 text-[15px] font-semibold text-ink">
                     {o.price}
                   </span>
                 )}
@@ -318,14 +263,14 @@ export function Picker({
             );
           })}
           {visible.length === 0 && (
-            <div className="rounded-xl border border-dashed border-line bg-white/60 py-8 text-center">
+            <div className="rounded-control bg-well py-8 text-center">
               <p className="text-sm font-medium text-ink/65">
                 No matches for &ldquo;{query}&rdquo;.
               </p>
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                className="mt-2 font-mono-num text-xs font-semibold text-green hover:underline"
+                className="mt-2 min-h-9 text-[13px] font-semibold text-brand hover:underline"
               >
                 Reset search
               </button>

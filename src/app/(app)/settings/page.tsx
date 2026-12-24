@@ -12,8 +12,12 @@ import { DedicatedAccountCard } from "@/components/settings/DedicatedAccountCard
 import { DesktopProfileView } from "@/components/settings/DesktopProfileView";
 import { HapticsToggle } from "@/components/settings/HapticsToggle";
 import { LowDataToggle } from "@/components/settings/LowDataToggle";
+import { HideBalanceToggle } from "@/components/settings/HideBalanceToggle";
+import { ThemeSetting } from "@/components/settings/ThemeSetting";
 import { MobileProfileView } from "@/components/settings/MobileProfileView";
 import { ProfileEditor } from "@/components/settings/ProfileEditor";
+import { CopyButton } from "@/components/settings/SettingsUI";
+import { tierLabel } from "@/components/settings/profile";
 import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 
 async function loadProfile(userId: string) {
@@ -32,6 +36,7 @@ async function loadProfile(userId: string) {
         pinHash: true,
         totpEnabled: true,
         isActive: true,
+        googleSub: true,
         lastLoginAt: true,
         createdAt: true,
         virtualAccounts: {
@@ -61,8 +66,11 @@ async function loadProfile(userId: string) {
 
   if (!user) return null;
   const va = user.virtualAccounts[0] ?? null;
+  // The Google subject id stays on the server; the page only needs a yes/no.
+  const { googleSub, ...rest } = user;
   return {
-    ...user,
+    ...rest,
+    googleLinked: Boolean(googleSub),
     virtualAccount: va,
     lifetimeVolume: Number(user.lifetimeVolume),
     pinHash: Boolean(user.pinHash),
@@ -115,84 +123,63 @@ export default async function SettingsPage() {
     />
   );
 
-  const pinNode = (
-    <section className="surface p-4">
-      <PinSettings hasPin={profile.pinHash} />
-    </section>
-  );
+  const pinNode = <PinSettings hasPin={profile.pinHash} />;
 
   const twofaNode = (
-    <section className="surface p-4">
-      <Email2faSettings enabled={profile.totpEnabled} email={profile.email} />
-    </section>
+    <Email2faSettings enabled={profile.totpEnabled} email={profile.email} />
   );
 
   const preferencesNode = (
-    <section className="surface p-4">
-      <div className="space-y-3">
-        <HapticsToggle />
-        <LowDataToggle />
-      </div>
-    </section>
+    <>
+      <ThemeSetting />
+      <HapticsToggle />
+      <LowDataToggle />
+      <HideBalanceToggle />
+    </>
   );
 
   const accountNode = (
     <div className="space-y-4">
-      <section className="surface p-4">
-        <SectionTitle kicker="Account standing" title="Verification status" />
-        <div className="mt-3.5 grid gap-2 sm:grid-cols-2">
-          <StatusRow
-            label="KYC tier"
-            value={profile.kycTier}
-            good={profile.kycTier !== "T0"}
-          />
-          <StatusRow
-            label="KYC status"
-            value={profile.kycStatus}
-            good={profile.kycStatus === "APPROVED"}
-          />
-          <StatusRow
-            label="Transaction PIN"
-            value={profile.pinHash ? "Protected" : "Not set"}
-            good={profile.pinHash}
-          />
-          <StatusRow
-            label="Email 2FA"
-            value={profile.totpEnabled ? "Enabled" : "Not enabled"}
-            good={profile.totpEnabled}
-          />
+      <div className="flex items-center justify-between gap-3 rounded-control bg-well p-4">
+        <div className="min-w-0">
+          <p className="text-xs text-ink/65">Referral code</p>
+          <p className="num break-all text-lg font-bold tracking-[0.04em] text-ink">
+            {profile.referralCode}
+          </p>
         </div>
-      </section>
-
-      <section className="surface p-4">
-        <SectionTitle kicker="Account record" title="Your details" />
-        <dl className="mt-3 divide-y divide-line border-t border-line text-xs">
-          <DetailRow label="Referral code" value={profile.referralCode} mono />
-          <DetailRow label="Member since" value={formatDate(profile.createdAt)} />
-          <DetailRow
-            label="Last sign-in"
-            value={
-              profile.lastLoginAt
-                ? formatDateTime(profile.lastLoginAt)
-                : "Not recorded"
-            }
-          />
-          <DetailRow
-            label="Open support tickets"
-            value={String(profile._count.tickets)}
-          />
-          <DetailRow
-            label="Active API keys"
-            value={String(profile.activeApiKeys)}
-          />
-        </dl>
-      </section>
+        <CopyButton value={profile.referralCode} label="Copy referral code" />
+      </div>
+      <dl className="divide-y divide-line text-[13px]">
+        <DetailRow label="Verification tier" value={tierLabel(profile.kycTier)} />
+        <DetailRow
+          label="Verification status"
+          value={profile.kycStatus === "NONE" ? "Not submitted" : sentence(profile.kycStatus)}
+        />
+        <DetailRow label="Member since" value={formatDate(profile.createdAt)} />
+        <DetailRow
+          label="Last sign-in"
+          value={
+            profile.lastLoginAt
+              ? formatDateTime(profile.lastLoginAt)
+              : "Not recorded"
+          }
+        />
+        <DetailRow label="Open support tickets" value={String(profile._count.tickets)} />
+        <DetailRow label="Active API keys" value={String(profile.activeApiKeys)} />
+      </dl>
     </div>
+  );
+
+  // Offer the Google row only where Google sign-in exists.
+  const showGoogle = Boolean(
+    profile.googleLinked ||
+      process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ||
+      process.env.GOOGLE_CLIENT_ID
   );
 
   return (
     <>
-      {/* ── MOBILE (<lg): Unified Floating AppTopBar + C + B Hybrid Profile ── */}
+      <h1 className="sr-only">Profile and security</h1>
       <MobileOnly>
         <MobileProfileView
           profile={profile}
@@ -201,12 +188,12 @@ export default async function SettingsPage() {
           pinSheet={pinNode}
           twofaSheet={twofaNode}
           bankingSheet={bankingNode}
-          preferencesSheet={preferencesNode}
+          preferences={preferencesNode}
           accountSheet={accountNode}
+          showGoogle={showGoogle}
         />
       </MobileOnly>
 
-      {/* ── DESKTOP (lg+): Matching C + B Aurora Profile & Interactive Studio ── */}
       <DesktopOnly>
         <DesktopProfileView
           profile={profile}
@@ -218,67 +205,25 @@ export default async function SettingsPage() {
           bankingPanel={bankingNode}
           preferencesPanel={preferencesNode}
           accountPanel={accountNode}
+          showGoogle={showGoogle}
         />
       </DesktopOnly>
     </>
   );
 }
 
-function SectionTitle({ kicker, title }: { kicker: string; title: string }) {
-  return (
-    <div>
-      <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.14em] text-green">
-        {kicker}
-      </p>
-      <h2 className="mt-1 text-base font-semibold">{title}</h2>
-    </div>
-  );
-}
-
-function StatusRow({
-  label,
-  value,
-  good,
-}: {
-  label: string;
-  value: string;
-  good: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-xl bg-ink/[0.04] px-3.5 py-2.5">
-      <span className="text-xs font-medium text-ink/65">{label}</span>
-      <span
-        className={`font-mono-num text-[11px] font-semibold ${
-          good ? "text-green" : "text-amber-ink"
-        }`}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function DetailRow({
-  label,
-  value,
-  mono,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
+function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
-      <dt className="text-ink/58">{label}</dt>
-      <dd
-        className={`text-right font-medium ${
-          mono ? "font-mono-num text-green" : ""
-        }`}
-      >
-        {value}
-      </dd>
+      <dt className="text-ink/65">{label}</dt>
+      <dd className="num text-right font-semibold text-ink">{value}</dd>
     </div>
   );
+}
+
+function sentence(value: string) {
+  const text = value.replace(/_/g, " ").toLowerCase();
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function formatDate(value: string) {

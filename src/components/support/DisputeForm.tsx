@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
+import { FieldMessage } from "@/components/ui/Field";
+import { Icon } from "@/components/ui/Icon";
 import { Input } from "@/components/ui/Input";
 
 export function DisputeForm({ orderRef }: { orderRef: string }) {
@@ -31,40 +33,51 @@ export function DisputeForm({ orderRef }: { orderRef: string }) {
 
   return (
     <form
-      className="rounded-xl border border-line bg-paper p-4"
+      className="surface p-5"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <p className="font-mono-num text-[10px] tracking-widest text-ink/45">
-        OPEN DISPUTE
-      </p>
-      <Input
-        className="mt-2"
-        label="What went wrong?"
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="Not delivered, wrong number…"
-      />
+      <div className="flex items-center gap-3">
+        <span className="icon-tile">
+          <Icon name="alert" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold text-ink">Dispute this order</p>
+          <p className="text-xs text-ink/60">We review every dispute on this order.</p>
+        </div>
+      </div>
+      <div className="mt-4">
+        <Input
+          label="What went wrong?"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          placeholder="Not delivered, wrong number…"
+        />
+      </div>
       <Button
         type="submit"
         className="mt-3"
-        size="sm"
+        variant="secondary"
         fullWidth
         disabled={pending || reason.length < 4}
       >
         Submit dispute
       </Button>
       {msg && (
-        <p className="mt-2 text-sm text-green" role="status">
+        <p
+          className="rise mt-3 flex items-start gap-2 rounded-control bg-success-soft px-3.5 py-3 text-[13px] font-medium text-success [--i:0]"
+          role="status"
+        >
+          <Icon name="check-circle" size={18} />
           {msg}
         </p>
       )}
       {error && (
-        <p className="mt-2 text-sm text-danger" role="alert">
-          {error}
-        </p>
+        <div className="rise mt-3 [--i:0]">
+          <FieldMessage error={error} />
+        </div>
       )}
     </form>
   );

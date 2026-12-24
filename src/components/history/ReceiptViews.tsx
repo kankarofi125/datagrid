@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
 import { DisputeForm } from "@/components/support/DisputeForm";
-import { MotionPageHeader } from "@/components/motion/PageChrome";
-import { Reveal, HeroEnter } from "@/components/motion/Reveal";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { BackButton } from "@/components/ui/BackButton";
+import { Button, ButtonLink } from "@/components/ui/Button";
+import { Icon, type IconName } from "@/components/ui/Icon";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { repeatHref, type DashboardTx } from "@/components/dashboard/types";
+import { customerTrail, type TransferIn } from "@/lib/receipt-text";
+import { cn } from "@/lib/cn";
 import { formatNigeriaDateTime } from "@/lib/time";
+import { RefreshWhenEnded } from "./RefreshWhenEnded";
 
 export type ReceiptTx = {
   orderRef: string;
@@ -17,15 +19,21 @@ export type ReceiptTx = {
   amount: number;
   phone: string | null;
   networkCode: string | null;
+  planId?: string | null;
   meterNumber: string | null;
   smartCardNumber: string | null;
   customerName: string | null;
   payerName?: string | null;
   channel?: string | null;
+  /** True for money received from another wallet. */
+  incoming?: boolean;
+  transferIn?: TransferIn | null;
   token: string | null;
   planName?: string | null;
+  /** Airtime or electricity delivered, when that is not what was paid. */
+  faceValue?: number | null;
   issuedAt?: string | null;
-  trail: { at: string; status: string; note?: string }[];
+  trail: { at: string; status: string; note?: string; label?: string }[];
 };
 
 function formatTrailTime(iso: string): string {
@@ -34,130 +42,117 @@ function formatTrailTime(iso: string): string {
   return formatNigeriaDateTime(date);
 }
 
-export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
-  const [copiedRef, setCopiedRef] = useState(false);
-
-  async function copyOrderRef() {
-    try {
-      await navigator.clipboard.writeText(tx.orderRef);
-      setCopiedRef(true);
-      window.setTimeout(() => setCopiedRef(false), 1600);
-    } catch {
-      /* ignore */
-    }
+/** Where "do this again" leads, or null when there is nothing to repeat. */
+function repeatTarget(tx: ReceiptTx): { href: string; label: string; icon: IconName } | null {
+  switch (tx.service) {
+    case "DATA":
+    case "AIRTIME":
+    case "ELECTRICITY":
+    case "CABLE":
+    case "IDENTITY":
+      return { href: repeatHref(tx as unknown as DashboardTx), label: "Buy again", icon: "repeat" };
+    case "EXAM_PIN":
+      return { href: "/services?service=pins", label: "Buy again", icon: "repeat" };
+    case "WALLET_TRANSFER":
+      if (tx.incoming) return null;
+      return { href: "/wallet?action=send", label: "Send money again", icon: "send" };
+    default:
+      return null;
   }
+}
 
-  const body = (
-    <>
+function Timeline({ trail }: { trail: ReceiptTx["trail"] }) {
+  if (trail.length === 0) return null;
+  return (
+    <section className="surface p-5">
+      <h2 className="text-[15px] font-semibold text-ink">Status timeline</h2>
+      <ol className="mt-4">
+        {customerTrail(trail).map((step, i) => {
+          const isLast = i === trail.length - 1;
+          const note = step.note;
+          return (
+            <li key={`${step.at}-${i}`} className="relative flex gap-3 pb-4 last:pb-0">
+              {!isLast && (
+                <span aria-hidden className="grow-y absolute bottom-0 left-[5px] top-4 w-px bg-line-strong" style={{ transformOrigin: "top" }} />
+              )}
+              <span
+                aria-hidden
+                className={cn(
+                  "relative mt-1.5 h-[11px] w-[11px] shrink-0 rounded-full border-2",
+                  isLast ? "border-ink bg-ink" : "border-line-strong bg-card"
+                )}
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <StatusBadge status={step.status} size="xs" />
+                  <span className="num text-xs text-ink/60">{formatTrailTime(step.at)}</span>
+                </div>
+                {note && note.toUpperCase() !== step.status && (
+                  <p className="mt-1 text-[13px] leading-relaxed text-ink/70">{note}</p>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+export function ReceiptViews({ tx }: { tx: ReceiptTx }) {
+  const [reporting, setReporting] = useState(false);
+  const reportId = useId();
+  const repeat = repeatTarget(tx);
+
+  return (
+    <div className="rise mx-auto max-w-[30rem] px-4 py-4 sm:px-5 lg:max-w-[1000px] lg:px-7 lg:py-6 xl:px-9">
+      <h1 className="sr-only">Receipt {tx.orderRef}</h1>
+      <RefreshWhenEnded orders={[tx]} />
       <ReceiptCard
+        split
         orderRef={tx.orderRef}
         service={tx.service}
         status={tx.status}
         amount={tx.amount}
+        faceValue={tx.faceValue}
         phone={tx.phone}
         networkCode={tx.networkCode}
         meterNumber={tx.meterNumber}
         smartCardNumber={tx.smartCardNumber}
         customerName={tx.customerName}
         payerName={tx.payerName}
+        transferIn={tx.transferIn}
         channel={tx.channel}
         token={tx.token}
-        tokenLabel={tx.service === "EXAM_PIN" ? "Exam PIN" : "Electricity Token"}
+        tokenLabel={tx.service === "EXAM_PIN" ? "Exam PIN" : "Electricity token"}
         issuedAt={tx.issuedAt}
         planName={tx.planName || undefined}
-      />
-
-      {tx.trail.length > 0 && (
-        <section className="surface mt-5 p-4 sm:p-5">
-          <h2 className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/50">
-            Status timeline
-          </h2>
-          <ol className="relative mt-4 space-y-4 pl-5 before:absolute before:bottom-1 before:left-[6px] before:top-1 before:w-px before:bg-line">
-            {tx.trail.map((s, i) => {
-              const isLast = i === tx.trail.length - 1;
-              return (
-                <li key={`${s.at}-${i}`} className="relative">
-                  <span
-                    className={
-                      isLast
-                        ? "absolute -left-[19px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-paper bg-green ring-2 ring-green/20"
-                        : "absolute -left-[18px] top-1.5 h-2 w-2 rounded-full bg-ink/25"
-                    }
-                    aria-hidden
-                  />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusBadge status={s.status} size="xs" />
-                    <span className="font-mono-num text-[11px] text-ink/50">
-                      {formatTrailTime(s.at)}
-                    </span>
-                  </div>
-                  {s.note && (
-                    <p className="mt-1 text-xs leading-relaxed text-ink/65">
-                      {s.note}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </section>
-      )}
-    </>
-  );
-
-  return (
-    <>
-      <MobileOnly>
-        <div className="space-y-5 px-4 py-6">
-          <HeroEnter delay={0}>
-            <BackButton variant="inline" fallbackHref="/history" label="Back to previous page" />
-          </HeroEnter>
-          <Reveal delay={80}>{body}</Reveal>
-          <Reveal delay={160}>
-            <DisputeForm orderRef={tx.orderRef} />
-          </Reveal>
-        </div>
-      </MobileOnly>
-      <DesktopOnly>
-        <div className="px-7 py-6 xl:px-9">
-          <MotionPageHeader
-            kicker="Verified Receipt"
-            title={tx.orderRef}
-            description="Official verified receipt and delivery audit trail for this order."
-            actions={
-              <BackButton fallbackHref="/history" label="Back to previous page" />
-            }
-          />
-          <div className="grid max-w-4xl gap-6 lg:grid-cols-5">
-            <Reveal delay={100} className="lg:col-span-3">
-              {body}
-            </Reveal>
-            <Reveal delay={160} className="space-y-4 lg:col-span-2">
-              <div className="wallet-card rounded-[22px] p-5 text-white">
-                <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.15em] text-[#f2a63d]">
-                  Order Support
-                </p>
-                <p className="mt-2 text-sm leading-relaxed text-white/75">
-                  Quote this order reference or open a dispute below for instant support review.
-                </p>
-                <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-white/12 bg-white/[0.08] px-3 py-2.5">
-                  <p className="font-mono-num truncate text-sm font-semibold text-white">
-                    {tx.orderRef}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void copyOrderRef()}
-                    className="pressable shrink-0 rounded-lg bg-[#f9f8f3] px-2.5 py-1 font-mono-num text-[10px] font-bold uppercase tracking-wider text-[#052318]"
-                  >
-                    {copiedRef ? "Copied ✓" : "Copy"}
-                  </button>
-                </div>
-              </div>
+        timeline={<Timeline trail={tx.trail} />}
+        extraActions={
+          <>
+            <div className="grid gap-2.5">
+              {repeat && (
+                <ButtonLink href={repeat.href} variant="ghost">
+                  <Icon name={repeat.icon} size={18} />
+                  {repeat.label}
+                </ButtonLink>
+              )}
+              <Button
+                variant="soft"
+                onClick={() => setReporting((value) => !value)}
+                aria-expanded={reporting}
+                aria-controls={reportId}
+              >
+                <Icon name="alert" size={18} />
+                Report a problem
+              </Button>
+            </div>
+            <div id={reportId} className="rise [--i:0]" hidden={!reporting}>
               <DisputeForm orderRef={tx.orderRef} />
-            </Reveal>
-          </div>
-        </div>
-      </DesktopOnly>
-    </>
+            </div>
+          </>
+        }
+      />
+    </div>
   );
 }

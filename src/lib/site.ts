@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { APEX_ORIGIN } from "@/lib/domains";
 
 export const SITE_NAME = "DataGrid";
 export const SITE_ORIGIN = resolveSiteOrigin();
@@ -13,13 +14,13 @@ function resolveSiteOrigin() {
     (process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : "") ||
-    "https://datagrid-ng.com";
+    APEX_ORIGIN;
 
   try {
     const url = new URL(configured);
     return url.origin;
   } catch {
-    return "https://datagrid-ng.com";
+    return APEX_ORIGIN;
   }
 }
 

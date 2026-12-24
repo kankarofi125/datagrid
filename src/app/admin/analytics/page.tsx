@@ -3,18 +3,27 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminAnalyticsSkeleton } from "@/components/admin/AdminSkeletons";
+import { BarList, ShareBar, Sparkline, TrendChart } from "@/components/admin/charts";
+import { compactNaira, formatCount, formatDayKey, orderTitle, wholesalerLabel } from "@/components/admin/format";
 import {
-  BarChart,
-  DonutChart,
-  LineChart,
-  Sparkline,
-} from "@/components/admin/charts";
+  AdminPanel,
+  DeltaNote,
+  EmptyState,
+  FIELD_SEARCH_CLASS,
+  SegmentedControl,
+  ServiceTile,
+  StatTile,
+  ROWS_IN,
+} from "@/components/admin/ui";
 import { formatNaira } from "@/lib/money";
 import { formatNigeriaDateTime } from "@/lib/time";
 import { cn } from "@/lib/cn";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure } from "@/components/ui/Skeleton";
 import { useRealtimeRefresh } from "@/hooks/useRealtime";
 import { formatServiceLabel } from "@/components/ui/StatusBadge";
+import { Icon } from "@/components/ui/Icon";
+import { useEntrance } from "@/components/buy/useEntrance";
 
 type Daily = {
   date: string;
@@ -75,6 +84,8 @@ type Analytics = {
   newUsers: number;
   gmvDeltaPct: number;
   profitDeltaPct: number;
+  hasPriorSales?: boolean;
+  hasPriorProfit?: boolean;
   byService: Record<string, BreakdownRow>;
   byProvider: Record<string, BreakdownRow>;
   byNetwork: Record<string, { count: number; gmv: number; cost: number; profit: number }>;
@@ -95,30 +106,25 @@ const SERVICE_FILTERS = [
 
 type ChartMetric = "profit" | "sales" | "orders" | "failed";
 
+const TRENDS = {
+  profit: { label: "Profit", series: "Net profit", field: "revenue", description: "Net profit per day" },
+  sales: { label: "Sales", series: "Sales", field: "gmv", description: "Customer payments on delivered orders, per day" },
+  orders: { label: "Orders", series: "Delivered", field: "orders", description: "Delivered orders per day" },
+  failed: { label: "Failed", series: "Failed", field: "failed", description: "Failed or refunded orders per day" },
+} as const;
+
+/** Status colours, not the categorical palette. */
+const STATUS_META: Record<string, { label: string; color: string }> = {
+  DELIVERED: { label: "Delivered", color: "var(--success)" },
+  PROCESSING: { label: "Processing", color: "var(--warning)" },
+  PENDING: { label: "Pending", color: "var(--warning)" },
+  FAILED: { label: "Failed", color: "var(--danger)" },
+  REFUNDED: { label: "Refunded", color: "var(--steel)" },
+};
+
 function formatSignedNaira(amount: number, compact = false): string {
   const prefix = amount > 0 ? "+" : amount < 0 ? "−" : "";
   return `${prefix}${formatNaira(Math.abs(amount), { compact })}`;
-}
-
-function formatDelta(delta: number): string {
-  if (!Number.isFinite(delta) || delta === 0) return "Flat vs prior";
-  return `${delta > 0 ? "+" : ""}${delta.toFixed(1)}% vs prior`;
-}
-
-function wholesalerLabel(code: string): string {
-  const map: Record<string, string> = {
-    alrahuz: "Alrahuz",
-    gladtidings: "Gladtidings",
-    gsubz: "Gsubz",
-    peyflex: "Peyflex",
-    easyaccess: "Easy Access",
-    vtpass: "VTpass",
-    clubkonnect: "ClubKonnect",
-    prembly: "Prembly",
-    router_data: "Router Engine",
-    direct: "Direct",
-  };
-  return map[code.toLowerCase()] || code.toUpperCase();
 }
 
 export default function AdminAnalyticsPage() {
@@ -148,24 +154,7 @@ export default function AdminAnalyticsPage() {
     return () => cancelAnimationFrame(frame);
   }, [load]);
 
-  useRealtimeRefresh("admin:ops", load, ["tx:delivered", "invalidate"]);
-
-  const profitSeries = useMemo(
-    () => (data?.daily || []).map((d) => ({ label: d.label, value: d.revenue })),
-    [data]
-  );
-  const salesSeries = useMemo(
-    () => (data?.daily || []).map((d) => ({ label: d.label, value: d.gmv })),
-    [data]
-  );
-  const orderSeries = useMemo(
-    () => (data?.daily || []).map((d) => ({ label: d.label, value: d.orders })),
-    [data]
-  );
-  const failSeries = useMemo(
-    () => (data?.daily || []).map((d) => ({ label: d.label, value: d.failed })),
-    [data]
-  );
+  useRealtimeRefresh("admin:ops", load, ["tx:delivered", "tx:refunded", "invalidate"]);
 
   const serviceRows = useMemo(
     () =>
@@ -180,15 +169,6 @@ export default function AdminAnalyticsPage() {
       Object.entries(data?.byProvider || {})
         .map(([provider, stats]) => ({ provider, ...stats }))
         .sort((a, b) => b.profit - a.profit || b.gmv - a.gmv),
-    [data]
-  );
-
-  const statusDonut = useMemo(
-    () =>
-      Object.entries(data?.byStatus || {}).map(([label, value]) => ({
-        label,
-        value,
-      })),
     [data]
   );
 
@@ -223,6 +203,9 @@ export default function AdminAnalyticsPage() {
     };
   }, [filteredTransactions]);
 
+  const rowsKey = data ? `${data.windowDays}|${serviceFilter}` : "";
+  const rowsIn = useEntrance(rowsKey) ? ROWS_IN : undefined;
+
   if (loadError && !data) {
     return (
       <LoadFailure
@@ -234,365 +217,198 @@ export default function AdminAnalyticsPage() {
   }
 
   if (!data) {
-    return <SkeletonPage variant="adminAnalytics" />;
+    return <AdminAnalyticsSkeleton />;
   }
 
   const costPctOfSales = data.gmv > 0 ? (data.cost / data.gmv) * 100 : 0;
-  const profitBarWidth = Math.min(100, Math.max(0, data.marginPct));
-  const costBarWidth = Math.min(100, Math.max(0, 100 - profitBarWidth));
+  const commissions = data.referralCommissions ?? 0;
+  const period = `previous ${days} days`;
+  const daily = data.daily || [];
+  const spark = daily.slice(-12);
+  const points = daily.map((d) => ({
+    key: d.date,
+    label: formatDayKey(d.date),
+    fullLabel: formatDayKey(d.date, true),
+  }));
+  const trend = TRENDS[chartTab];
+  const isMoney = chartTab === "profit" || chartTab === "sales";
+  const statusRows = Object.entries(data.byStatus)
+    .map(([status, value]) => ({
+      label: STATUS_META[status]?.label ?? status.charAt(0) + status.slice(1).toLowerCase(),
+      value,
+      color: STATUS_META[status]?.color ?? "var(--steel-light)",
+    }))
+    .sort((a, b) => b.value - a.value);
+  const statusTotal = statusRows.reduce((sum, r) => sum + r.value, 0);
 
   return (
-    <div className="space-y-4 lg:space-y-5">
+    <div className="rise-group space-y-4">
       <AdminPageHeader
-        description={`${data.windowDays}-day VTU revenue, provider cost spread, and per-transaction profit ledger.`}
+        description={`Sales, provider cost and profit for the last ${data.windowDays} days.`}
         actions={
-          <div
-            role="group"
-            aria-label="Analytics window"
-            className="inline-flex gap-0.5 rounded-xl border border-line bg-white p-0.5 shadow-2xs"
-          >
-            {[7, 14, 30, 90].map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={days === d}
-                onClick={() => setDays(d)}
-                className={cn(
-                  "font-mono-num min-h-9 rounded-[10px] px-3 py-1.5 text-xs font-semibold transition-all lg:text-[13px]",
-                  days === d
-                    ? "bg-[#062419] text-white shadow-xs"
-                    : "text-ink/58 hover:text-ink"
-                )}
-              >
-                {d}D
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Analytics window"
+            value={days}
+            onChange={setDays}
+            options={[7, 14, 30, 90].map((d) => ({ value: d, label: `${d} days` }))}
+          />
         }
       />
 
-      {/* Primary 4 Revenue & Spread Cards */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 xl:grid-cols-4">
-        {/* Card 1: Net Profit (Your Spread) */}
-        <div className="erp-hero-card relative flex flex-col justify-between overflow-hidden rounded-[20px] p-3.5 text-white sm:p-5 lg:rounded-[22px]">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-mono-num truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-[#f2a63d] lg:text-[11px]">
-                Net Profit · {days}D
-              </p>
-              <p className="mt-0.5 hidden truncate text-[11px] text-white/65 sm:block">
-                {(data.referralCommissions ?? 0) > 0
-                  ? `Spread minus ${formatNaira(data.referralCommissions ?? 0, { compact: true })} referrals`
-                  : "After provider cost & referral payouts"}
-              </p>
-            </div>
-            <span className="font-mono-num shrink-0 rounded-full border border-emerald-400/28 bg-emerald-400/16 px-2 py-0.5 text-[10px] font-semibold text-[#86efac]">
-              {data.marginPct.toFixed(1)}%
-            </span>
-          </div>
-          <p
-            title={formatSignedNaira(data.netProfit)}
-            className="font-num mt-2.5 truncate text-[19px] font-bold leading-none tracking-[-0.04em] text-white sm:mt-3 sm:text-2xl xl:text-[23px] 2xl:text-[27px]"
-          >
-            <span className="sm:hidden">{formatSignedNaira(data.netProfit, true)}</span>
-            <span className="hidden sm:inline">{formatSignedNaira(data.netProfit)}</span>
-          </p>
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-white/12 pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
-            <span className="font-mono-num truncate text-white/75">
-              {formatDelta(data.profitDeltaPct)}
-            </span>
-            <span className="font-num truncate font-semibold text-[#86efac]">
-              {formatSignedNaira(data.avgProfitPerOrder, true)}/tx
-            </span>
-          </div>
-        </div>
-
-        {/* Card 2: Customer Sales (GMV) */}
-        <div className="surface flex flex-col justify-between p-3.5 sm:p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-mono-num truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/52 lg:text-[11px]">
-                Sales (GMV)
-              </p>
-              <p className="mt-0.5 hidden truncate text-[11px] text-ink/48 sm:block">
-                Delivered VTU orders only
-              </p>
-            </div>
-            {salesSeries.some((p) => p.value > 0) && (
-              <Sparkline
-                values={salesSeries.map((p) => p.value)}
-                color="#008751"
-                className="hidden sm:block"
-              />
-            )}
-          </div>
-          <p
-            title={formatNaira(data.gmv)}
-            className="font-num mt-2.5 truncate text-[19px] font-bold leading-none tracking-[-0.04em] text-ink sm:mt-3 sm:text-2xl xl:text-[23px] 2xl:text-[27px]"
-          >
-            <span className="sm:hidden">{formatNaira(data.gmv, { compact: true })}</span>
-            <span className="hidden sm:inline">{formatNaira(data.gmv)}</span>
-          </p>
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-line/70 pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
-            <span className="font-mono-num truncate text-green">
-              {formatDelta(data.gmvDeltaPct)}
-            </span>
-            <span className="font-mono-num truncate text-ink/58">
-              {data.orders.toLocaleString("en-NG")} tx
-            </span>
-          </div>
-        </div>
-
-        {/* Card 3: Provider Wholesale Cost */}
-        <div className="surface flex flex-col justify-between p-3.5 sm:p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-mono-num truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/52 lg:text-[11px]">
-                Provider Cost
-              </p>
-              <p className="mt-0.5 hidden truncate text-[11px] text-ink/48 sm:block">
-                Paid to upstream wholesalers
-              </p>
-            </div>
-            <span className="font-mono-num shrink-0 rounded-full border border-line bg-paper px-2 py-0.5 text-[10px] font-semibold text-ink/65">
-              {costPctOfSales.toFixed(1)}%
-            </span>
-          </div>
-          <p
-            title={formatNaira(data.cost)}
-            className="font-num mt-2.5 truncate text-[19px] font-bold leading-none tracking-[-0.04em] text-ink sm:mt-3 sm:text-2xl xl:text-[23px] 2xl:text-[27px]"
-          >
-            <span className="sm:hidden">{formatNaira(data.cost, { compact: true })}</span>
-            <span className="hidden sm:inline">{formatNaira(data.cost)}</span>
-          </p>
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-line/70 pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
-            <span className="font-mono-num truncate text-ink/58">
-              Avg {formatNaira(data.avgOrder, { compact: true })}
-            </span>
-            <span className="font-mono-num truncate text-ink/58">
-              {providerRows.length} rail{providerRows.length === 1 ? "" : "s"}
-            </span>
-          </div>
-        </div>
-
-        {/* Card 4: Today's Profit (WAT) */}
-        <div className="flex flex-col justify-between rounded-[20px] border border-green/25 bg-green/[0.06] p-3.5 shadow-[0_10px_28px_-24px_rgba(14,33,26,.2)] sm:p-5 lg:rounded-[22px]">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-mono-num truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-green-deep lg:text-[11px]">
-                Today&apos;s Profit
-              </p>
-              <p className="mt-0.5 hidden truncate text-[11px] text-ink/58 sm:block">
-                Live spread earned today (WAT)
-              </p>
-            </div>
-            <span className="font-mono-num shrink-0 rounded-full bg-green/15 px-2 py-0.5 text-[10px] font-bold text-green-deep">
-              {data.todayOrders} tx
-            </span>
-          </div>
-          <p
-            title={formatSignedNaira(data.todayProfit)}
-            className="font-num mt-2.5 truncate text-[19px] font-bold leading-none tracking-[-0.04em] text-green-deep sm:mt-3 sm:text-2xl xl:text-[23px] 2xl:text-[27px]"
-          >
-            <span className="sm:hidden">{formatSignedNaira(data.todayProfit, true)}</span>
-            <span className="hidden sm:inline">{formatSignedNaira(data.todayProfit)}</span>
-          </p>
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-green/15 pt-2 text-[11px] sm:mt-3 sm:pt-2.5">
-            <span className="font-mono-num truncate text-ink/65">
-              Sales {formatNaira(data.todaySales, { compact: true })}
-            </span>
-            <span className="font-mono-num truncate text-ink/58">
-              Cost {formatNaira(data.todayCost, { compact: true })}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Glanceable Revenue Spread Equation Bar */}
-      <section className="surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs lg:text-[13px]">
-          <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.12em] text-ink/55">
-            REVENUE EQUATION ({days}D DELIVERED VTU)
-          </p>
-          <p className="font-mono-num text-xs text-ink/78 tabular-nums lg:text-[13px]">
-            <strong>{formatNaira(data.gmv, { compact: true })}</strong>{" "}
-            <span className="text-ink/48">sales</span> −{" "}
-            <strong>{formatNaira(data.cost, { compact: true })}</strong>{" "}
-            <span className="text-ink/48">cost</span> ={" "}
-            <strong className={data.netProfit >= 0 ? "text-green" : "text-danger"}>
-              {formatSignedNaira(data.netProfit, true)}
-            </strong>{" "}
-            <span className="text-ink/55">({data.marginPct.toFixed(1)}%)</span>
-          </p>
-        </div>
-        <div
-          className="mt-3 flex h-3 w-full overflow-hidden rounded-full bg-ink/[0.07]"
-          role="img"
-          aria-label={`Provider cost ${costPctOfSales.toFixed(1)}%, net profit ${data.marginPct.toFixed(1)}%`}
-        >
-          {data.gmv > 0 && (
-            <>
-              <div
-                className="h-full bg-ink/25 transition-all"
-                style={{ width: `${costBarWidth}%` }}
-                title={`Provider cost: ${formatNaira(data.cost)}`}
-              />
-              <div
-                className="h-full bg-green transition-all"
-                style={{ width: `${profitBarWidth}%` }}
-                title={`Your profit: ${formatNaira(data.netProfit)}`}
-              />
-            </>
-          )}
-        </div>
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] text-ink/58 lg:text-xs">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-ink/25" aria-hidden />
-              Provider Cost ({costPctOfSales.toFixed(1)}%)
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-green" aria-hidden />
-              Your Net Profit ({data.marginPct.toFixed(1)}%)
-            </span>
-          </div>
-          <span className="font-mono-num text-[11px] text-ink/50">
-            Wallet deposits ({formatNaira(data.walletFunding, { compact: true })}) excluded from profit
-          </span>
-        </div>
-      </section>
-
-      {/* Secondary Operational Strip */}
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
-        <CompactStat
-          label="SUCCESS RATE"
-          value={`${data.successRate.toFixed(1)}%`}
-          hint={`${data.failed} failed / refunded`}
-          tone={data.successRate >= 95 ? "green" : "paper"}
+      <div className="grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
+        <StatTile
+          tone="navy"
+          label="Net profit"
+          title={formatSignedNaira(data.netProfit)}
+          value={compactNaira(data.netProfit)}
+          badge={<span className="num shrink-0 text-xs font-semibold text-steel-light">{data.marginPct.toFixed(1)}% margin</span>}
+          spark={<Sparkline values={spark.map((d) => d.revenue)} inverse />}
+          footer={<DeltaNote inverse pct={data.hasPriorProfit === false ? null : data.profitDeltaPct} versus={period} />}
         />
-        <CompactStat
-          label="WALLET DEPOSITS"
-          value={formatNaira(data.walletFunding, { compact: true })}
-          hint={`${data.walletFundingCount} funding inflows`}
-          tone="paper"
+        <StatTile
+          label="Sales"
+          title={formatNaira(data.gmv)}
+          value={compactNaira(data.gmv)}
+          badge={<span className="num shrink-0 text-xs text-ink/60">{formatCount(data.orders)} orders</span>}
+          spark={<Sparkline values={spark.map((d) => d.gmv)} />}
+          footer={<DeltaNote pct={data.hasPriorSales === false ? null : data.gmvDeltaPct} versus={period} />}
         />
-        <CompactStat
-          label="CUSTOMERS"
-          value={data.users.toLocaleString("en-NG")}
-          hint={`+${data.newUsers} new · ${data.agents} agents`}
-          tone="paper"
-        />
-        <CompactStat
-          label="FAILED / REFUNDED"
-          value={String(data.failed)}
-          hint="Auto-refunded to wallet"
-          tone={data.failed > 0 ? "danger" : "paper"}
-        />
-      </div>
-
-      {/* Main Interactive Trend Chart + Status Split */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <section className="surface p-4 sm:p-5 lg:col-span-8">
-          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="min-w-0">
-              <p className="font-mono-num text-[11px] font-semibold tracking-[0.12em] text-ink/52">
-                DAILY PERFORMANCE TREND
-              </p>
-              <p className="mt-0.5 text-xs text-ink/58 lg:text-[13px]">
-                {chartTab === "profit" && "Daily net profit earned (sales − provider cost)"}
-                {chartTab === "sales" && "Daily customer sales volume (delivered VTU)"}
-                {chartTab === "orders" && "Daily delivered VTU transaction count"}
-                {chartTab === "failed" && "Daily failed or refunded VTU attempts"}
-              </p>
-            </div>
-            <div
-              className="no-scrollbar inline-flex max-w-full overflow-x-auto rounded-xl border border-line bg-paper p-0.5"
-              role="tablist"
-              aria-label="Chart metric"
-            >
-              {(
-                [
-                  ["profit", "Profit"],
-                  ["sales", "Sales"],
-                  ["orders", "Orders"],
-                  ["failed", "Failed"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={chartTab === id}
-                  onClick={() => setChartTab(id)}
-                  className={cn(
-                    "font-mono-num min-h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-semibold transition",
-                    chartTab === id
-                      ? "bg-green-deep text-paper"
-                      : "text-ink/58 hover:text-ink"
-                  )}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {chartTab === "profit" && (
-            <LineChart
-              series={profitSeries}
-              heightClassName="h-[195px] sm:h-[220px] lg:h-[255px]"
-              color="#008751"
-              valuePrefix="₦"
-            />
-          )}
-          {chartTab === "sales" && (
-            <LineChart
-              series={salesSeries}
-              heightClassName="h-[195px] sm:h-[220px] lg:h-[255px]"
-              color="#D97706"
-              valuePrefix="₦"
-            />
-          )}
-          {chartTab === "orders" && (
-            <BarChart
-              series={orderSeries}
-              heightClassName="h-[195px] sm:h-[220px] lg:h-[255px]"
-              color="#008751"
-            />
-          )}
-          {chartTab === "failed" && (
-            <LineChart
-              series={failSeries}
-              heightClassName="h-[195px] sm:h-[220px] lg:h-[255px]"
-              color="#E5484D"
-              fill
-            />
-          )}
-        </section>
-
-        <section className="surface flex flex-col justify-between p-4 sm:p-5 lg:col-span-4">
-          <div className="mb-3">
-            <p className="font-mono-num text-[11px] font-semibold tracking-[0.12em] text-ink/52">
-              ORDER STATUS SPLIT
+        <StatTile
+          label="Provider cost"
+          title={formatNaira(data.cost)}
+          value={compactNaira(data.cost)}
+          spark={<Sparkline values={spark.map((d) => d.cost)} />}
+          footer={
+            <p className="text-xs text-ink/60">
+              <span className="num font-semibold text-ink">{costPctOfSales.toFixed(1)}%</span> of sales
             </p>
-            <p className="mt-0.5 text-xs text-ink/58 lg:text-[13px]">VTU orders in {days}D window</p>
-          </div>
-          <DonutChart
-            series={statusDonut}
-            size={156}
-            centerLabel="VTU TX"
-            centerValue={String(
-              Object.values(data.byStatus).reduce((a, b) => a + b, 0)
-            )}
-          />
-        </section>
+          }
+        />
+        <StatTile
+          label="Today's profit"
+          title={formatSignedNaira(data.todayProfit)}
+          value={compactNaira(data.todayProfit)}
+          badge={<span className="num shrink-0 text-xs text-ink/60">{data.todayOrders} orders</span>}
+          footer={
+            <p className="num text-xs text-ink/60">
+              Sales {compactNaira(data.todaySales)} · cost {compactNaira(data.todayCost)}
+            </p>
+          }
+        />
       </div>
 
-      {/* Profit Breakdown by Service & by Wholesaler */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid gap-4 xl:grid-cols-12">
+        <AdminPanel
+          title="Daily trend"
+          description={trend.description}
+          className="xl:col-span-8"
+          actions={
+            <SegmentedControl
+              mode="tab"
+              label="Chart metric"
+              value={chartTab}
+              onChange={setChartTab}
+              options={(Object.keys(TRENDS) as ChartMetric[]).map((id) => ({ value: id, label: TRENDS[id].label }))}
+            />
+          }
+        >
+          <TrendChart
+            key={chartTab}
+            points={points}
+            series={[{ label: trend.series, color: "var(--chart-1)", values: daily.map((d) => d[trend.field]) }]}
+            kind={chartTab === "orders" || chartTab === "failed" ? "bar" : "line"}
+            integers={!isMoney}
+            height={260}
+            ariaLabel={trend.description}
+            format={isMoney ? (v) => formatNaira(v) : formatCount}
+            axisFormat={isMoney ? compactNaira : formatCount}
+            emptyLabel={chartTab === "failed" ? "No failed orders in this period" : "No delivered orders in this period"}
+          />
+        </AdminPanel>
+
+        <AdminPanel
+          title="Order outcomes"
+          description={`${formatCount(statusTotal)} orders in ${days} days`}
+          className="xl:col-span-4"
+          bodyClassName="flex flex-col justify-between gap-5"
+        >
+          <BarList
+            rows={statusRows.map((r) => ({
+              ...r,
+              note: statusTotal ? `${Math.round((r.value / statusTotal) * 100)}%` : undefined,
+            }))}
+            format={formatCount}
+            emptyLabel="No orders in this period"
+          />
+          <dl className="grid grid-cols-2 gap-3 border-t border-line pt-4">
+            <div>
+              <dt className="text-xs text-ink/60">Success rate</dt>
+              <dd className="num text-xl font-bold text-ink">{data.successRate.toFixed(1)}%</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink/60">Failed or refunded</dt>
+              <dd className={cn("num text-xl font-bold", data.failed > 0 ? "text-danger" : "text-ink")}>
+                {formatCount(data.failed)}
+              </dd>
+            </div>
+          </dl>
+        </AdminPanel>
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-12">
+        <AdminPanel
+          title="Where sales go"
+          description="Provider cost, referral payouts and what you keep"
+          className="xl:col-span-8"
+        >
+          {data.gmv > 0 ? (
+            <ShareBar
+              format={(v) => formatNaira(v)}
+              parts={[
+                { label: "Provider cost", value: data.cost, color: "var(--chart-1)" },
+                ...(commissions > 0
+                  ? [{ label: "Referral payouts", value: commissions, color: "var(--chart-2)" }]
+                  : []),
+                { label: "Net profit", value: data.netProfit, color: "var(--chart-3)" },
+              ]}
+            />
+          ) : (
+            <EmptyState icon="chart" title="No sales yet" message="Delivered orders will appear here." />
+          )}
+          {data.netProfit < 0 ? (
+            <p className="mt-3 flex items-center gap-1.5 text-[13px] text-danger">
+              <Icon name="alert" size={16} />
+              Costs are above sales by {formatNaira(Math.abs(data.netProfit))}.
+            </p>
+          ) : null}
+          <p className="mt-3 border-t border-line pt-3 text-xs text-ink/60">
+            Wallet deposits of <span className="num">{formatNaira(data.walletFunding)}</span> are not counted as sales.
+          </p>
+        </AdminPanel>
+
+        <AdminPanel title="Customers and funding" className="xl:col-span-4" bodyClassName="!p-0 !pt-2">
+          <dl>
+            {[
+              ["Customers", formatCount(data.users), `${formatCount(data.newUsers)} new · ${formatCount(data.agents)} agents`],
+              ["Wallet deposits", compactNaira(data.walletFunding), `${formatCount(data.walletFundingCount)} payments in`],
+              ["Average order", compactNaira(data.avgOrder), `${formatSignedNaira(data.avgProfitPerOrder, true)} profit per order`],
+            ].map(([label, value, hint]) => (
+              <div key={label} className="list-row justify-between border-t border-line !px-4 first:border-t-0 lg:!px-5">
+                <dt className="min-w-0">
+                  <span className="block text-[13px] font-medium text-ink">{label}</span>
+                  <span className="num block text-xs text-ink/60">{hint}</span>
+                </dt>
+                <dd className="num shrink-0 text-base font-semibold text-ink">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </AdminPanel>
+      </div>
+
+      <div className="grid items-start gap-4 xl:grid-cols-2">
         <BreakdownCard
-          title="PROFIT BY SERVICE"
-          subtitle="What you earned on each product line"
+          title="Profit by service"
+          subtitle="What you earned on each product"
           rows={serviceRows.map((r) => ({
             key: r.service,
             label: formatServiceLabel(r.service),
@@ -602,11 +418,11 @@ export default function AdminAnalyticsPage() {
             profit: r.profit,
             marginPct: r.marginPct,
           }))}
-          emptyLabel="No delivered VTU orders in this window yet."
+          emptyLabel="No delivered orders in this period."
         />
         <BreakdownCard
-          title="PROFIT BY PROVIDER"
-          subtitle="Spread earned per upstream wholesaler"
+          title="Profit by provider"
+          subtitle="What you earned through each provider"
           rows={providerRows.map((r) => ({
             key: r.provider,
             label: wholesalerLabel(r.provider),
@@ -616,220 +432,116 @@ export default function AdminAnalyticsPage() {
             profit: r.profit,
             marginPct: r.marginPct,
           }))}
-          emptyLabel="No delivered provider transactions yet."
+          emptyLabel="No delivered provider orders yet."
         />
       </div>
 
-      {/* Per-Transaction Profit Ledger */}
-      <section className="surface p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2
-              id="tx-profit-heading"
-              className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-ink/65 lg:text-xs"
-            >
-              PER-TRANSACTION PROFIT BREAKDOWN
-            </h2>
-            <p className="mt-0.5 text-xs text-ink/55 lg:text-[13px]">
-              Exact difference between customer payment and provider cost on every delivered order
-            </p>
-          </div>
+      <AdminPanel
+        flush
+        title="Profit per order"
+        titleId="tx-profit-heading"
+        description="Customer payment minus provider cost on delivered orders"
+        actions={
           <input
             type="search"
             value={txQuery}
             onChange={(e) => setTxQuery(e.target.value)}
-            placeholder="Filter ref, phone, plan, provider…"
+            placeholder="Ref, phone, plan or provider"
             aria-label="Filter transactions by reference, phone, plan, or provider"
-            className="h-10 w-full rounded-xl border border-line bg-paper px-3 text-base text-ink placeholder:text-ink/40 focus:border-green focus:outline-none sm:w-72 lg:w-80 lg:text-[13px]"
+            className={cn(FIELD_SEARCH_CLASS, "sm:w-72")}
           />
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 border-b border-line/70 pb-3">
-          <div className="no-scrollbar flex max-w-full flex-nowrap gap-1.5 overflow-x-auto sm:flex-wrap">
+        }
+        className="animate-none! [&>div:first-child>div:last-child]:w-full sm:[&>div:first-child>div:last-child]:w-auto"
+      >
+        <div className="space-y-2 border-b border-line px-4 py-3 lg:px-5">
+          <div className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto sm:flex-wrap">
             {SERVICE_FILTERS.map((svc) => (
               <button
                 key={svc}
                 type="button"
                 aria-pressed={serviceFilter === svc}
                 onClick={() => setServiceFilter(svc)}
-                className={cn(
-                  "font-mono-num min-h-8 shrink-0 whitespace-nowrap rounded-full px-3 text-[11px] font-semibold transition lg:text-xs",
-                  serviceFilter === svc
-                    ? "bg-green-deep text-paper"
-                    : "bg-ink/[0.05] text-ink/65 hover:bg-ink/10"
-                )}
+                className="chip"
               >
                 {svc === "ALL" ? "All services" : formatServiceLabel(svc)}
               </button>
             ))}
           </div>
-          <p className="font-mono-num text-[11px] text-ink/62 tabular-nums lg:text-xs">
-            {filteredTransactions.length} tx · Paid{" "}
-            <strong>{formatNaira(filteredTotals.sales, { compact: true })}</strong> · Cost{" "}
-            <strong>{formatNaira(filteredTotals.cost, { compact: true })}</strong> · Profit{" "}
-            <strong
-              className={
-                filteredTotals.profit >= 0 ? "text-green" : "text-danger"
-              }
-            >
-              {formatSignedNaira(filteredTotals.profit, true)}
+          <p className="text-xs text-ink/60">
+            <span className="num">{filteredTransactions.length}</span> orders · paid{" "}
+            <strong className="num text-ink">{formatNaira(filteredTotals.sales)}</strong> · cost{" "}
+            <strong className="num text-ink">{formatNaira(filteredTotals.cost)}</strong> · profit{" "}
+            <strong className={cn("num", profitTone(filteredTotals.profit))}>
+              {formatSignedNaira(filteredTotals.profit)}
             </strong>
           </p>
         </div>
 
         {filteredTransactions.length === 0 ? (
-          <p className="py-10 text-center text-sm text-ink/50">
-            No matching delivered VTU transactions in this window.
-          </p>
+          <EmptyState icon="search" title="No matching orders" message="Try another service or search term." />
         ) : (
           <>
-            {/* Mobile & tablet stacked profit cards */}
-            <ul className="divide-y divide-line lg:hidden">
+            <ul key={rowsKey} className={cn("lg:max-h-[540px] lg:overflow-auto xl:hidden", rowsIn)}>
               {filteredTransactions.map((tx) => (
-                <li key={tx.orderRef} className="py-3">
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="min-w-0">
-                      <Link
-                        href={`/admin/transactions/${tx.orderRef}`}
-                        className="block truncate text-sm font-semibold text-ink hover:text-green"
-                      >
-                        {tx.planLabel}
-                      </Link>
-                      <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/55">
+                <li key={tx.orderRef}>
+                  <Link href={`/admin/transactions/${tx.orderRef}`} className="list-row !px-4 lg:!px-5">
+                    <ServiceTile service={tx.service} networkCode={tx.networkCode} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-ink">{orderTitle(tx.planLabel, tx.service)}</span>
+                      <span className="num block truncate text-xs text-ink/60">
                         {tx.recipient ? `${tx.recipient} · ` : ""}
-                        {wholesalerLabel(tx.wholesaler)} ·{" "}
-                        {formatNigeriaDateTime(tx.createdAt)}
-                      </p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <span
-                        className={cn(
-                          "font-mono-num inline-block rounded-full px-2 py-0.5 text-xs font-bold tabular-nums",
-                          tx.profit > 0
-                            ? "bg-green/12 text-green-deep"
-                            : tx.profit < 0
-                              ? "bg-danger/10 text-danger"
-                              : "bg-ink/[0.06] text-ink/60"
-                        )}
-                      >
-                        {formatSignedNaira(tx.profit, true)}
+                        {wholesalerLabel(tx.wholesaler)}
                       </span>
-                      <p className="font-mono-num mt-0.5 text-[10px] text-ink/50">
-                        {tx.marginPct.toFixed(1)}%
-                      </p>
-                    </div>
-                  </div>
-                  <div className="font-mono-num mt-2 grid grid-cols-3 gap-2 rounded-xl bg-paper px-3 py-2 text-[11px] tabular-nums">
-                    <div className="min-w-0">
-                      <span className="block text-[10px] text-ink/48">PAID</span>
-                      <span className="block truncate font-semibold text-ink">
-                        {formatNaira(tx.customerPaid, { compact: true })}
+                      <span className="num block truncate text-xs text-ink/60">{formatNigeriaDateTime(tx.createdAt)}</span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="num block text-[13px] font-semibold text-ink">{formatNaira(tx.customerPaid)}</span>
+                      <span className={cn("num block text-xs font-semibold", profitTone(tx.profit))}>
+                        {formatSignedNaira(tx.profit)}
                       </span>
-                    </div>
-                    <div className="min-w-0">
-                      <span className="block text-[10px] text-ink/48">PROVIDER</span>
-                      <span className="block truncate text-ink/75">
-                        {formatNaira(tx.providerCost, { compact: true })}
-                      </span>
-                    </div>
-                    <div className="min-w-0 text-right">
-                      <span className="block text-[10px] text-ink/48">REF</span>
-                      <span className="block truncate text-ink/62">
-                        {tx.orderRef.slice(-8)}
-                      </span>
-                    </div>
-                  </div>
+                      <span className="num block text-[11px] text-ink/60">{tx.marginPct.toFixed(1)}%</span>
+                    </span>
+                  </Link>
                 </li>
               ))}
             </ul>
 
-            {/* Desktop accessible sticky-header table */}
-            <div
-              tabIndex={0}
-              role="region"
-              aria-labelledby="tx-profit-heading"
-              className="hidden max-h-[540px] overflow-auto lg:block"
-            >
-              <table className="w-full min-w-[780px] border-separate border-spacing-0 text-left text-xs xl:text-[13px]">
-                <thead className="sticky top-0 z-10 bg-white">
-                  <tr className="font-mono-num text-[11px] uppercase tracking-wider text-ink/52">
-                    <th className="whitespace-nowrap border-b border-line py-2.5 pr-3 font-semibold">
-                      Order / Time
-                    </th>
-                    <th className="whitespace-nowrap border-b border-line py-2.5 pr-3 font-semibold">
-                      Product &amp; Recipient
-                    </th>
-                    <th className="whitespace-nowrap border-b border-line py-2.5 pr-3 font-semibold">
-                      Provider
-                    </th>
-                    <th className="whitespace-nowrap border-b border-line py-2.5 pr-3 text-right font-semibold">
-                      Customer Paid
-                    </th>
-                    <th className="whitespace-nowrap border-b border-line py-2.5 pr-3 text-right font-semibold">
-                      Provider Cost
-                    </th>
-                    <th className="whitespace-nowrap border-b border-line py-2.5 text-right font-semibold">
-                      Your Profit
-                    </th>
+            <div tabIndex={0} role="region" aria-labelledby="tx-profit-heading" className="hidden max-h-[540px] overflow-auto xl:block">
+              <table className="data-table">
+                <thead className="sticky top-0 z-10">
+                  <tr>
+                    <th scope="col">Order and time</th>
+                    <th scope="col">Product and recipient</th>
+                    <th scope="col">Provider</th>
+                    <th scope="col" className="amount">Paid</th>
+                    <th scope="col" className="amount">Cost</th>
+                    <th scope="col" className="amount">Profit</th>
+                    <th scope="col" className="amount">Margin</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody key={rowsKey} className={rowsIn}>
                   {filteredTransactions.map((tx) => (
-                    <tr
-                      key={tx.orderRef}
-                      className="transition hover:bg-paper/75"
-                    >
-                      <th
-                        scope="row"
-                        className="whitespace-nowrap border-b border-line/65 py-3 pr-3 font-normal"
-                      >
-                        <Link
-                          href={`/admin/transactions/${tx.orderRef}`}
-                          className="font-mono-num font-semibold text-ink hover:text-green hover:underline"
-                        >
+                    <tr key={tx.orderRef}>
+                      <td className="whitespace-nowrap">
+                        <Link href={`/admin/transactions/${tx.orderRef}`} className="num font-semibold text-ink hover:text-brand">
                           {tx.orderRef}
                         </Link>
-                        <span className="font-mono-num block text-[11px] text-ink/48">
-                          {formatNigeriaDateTime(tx.createdAt)}
-                        </span>
-                      </th>
-                      <td className="border-b border-line/65 py-3 pr-3">
-                        <span className="block font-semibold text-ink">
-                          {tx.planLabel}
-                        </span>
-                        <span className="font-mono-num text-[11px] text-ink/52">
+                        <span className="num block text-xs text-ink/60">{formatNigeriaDateTime(tx.createdAt)}</span>
+                      </td>
+                      <td>
+                        <span className="block font-medium">{orderTitle(tx.planLabel, tx.service)}</span>
+                        <span className="num text-xs text-ink/60">
                           {formatServiceLabel(tx.service)}
                           {tx.recipient ? ` · ${tx.recipient}` : ""}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap border-b border-line/65 py-3 pr-3">
-                        <span className="font-mono-num inline-flex rounded-md border border-line bg-paper px-2 py-0.5 text-[11px] font-semibold text-ink/75">
-                          {wholesalerLabel(tx.wholesaler)}
-                        </span>
+                      <td className="whitespace-nowrap">{wholesalerLabel(tx.wholesaler)}</td>
+                      <td className="amount num font-semibold">{formatNaira(tx.customerPaid)}</td>
+                      <td className="amount num text-ink/72">{formatNaira(tx.providerCost)}</td>
+                      <td className={cn("amount num font-semibold", profitTone(tx.profit))}>
+                        {formatSignedNaira(tx.profit)}
                       </td>
-                      <td className="font-mono-num whitespace-nowrap border-b border-line/65 py-3 pr-3 text-right font-semibold tabular-nums text-ink">
-                        {formatNaira(tx.customerPaid)}
-                      </td>
-                      <td className="font-mono-num whitespace-nowrap border-b border-line/65 py-3 pr-3 text-right tabular-nums text-ink/70">
-                        {formatNaira(tx.providerCost)}
-                      </td>
-                      <td className="font-mono-num whitespace-nowrap border-b border-line/65 py-3 text-right tabular-nums">
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-bold",
-                            tx.profit > 0
-                              ? "bg-green/12 text-green-deep"
-                              : tx.profit < 0
-                                ? "bg-danger/10 text-danger"
-                                : "bg-ink/[0.06] text-ink/60"
-                          )}
-                        >
-                          {formatSignedNaira(tx.profit)}
-                          <span className="text-[11px] font-medium opacity-75">
-                            {tx.marginPct.toFixed(1)}%
-                          </span>
-                        </span>
-                      </td>
+                      <td className="amount num text-ink/60">{tx.marginPct.toFixed(1)}%</td>
                     </tr>
                   ))}
                 </tbody>
@@ -837,47 +549,13 @@ export default function AdminAnalyticsPage() {
             </div>
           </>
         )}
-      </section>
+      </AdminPanel>
     </div>
   );
 }
 
-function CompactStat({
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  label: string;
-  value: string;
-  hint: string;
-  tone: "paper" | "green" | "danger";
-}) {
-  return (
-    <div
-      className={cn(
-        "rounded-2xl border p-3.5 sm:p-4",
-        tone === "paper" && "border-line bg-white",
-        tone === "green" && "border-green/25 bg-green/[0.05]",
-        tone === "danger" && "border-danger/25 bg-danger/[0.05]"
-      )}
-    >
-      <p className="font-mono-num text-[10px] font-semibold tracking-wider text-ink/52 lg:text-[11px]">
-        {label}
-      </p>
-      <p
-        className={cn(
-          "font-mono-num mt-1 truncate text-lg font-bold tabular-nums lg:text-xl",
-          tone === "green" && "text-green-deep",
-          tone === "danger" && "text-danger",
-          tone === "paper" && "text-ink"
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-0.5 truncate text-[11px] text-ink/55 lg:text-xs">{hint}</p>
-    </div>
-  );
+function profitTone(value: number) {
+  return value > 0 ? "text-success" : value < 0 ? "text-danger" : "text-ink/60";
 }
 
 function BreakdownCard({
@@ -900,67 +578,41 @@ function BreakdownCard({
   emptyLabel: string;
 }) {
   return (
-    <section className="surface p-4 sm:p-5">
-      <div className="mb-3">
-        <h2 className="font-mono-num text-[11px] font-semibold tracking-[0.12em] text-ink/55">
-          {title}
-        </h2>
-        <p className="mt-0.5 text-xs text-ink/55 lg:text-[13px]">{subtitle}</p>
-      </div>
+    <AdminPanel title={title} description={subtitle}>
       {rows.length === 0 ? (
-        <p className="py-6 text-center text-xs text-ink/50">{emptyLabel}</p>
+        <EmptyState icon="chart" title="Nothing to compare yet" message={emptyLabel} />
       ) : (
-        <div
-          role="region"
-          aria-label={title}
-          tabIndex={0}
-          className="overflow-x-auto"
-        >
-          <table className="w-full min-w-[440px] text-left text-xs lg:text-[13px]">
-            <thead>
-              <tr className="font-mono-num border-b border-line text-[10px] text-ink/50 lg:text-[11px]">
-                <th className="whitespace-nowrap py-2 pr-2 font-semibold">NAME</th>
-                <th className="whitespace-nowrap py-2 pr-2 text-right font-semibold">TX</th>
-                <th className="whitespace-nowrap py-2 pr-2 text-right font-semibold">SALES</th>
-                <th className="whitespace-nowrap py-2 pr-2 text-right font-semibold">COST</th>
-                <th className="whitespace-nowrap py-2 text-right font-semibold">PROFIT</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line/65">
-              {rows.map((r) => (
-                <tr key={r.key}>
-                  <td className="whitespace-nowrap py-2.5 pr-2 font-semibold text-ink">{r.label}</td>
-                  <td className="font-mono-num whitespace-nowrap py-2.5 pr-2 text-right text-ink/65 tabular-nums">
-                    {r.count}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap py-2.5 pr-2 text-right text-ink/80 tabular-nums">
-                    {formatNaira(r.gmv, { compact: true })}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap py-2.5 pr-2 text-right text-ink/65 tabular-nums">
-                    {formatNaira(r.cost, { compact: true })}
-                  </td>
-                  <td className="font-mono-num whitespace-nowrap py-2.5 text-right font-bold tabular-nums">
-                    <span
-                      className={
-                        r.profit > 0
-                          ? "text-green-deep"
-                          : r.profit < 0
-                            ? "text-danger"
-                            : "text-ink/55"
-                      }
-                    >
-                      {formatSignedNaira(r.profit, true)}
-                    </span>
-                    <span className="ml-1.5 text-[11px] font-normal text-ink/48">
-                      {r.marginPct.toFixed(1)}%
-                    </span>
-                  </td>
+        <>
+          <BarList
+            rows={rows.map((r) => ({ label: r.label, value: r.profit }))}
+            format={(v) => formatSignedNaira(v)}
+          />
+          <div role="region" aria-label={`${title} table`} tabIndex={0} className="mt-4 overflow-x-auto rounded-control border border-line">
+            <table className="data-table [&_td]:!px-2.5 [&_th]:!px-2.5">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col" className="amount">Orders</th>
+                  <th scope="col" className="amount">Sales</th>
+                  <th scope="col" className="amount max-sm:hidden">Cost</th>
+                  <th scope="col" className="amount">Margin</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.key}>
+                    <td className="whitespace-nowrap font-medium">{r.label}</td>
+                    <td className="amount num">{formatCount(r.count)}</td>
+                    <td className="amount num">{compactNaira(r.gmv)}</td>
+                    <td className="amount num max-sm:hidden">{compactNaira(r.cost)}</td>
+                    <td className="amount num">{r.marginPct.toFixed(1)}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
-    </section>
+    </AdminPanel>
   );
 }

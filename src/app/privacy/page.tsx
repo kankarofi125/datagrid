@@ -2,14 +2,15 @@ import {
   LegalClient,
   type LegalSection,
 } from "@/components/marketing/LegalClient";
+import { ROOT_DOMAIN } from "@/lib/domains";
 import { createPublicMetadata } from "@/lib/site";
 
-const effectiveDate = "25 July 2026";
+const effectiveDate = "23 December 2026";
 const contactEmail =
-  process.env.NEXT_PUBLIC_LEGAL_EMAIL || "privacy@datagrid.ng";
+  process.env.NEXT_PUBLIC_LEGAL_EMAIL || `privacy@${ROOT_DOMAIN}`;
 
 export const metadata = createPublicMetadata({
-  title: "DataGrid Privacy Policy",
+  title: "Privacy Policy",
   description:
     "How DataGrid collects, uses, shares, protects, retains, and deletes personal information, including Google sign-in data.",
   path: "/privacy",
@@ -37,7 +38,7 @@ const sections: LegalSection[] = [
       "Information received: your stable Google account identifier (sub), verified email address, display name, and profile image when Google supplies one.",
       "Information not requested: your Google password, Gmail messages, Google Drive files, contacts, calendar, photos, payment data, or other Google product content.",
       "DataGrid does not sell Google user data, use it for advertising, or permit humans to read private Google product content. We do not request access to such content.",
-      "OAuth state, nonce, and PKCE verification values are short-lived security data and expire after approximately ten minutes.",
+      "OAuth state, nonce, and PKCE verification values are short-lived security data and expire after approximately twenty minutes.",
       "You may stop using Google sign-in through your Google Account’s third-party connections page. Revoking Google access prevents future Google authentication but does not itself delete records DataGrid must retain; use the deletion process below for that.",
     ],
   },
@@ -90,7 +91,7 @@ const sections: LegalSection[] = [
     title: "Retention and deletion",
     paragraphs: [
       "We retain information only for as long as reasonably necessary for the purposes described here, including service delivery, security, fraud prevention, dispute resolution, accounting, regulatory obligations, and the establishment or defence of legal claims.",
-      "Google profile and linking information is retained while your Google identity remains linked to an active DataGrid account. Session cookies ordinarily expire after fourteen days; OAuth verification cookies expire after approximately ten minutes. Transaction, wallet, receipt, KYC, dispute, and audit records may be retained after account closure when law, fraud controls, financial reconciliation, or legitimate claims require it.",
+      "Google profile and linking information is retained while your Google identity remains linked to an active DataGrid account. Session cookies expire after ten minutes without activity; OAuth verification cookies expire after approximately twenty minutes. Transaction, wallet, receipt, KYC, dispute, and audit records may be retained after account closure when law, fraud controls, financial reconciliation, or legitimate claims require it.",
       `To request account deletion or removal of your Google link, email ${contactEmail} from your registered email address or contact support from your authenticated account. Include your registered phone number and state whether you want Google unlinked or the entire account deleted. We may verify your identity before acting. We will delete or anonymise information that is no longer required and explain any lawful retention that applies.`,
     ],
   },
@@ -121,7 +122,15 @@ const sections: LegalSection[] = [
     id: "cookies",
     title: "Cookies and local storage",
     paragraphs: [
-      "DataGrid uses essential cookies and local browser storage to keep you signed in, protect authentication requests, remember necessary application preferences, support PWA installation choices, and maintain security. These technologies are required for core service operation. If non-essential analytics or advertising technologies are introduced, this policy and any required consent controls will be updated before they are used.",
+      "DataGrid uses only the cookies it needs to work, plus local browser storage to remember application preferences and your choices about installing the app. None of this is for advertising, and we do not use analytics or advertising cookies. If that ever changes, this policy and any required consent controls will be updated before they are used.",
+      "These are the cookies and what each one is for:",
+    ],
+    bullets: [
+      "dg_user_session: keeps you signed in and protects your account.",
+      "dg_theme: remembers whether you chose light, dark or the same as your device.",
+      "dg_cookies: remembers that you have read our cookie notice, for one year.",
+      "datagrid_google_state, datagrid_google_nonce, datagrid_google_verifier and datagrid_google_referral: short-lived checks that protect Google sign-in and carry a referral code through it.",
+      "g_state: set by Google’s own sign-in button to remember how you responded to its sign-in prompt.",
     ],
   },
   {
@@ -150,8 +159,8 @@ const sections: LegalSection[] = [
 export default function PrivacyPage() {
   return (
     <LegalClient
-      documentLabel="Privacy · Data protection"
-      title="PRIVACY, IN PLAIN LANGUAGE."
+      documentLabel="Data protection"
+      title="Privacy, in plain language"
       summary="What DataGrid collects, why we need it, who receives it, how long it stays, and the choices you have—including when you sign in with Google."
       effectiveDate={effectiveDate}
       contactEmail={contactEmail}

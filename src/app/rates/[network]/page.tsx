@@ -4,9 +4,9 @@ import { createPublicMetadata } from "@/lib/site";
 
 const VALID_NETWORKS: Record<string, string> = {
   mtn: "MTN",
-  airtel: "AIRTEL",
-  glo: "GLO",
-  "9mobile": "9MOBILE",
+  airtel: "Airtel",
+  glo: "Glo",
+  "9mobile": "9mobile",
 };
 
 export async function generateMetadata({
@@ -25,7 +25,7 @@ export async function generateMetadata({
   }
   return createPublicMetadata({
     title: `${n} Data Plans & Prices in Nigeria`,
-    description: `Compare and buy ${n} data plans online in Nigeria with secure checkout, clear pricing and fast delivery on DataGrid.`,
+    description: `Compare and buy ${n} data plans online in Nigeria with secure checkout and clear pricing on DataGrid.`,
     path: `/rates/${slug}`,
     keywords: [
       `${n} data plans`,
@@ -46,7 +46,7 @@ export default async function NetworkRatePage({
   if (!n) notFound();
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="min-h-screen bg-canvas">
       <NetworkRateClient network={n} />
     </div>
   );

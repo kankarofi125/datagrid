@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { DigitField } from "@/components/ui/DigitField";
+import { Icon } from "@/components/ui/Icon";
+import { AuthProgressRail } from "@/components/auth/AuthProgressRail";
 import { Spinner } from "@/components/ui/Spinner";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import { OTP_LENGTH } from "@/lib/auth/otp-constants";
@@ -115,11 +117,12 @@ export function SecurityOtpStep({
   return (
     <div className={cn("space-y-4", className)}>
       <div>
-        <p className="text-sm font-semibold text-ink">{title}</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink/55">{description}</p>
+        <p className="text-[15px] font-semibold text-ink">{title}</p>
+        <p className="mt-1 text-[13px] leading-relaxed text-ink/65">{description}</p>
         {destinationHint && (
-          <p className="font-mono-num mt-2 text-xs text-green">
-            Sent to {destinationHint}
+          <p className="num mt-2 flex items-start gap-1.5 text-[13px] font-medium text-ink">
+            <Icon name="send" size={15} className="mt-0.5 text-steel" />
+            <span className="min-w-0 break-all">Sent to {destinationHint}</span>
           </p>
         )}
       </div>
@@ -133,7 +136,7 @@ export function SecurityOtpStep({
         disabled={pending || expired}
         hint={
           expired
-            ? "Code expired — resend a new one"
+            ? "Code expired. Resend a new one."
             : `Expires in ${formatCountdown(remaining)}`
         }
         error={error || undefined}
@@ -153,7 +156,7 @@ export function SecurityOtpStep({
         <button
           type="button"
           aria-busy={resending || undefined}
-          className="font-mono-num inline-flex items-center justify-center gap-1.5 text-center text-xs tracking-wide text-green disabled:opacity-40"
+          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-control text-center text-[13px] font-semibold text-brand hover:bg-well disabled:opacity-50"
           disabled={pending}
           onClick={resend}
         >
@@ -163,7 +166,7 @@ export function SecurityOtpStep({
         {onCancel && (
           <button
             type="button"
-            className="font-mono-num text-center text-xs tracking-wide text-ink/40"
+            className="min-h-11 rounded-control text-center text-[13px] font-semibold text-ink/65 hover:bg-well disabled:opacity-50"
             disabled={pending}
             onClick={onCancel}
           >
@@ -173,7 +176,8 @@ export function SecurityOtpStep({
       </div>
 
       {message && (
-        <p className="text-sm text-green" role="status">
+        <p className="flex items-start gap-1.5 text-[13px] text-success" role="status">
+          <Icon name="check-circle" size={15} className="mt-0.5" />
           {message}
         </p>
       )}
@@ -189,43 +193,5 @@ export function SecurityStepRail({
   steps: string[];
   activeIndex: number;
 }) {
-  return (
-    <ol className="flex items-center gap-1.5" aria-label="Progress">
-      {steps.map((label, i) => {
-        const done = i < activeIndex;
-        const active = i === activeIndex;
-        return (
-          <li key={label} className="flex min-w-0 flex-1 items-center gap-1.5">
-            <span
-              className={cn(
-                "font-mono-num flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold",
-                done || active
-                  ? "bg-green text-white"
-                  : "border border-line text-ink/35"
-              )}
-            >
-              {done ? "✓" : String(i + 1).padStart(2, "0")}
-            </span>
-            <span
-              className={cn(
-                "font-mono-num truncate text-[9px] tracking-wide",
-                active ? "text-ink" : "text-ink/35"
-              )}
-            >
-              {label}
-            </span>
-            {i < steps.length - 1 && (
-              <span
-                className={cn(
-                  "h-px min-w-[8px] flex-1",
-                  done ? "bg-green" : "bg-line"
-                )}
-                aria-hidden
-              />
-            )}
-          </li>
-        );
-      })}
-    </ol>
-  );
+  return <AuthProgressRail steps={steps} activeIndex={activeIndex} />;
 }

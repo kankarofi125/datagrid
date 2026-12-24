@@ -4,6 +4,7 @@ import { requireAdmin, requireUser } from "@/lib/auth/session";
 import { privateJson } from "@/lib/http-cache";
 import { buildVectorReceiptPdf } from "@/lib/pdf-builder";
 import { receiptHtml, type ReceiptData } from "@/lib/receipt";
+import { transferInParties } from "@/lib/receipt-text";
 
 function resolveChannelName(
   service: string,
@@ -74,6 +75,7 @@ export async function GET(
     smartCardNumber: tx.smartCardNumber,
     customerName: tx.customerName,
     payerName: tx.user?.name || tx.user?.phoneLocal || null,
+    transferIn: transferInParties(tx.service, meta, tx.phone, tx.user),
     channel: resolveChannelName(tx.service, tx.fundingProvider),
     token: tx.token,
     packageCode: tx.packageCode,

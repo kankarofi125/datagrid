@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminSubTabs, INFRA_TABS } from "@/components/admin/AdminSubTabs";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
-import { Button } from "@/components/ui/Button";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
-import { Card } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { LoadError, Notice, PageSkeleton, Switch } from "@/components/admin/tables";
 
 type Gateway = {
   key: string;
@@ -17,6 +12,26 @@ type Gateway = {
   mode: string;
   envConfigured: boolean;
   paymentMode: string;
+};
+
+/** What each switch controls for customers. */
+const CONSEQUENCES: Record<string, { use: string; off: string }> = {
+  payrant: {
+    use: "Dedicated bank accounts that customers fund by transfer.",
+    off: "Customers cannot create a dedicated bank account.",
+  },
+  paystack: {
+    use: "Card and bank checkout for wallet funding.",
+    off: "Customers cannot fund their wallet with Paystack.",
+  },
+  monnify: {
+    use: "Wallet funding through Monnify.",
+    off: "Customers cannot fund their wallet with Monnify.",
+  },
+  flutterwave: {
+    use: "Wallet funding through Flutterwave.",
+    off: "Customers cannot fund their wallet with Flutterwave.",
+  },
 };
 
 export default function AdminGatewaysPage() {
@@ -68,14 +83,14 @@ export default function AdminGatewaysPage() {
   }
 
   if (loading) {
-    return <SkeletonPage variant="adminCards" />;
+    return <PageSkeleton rows={4} />;
   }
 
   if (loadError) {
     return (
-      <LoadFailure
+      <LoadError
         title="Payment gateways could not load"
-        message="Unable to load gateway status. Please retry."
+        message="Check your connection and try again."
         onRetry={() => {
           setLoading(true);
           load();
@@ -85,99 +100,55 @@ export default function AdminGatewaysPage() {
   }
 
   return (
-    <div className="space-y-4 lg:space-y-5">
-      <AdminSubTabs tabs={INFRA_TABS} ariaLabel="Providers and rails sections" />
-      <AdminPageHeader
-        description="Payrant, Monnify, Paystack, and Flutterwave toggles (secrets remain encrypted in environment variables)."
-      />
+    <div className="rise-group space-y-4">
+      <AdminPageHeader description="Choose which gateways customers can use. API keys stay in the server environment." />
 
-      <div className="surface flex items-center justify-between gap-3 px-4 py-3 lg:max-w-md">
-        <div className="min-w-0">
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.12em] text-ink/50 lg:text-[11px]">
-            RUNTIME PAYMENT_MODE
-          </p>
-          <p className="font-mono-num mt-0.5 text-sm font-semibold uppercase text-ink">
-            {paymentMode}
-          </p>
-        </div>
-        <StatusBadge status={paymentMode} size="xs" />
-      </div>
+      <Notice tone={paymentMode === "simulate" ? "warning" : "info"}>
+        {paymentMode === "simulate"
+          ? "Payments are in simulate mode (PAYMENT_MODE). No real money is collected."
+          : "Payments are live (PAYMENT_MODE). Changes apply to real customers."}
+      </Notice>
+      <Notice tone="danger">{error}</Notice>
+      <Notice tone="success">{error ? null : msg}</Notice>
 
-      {error && <p className="text-xs font-medium text-danger sm:text-sm" role="alert">{error}</p>}
-      {msg && <p className="text-xs font-medium text-green sm:text-sm" role="status">{msg}</p>}
-
-      <MobileOnly>
-        <ul className="space-y-2.5">
-          {gateways.map((g) => (
-            <li key={g.key} className="surface p-3.5">
-              <div className="flex items-start justify-between gap-2.5">
+      <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        {gateways.map((g) => {
+          const info = CONSEQUENCES[g.code];
+          return (
+            <li key={g.key} className="surface flex flex-col p-4 lg:p-5">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[15px] font-semibold text-ink">{g.name}</p>
-                  <p className="font-mono-num mt-0.5 truncate text-[11px] text-ink/55">
-                    {g.envConfigured ? "ENV KEYS SET" : "NO ENV KEYS"} · {g.mode}
-                  </p>
+                  <p className="text-[15px] font-semibold text-ink">{g.name}</p>
+                  <p className="mt-0.5 text-[13px] text-ink/60">{info?.use}</p>
                 </div>
-                <StatusBadge status={g.enabled ? "ENABLED" : "DISABLED"} label={g.enabled ? "ON" : "OFF"} size="xs" />
+                <Switch
+                  checked={g.enabled}
+                  onChange={() => toggle(g)}
+                  disabled={pending}
+                  label={`${g.name} gateway`}
+                  showState
+                />
               </div>
-              <Button
-                size="sm"
-                className="mt-3 w-full"
-                variant={g.enabled ? "secondary" : "primary"}
-                disabled={pending}
-                onClick={() => toggle(g)}
-              >
-                {g.enabled ? "Disable gateway" : "Enable gateway"}
-              </Button>
+              <p className="mt-3 rounded-control bg-well px-3 py-2 text-xs text-ink/72">
+                {g.enabled ? "If switched off: " : "Off now. "}
+                {info?.off ?? "Customers cannot use it."}
+              </p>
+              <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-xs">
+                <div className="flex gap-1.5">
+                  <dt className="text-ink/60">API keys</dt>
+                  <dd className={g.envConfigured ? "font-semibold text-success" : "font-semibold text-warning"}>
+                    {g.envConfigured ? "Configured" : "Missing"}
+                  </dd>
+                </div>
+                <div className="flex gap-1.5">
+                  <dt className="text-ink/60">Mode</dt>
+                  <dd className="font-semibold text-ink">{g.mode}</dd>
+                </div>
+              </dl>
             </li>
-          ))}
-        </ul>
-      </MobileOnly>
-
-      <DesktopOnly>
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          {gateways.map((g) => (
-            <Card key={g.key} className="flex flex-col justify-between p-5">
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-base font-semibold tracking-[-0.02em] text-ink xl:text-lg">
-                      {g.name}
-                    </p>
-                    <p className="font-mono-num mt-1 truncate text-xs text-ink/52">
-                      CODE · {g.code}
-                    </p>
-                  </div>
-                  <StatusBadge
-                    status={g.enabled ? "ENABLED" : "DISABLED"}
-                    size="xs"
-                  />
-                </div>
-                <ul className="font-mono-num mt-4 space-y-1.5 border-t border-line/70 pt-3 text-xs text-ink/60">
-                  <li className="flex items-center justify-between gap-2">
-                    <span className="text-ink/45">ENV</span>
-                    <span className={g.envConfigured ? "font-semibold text-green" : "text-ink/60"}>
-                      {g.envConfigured ? "configured" : "missing keys"}
-                    </span>
-                  </li>
-                  <li className="flex items-center justify-between gap-2">
-                    <span className="text-ink/45">MODE</span>
-                    <span className="uppercase">{g.mode}</span>
-                  </li>
-                </ul>
-              </div>
-              <Button
-                size="sm"
-                className="mt-5 w-full"
-                variant={g.enabled ? "secondary" : "primary"}
-                disabled={pending}
-                onClick={() => toggle(g)}
-              >
-                {g.enabled ? "Disable gateway" : "Enable gateway"}
-              </Button>
-            </Card>
-          ))}
-        </div>
-      </DesktopOnly>
+          );
+        })}
+      </ul>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { appAbsoluteUrl } from "@/lib/domains";
 import { SITE_NAME } from "@/lib/site";
+import { BRAND } from "@/lib/brand-colors";
 import { formatNaira } from "@/lib/money";
 import {
   brandedEmailShell,
+  amountCard,
   detailRows,
   escapeHtml,
-  EMAIL_BRAND,
 } from "@/lib/email/templates/layout";
 
 export type FundEmailInput = {
@@ -22,22 +23,17 @@ export function buildFundEmailSubject(amount: number): string {
 
 export function buildFundEmailHtml(input: FundEmailInput): string {
   const name = (input.firstName || "there").trim() || "there";
-  const B = EMAIL_BRAND;
   const walletUrl = appAbsoluteUrl("/wallet");
 
   const bodyHtml = `
-    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${B.ink};">
+    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.navy};">
       Hi ${escapeHtml(name)},
     </p>
-    <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${B.muted};">
+    <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${BRAND.muted};">
       Your ${SITE_NAME} wallet was funded successfully. Funds are available for data, airtime, bills, and more.
     </p>
+    ${amountCard("Amount credited", formatNaira(input.amount))}
     ${detailRows([
-      {
-        label: "Amount credited",
-        value: formatNaira(input.amount),
-        emphasize: true,
-      },
       ...(input.balance != null
         ? [{ label: "New balance", value: formatNaira(input.balance) }]
         : []),
@@ -46,15 +42,15 @@ export function buildFundEmailHtml(input: FundEmailInput): string {
         : []),
       { label: "Reference", value: input.orderRef },
     ])}
-    <p style="margin:0 0 8px;font-size:13px;line-height:1.55;color:${B.muted};">
+    <p style="margin:0;font-size:13px;line-height:1.55;color:${BRAND.muted};">
       Keep this reference for your records. If you did not initiate this funding, contact support immediately.
     </p>
   `;
 
   return brandedEmailShell({
     preheader: `${formatNaira(input.amount, { compact: true })} added to your wallet`,
-    kicker: "Wallet",
     title: "Funds received",
+    status: { label: "Credited", tone: "success" },
     bodyHtml,
     ctaLabel: "Open wallet",
     ctaHref: walletUrl,

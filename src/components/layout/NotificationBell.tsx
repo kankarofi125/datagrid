@@ -11,6 +11,8 @@ import {
   type NotificationNote,
 } from "@/components/layout/NotificationsProvider";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Icon } from "@/components/ui/Icon";
+import { step } from "@/components/layout/motion";
 
 export function NotificationBell({
   className,
@@ -66,29 +68,23 @@ export function NotificationBell({
           if (!open) void reload();
         }}
         className={cn(
-          "relative flex items-center justify-center transition active:scale-95",
-          tone === "glass"
-            ? "floating-glass-pill-hero h-10 w-10 rounded-full text-white hover:bg-white/20"
+          "pressable relative flex shrink-0 items-center justify-center transition",
+          tone === "glass" || tone === "inverse"
+            ? "h-11 w-11 rounded-full border border-white/20 bg-white/8 text-white hover:bg-white/16"
             : tone === "floating"
-              ? "floating-glass-pill h-10 w-10 rounded-full text-ink hover:text-green"
-              : tone === "inverse"
-                ? "h-10 w-10 rounded-xl border border-white/15 bg-white/[0.08] text-paper hover:bg-white/[0.14]"
-                : "h-9 w-9 rounded-xl border border-ink/[0.09] bg-white text-ink hover:border-ink/20"
+              ? "h-11 w-11 rounded-full text-ink hover:bg-well"
+              : "h-10 w-10 rounded-control border border-line bg-card text-ink hover:border-line-strong hover:bg-well"
         )}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-haspopup="dialog"
         aria-expanded={open}
       >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden>
-          <path
-            d="M6 9a6 6 0 1 1 12 0c0 3.5 1.5 5 2 6H4c.5-1 2-2.5 2-6Z"
-            stroke="currentColor"
-            strokeWidth="1.6"
-          />
-          <path d="M10 19a2 2 0 0 0 4 0" stroke="currentColor" strokeWidth="1.6" />
-        </svg>
+        <Icon name="bell" />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber px-1 font-mono-num text-[9px] font-bold text-ink">
+          <span className={cn(
+            "pop num absolute flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white ring-2 ring-card",
+            tone === "floating" ? "right-1 top-1" : "-right-0.5 -top-0.5"
+          )}>
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -103,12 +99,12 @@ export function NotificationBell({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed right-2.5 top-[calc(max(10px,env(safe-area-inset-top,10px))+56px)] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_24px_60px_rgba(7,31,23,.26)] sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px] sm:rounded-[18px]"
+            className="fixed right-2.5 top-[calc(max(10px,env(safe-area-inset-top,10px))+56px)] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-card border border-line bg-card text-left shadow-lift sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px]"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-line bg-white px-3.5 py-3 sm:gap-3 sm:px-4">
+            <div className="flex items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2 sm:gap-3">
               <div>
-                <p className="text-sm font-semibold text-ink">Notifications</p>
-                <p className="mt-0.5 font-mono-num text-[10px] uppercase tracking-wider text-ink/50">
+                <p className="text-[15px] font-semibold text-ink">Notifications</p>
+                <p className="text-xs text-ink/60">
                   {unread > 0 ? `${unread} unread` : "All caught up"}
                 </p>
               </div>
@@ -117,7 +113,7 @@ export function NotificationBell({
                   <button
                     type="button"
                     onClick={() => void markAll()}
-                    className="min-h-9 rounded-lg px-2 text-[11px] font-semibold text-green hover:bg-green/[0.06]"
+                    className="min-h-11 rounded-control px-2.5 text-xs font-semibold text-brand hover:bg-brand-soft"
                   >
                     Mark all read
                   </button>
@@ -125,10 +121,10 @@ export function NotificationBell({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-ink/[0.05] text-lg text-ink/60 hover:bg-ink/[0.1]"
+                  className="flex h-11 w-11 items-center justify-center rounded-full text-ink/60 hover:bg-well hover:text-ink"
                   aria-label="Close notifications"
                 >
-                  ×
+                  <Icon name="x" size={18} />
                 </button>
               </div>
             </div>
@@ -145,22 +141,22 @@ export function NotificationBell({
                 </li>
               ) : error && items.length === 0 ? (
                 <li className="px-3 py-7 text-center sm:px-4 sm:py-10">
-                  <p className="text-sm font-medium text-ink/65">Alerts could not be loaded.</p>
+                  <p className="text-sm font-medium text-ink/72">Alerts could not be loaded.</p>
                   <button
                     type="button"
                     onClick={() => void reload(true)}
-                    className="mt-3 text-xs font-semibold text-green"
+                    className="mt-2 min-h-11 px-3 text-[13px] font-semibold text-brand"
                   >
                     Try again
                   </button>
                 </li>
               ) : items.length === 0 ? (
-                <li className="px-3 py-7 text-center text-[13px] text-ink/50 sm:px-4 sm:py-10 sm:text-sm">
+                <li className="rise px-3 py-7 text-center text-[13px] text-ink/60 [--i:1] sm:px-4 sm:py-10 sm:text-sm">
                   You&apos;re all caught up.
                 </li>
               ) : (
                 <AnimatePresence initial={false}>
-                  {items.map((note) => (
+                  {items.map((note, index) => (
                     <motion.li
                       layout
                       key={note.id}
@@ -171,23 +167,24 @@ export function NotificationBell({
                       exit={{ opacity: 0, x: 120, height: 0 }}
                       transition={{ duration: 0.2 }}
                       className={cn(
-                        "touch-pan-y cursor-grab border-b border-line bg-paper px-3 py-2.5 active:cursor-grabbing sm:px-4 sm:py-3",
-                        note.status === "UNREAD" && "bg-green/[0.045]"
+                        "touch-pan-y cursor-grab border-b border-line bg-card px-4 py-3 last:border-b-0 active:cursor-grabbing",
+                        note.status === "UNREAD" && "bg-well"
                       )}
                     >
-                      <div className="flex items-start gap-2.5">
+                      {/* Inside the swipeable row, so it never fights the drag. */}
+                      <div className="rise flex items-start gap-2.5" style={step(1 + index)}>
                         <span
                           className={cn(
-                            "mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full",
-                            note.status === "UNREAD" ? "bg-green" : "bg-ink/15"
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            note.status === "UNREAD" ? "bg-brand" : "bg-line-strong"
                           )}
                         />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-semibold leading-snug text-ink sm:text-[13px]">
+                          <p className="text-[13px] font-semibold leading-snug text-ink">
                             {note.title}
                           </p>
-                          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-ink/55 sm:mt-1 sm:text-xs">{note.body}</p>
-                          <p className="mt-1.5 font-mono-num text-[10px] text-ink/45">
+                          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-ink/72">{note.body}</p>
+                          <p className="num mt-1 text-[11px] text-ink/60">
                             {formatNigeriaDateTime(note.createdAt)}
                           </p>
                         </div>
@@ -198,14 +195,15 @@ export function NotificationBell({
               )}
             </ul>
 
-            <div className="flex items-center justify-between border-t border-line bg-white px-3 py-2 sm:px-4 sm:py-2.5">
-              <span className="hidden text-[9px] text-ink/35 sm:inline">Swipe an alert to dismiss</span>
+            <div className="flex items-center justify-between border-t border-line px-4">
+              <span className="hidden text-[11px] text-ink/60 sm:inline">Swipe an alert to dismiss</span>
               <Link
                 href={historyHref}
-                className="ml-auto text-[11px] font-semibold text-green sm:text-xs"
+                className="ml-auto inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-brand"
                 onClick={() => setOpen(false)}
               >
-                View history →
+                View history
+                <Icon name="arrow-right" size={14} />
               </Link>
             </div>
           </motion.section>

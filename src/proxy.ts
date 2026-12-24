@@ -25,21 +25,34 @@ const PAUSED_HTML = `<!DOCTYPE html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Deployment temporarily paused</title>
+  <title>DataGrid is paused</title>
   <style>
-    html, body { margin: 0; height: 100%; background: #f5f3ec; color: #0e211a; }
+    html, body { margin: 0; min-height: 100%; background: #f9f8fa; color: #0c1b2e; }
     body {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      box-sizing: border-box;
+      font-family: Poppins, ui-sans-serif, system-ui, -apple-system, sans-serif;
       padding: 24px;
     }
-    p { margin: 0; font-size: 16px; line-height: 1.5; text-align: center; }
+    main {
+      max-width: 340px;
+      padding: 32px 24px;
+      text-align: center;
+      background: #fff;
+      border: 1px solid #e7e8ea;
+      border-radius: 20px;
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.02em; }
+    p { margin: 0; font-size: 16px; line-height: 1.6; color: #55616f; }
   </style>
 </head>
 <body>
-  <p>Deployment temporarily paused, hosting expired</p>
+  <main>
+    <h1>DataGrid is paused</h1>
+    <p>The service is temporarily unavailable. Please check back soon.</p>
+  </main>
 </body>
 </html>`;
 
@@ -55,6 +68,7 @@ const ADMIN_SHORTHAND_PREFIXES = [
   "/disputes",
   "/integrations",
   "/audit",
+  "/team",
   "/settings",
 ];
 

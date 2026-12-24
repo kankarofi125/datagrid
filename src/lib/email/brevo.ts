@@ -7,6 +7,7 @@ import {
   buildOtpEmailText,
   type OtpEmailContent,
 } from "@/lib/email/templates/otp";
+import { ROOT_DOMAIN } from "@/lib/domains";
 
 const BREVO_API = "https://api.brevo.com/v3/smtp/email";
 
@@ -46,7 +47,7 @@ function fromAddress(): { email: string; name: string } {
   const email =
     process.env.BREVO_FROM_EMAIL?.trim() ||
     process.env.EMAIL_FROM?.trim() ||
-    "auth@datagrid-ng.com";
+    `auth@${ROOT_DOMAIN}`;
   const name =
     process.env.BREVO_FROM_NAME?.trim() ||
     process.env.NEXT_PUBLIC_APP_NAME?.trim() ||

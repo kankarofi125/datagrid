@@ -52,22 +52,9 @@ async function main() {
   const analytics = await (await admin.fetch(`${base}/api/admin/analytics`)).json();
   console.log("analytics gmv", analytics.gmv, "orders", analytics.orders, "users", analytics.users);
 
-  const plans = await (await admin.fetch(`${base}/api/admin/plans`)).json();
-  const plan = plans.plans?.[0];
-  if (plan) {
-    const patch = await (
-      await admin.fetch(`${base}/api/admin/plans`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: plan.id,
-          retailPrice: plan.retailPrice,
-          resellerPrice: plan.resellerPrice,
-        }),
-      })
-    ).json();
-    console.log("plan patch", patch.ok);
-  }
+  // Saving a price takes a super admin, so this only reads the list.
+  const pricing = await (await admin.fetch(`${base}/api/admin/pricing`)).json();
+  console.log("priced items", pricing.items?.length);
 
   const credit = await (
     await admin.fetch(`${base}/api/admin/wallets`, {

@@ -4,29 +4,33 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { DigitField } from "@/components/ui/DigitField";
-import { Input } from "@/components/ui/Input";
-import { TopUtilityStrip } from "@/components/layout/TopUtilityStrip";
+import { AUTH_CTA, AuthCodeActions, PinCaption } from "@/components/auth/AuthCodeActions";
+import { AuthCodeField } from "@/components/auth/AuthCodeField";
+import { AuthField } from "@/components/auth/AuthField";
 import {
   AuthLegalFooter,
   AuthNotice,
   AuthShell,
-  AuthTextAction,
 } from "@/components/auth/AuthShell";
-import { AuthProgressRail } from "@/components/auth/AuthProgressRail";
 import {
   AuthOrDivider,
   GoogleAuthButton,
 } from "@/components/auth/GoogleAuthButton";
 import { AuthStepTransition } from "@/components/auth/AuthStepTransition";
 import { AuthPageSkeleton } from "@/components/auth/AuthPageSkeleton";
+import { leaveForApp, warmUpApp } from "@/components/auth/leaveForApp";
 import {
+  codeStepCopy,
+  OFFLINE_ERROR,
+  useCodeCheck,
+} from "@/components/auth/useCodeCheck";
+import {
+  formatPhoneDisplay,
   sanitizeNgPhoneInput,
   toLocalPhone,
-  NG_LOCAL_MAX_DIGITS,
 } from "@/lib/phone";
 import { OTP_LENGTH, OTP_TTL_SECONDS } from "@/lib/auth/otp-constants";
-import { resolveAppDestination } from "@/lib/domains";
+import { closeTouchKeyboard } from "@/lib/touch-keyboard";
 
 const DEFAULT_OTP_TTL_SEC = OTP_TTL_SECONDS;
 
@@ -45,40 +49,30 @@ type Busy =
   | "resend"
   | "savePin";
 
-function formatCountdown(totalSec: number) {
-  const s = Math.max(0, totalSec);
-  const m = Math.floor(s / 60);
-  const r = s % 60;
-  return `${m}:${String(r).padStart(2, "0")}`;
-}
-
 function stepCopy(step: Step) {
   switch (step) {
     case "details":
       return {
-        h: "JOIN THE GRID.",
-        d: "Name, email, and your Nigerian line — we verify both before opening a wallet.",
+        h: "Create your account",
+        d: "We verify your phone and email before opening your wallet.",
       };
     case "phone-otp":
       return {
-        h: "VERIFY YOUR LINE.",
+        h: "Check your phone",
         d: "Enter the 6-digit code we sent to WhatsApp (SMS if WhatsApp fails).",
       };
     case "email-otp":
       return {
-        h: "VERIFY YOUR EMAIL.",
-        d: "Enter the 6-digit code we emailed. You’ll use this email to sign in later.",
+        h: "Check your email",
+        d: "Enter the 6-digit code we emailed. You can use this email to sign in.",
       };
     case "pin-setup":
       return {
-        h: "CREATE PIN.",
-        d: "Choose a 4-digit PIN for logins and purchases.",
+        h: "Create a PIN",
+        d: "Choose a 4-digit PIN for sign-ins and purchases.",
       };
     case "pin-confirm":
-      return {
-        h: "CONFIRM PIN.",
-        d: "Enter the same PIN once more to finish.",
-      };
+      return { h: "Confirm your PIN", d: "Enter the same PIN once more." };
   }
 }
 
@@ -97,12 +91,9 @@ function railIndex(step: Step) {
 
 export default function SignupPage() {
   return (
-    <div className="min-h-screen bg-grid-paper">
-      <TopUtilityStrip />
-      <Suspense fallback={<AuthPageSkeleton compact />}>
-        <SignupForm />
-      </Suspense>
-    </div>
+    <Suspense fallback={<AuthPageSkeleton variant="signup" />}>
+      <SignupForm />
+    </Suspense>
   );
 }
 
@@ -118,6 +109,8 @@ function SignupForm() {
   const [pin, setPin] = useState("");
   const [pinConfirm, setPinConfirm] = useState("");
   const [emailHint, setEmailHint] = useState<string | null>(null);
+  /** The verification email never left: offer a retry, not a code box. */
+  const [emailSendFailed, setEmailSendFailed] = useState(false);
   const [channelHint, setChannelHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
@@ -126,11 +119,22 @@ function SignupForm() {
   const [busy, setBusy] = useState<Busy>(null);
   const [navigating, setNavigating] = useState(false);
   const busyRef = useRef<Busy>(null);
+  const check = useCodeCheck();
 
   const local = toLocalPhone(phone);
   const referral = params.get("ref") || undefined;
   const googlePrefill = params.get("google") === "1";
-  const copy = useMemo(() => stepCopy(step), [step]);
+  const emailUnsent = step === "email-otp" && emailSendFailed;
+  const copy = useMemo(
+    () =>
+      emailUnsent
+        ? {
+            h: "Email not sent",
+            d: "Your phone is verified. Send the email code again to continue.",
+          }
+        : stepCopy(step),
+    [step, emailUnsent]
+  );
   const anyBusy = busy !== null || navigating;
   const googleHref = `/api/auth/google/start${
     referral ? `?ref=${encodeURIComponent(referral)}` : ""
@@ -157,6 +161,10 @@ function SignupForm() {
     setOtpExpiresAt(Date.now() + sec * 1000);
     setOtpRemainingSec(sec);
   }
+
+  useEffect(() => {
+    if (step !== "details") warmUpApp();
+  }, [step]);
 
   useEffect(() => {
     if (!otpExpiresAt) return;
@@ -221,6 +229,8 @@ function SignupForm() {
       return;
     }
 
+    // On a phone the envelope folds next: give it the whole screen.
+    const screenClear = closeTouchKeyboard();
     void runBusy("start", async () => {
       const res = await fetch("/api/auth/signup/start", {
         method: "POST",
@@ -240,6 +250,7 @@ function SignupForm() {
         if (data.cooldownSec) setCooldown(data.cooldownSec);
         return;
       }
+      await screenClear;
       setEmailHint(data.emailHint || null);
       setChannelHint(data.channelHint || null);
       setCode("");
@@ -251,66 +262,102 @@ function SignupForm() {
     });
   }
 
-  function verifyPhone() {
+  function verifyPhone(codeValue: string) {
     void runBusy("verifyPhone", async () => {
-      const res = await fetch("/api/auth/signup/verify-phone", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code }),
-      });
+      const res = await check.check(() =>
+        fetch("/api/auth/signup/verify-phone", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: codeValue }),
+        })
+      );
+      if (!res) {
+        setError(OFFLINE_ERROR);
+        check.reject();
+        return;
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || "Incorrect code");
-        if (data.code === "SIGNUP_EXPIRED") setStep("details");
-        // Phone may already be verified while email send failed — let them resend.
-        if (data.phoneVerified || data.code === "EMAIL_OTP_FAILED") {
+        const emailUnsentNow = data.phoneVerified || data.code === "EMAIL_OTP_FAILED";
+        if (data.code === "SIGNUP_EXPIRED" || emailUnsentNow) check.reset();
+        else check.reject();
+        if (data.code === "SIGNUP_EXPIRED") {
           setCode("");
+          setStep("details");
+        }
+        // Phone may already be verified while email send failed — let them resend.
+        if (emailUnsentNow) {
+          setCode("");
+          setEmailSendFailed(true);
+          setOtpExpiresAt(null);
+          setOtpRemainingSec(0);
           setStep("email-otp");
         }
         return;
       }
-      setCode("");
       setEmailHint(data.emailHint || emailHint);
       if (data.step === "create" || data.emailSkipped) {
         // Finish account creation (email already verified via Google)
-        await finishSignup();
+        await finishSignup(codeValue);
         return;
       }
+      await check.confirm();
+      check.reset();
+      setCode("");
+      setEmailSendFailed(false);
       startOtpCountdown(data.expiresInSec);
       setStep("email-otp");
     });
   }
 
-  async function finishSignup(emailCode?: string) {
-    const res = await fetch("/api/auth/signup/verify-email", {
-      method: "POST",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: emailCode || code }),
-    });
+  async function finishSignup(emailCode: string) {
+    const res = await check.check(() =>
+      fetch("/api/auth/signup/verify-email", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: emailCode }),
+      })
+    );
+    if (!res) {
+      setError(OFFLINE_ERROR);
+      check.reject();
+      return false;
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       setError(data.error || "Could not finish signup");
-      if (data.code === "SIGNUP_EXPIRED") setStep("details");
-      if (data.code === "PHONE_REQUIRED") setStep("phone-otp");
+      if (data.code === "SIGNUP_EXPIRED" || data.code === "PHONE_REQUIRED") {
+        check.reset();
+        setCode("");
+        setStep(data.code === "SIGNUP_EXPIRED" ? "details" : "phone-otp");
+      } else {
+        check.reject();
+      }
       return false;
     }
+    await check.confirm();
+    check.reset();
+    setCode("");
     setPin("");
     setPinConfirm("");
     setStep("pin-setup");
     return true;
   }
 
-  function verifyEmail() {
+  function verifyEmail(codeValue: string) {
     void runBusy("verifyEmail", async () => {
-      await finishSignup(code);
+      await finishSignup(codeValue);
     });
   }
 
   function resend(channel: "phone" | "email") {
+    if (check.phase !== "idle") setCode("");
+    check.reset();
     void runBusy("resend", async () => {
       const res = await fetch("/api/auth/signup/resend", {
         method: "POST",
@@ -326,36 +373,104 @@ function SignupForm() {
       }
       if (data.skipped) return;
       setCode("");
+      if (channel === "email") setEmailSendFailed(false);
       if (data.channelHint) setChannelHint(data.channelHint);
       if (data.emailHint) setEmailHint(data.emailHint);
       startOtpCountdown(data.expiresInSec);
     });
   }
 
-  function savePin() {
-    if (pin !== pinConfirm) {
+  function savePin(confirmValue: string) {
+    if (pin !== confirmValue) {
       setError("PINs do not match");
+      check.reject();
+      return;
+    }
+    void runBusy("savePin", async () => {
+      const res = await check.check(() =>
+        fetch("/api/auth/pin", {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin }),
+        })
+      );
+      if (!res) {
+        setError(OFFLINE_ERROR);
+        check.reject();
+        return;
+      }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || "Could not save PIN");
+        check.reject();
+        return;
+      }
+      await check.confirm({ leaving: true });
+      setNavigating(true);
+      leaveForApp();
+    });
+  }
+
+  const letter = step === "phone-otp" || step === "email-otp";
+  /** A refused code is explained under the title; a refused PIN, beside its boxes. */
+  const errorNotice = error && !(check.rejected && letter) ? (
+    <AuthNotice tone="danger">
+      {error}
+      {cooldown > 0 ? ` (${cooldown}s)` : ""}
+    </AuthNotice>
+  ) : null;
+
+  function typeCode(value: string) {
+    if (check.rejected) {
+      check.typed();
+      setError(null);
+    }
+    setCode(value);
+  }
+
+  const view =
+    letter && !emailUnsent
+      ? codeStepCopy(check, {
+          title: copy.h,
+          description: (
+            <>
+              Enter the {OTP_LENGTH}-digit code sent
+              {step === "phone-otp" && channelHint ? ` by ${channelHint}` : ""} to{" "}
+              <strong className="num font-semibold text-ink">
+                {step === "phone-otp"
+                  ? formatPhoneDisplay(local || phone)
+                  : emailHint || email || "your email"}
+              </strong>
+            </>
+          ),
+          checking: "Checking your code",
+          done: "You’re verified",
+          doneBody: step === "phone-otp" ? "Your phone is confirmed." : "Your email is confirmed.",
+          error,
+        })
+      : step === "pin-confirm"
+        ? codeStepCopy(check, {
+            title: copy.h,
+            description: copy.d,
+            checking: "Saving your PIN",
+            done: "You’re all set",
+            doneBody: "Opening your wallet.",
+          })
+        : { title: copy.h, description: copy.d };
+
+  function goBack() {
+    check.reset();
+    setError(null);
+    if (step === "pin-confirm") {
       setPin("");
       setPinConfirm("");
       setStep("pin-setup");
       return;
     }
-    void runBusy("savePin", async () => {
-      const res = await fetch("/api/auth/pin", {
-        method: "POST",
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        setError(data.error || "Could not save PIN");
-        return;
-      }
-      setNavigating(true);
-      window.location.replace(resolveAppDestination("/dashboard"));
-    });
+    setCode("");
+    setStep("details");
   }
 
   const form = (
@@ -363,72 +478,72 @@ function SignupForm() {
       className="flex flex-col gap-4 sm:gap-5"
       onSubmit={(e) => {
         e.preventDefault();
+        // Code and PIN steps submit themselves on the last digit.
         if (step === "details") startSignup();
-        else if (step === "phone-otp") verifyPhone();
-        else if (step === "email-otp") verifyEmail();
-        else if (step === "pin-setup") {
-          if (pin.length === 4) {
-            setPinConfirm("");
-            setStep("pin-confirm");
-          }
-        } else if (step === "pin-confirm") savePin();
       }}
     >
       <AuthStepTransition stepKey={step}>
       <div className="flex flex-col gap-4 sm:gap-5">
       {googlePrefill && step === "details" && (
         <AuthNotice tone="success">
-          Google verified your email. Confirm your details, add your Nigerian
-          line, and we’ll skip the email code after phone verification.
+          Google verified your email. Confirm your details and add your Nigerian
+          number. We’ll skip the email code after phone verification.
         </AuthNotice>
       )}
 
       {step === "details" && (
         <>
-          {!googlePrefill && (
-            <>
-              <GoogleAuthButton href={googleHref} />
-              <AuthOrDivider label="Or create with details" />
-            </>
+          <div className="flex flex-col gap-2">
+            <AuthField
+              name="name"
+              autoComplete="name"
+              label="Full name"
+              icon="user"
+              value={name}
+              maxLength={70}
+              autoFocus={googlePrefill}
+              onChange={(e) => setName(e.target.value)}
+              disabled={anyBusy}
+            />
+            <AuthField
+              name="email"
+              type="email"
+              autoComplete="email"
+              label="Email"
+              icon="mail"
+              value={email}
+              maxLength={120}
+              hint="For sign-in and receipts"
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={anyBusy}
+            />
+            <AuthField
+              name="phone"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              label="Phone number"
+              icon="phone"
+              value={phone}
+              hint="11-digit Nigerian mobile number"
+              onChange={(e) => setPhone(sanitizeNgPhoneInput(e.target.value))}
+              disabled={anyBusy}
+            />
+          </div>
+          {referral && (
+            <p className="flex items-center gap-2 text-[13px] text-ink/65">
+              Referral code
+              <span className="font-code rounded-full bg-well px-2.5 py-0.5 text-xs font-medium text-ink">
+                {referral}
+              </span>
+            </p>
           )}
-          <Input
-            name="name"
-            label="Full name"
-            autoComplete="name"
-            value={name}
-            maxLength={70}
-            placeholder="Your Name"
-            autoFocus={googlePrefill}
-            onChange={(e) => setName(e.target.value)}
-            disabled={anyBusy}
-          />
-          <Input
-            name="email"
-            type="email"
-            label="Email"
-            autoComplete="email"
-            value={email}
-            maxLength={120}
-            placeholder="you@example.com"
-            onChange={(e) => setEmail(e.target.value)}
-            disabled={anyBusy}
-            hint="Sign-in, receipts, and optional 2FA"
-          />
-          <DigitField
-            label="Phone number"
-            length={NG_LOCAL_MAX_DIGITS}
-            value={phone}
-            onChange={(v) => setPhone(sanitizeNgPhoneInput(v))}
-            inputMode="tel"
-            variant="field"
-            disabled={anyBusy}
-            aria-label="Nigerian phone number"
-            hint="11-digit mobile (e.g. 0803…)"
-          />
+          {errorNotice}
           <Button
             type="submit"
             fullWidth
             size="lg"
+            className={AUTH_CTA}
             loading={busy === "start"}
             disabled={
               anyBusy ||
@@ -439,11 +554,17 @@ function SignupForm() {
           >
             {busy === "start" ? "Sending phone code…" : "Continue"}
           </Button>
-          <p className="text-center text-[13px] leading-relaxed text-ink/50">
-            Already on the grid?{" "}
+          {!googlePrefill && (
+            <>
+              <AuthOrDivider label="or" />
+              <GoogleAuthButton href={googleHref} />
+            </>
+          )}
+          <p className="text-center text-[13px] leading-relaxed text-ink/65">
+            Already have an account?{" "}
             <Link
               href="/login"
-              className="font-semibold text-green hover:underline"
+              className="inline-block py-2 font-semibold text-brand hover:underline"
             >
               Sign in
             </Link>
@@ -451,231 +572,137 @@ function SignupForm() {
         </>
       )}
 
-      {step === "phone-otp" && (
+      {(step === "phone-otp" || (step === "email-otp" && !emailSendFailed)) && (
         <>
-          <DigitField
-            label="Phone code"
+          <AuthCodeField
+            aria-label={
+              step === "phone-otp" ? "Phone verification code" : "Email verification code"
+            }
             length={OTP_LENGTH}
             value={code}
-            onChange={setCode}
+            onChange={typeCode}
             autoFocus
-            disabled={anyBusy || otpRemainingSec <= 0}
-            hint={
-              channelHint
-                ? `Sent via ${channelHint} to ${local || phone}`
-                : `Sent to ${local || phone}`
-            }
-            aria-label="Phone verification code"
+            phase={check.phase}
+            disabled={busy === "resend" || otpRemainingSec <= 0}
+            onWrongEnd={() => {
+              setCode("");
+              check.settle();
+            }}
+            onComplete={(value) => {
+              if (otpRemainingSec <= 0) return;
+              if (step === "phone-otp") verifyPhone(value);
+              else verifyEmail(value);
+            }}
           />
-          <OtpBanner remainingSec={otpRemainingSec} active={Boolean(otpExpiresAt)} />
-          <Button
-            type="submit"
-            fullWidth
-            size="lg"
-            loading={busy === "verifyPhone"}
-            disabled={
-              anyBusy || code.length < OTP_LENGTH || otpRemainingSec <= 0
-            }
-          >
-            {busy === "verifyPhone" ? "Verifying…" : "Verify phone"}
-          </Button>
-          <div className="flex flex-col gap-0.5">
-            <AuthTextAction
-              disabled={anyBusy || cooldown > 0}
-              loading={busy === "resend"}
-              onClick={() => resend("phone")}
-            >
-              {busy === "resend"
-                ? "Sending…"
-                : cooldown > 0
-                  ? `Resend in ${cooldown}s`
-                  : "Resend code"}
-            </AuthTextAction>
-            <AuthTextAction
-              tone="muted"
-              disabled={anyBusy}
-              onClick={() => {
-                setStep("details");
-                setCode("");
-                setError(null);
-              }}
-            >
-              Edit details
-            </AuthTextAction>
-          </div>
+          {errorNotice}
+          <AuthCodeActions
+            hidden={check.away}
+            remainingSec={otpRemainingSec}
+            counting={Boolean(otpExpiresAt)}
+            cooldown={cooldown}
+            sending={busy === "resend"}
+            disabled={anyBusy}
+            onResend={() => resend(step === "phone-otp" ? "phone" : "email")}
+          />
         </>
       )}
 
-      {step === "email-otp" && (
+      {step === "email-otp" && emailSendFailed && (
         <>
-          <DigitField
-            label="Email code"
-            length={OTP_LENGTH}
-            value={code}
-            onChange={setCode}
-            autoFocus
-            disabled={anyBusy || otpRemainingSec <= 0}
-            hint={
-              emailHint
-                ? `Sent to ${emailHint}`
-                : "Check your inbox for a 6-digit code"
-            }
-            aria-label="Email verification code"
-          />
-          <OtpBanner remainingSec={otpRemainingSec} active={Boolean(otpExpiresAt)} />
+          {errorNotice}
           <Button
-            type="submit"
             fullWidth
             size="lg"
-            loading={busy === "verifyEmail"}
-            disabled={
-              anyBusy || code.length < OTP_LENGTH || otpRemainingSec <= 0
-            }
-          >
-            {busy === "verifyEmail"
-              ? "Creating account…"
-              : "Verify & create account"}
-          </Button>
-          <AuthTextAction
-            disabled={anyBusy || cooldown > 0}
+            className={AUTH_CTA}
             loading={busy === "resend"}
+            disabled={anyBusy || cooldown > 0}
             onClick={() => resend("email")}
           >
             {busy === "resend"
               ? "Sending…"
               : cooldown > 0
-                ? `Resend in ${cooldown}s`
-                : "Resend email code"}
-          </AuthTextAction>
+                ? `Try again in ${cooldown}s`
+                : "Send email code again"}
+          </Button>
         </>
       )}
 
       {step === "pin-setup" && (
         <>
-          <DigitField
-            label="New login PIN"
+          <PinCaption>Choose 4 digits</PinCaption>
+          <AuthCodeField
+            aria-label="Create PIN"
             length={4}
             value={pin}
-            onChange={setPin}
+            onChange={(value) => {
+              setError(null);
+              setPin(value);
+            }}
             masked
             autoFocus
-            hint="Used for login and wallet purchases"
-            aria-label="Create PIN"
+            phase="idle"
+            onComplete={(value) => {
+              setPin(value);
+              setPinConfirm("");
+              setStep("pin-confirm");
+            }}
           />
-          <Button
-            type="submit"
-            fullWidth
-            size="lg"
-            disabled={anyBusy || pin.length < 4}
-          >
-            Continue
-          </Button>
+          {errorNotice}
         </>
       )}
 
       {step === "pin-confirm" && (
         <>
-          <DigitField
-            label="Confirm PIN"
+          <PinCaption>{check.away ? view.title : "Enter the same 4 digits"}</PinCaption>
+          <AuthCodeField
+            aria-label="Confirm PIN"
             length={4}
             value={pinConfirm}
-            onChange={setPinConfirm}
+            onChange={(value) => {
+              if (check.rejected) {
+                check.typed();
+                setError(null);
+              }
+              setPinConfirm(value);
+            }}
             masked
             autoFocus
-            disabled={busy === "savePin"}
-            aria-label="Confirm PIN"
-          />
-          <Button
-            type="submit"
-            fullWidth
-            size="lg"
-            disabled={anyBusy || pinConfirm.length < 4}
-            loading={busy === "savePin" || navigating}
-          >
-            {busy === "savePin" || navigating ? "Saving PIN…" : "Save PIN & enter"}
-          </Button>
-          <AuthTextAction
-            tone="muted"
-            disabled={anyBusy}
-            onClick={() => {
-              setPin("");
+            phase={check.phase}
+            onWrongEnd={() => {
               setPinConfirm("");
-              setStep("pin-setup");
+              if (pin !== pinConfirm) {
+                check.reset();
+                setPin("");
+                setStep("pin-setup");
+              } else {
+                check.settle();
+              }
             }}
-          >
-            Start over
-          </AuthTextAction>
+            onComplete={(value) => savePin(value)}
+          />
+          {errorNotice}
         </>
       )}
 
       </div>
       </AuthStepTransition>
 
-      {error && (
-        <p
-          className="rounded-xl bg-danger/[0.06] px-3 py-2.5 text-[13px] leading-snug text-danger"
-          role="alert"
-        >
-          {error}
-          {cooldown > 0 ? ` (${cooldown}s)` : ""}
-        </p>
-      )}
     </form>
   );
 
   return (
     <AuthShell
-      title={copy.h}
-      description={copy.d}
-      brandKicker="NEW ACCOUNT"
-      brandTitle={
-        <>
-          JOIN
-          <br />
-          THE GRID.
-        </>
-      }
-      brandBody="We verify your Nigerian line and email before your wallet opens — so sign-in with phone or email stays trustworthy."
-      brandPoints={[
-        "Name, email, and phone — verified first",
-        "Google optional, then prove your line",
-        "One PIN for login and purchases",
-      ]}
-      rail={
-        <AuthProgressRail
-          steps={["Details", "Phone", "Email", "PIN"]}
-          activeIndex={railIndex(step)}
-        />
-      }
-      footerNote={<AuthLegalFooter />}
+      stepKey={step}
+      scene={letter ? "letter" : "wave"}
+      size="short"
+      title={view.title}
+      description={view.description}
+      progress={{ labels: ["Details", "Phone", "Email", "PIN"], index: railIndex(step) }}
+      onBack={letter || step === "pin-confirm" ? goBack : undefined}
+      backDisabled={anyBusy}
+      footerNote={step === "details" ? <AuthLegalFooter /> : undefined}
     >
       {form}
     </AuthShell>
-  );
-}
-
-function OtpBanner({
-  remainingSec,
-  active,
-}: {
-  remainingSec: number;
-  active: boolean;
-}) {
-  if (!active) return null;
-  const expired = remainingSec <= 0;
-  return (
-    <p
-      className={
-        expired
-          ? "rounded-xl bg-danger/[0.06] px-3 py-2 text-center font-mono-num text-[11px] tracking-wide text-danger"
-          : "rounded-xl bg-ink/[0.03] px-3 py-2 text-center font-mono-num text-[11px] tracking-wide text-ink/55"
-      }
-      role="status"
-      aria-live="polite"
-    >
-      {expired
-        ? "Code expired — request a new one"
-        : `Code expires in ${formatCountdown(remainingSec)}`}
-    </p>
   );
 }

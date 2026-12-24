@@ -7,16 +7,12 @@ import {
   revokeMobileToken,
 } from "@/lib/auth/mobile-token";
 import { prisma } from "@/lib/db";
-import { isValidPin, verifyPin } from "@/lib/auth/pin";
+import { isValidPin } from "@/lib/auth/pin";
 import {
   maskEmail,
   resolveUserByIdentifier,
 } from "@/lib/auth/resolve-identifier";
-import {
-  clearPinFailures,
-  getPinLockStatus,
-  recordPinFailure,
-} from "@/lib/auth/pin-lockout";
+import { checkPin } from "@/lib/auth/pin-lockout";
 import { startEmail2faChallenge } from "@/lib/auth/login-2fa";
 import { requestOtp, verifyOtp } from "@/lib/auth/otp";
 import { getGoogleAudiences, verifyGoogleIdToken } from "@/lib/auth/google";
@@ -462,32 +458,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const lock = await getPinLockStatus(user.phone);
-    if (lock.locked) {
+    const check = await checkPin("login", user.id, pin, user.pinHash);
+    if (!check.ok) {
       return privateJson(
         {
-          error: `Too many incorrect PINs. Try again in ${lock.retryAfterSec}s.`,
-          code: "PIN_LOCKED",
-          retryAfterSec: lock.retryAfterSec,
+          error: check.error,
+          code: check.code,
+          attemptsLeft: check.attemptsLeft,
+          retryAfterSec: check.retryAfterSec,
         },
-        { status: 429 }
+        { status: check.status }
       );
     }
-
-    const ok = await verifyPin(pin, user.pinHash);
-    if (!ok) {
-      const fail = await recordPinFailure(user.phone);
-      return privateJson(
-        {
-          error: "Incorrect PIN",
-          attemptsLeft: fail.attemptsLeft,
-          code: fail.locked ? "PIN_LOCKED" : undefined,
-          retryAfterSec: fail.retryAfterSec,
-        },
-        { status: fail.locked ? 429 : 401 }
-      );
-    }
-    await clearPinFailures(user.phone);
 
     if (user.totpEnabled && user.email) {
       const challengeToken = await parkMobile2faChallenge({

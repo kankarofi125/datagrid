@@ -2,26 +2,37 @@
 
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { cn } from "@/lib/cn";
-import { formatPhoneDisplay, toLocalPhone } from "@/lib/phone";
+import { NETWORK_LABELS, toLocalPhone, type NetworkCode } from "@/lib/phone";
+
+export const NETWORK_DOT: Record<NetworkCode, string> = {
+  MTN: "bg-mtn",
+  GLO: "bg-glo",
+  AIRTEL: "bg-airtel",
+  NINEMOBILE: "bg-ninemobile",
+};
 
 export function RecipientPicker({
   value,
   onChange,
   selfPhone,
+  network,
+  saved,
 }: {
   value: string;
   onChange: (value: string) => void;
   selfPhone?: string;
+  network?: NetworkCode | null;
+  saved?: { id: string; label: string; phone: string | null }[];
 }) {
   const localSelf = selfPhone ? toLocalPhone(selfPhone) : null;
   const buyingForSelf =
     Boolean(localSelf) && toLocalPhone(value) === localSelf;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
       {localSelf && (
         <div
-          className="grid grid-cols-2 gap-2"
+          className="segmented flex w-full"
           role="group"
           aria-label="Choose airtime or data recipient"
         >
@@ -30,26 +41,9 @@ export function RecipientPicker({
             aria-pressed={buyingForSelf}
             data-haptic="tap"
             onClick={() => onChange(localSelf)}
-            className={cn(
-              "pressable min-w-0 rounded-xl border px-3 py-2.5 text-left transition",
-              buyingForSelf
-                ? "border-green bg-green/[0.07] shadow-[0_8px_22px_-18px_rgba(0,135,81,.8)] ring-1 ring-green/10"
-                : "border-line bg-white hover:border-green/30"
-            )}
           >
-            <span className="flex items-center gap-2">
-              <RecipientIcon self />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-ink">
-                  Buy for myself
-                </span>
-                <span className="font-mono-num block truncate text-[10px] text-ink/48">
-                  {formatPhoneDisplay(localSelf)}
-                </span>
-              </span>
-            </span>
+            My number
           </button>
-
           <button
             type="button"
             aria-pressed={!buyingForSelf}
@@ -57,66 +51,67 @@ export function RecipientPicker({
             onClick={() => {
               if (buyingForSelf) onChange("");
             }}
-            className={cn(
-              "pressable min-w-0 rounded-xl border px-3 py-2.5 text-left transition",
-              !buyingForSelf
-                ? "border-green bg-green/[0.07] shadow-[0_8px_22px_-18px_rgba(0,135,81,.8)] ring-1 ring-green/10"
-                : "border-line bg-white hover:border-green/30"
-            )}
           >
-            <span className="flex items-center gap-2">
-              <RecipientIcon />
-              <span className="min-w-0">
-                <span className="block text-xs font-semibold text-ink">
-                  Someone else
-                </span>
-                <span className="block truncate text-[10px] text-ink/48">
-                  Enter their number
-                </span>
-              </span>
-            </span>
+            Someone else
           </button>
         </div>
       )}
 
-      <PhoneInput
-        label="Recipient number"
-        value={value}
-        onChange={onChange}
-        hint={buyingForSelf ? "Your registered DataGrid number" : undefined}
-      />
+      <div className="relative">
+        <PhoneInput
+          label="Recipient number"
+          value={value}
+          onChange={onChange}
+          placeholder="08012345678"
+          hint={buyingForSelf ? "Your registered DataGrid number" : undefined}
+          className={cn(network && "pr-28")}
+        />
+        {network && (
+          <span className="pointer-events-none absolute right-2.5 top-[1.625rem] flex h-12 items-center">
+            <span key={network} className="pop inline-flex items-center gap-1.5 rounded-full border border-line bg-well px-2.5 py-1 text-xs font-semibold text-ink">
+              <span className={cn("h-2 w-2 rounded-full", NETWORK_DOT[network])} />
+              {NETWORK_LABELS[network]}
+            </span>
+          </span>
+        )}
+      </div>
+
+      {saved && saved.length > 0 && (
+        <div>
+          <p className="mb-2 text-xs font-medium text-ink/65">Saved numbers</p>
+          <div className="no-scrollbar -mx-1 flex snap-x gap-2 overflow-x-auto px-1 py-0.5">
+            {saved.map((person) => {
+              const active = Boolean(person.phone) && person.phone === value;
+              return (
+                <button
+                  key={person.id}
+                  type="button"
+                  aria-pressed={active}
+                  title={person.phone || undefined}
+                  onClick={() => person.phone && onChange(person.phone)}
+                  className="option-card pressable flex min-h-12 shrink-0 snap-start items-center gap-2 py-1.5 pl-2 pr-3.5 text-left"
+                >
+                  <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-navy text-[11px] font-semibold text-white">
+                    {initials(person.label)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block max-w-32 truncate text-xs font-semibold text-ink">
+                      {person.label}
+                    </span>
+                    <span className="num block text-[11px] text-ink/60">{person.phone}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function RecipientIcon({ self = false }: { self?: boolean }) {
-  return (
-    <span
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-green/10 text-green"
-      aria-hidden
-    >
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="h-3.5 w-3.5"
-      >
-        {self ? (
-          <>
-            <circle cx="12" cy="8" r="3.25" />
-            <path d="M5.5 20c.4-4.2 2.6-6.2 6.5-6.2s6.1 2 6.5 6.2" />
-          </>
-        ) : (
-          <>
-            <circle cx="9" cy="8" r="3" />
-            <path d="M3.5 20c.3-4 2.2-6 5.5-6 1.8 0 3.2.6 4.1 1.7" />
-            <path d="M17 13v7M13.5 16.5h7" />
-          </>
-        )}
-      </svg>
-    </span>
-  );
+function initials(label: string) {
+  const words = label.trim().split(/\s+/);
+  if (/^\d/.test(words[0] || "")) return label.replace(/\D/g, "").slice(-2);
+  return words.slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
 }

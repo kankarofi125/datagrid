@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { isPaymentSimulateMode, simulateMonnifyAccount } from "./simulator";
+import { ROOT_DOMAIN } from "@/lib/domains";
 
 type TokenCache = { token: string; expiresAt: number };
 let tokenCache: TokenCache | null = null;
@@ -284,10 +285,11 @@ export async function ensureVirtualAccount(opts: {
   }
 
   const token = await getMonnifyAccessToken();
+  // Keeps the legacy "DG-" prefix: it is the stored providerRef used to look up existing reserved accounts.
   const accountReference = `DG-${opts.userId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40)}`;
   const email =
     opts.email ||
-    `user-${opts.userId.slice(0, 8)}@customers.datagrid-ng.com`;
+    `user-${opts.userId.slice(0, 8)}@customers.${ROOT_DOMAIN}`;
 
   const create = await monnifyFetch("/api/v1/bank-transfer/reserved-accounts", {
     method: "POST",

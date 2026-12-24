@@ -1,29 +1,24 @@
 import { Prisma, type TxService } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
+import { isOrderRunning, makeIdempotencyKey, makeOrderRef } from "@/lib/order-ref";
 import { detectNetwork, toLocalPhone } from "@/lib/phone";
 import { MAX_AIRTIME_NGN, parseStrictAmount } from "@/lib/money";
-import {
-  creditWalletInTx,
-  debitWallet,
-  runWalletTransaction,
-  WalletError,
-} from "@/lib/wallet/service";
+import { debitWallet, WalletError } from "@/lib/wallet/service";
 import { vtuRouter } from "@/lib/vtu/router";
 import { verifyTransactionPinWithLockout } from "@/lib/auth/verify-tx-pin";
-import { invalidate, CacheKeys, CacheTags } from "@/lib/cache";
-import { publishRealtime, userChannel, adminChannel } from "@/lib/realtime";
-import {
-  awardPurchaseCommission,
-  maybeSignupBonus,
-  trackVolumeAndMaybePromote,
-} from "@/lib/commissions";
+import { finishOrder, sanitizeCustomerError } from "@/lib/orders/finish";
+import { isOpen } from "@/lib/orders/settle";
+import { followOrder } from "@/lib/orders/watch";
+import { priceRose, quoteAirtime, quotePlan, readPricingRules } from "@/lib/pricing/quote";
 
 export type PurchaseInput = {
   userId: string;
   service: "AIRTIME" | "DATA";
   phone: string;
+  /** Airtime to deliver, in naira. What it costs may differ. */
   amount?: number;
+  /** The total the customer saw and agreed to. */
+  expectedAmount?: number;
   planId?: string;
   networkCode?: string;
   pin: string;
@@ -38,14 +33,6 @@ function trail(steps: TrailStep[]) {
 
 function step(status: string, note?: string): TrailStep {
   return { at: new Date().toISOString(), status, note };
-}
-
-function sanitizeCustomerError(err?: string): string {
-  if (!err) return "Delivery failed — wallet refunded";
-  if (/cost\s*₦|exceeds charged|APIKey|UserID|token=/i.test(err)) {
-    return "Delivery could not be completed — wallet refunded";
-  }
-  return err.slice(0, 220);
 }
 
 export async function purchaseWithWallet(input: PurchaseInput) {
@@ -77,6 +64,8 @@ export async function purchaseWithWallet(input: PurchaseInput) {
       error: pinCheck.error,
       status: pinCheck.status,
       code: pinCheck.code,
+      attemptsLeft: pinCheck.attemptsLeft,
+      retryAfterSec: pinCheck.retryAfterSec,
     };
   }
 
@@ -89,12 +78,12 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     where: { idempotencyKey, userId: input.userId },
   });
   if (existing) {
-    if (existing.status === "DELIVERED" || existing.status === "PROCESSING") {
+    if (existing.status === "DELIVERED" || isOrderRunning(existing)) {
       return {
         ok: true as const,
         transaction: serializeTx(existing),
         replayed: true,
-        pending: existing.status === "PROCESSING",
+        pending: existing.status !== "DELIVERED",
       };
     }
     return {
@@ -106,9 +95,14 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     };
   }
 
+  const rules = await readPricingRules();
   let networkCode = input.networkCode?.trim().toUpperCase() || detectNetwork(local) || undefined;
 
+  /** What leaves the wallet. */
   let amount = 0;
+  /** Airtime sent to the phone. */
+  let airtimeValue = 0;
+  let faceValue: number | undefined;
   let planId: string | null = null;
   let planName: string | undefined;
   let providerPlanCode = "DEMO";
@@ -121,9 +115,9 @@ export async function purchaseWithWallet(input: PurchaseInput) {
       ? await prisma.plan.findFirst({
           where: {
             OR: [{ id: input.planId }, { providerCode: input.planId }],
-            isActive: true,
           },
           include: { network: true },
+          orderBy: { isActive: "desc" },
         })
       : null;
     if (!plan) {
@@ -144,18 +138,9 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     }
     networkCode = planNetwork;
 
-    const isAgent =
-      user.role === "AGENT" ||
-      user.role === "ADMIN" ||
-      user.role === "SUPER_ADMIN";
-    const price = parseStrictAmount(
-      isAgent ? Number(plan.resellerPrice) : Number(plan.retailPrice),
-      { min: 1 }
-    );
-    if (price === null) {
-      return { ok: false as const, error: "Invalid plan price", status: 500 };
-    }
-    amount = price;
+    const quote = quotePlan(rules, plan, user.role);
+    if (!quote.ok) return quote;
+    amount = quote.charge;
     planId = plan.id;
     planName = plan.name;
     providerPlanCode = plan.providerCode || plan.id;
@@ -174,8 +159,19 @@ export async function purchaseWithWallet(input: PurchaseInput) {
         status: 400,
       };
     }
-    amount = parsedAirtime;
+    const quote = quoteAirtime(rules, {
+      networkCode: networkCode || "MTN",
+      value: parsedAirtime,
+      role: user.role,
+    });
+    if (!quote.ok) return quote;
+    amount = quote.charge;
+    airtimeValue = parsedAirtime;
+    faceValue = quote.faceValue;
   }
+
+  const rise = priceRose(amount, input.expectedAmount);
+  if (rise) return rise;
 
   const orderRef = makeOrderRef();
   const steps: TrailStep[] = [step("PENDING", "Order created")];
@@ -195,7 +191,11 @@ export async function purchaseWithWallet(input: PurchaseInput) {
         orderRef,
         isGuest: false,
         statusTrail: trail(steps),
-        meta: planName ? JSON.stringify({ planName }) : null,
+        meta: planName
+          ? JSON.stringify({ planName })
+          : faceValue
+            ? JSON.stringify({ faceValue })
+            : null,
       },
     });
   } catch (e) {
@@ -206,12 +206,12 @@ export async function purchaseWithWallet(input: PurchaseInput) {
       const concurrent = await prisma.transaction.findFirst({
         where: { idempotencyKey, userId: input.userId },
       });
-      if (concurrent && (concurrent.status === "DELIVERED" || concurrent.status === "PROCESSING")) {
+      if (concurrent && (concurrent.status === "DELIVERED" || isOrderRunning(concurrent))) {
         return {
           ok: true as const,
           transaction: serializeTx(concurrent),
           replayed: true,
-          pending: concurrent.status === "PROCESSING",
+          pending: concurrent.status !== "DELIVERED",
         };
       }
       return {
@@ -260,7 +260,7 @@ export async function purchaseWithWallet(input: PurchaseInput) {
   }
 
   steps.push(step("PROCESSING", `Wallet debited · balance ₦${balanceAfter}`));
-  await prisma.transaction.update({
+  tx = await prisma.transaction.update({
     where: { id: tx.id },
     data: {
       status: "PROCESSING",
@@ -287,7 +287,7 @@ export async function purchaseWithWallet(input: PurchaseInput) {
         : await vtuRouter.buyAirtime({
             network: String(networkCode || "MTN"),
             phone: local,
-            amount,
+            amount: airtimeValue,
             idempotencyKey,
           });
   } catch (e) {
@@ -300,168 +300,25 @@ export async function purchaseWithWallet(input: PurchaseInput) {
     };
   }
 
-  const provider = await prisma.provider.findUnique({
-    where: { code: vtuResult.providerCode },
-  });
-  const providerMeta = vtuResult.raw ? JSON.stringify(vtuResult.raw) : null;
-
-  // Ambiguous / pending provider outcome: DO NOT auto-refund — keep in PROCESSING for reconciliation.
-  if (!vtuResult.success && (vtuResult.ambiguous || vtuResult.retryable === false)) {
-    steps.push(step("PROCESSING", "Awaiting provider confirmation"));
-    const pendingTx = await prisma.transaction.update({
-      where: { id: tx.id },
-      data: {
-        status: "PROCESSING",
-        providerId: provider?.id,
-        providerRef: vtuResult.providerRef || null,
-        providerMeta,
-        failureReason: vtuResult.error || null,
-        statusTrail: trail(steps),
-      },
-    });
-    return {
-      ok: true as const,
-      pending: true,
-      transaction: serializeTx(pendingTx),
-      balance: balanceAfter,
-      ussdHint: await ussdForNetwork(networkCode),
-    };
-  }
-
-  // Definitive failure — atomically transition PROCESSING → REFUNDED and credit wallet.
-  if (!vtuResult.success) {
-    steps.push(step("FAILED", sanitizeCustomerError(vtuResult.error)));
-    const { refundBal, failed } = await runWalletTransaction(
-      async (db) => {
-        const claimed = await db.transaction.updateMany({
-          where: { id: tx.id, status: "PROCESSING" },
-          data: {
-            status: "REFUNDED",
-            failureReason: sanitizeCustomerError(vtuResult.error),
-            providerId: provider?.id,
-            providerRef: vtuResult.providerRef || null,
-            providerMeta,
-          },
-        });
-        if (claimed.count !== 1) {
-          const current = await db.transaction.findUnique({ where: { id: tx.id } });
-          return { refundBal: balanceAfter, failed: current || tx };
-        }
-        const nextBal = await creditWalletInTx(db, {
-          userId: input.userId,
-          amount,
-          transactionId: tx.id,
-          memo: `Refund ${orderRef}`,
-        });
-        steps.push(step("REFUNDED", `Auto-refund · balance ₦${nextBal}`));
-        const updated = await db.transaction.update({
-          where: { id: tx.id },
-          data: { statusTrail: trail(steps) },
-        });
-        return { refundBal: nextBal, failed: updated };
-      },
-      [input.userId]
-    );
-
+  const { order, balance } = await finishOrder(tx, vtuResult);
+  if (!isOpen(order) && order.status !== "DELIVERED") {
     return {
       ok: false as const,
       error: sanitizeCustomerError(vtuResult.error),
       status: 502,
       code: "PROVIDER_FAILED",
-      transaction: serializeTx(failed),
-      balance: refundBal,
+      transaction: serializeTx(order),
+      balance: balance ?? balanceAfter,
     };
   }
-
-  steps.push(step("DELIVERED", vtuResult.providerRef || vtuResult.providerCode));
-  const delivered = await prisma.transaction.update({
-    where: { id: tx.id },
-    data: {
-      status: "DELIVERED",
-      providerId: provider?.id,
-      providerRef: vtuResult.providerRef,
-      providerMeta,
-      token: vtuResult.token,
-      deliveredAt: new Date(),
-      statusTrail: trail(steps),
-      cost: vtuResult.costNgn ?? null,
-    },
-  });
-
-  await trackVolumeAndMaybePromote({ userId: input.userId, amount });
-  await awardPurchaseCommission({
-    buyerId: input.userId,
-    amount,
-    transactionId: delivered.id,
-    cost: delivered.cost != null ? Number(delivered.cost) : null,
-  });
-  await maybeSignupBonus({ userId: input.userId, transactionId: delivered.id });
-
-  await prisma.notification.create({
-    data: {
-      userId: input.userId,
-      transactionId: delivered.id,
-      channel: "IN_APP",
-      title: `${input.service} delivered`,
-      body: `${planName || formatService(input.service)} to ${local} · ${orderRef}`,
-    },
-  });
-
-  try {
-    const { emailPurchaseDelivered } = await import("@/lib/email/notify");
-    await emailPurchaseDelivered({
-      userId: input.userId,
-      amount,
-      orderRef,
-      service: input.service,
-      phone: local,
-      planName,
-      networkCode,
-      token: vtuResult.token,
-    });
-  } catch (e) {
-    console.error("[purchase] email notify", e);
-  }
-
-  try {
-    await invalidate([
-      CacheKeys.wallet(input.userId),
-      CacheKeys.notifications(input.userId),
-      CacheKeys.analytics(7),
-      CacheKeys.analytics(14),
-      CacheKeys.analytics(30),
-    ]);
-    await invalidate(
-      [
-        CacheTags.wallet(input.userId),
-        CacheTags.analytics,
-        CacheTags.admin,
-      ],
-      true
-    );
-    await publishRealtime(userChannel(input.userId), "tx:delivered", {
-      orderRef,
-      service: input.service,
-      amount: Number(delivered.amount),
-    });
-    await publishRealtime(adminChannel(), "tx:delivered", {
-      orderRef,
-      service: input.service,
-    });
-  } catch {
-    /* non-fatal */
-  }
-
+  if (isOpen(order)) followOrder(order.id);
   return {
     ok: true as const,
-    transaction: serializeTx(delivered),
+    pending: isOpen(order),
+    transaction: serializeTx(order),
     balance: balanceAfter,
     ussdHint: await ussdForNetwork(networkCode),
   };
-}
-
-function formatService(s: string) {
-  return s === "DATA" ? "Data" : "Airtime";
 }
 
 async function ussdForNetwork(code?: string | null) {

@@ -1,9 +1,14 @@
 import Link from "next/link";
-import { BrandLogo } from "@/components/brand/BrandLogo";
 import { BackButton } from "@/components/ui/BackButton";
+import {
+  MarketingFooter,
+  MarketingHeader,
+} from "@/components/marketing/MarketingChrome";
+import { WRAP } from "@/components/marketing/parts";
+import { cn } from "@/lib/cn";
 
 /**
- * Static legal document layout (no client animation).
+ * Static legal document layout. Only the header rises (CSS); the legal text never animates.
  * Google OAuth verification requires privacy policies as accessible HTML
  * plain/rich text in the page body — not PDFs, iframes, or content that
  * only appears after JS animation.
@@ -32,154 +37,112 @@ export function LegalClient({
   contactEmail: string;
   sections: LegalSection[];
 }) {
-  return (
-    <div className="min-h-screen bg-paper text-ink">
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
-          <Link
-            href="/"
-            className="flex items-center gap-2"
-            aria-label="DataGrid home"
-          >
-            <BrandLogo variant="mark" className="w-8" alt="" />
-            <span className="text-base font-semibold tracking-wide text-green-deep">
-              DataGrid
-            </span>
-          </Link>
-          <nav
-            className="flex items-center gap-4 text-sm text-ink/70"
-            aria-label="Legal navigation"
-          >
-            <Link href="/" className="hover:text-green">
-              Home
-            </Link>
-            <Link href="/privacy" className="hover:text-green">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-green">
-              Terms
-            </Link>
-            <Link href="/support" className="hover:text-green">
-              Support
-            </Link>
-          </nav>
-        </div>
-      </header>
+  const link = "font-semibold text-brand underline underline-offset-2 hover:text-brand-hover";
 
-      <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="mb-5">
+  return (
+    <div className="min-h-screen bg-canvas text-ink">
+      <MarketingHeader />
+
+      <main id="main" className={cn(WRAP, "py-8 lg:py-14")}>
+        {/* Installed app only: browsers have their own back button. */}
+        <div className="mb-6 hidden [@media(display-mode:standalone)]:block">
           <BackButton fallbackHref="/" label="Back to previous page" />
         </div>
-        <p className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.16em] text-green">
-          {documentLabel}
-        </p>
-        <h1 className="font-display mt-2.5 text-4xl leading-[0.95] text-ink sm:text-5xl">
-          {title}
-        </h1>
-        <p className="mt-4 text-base leading-relaxed text-ink/75">{summary}</p>
-        <p className="mt-3 font-mono-num text-xs text-ink/55">
-          Effective date: {effectiveDate} · Language: English · Jurisdiction:
-          Nigeria
-        </p>
 
-        <nav
-          className="surface mt-8 p-5"
-          aria-label="Table of contents"
-        >
-          <p className="font-mono-num text-[10px] font-semibold uppercase tracking-[0.16em] text-ink/55">
-            Contents
+        <div className="motion-lg rise-group max-w-3xl">
+          <p className="eyebrow-pill">{documentLabel}</p>
+          <h1 className="mt-5 text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-navy">
+            {title}
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-ink/72 sm:text-lg">{summary}</p>
+          <p className="mt-4 text-[13px] text-ink/60">
+            Effective date: <span className="num">{effectiveDate}</span> · Language: English ·
+            Jurisdiction: Nigeria
           </p>
-          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-sm text-ink/82">
-            {sections.map((section) => (
-              <li key={section.id}>
-                <a href={`#${section.id}`} className="hover:text-green hover:underline">
-                  {section.title}
-                </a>
-              </li>
-            ))}
-          </ol>
-        </nav>
+        </div>
 
-        <article className="mt-10 space-y-10">
-          {sections.map((section, index) => (
-            <section
-              key={section.id}
-              id={section.id}
-              className={
-                section.highlight
-                  ? "scroll-mt-20 rounded-2xl border border-green/25 bg-green/[0.05] p-5 sm:p-6"
-                  : "scroll-mt-20 border-b border-line pb-10 last:border-b-0"
-              }
-            >
-              <h2 className="text-xl font-semibold text-ink">
-                <span className="mr-2 text-sm font-normal text-ink/40">
-                  {index + 1}.
-                </span>
-                {section.title}
-              </h2>
-              <div className="mt-4 space-y-3 text-[15px] leading-relaxed text-ink/80">
-                {section.paragraphs.map((paragraph) => (
-                  <p key={paragraph}>{paragraph}</p>
-                ))}
-                {section.bullets && section.bullets.length > 0 && (
-                  <ul className="list-disc space-y-2 pl-5">
-                    {section.bullets.map((bullet) => (
-                      <li key={bullet}>{bullet}</li>
+        <div className="mt-10 grid gap-8 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start lg:gap-12">
+          <nav
+            className="surface p-4 lg:sticky lg:top-28 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto"
+            aria-label="Table of contents"
+          >
+            <p className="eyebrow px-2">Contents</p>
+            <ol className="mt-2">
+              {sections.map((section, index) => (
+                <li key={section.id}>
+                  <a
+                    href={`#${section.id}`}
+                    className="flex min-h-11 items-center gap-3 rounded-control px-2 py-1.5 text-[13px] leading-snug text-ink/72 hover:bg-well hover:text-navy lg:min-h-9"
+                  >
+                    <span className="num w-5 shrink-0 text-ink/60">{index + 1}</span>
+                    {section.title}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+
+          <div className="min-w-0">
+            <article className="surface px-5 sm:px-10">
+              {sections.map((section, index) => (
+                <section
+                  key={section.id}
+                  id={section.id}
+                  className="scroll-mt-24 border-b border-line py-8 last:border-b-0"
+                >
+                  <h2 className="flex gap-3 text-xl font-semibold tracking-[-0.015em] text-navy">
+                    <span className="num text-ink/60">{index + 1}.</span>
+                    {section.title}
+                  </h2>
+                  <div
+                    className={cn(
+                      "mt-4 max-w-[68ch] space-y-3 text-[15px] leading-7 text-ink/80",
+                      section.highlight && "rounded-control bg-info-soft p-4 sm:p-5"
+                    )}
+                  >
+                    {section.paragraphs.map((paragraph) => (
+                      <p key={paragraph}>{paragraph}</p>
                     ))}
-                  </ul>
-                )}
-              </div>
-            </section>
-          ))}
-        </article>
+                    {section.bullets && section.bullets.length > 0 && (
+                      <ul className="list-disc space-y-2 pl-5 marker:text-steel">
+                        {section.bullets.map((bullet) => (
+                          <li key={bullet}>{bullet}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </section>
+              ))}
+            </article>
 
-        <aside className="surface mt-12 p-5 text-sm leading-relaxed text-ink/75 sm:p-6">
-          <p>
-            Questions about this document or your personal data:{" "}
-            <a
-              href={`mailto:${contactEmail}`}
-              className="font-semibold text-green underline"
-            >
-              {contactEmail}
-            </a>
-            .
-          </p>
-          <p className="mt-2">
-            Related pages:{" "}
-            <Link href="/privacy" className="underline hover:text-green">
-              Privacy Policy
-            </Link>
-            {" · "}
-            <Link href="/terms" className="underline hover:text-green">
-              Terms of Service
-            </Link>
-            {" · "}
-            <Link href="/" className="underline hover:text-green">
-              Home
-            </Link>
-          </p>
-        </aside>
-      </main>
-
-      <footer className="border-t border-line bg-white">
-        <div className="mx-auto flex max-w-3xl flex-col gap-3 px-4 py-8 text-sm text-ink/55 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <p>© {new Date().getFullYear()} DataGrid · Nigeria</p>
-          <div className="flex flex-wrap gap-4">
-            <Link href="/" className="hover:text-green">
-              Home
-            </Link>
-            <Link href="/privacy" className="hover:text-green">
-              Privacy
-            </Link>
-            <Link href="/terms" className="hover:text-green">
-              Terms
-            </Link>
-            <Link href="/support" className="hover:text-green">
-              Support
-            </Link>
+            <aside className="surface mt-5 p-5 text-sm leading-relaxed text-ink/72 sm:px-10 sm:py-6">
+              <p>
+                Questions about this document or your personal data:{" "}
+                <a href={`mailto:${contactEmail}`} className={cn(link, "break-all")}>
+                  {contactEmail}
+                </a>
+                .
+              </p>
+              <p className="mt-2">
+                Related pages:{" "}
+                <Link href="/privacy" className={link}>
+                  Privacy Policy
+                </Link>
+                {" · "}
+                <Link href="/terms" className={link}>
+                  Terms of Service
+                </Link>
+                {" · "}
+                <Link href="/" className={link}>
+                  Home
+                </Link>
+              </p>
+            </aside>
           </div>
         </div>
-      </footer>
+      </main>
+
+      <MarketingFooter />
     </div>
   );
 }

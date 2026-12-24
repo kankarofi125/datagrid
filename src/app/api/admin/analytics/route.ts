@@ -425,6 +425,9 @@ export async function GET(req: Request) {
         railSummary,
         gmvDeltaPct,
         profitDeltaPct,
+        // False when the earlier period has nothing to divide by, so the UI doesn't present the 100 fallback as growth.
+        hasPriorSales: prevGmv > 0,
+        hasPriorProfit: prevProfit > 0,
         byService,
         byNetwork,
         byProvider,

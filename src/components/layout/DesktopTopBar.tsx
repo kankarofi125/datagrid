@@ -6,7 +6,10 @@ import { NotificationBell } from "@/components/layout/NotificationBell";
 import { APP_NAV } from "@/components/layout/app-nav";
 import { BackButton } from "@/components/ui/BackButton";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
+import { ThemeButton } from "@/components/theme/ThemeControls";
 import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
+import { ButtonLink } from "@/components/ui/Button";
+import { Icon } from "@/components/ui/Icon";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
 
@@ -52,9 +55,9 @@ export function DesktopTopBar({
     : path.startsWith("/buy")
       ? "Services"
       : path.startsWith("/history/")
-        ? "Order Receipt"
+        ? "Receipt"
         : path === "/help" || path.startsWith("/help/")
-          ? "Help & Support"
+          ? "Help & support"
           : navItem?.label || "DataGrid";
 
   const fallbackHref = path.startsWith("/history/")
@@ -64,7 +67,7 @@ export function DesktopTopBar({
       : "/dashboard";
 
   return (
-    <header className="sticky top-0 z-20 hidden h-[60px] items-center justify-between gap-4 border-b border-ink/[0.075] bg-white/82 px-7 backdrop-blur-xl lg:flex xl:px-9">
+    <header className="sticky top-0 z-20 hidden h-[68px] items-center justify-between gap-4 border-b border-line bg-card/85 px-8 backdrop-blur-xl lg:flex xl:px-10">
       <div className="flex min-w-0 items-center gap-3">
         {!isHome && (
           <BackButton
@@ -73,43 +76,49 @@ export function DesktopTopBar({
             ariaLabel={`Go back from ${heading}`}
           />
         )}
-        <p className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">
+        <p className="truncate text-lg font-semibold tracking-[-0.015em] text-ink">
           {heading}
         </p>
       </div>
 
-      <div className="flex shrink-0 items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           onClick={openCustomerCommandPalette}
-          className="flex h-9 w-[264px] items-center justify-between gap-2 rounded-xl border border-ink/[0.09] bg-[#f5f4ef] px-3 text-xs text-ink/48 transition hover:border-green/35 hover:bg-white hover:text-ink/75 xl:w-[290px]"
+          aria-label="Search (Ctrl or Command K)"
+          className="flex h-10 items-center gap-2 rounded-control border border-line bg-well px-3 text-[13px] text-ink/60 transition hover:border-line-strong hover:bg-card hover:text-ink xl:w-64"
         >
-          <span className="truncate">Buy data, send money, find receipt…</span>
-          <kbd className="font-mono-num shrink-0 rounded-md border border-ink/10 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-ink/55">
+          <Icon name="search" size={16} />
+          <span className="hidden min-w-0 flex-1 truncate text-left xl:block">
+            Search DataGrid
+          </span>
+          <kbd className="num shrink-0 rounded-md border border-line bg-card px-1.5 py-0.5 text-[11px] font-semibold text-ink/60">
             ⌘K
           </kbd>
         </button>
 
         {!onWalletOrHome && (
-          <div className="flex h-9 items-center gap-1.5 rounded-xl border border-ink/[0.09] bg-white pl-3 pr-1.5 shadow-[0_1px_2px_rgba(6,28,20,0.04)]">
+          <Link
+            href="/wallet"
+            aria-label="Open wallet"
+            className="flex h-10 items-center rounded-control border border-line px-3 transition hover:border-line-strong hover:bg-well"
+          >
             <BalanceAmount
               amount={balance}
               hidden={hidden}
               variant="compact"
-              className="text-xs text-ink"
+              className="text-[13px] text-ink"
             />
-            <Link
-              href="/wallet?action=fund"
-              className="pressable ml-1 inline-flex h-7 items-center gap-1 rounded-lg bg-[#072d20] px-2.5 text-[11px] font-semibold text-white transition hover:bg-[#104833]"
-            >
-              <span aria-hidden>+</span>
-              Add
-            </Link>
-          </div>
+          </Link>
         )}
 
-        <BalanceEyeButton className="h-9 w-9 rounded-xl border border-ink/[0.09] bg-white text-ink/70 hover:border-ink/20 hover:text-ink" />
+        <BalanceEyeButton className="h-10 w-10 rounded-control border-line text-ink hover:bg-well" />
+        <ThemeButton className="h-10 w-10 border border-line text-ink/70 hover:bg-well hover:text-ink" />
         <NotificationBell />
+        <ButtonLink href="/wallet?action=fund" size="sm" className="ml-1">
+          <Icon name="plus" size={16} />
+          Add money
+        </ButtonLink>
       </div>
     </header>
   );

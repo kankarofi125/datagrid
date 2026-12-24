@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeading } from "@/components/ui/Card";
-import { DigitField } from "@/components/ui/DigitField";
+import { Icon } from "@/components/ui/Icon";
+import { Pill } from "@/components/settings/SettingsUI";
+import { PinField } from "@/components/auth/PinField";
+import { readPinProblem, type PinProblem } from "@/lib/pin-feedback";
 import { usePendingAction } from "@/hooks/usePendingAction";
 import {
   SecurityOtpStep,
@@ -30,6 +32,9 @@ export function ProfileEditor({
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [emailDraft, setEmailDraft] = useState<string | null>(null);
   const [emailPin, setEmailPin] = useState("");
+  // Desktop and mobile copies can be mounted together, so ids must be unique.
+  const idBase = useId();
+  const [emailTouched, setEmailTouched] = useState(false);
 
   const savedName = savedNameOverride ?? initialName;
   const savedEmail = savedEmailOverride ?? initialEmail;
@@ -41,6 +46,7 @@ export function ProfileEditor({
   const [expiresInSec, setExpiresInSec] = useState(120);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pinProblem, setPinProblem] = useState<PinProblem | null>(null);
   const { pending, action, run } = usePendingAction<"name" | "email">();
 
   const nameChanged = name.trim() !== savedName;
@@ -86,6 +92,9 @@ export function ProfileEditor({
           body: JSON.stringify({ email: "", pin: emailPin }),
         });
         const data = await response.json().catch(() => ({}));
+        const problem = response.ok ? null : readPinProblem(data);
+        setPinProblem(problem);
+        if (problem) return;
         if (!response.ok) {
           setError(data.error || "Could not remove email.");
           return;
@@ -112,6 +121,9 @@ export function ProfileEditor({
         }),
       });
       const data = await res.json().catch(() => ({}));
+      const problem = res.ok ? null : readPinProblem(data);
+      setPinProblem(problem);
+      if (problem) return;
       if (!res.ok) {
         setError(data.error || "Could not send verification code");
         return;
@@ -215,18 +227,11 @@ export function ProfileEditor({
   }
 
   return (
-    <Card className={embedded ? "border-0 bg-transparent p-0 shadow-none" : "p-4 lg:p-6"}>
-      {!embedded && (
-        <CardHeading
-          kicker="Personal details"
-          title="How we address you"
-          className="mb-4"
-        />
-      )}
-
+    <div className={embedded ? undefined : "surface p-5 lg:p-6"}>
       <div className="space-y-5">
         <div className="space-y-3">
           <Input
+            id={`${idBase}-name`}
             name="name"
             label="Full name"
             autoComplete="name"
@@ -239,7 +244,6 @@ export function ProfileEditor({
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             loading={pending && action === "name"}
             disabled={!nameChanged || pending || emailStep === "otp"}
             onClick={saveNameOnly}
@@ -252,15 +256,13 @@ export function ProfileEditor({
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-ink">Email address</p>
-              <p className="mt-1 text-xs leading-relaxed text-ink/55">
+              <p className="mt-1 text-xs leading-relaxed text-ink/65">
                 Used for receipts, recovery, and login 2FA. Adding or changing
                 it requires a code sent to that inbox.
               </p>
             </div>
             {savedEmail && emailStep === "idle" && (
-              <span className="shrink-0 rounded-full bg-green/10 px-2 py-0.5 font-mono-num text-[9px] font-semibold text-green">
-                ON FILE
-              </span>
+              <Pill tone="success">On file</Pill>
             )}
           </div>
 
@@ -276,6 +278,7 @@ export function ProfileEditor({
           {emailStep !== "otp" ? (
             <div className="space-y-3">
               <Input
+                id={`${idBase}-email`}
                 name="email"
                 type="email"
                 label="Email"
@@ -286,22 +289,28 @@ export function ProfileEditor({
                 hint={
                   savedEmail
                     ? `Saved on account: ${savedEmail}`
-                    : "No email on file yet — verify to save"
+                    : "No email on file yet. Verify one to save it."
                 }
+                error={
+                  emailTouched && !emailLooksValid
+                    ? "Enter a valid email address."
+                    : undefined
+                }
+                onBlur={() => setEmailTouched(true)}
                 onChange={(event) => setEmailDraft(event.target.value)}
               />
               {needsEmailPin && (
-                <div className="space-y-1.5 rounded-xl border border-line bg-paper/60 p-3">
-                  <p className="text-xs text-ink/60">
+                <div className="space-y-1.5 rounded-control bg-well p-4">
+                  <p className="text-xs leading-relaxed text-ink/65">
                     Enter your 4-digit transaction PIN to{" "}
                     {!email.trim() ? "remove" : "replace"} your saved email.
                   </p>
-                  <DigitField
+                  <PinField
                     label="Transaction PIN"
-                    length={4}
                     value={emailPin}
                     onChange={setEmailPin}
-                    masked
+                    problem={pinProblem}
+                    onResetDone={() => setPinProblem(null)}
                   />
                 </div>
               )}
@@ -346,16 +355,18 @@ export function ProfileEditor({
         </div>
 
         {error && (
-          <p className="text-sm text-danger" role="alert">
+          <p className="rise flex items-start gap-1.5 text-[13px] font-medium text-danger [--i:0]" role="alert">
+            <Icon name="alert" size={15} className="mt-0.5 shrink-0" />
             {error}
           </p>
         )}
         {message && (
-          <p className="text-sm text-green" role="status">
+          <p className="rise flex items-start gap-1.5 text-[13px] font-medium text-success [--i:0]" role="status">
+            <Icon name="check-circle" size={15} className="mt-0.5 shrink-0" />
             {message}
           </p>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

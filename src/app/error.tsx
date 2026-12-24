@@ -9,5 +9,12 @@ export default function RootError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  return <RouteErrorPanel error={error} reset={reset} />;
+  return (
+    <RouteErrorPanel
+      error={error}
+      reset={reset}
+      homeHref="/"
+      homeLabel="Go to home page"
+    />
+  );
 }

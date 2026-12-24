@@ -1,5 +1,14 @@
-import brandMark from "@/img/image.png";
+import brandMark from "@/img/datagrid-mark.png";
+import { BRAND, BRAND_TONES, type BrandTone } from "@/lib/brand-colors";
 import { formatNaira } from "@/lib/money";
+import {
+  faceValueOf,
+  receiptAmountLabel,
+  tokenChunks,
+  valueRows,
+  type TransferIn,
+} from "@/lib/receipt-text";
+import { ROOT_DOMAIN } from "@/lib/domains";
 
 export type ReceiptData = {
   orderRef: string;
@@ -12,12 +21,14 @@ export type ReceiptData = {
   smartCardNumber?: string | null;
   customerName?: string | null;
   payerName?: string | null;
+  /** Set only for money received from another wallet. */
+  transferIn?: TransferIn | null;
   channel?: string | null;
   token?: string | null;
   packageCode?: string | null;
   deliveredAt?: string | Date | null;
   createdAt?: string | Date | null;
-  meta?: { planName?: string } | null;
+  meta?: { planName?: string; faceValue?: number } | null;
 };
 
 function resolveChannel(r: ReceiptData): string {
@@ -29,46 +40,38 @@ function resolveChannel(r: ReceiptData): string {
   return "DataGrid Wallet";
 }
 
-function resolveStatusMeta(status: string) {
+function resolveStatusMeta(status: string): {
+  label: string;
+  headline: string;
+  tone: BrandTone;
+} {
   const s = (status || "").toUpperCase();
   if (s === "DELIVERED" || s === "COMPLETED" || s === "SUCCESS") {
-    return {
-      label: "Completed",
-      headline: "Transaction Successful",
-      bg: "#ECFDF3",
-      border: "#B7EBD0",
-      text: "#0E6B42",
-      dot: "#168653",
-    };
+    return { label: "Completed", headline: "Transaction successful", tone: "success" };
   }
   if (s === "PENDING" || s === "PROCESSING") {
-    return {
-      label: "Processing",
-      headline: "Transaction Processing",
-      bg: "#FEF7E6",
-      border: "#F5D28C",
-      text: "#8A5608",
-      dot: "#D98E1F",
-    };
+    return { label: "Processing", headline: "Transaction processing", tone: "warning" };
   }
   if (s === "REFUNDED") {
-    return {
-      label: "Refunded",
-      headline: "Transaction Refunded",
-      bg: "#F3F4F6",
-      border: "#D1D5DB",
-      text: "#374151",
-      dot: "#6B7280",
-    };
+    return { label: "Refunded", headline: "Transaction refunded", tone: "neutral" };
   }
   return {
     label: s ? s.charAt(0) + s.slice(1).toLowerCase() : "Failed",
-    headline: "Transaction Failed",
-    bg: "#FEF2F2",
-    border: "#FECACA",
-    text: "#B91C1C",
-    dot: "#DC2626",
+    headline: "Transaction failed",
+    tone: "danger",
   };
+}
+
+/** 24x24 stroke paths for the status circle. */
+const STATUS_ICONS: Record<BrandTone, string> = {
+  success: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  warning: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  danger: '<path d="M7 7l10 10M17 7L7 17"/>',
+  neutral: '<path d="M9 7L5 11l4 4"/><path d="M5 11h9a5 5 0 0 1 0 10h-2"/>',
+};
+
+function statusIcon(tone: BrandTone, size: number) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${STATUS_ICONS[tone]}</svg>`;
 }
 
 function buildSvgBarcode(orderRef: string): string {
@@ -95,16 +98,17 @@ function buildSvgBarcode(orderRef: string): string {
       return `<rect x="${rx}" y="0" width="${rw}" height="28" rx="0.5"/>`;
     })
     .join("");
-  return `<svg width="104" height="28" viewBox="0 0 104 28" fill="rgba(7,36,25,0.72)" aria-hidden="true">${rects}</svg>`;
+  return `<svg width="100%" height="28" viewBox="0 0 104 28" preserveAspectRatio="none" fill="${BRAND.navy}" aria-hidden="true">${rects}</svg>`;
 }
 
-/** Matured, bank-grade HTML receipt view with clean print-to-PDF and direct download toolbar. */
+/** Standalone HTML receipt with print and PDF download toolbar. */
 export function receiptHtml(
   r: ReceiptData,
   opts?: { autoPrint?: boolean; pdfUrl?: string }
 ) {
   const plan = r.meta?.planName || "";
   const st = resolveStatusMeta(r.status);
+  const tone = BRAND_TONES[st.tone];
   const service = humanize(r.service);
   const channel = resolveChannel(r);
   const formatted = formatNaira(r.amount);
@@ -113,17 +117,18 @@ export function receiptHtml(
   const frac = dotIdx > 0 ? formatted.slice(dotIdx) : "";
   const issuedAt = r.deliveredAt || r.createdAt;
   const issuedLabel = issuedAt ? `${formatReceiptDate(issuedAt)} WAT` : "Issued instantly";
-  const amountLabel =
-    r.service.toUpperCase() === "WALLET_FUND" ? "Amount Credited" : "Amount Paid";
+  const amountLabel = receiptAmountLabel(r.service, r.status, Boolean(r.transferIn));
   const amountSize =
     formatted.length > 21
       ? "amount amount-sm"
       : formatted.length > 15
         ? "amount amount-md"
         : "amount";
-  const summaryLine = [plan || service, r.phone || r.meterNumber || r.smartCardNumber]
-    .filter(Boolean)
-    .join(" · ");
+  const summaryLine = r.transferIn
+    ? `From ${r.transferIn.sender}`
+    : [plan || service, r.phone || r.meterNumber || r.smartCardNumber]
+        .filter(Boolean)
+        .join(" · ");
 
   return `<!DOCTYPE html>
 <html lang="en-NG">
@@ -132,136 +137,112 @@ export function receiptHtml(
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>DataGrid Receipt · ${escapeHtml(r.orderRef)}</title>
 <style>
-  :root{--bg:#f1efe9;--card:#ffffff;--ink:#0b2219;--muted:#5e6e66;--green:#168653;--deep:#072d20;--gold:#d49430;--line:rgba(11,34,25,.10)}
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .page{width:min(100% - 28px,540px);margin:24px auto 40px}
-  .toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
-  .toolbar-title{font-size:12px;font-weight:600;color:var(--muted)}
-  .toolbar-actions{display:flex;flex-wrap:wrap;gap:8px}
-  .btn{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:12px;font-weight:600;text-decoration:none;cursor:pointer}
-  .btn:hover{border-color:rgba(22,134,83,.4);color:var(--green)}
-  .btn-primary{background:var(--deep);border-color:var(--deep);color:#fff}
-  .btn-primary:hover{background:#0d4230;color:#fff}
-  .receipt{position:relative;overflow:hidden;border:1px solid rgba(11,34,25,.12);border-radius:20px;background:var(--card);box-shadow:0 24px 64px -32px rgba(7,36,25,.28)}
-  .accent-bar{height:5px;background:linear-gradient(90deg,#072d20 0%,#168653 70%,#d49430 100%)}
-  .watermark{pointer-events:none;position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:84px;transform:rotate(-24deg);opacity:.03;font-size:28px;font-weight:800;letter-spacing:.22em;color:var(--deep);user-select:none}
-  .content{position:relative;z-index:1;padding:24px 26px 26px}
-  .mono{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}
-  .masthead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
-  .brand{display:flex;align-items:center;gap:12px;min-width:0}
-  .mark{width:40px;height:40px;flex:0 0 auto;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#fff}
-  .mark img{width:100%;height:100%;object-fit:contain;transform:scale(1.52) translate(-5%,3%)}
-  .brand-name{font-size:18px;font-weight:700;letter-spacing:-.025em;color:var(--deep);line-height:1.15}
-  .brand-sub{margin-top:3px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
-  .status-col{text-align:right;flex:0 0 auto}
-  .pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;border:1px solid ${st.border};background:${st.bg};color:${st.text};font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em}
-  .pill i{width:6px;height:6px;border-radius:50%;background:${st.dot};display:inline-block}
-  .issued{margin-top:6px;font-size:10px;color:var(--muted)}
-  .summary-box{margin-top:20px;padding:18px 20px;border-radius:14px;border:1px solid rgba(11,34,25,.08);background:#f7f8f5}
-  .summary-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .caption{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--muted)}
-  .headline{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:${st.text}}
-  .amount{margin:8px 0 0;font-size:34px;font-weight:700;letter-spacing:-.04em;line-height:1.05;color:var(--deep);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .amount-md{font-size:28px}.amount-sm{font-size:23px}
-  .frac{font-size:.62em;font-weight:600;opacity:.48}
-  .summary-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;font-size:12px;color:#4f5f57}
-  .section-label{margin:22px 0 8px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.14em;color:var(--green)}
-  .details{border-top:1px solid var(--line)}
-  .row{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:11px 0;border-bottom:1px solid rgba(11,34,25,.07)}
+  :root{--canvas:${BRAND.canvas};--card:${BRAND.white};--navy:${BRAND.navy};--muted:${BRAND.muted};--line:${BRAND.line};--well:${BRAND.well};--red:${BRAND.red};--steel:${BRAND.steelLight}}
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--canvas);color:var(--navy);font-family:Poppins,"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .num{font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
+  .page{width:min(100% - 28px,460px);margin:24px auto 40px}
+  .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:16px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--navy);font-family:inherit;font-size:13px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer}
+  .btn:hover{border-color:var(--steel)}
+  .btn-primary{background:var(--red);border-color:var(--red);color:#fff}
+  .btn-primary:hover{border-color:var(--red);filter:brightness(.92)}
+  .receipt{border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 24px 56px -36px rgba(12,27,46,.3)}
+  .pad{padding:24px 26px}
+  .masthead{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;letter-spacing:-.02em}
+  .brand img{display:block;width:36px;height:36px}
+  .kind{font-size:12px;font-weight:500;color:var(--muted);text-align:right}
+  .hero{text-align:center;padding:28px 0 4px}
+  .status-icon{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;background:${tone.soft};color:${tone.text}}
+  .headline{margin:12px 0 0;font-size:14px;font-weight:600;color:${tone.text}}
+  .amount{margin:8px 0 0;font-size:42px;font-weight:700;letter-spacing:-.03em;line-height:1.1;white-space:nowrap}
+  .amount-md{font-size:33px}.amount-sm{font-size:26px}
+  .frac{font-size:.6em;font-weight:600;color:var(--muted)}
+  .amount-label{margin:6px 0 0;font-size:12px;color:var(--muted)}
+  .summary{margin:4px 0 0;font-size:14px;font-weight:500;overflow-wrap:anywhere}
+  .tear{position:relative;height:24px;overflow:hidden}
+  .tear::before,.tear::after{content:"";position:absolute;top:0;width:24px;height:24px;border-radius:50%;background:var(--canvas);border:1px solid var(--line)}
+  .tear::before{left:-13px}.tear::after{right:-13px}
+  .tear i{position:absolute;left:22px;right:22px;top:11px;border-top:2px dashed var(--line)}
+  .details{padding-top:8px}
+  .row{display:flex;align-items:baseline;justify-content:space-between;gap:20px;padding:11px 0;border-bottom:1px solid var(--line)}
   .row:last-child{border-bottom:0}
-  .row-k{font-size:12px;color:var(--muted);flex:0 0 auto}
-  .row-v{font-size:12.5px;font-weight:600;color:var(--ink);text-align:right;word-break:break-word}
-  .row-v.accent{color:${st.text}}
-  .token-vault{margin-top:18px;padding:16px 18px;border-radius:14px;background:var(--deep);color:#fff}
-  .token-k{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.15em;color:#f2a63d}
-  .token-v{margin-top:10px;font-size:20px;font-weight:700;letter-spacing:.12em;word-break:break-all;line-height:1.45}
-  .foot{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
-  .verify{display:flex;align-items:center;gap:10px;min-width:0}
-  .shield{display:grid;width:30px;height:30px;flex:0 0 auto;place-items:center;border-radius:50%;background:rgba(22,134,83,.1);color:var(--green);font-size:14px;font-weight:700}
-  .verify strong{display:block;font-size:11.5px;font-weight:700;color:var(--ink)}
-  .verify span{display:block;margin-top:2px;font-size:10.5px;color:var(--muted);line-height:1.4}
-  .barcode{flex:0 0 auto;text-align:right}
-  .barcode-ref{margin-top:3px;font-size:9px;color:var(--muted);letter-spacing:.06em}
-  @media(max-width:480px){.content{padding:18px 18px 20px}.amount{font-size:28px}.foot{flex-direction:column;align-items:flex-start}.barcode{text-align:left}}
-  @media print{body{background:#fff}.page{width:100%;max-width:540px;margin:0 auto}.toolbar{display:none!important}.receipt{box-shadow:none;border:1px solid rgba(11,34,25,.14)}}
+  .row-k{font-size:12.5px;color:var(--muted);flex:0 0 auto}
+  .row-v{min-width:0;font-size:13px;font-weight:600;text-align:right;overflow-wrap:anywhere}
+  .row-v.accent{color:${tone.text}}
+  .token-vault{margin-top:16px;padding:16px 18px;border-radius:16px;background:var(--navy);color:#fff}
+  .token-k{font-size:12px;font-weight:500;color:var(--steel)}
+  .token-v{margin-top:8px;font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:600;letter-spacing:.06em;line-height:1.45;overflow-wrap:anywhere}
+  .token-v div+div{margin-top:8px}
+  .token-v span{white-space:nowrap}
+  .token-v span.long{white-space:normal}
+  .foot{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-top:8px;padding:18px 26px 22px;border-top:1px solid var(--line)}
+  .verify strong{display:block;font-size:12.5px;font-weight:600}
+  .verify span{display:block;margin-top:3px;font-size:11px;color:var(--muted);line-height:1.5}
+  .barcode{flex:0 0 auto;min-width:104px;text-align:right}
+  .barcode svg{display:block}
+  .barcode-ref{margin-top:3px;white-space:nowrap;font-size:11px;color:var(--muted)}
+  @media(max-width:480px){.pad{padding:20px 18px}.amount{font-size:36px}.amount-md{font-size:29px}.amount-sm{font-size:23px}.foot{flex-direction:column;align-items:flex-start;padding:16px 18px 20px}.barcode{text-align:left}.btn{flex:1}}
+  @media print{body{background:#fff}.page{width:100%;max-width:460px;margin:0 auto}.toolbar{display:none!important}.receipt{box-shadow:none}.tear::before,.tear::after{background:#fff}}
 </style>
 </head>
 <body>
 <main class="page">
  <div class="toolbar">
-  <span class="toolbar-title mono">Official Receipt · ${escapeHtml(r.orderRef)}</span>
-  <div class="toolbar-actions">
-   ${opts?.pdfUrl ? `<a class="btn btn-primary" href="${escapeHtml(opts.pdfUrl)}">Download PDF</a>` : ""}
-   <button type="button" class="btn" onclick="window.print()">Print</button>
-  </div>
+  <button type="button" class="btn" onclick="window.print()">Print</button>
+  ${opts?.pdfUrl ? `<a class="btn btn-primary" href="${escapeHtml(opts.pdfUrl)}">Download PDF</a>` : ""}
  </div>
  <article class="receipt">
-  <div class="accent-bar"></div>
-  <div class="watermark" aria-hidden="true"><span>DATAGRID · VERIFIED</span><span>DATAGRID · VERIFIED</span></div>
-  <div class="content">
+  <div class="pad">
    <header class="masthead">
-    <div class="brand">
-     <span class="mark"><img src="${escapeHtml(brandMark.src)}" alt="DataGrid"/></span>
-     <div>
-      <div class="brand-name">DataGrid</div>
-      <div class="brand-sub mono">Official Transaction Receipt</div>
-     </div>
-    </div>
-    <div class="status-col">
-     <span class="pill mono"><i></i>${escapeHtml(st.label)}</span>
-     <div class="issued mono">${escapeHtml(issuedLabel)}</div>
-    </div>
+    <div class="brand"><img src="${escapeHtml(brandMark.src)}" alt="" width="36" height="36"/>DataGrid</div>
+    <div class="kind">Transaction receipt</div>
    </header>
-
-   <section class="summary-box">
-    <div class="summary-top">
-     <span class="caption mono">${escapeHtml(amountLabel)}</span>
-     <span class="headline mono">${escapeHtml(st.headline)}</span>
-    </div>
-    <p class="${amountSize}">${escapeHtml(whole)}${frac ? `<span class="frac">${escapeHtml(frac)}</span>` : ""}</p>
-    <div class="summary-foot">
-     <span>${escapeHtml(summaryLine)}</span>
-     <span class="mono" style="font-size:11px">${escapeHtml(channel)}</span>
-    </div>
+   <section class="hero">
+    <span class="status-icon">${statusIcon(st.tone, 28)}</span>
+    <p class="headline">${escapeHtml(st.headline)}</p>
+    <p class="${amountSize} num">${escapeHtml(whole)}${frac ? `<span class="frac">${escapeHtml(frac)}</span>` : ""}</p>
+    <p class="amount-label">${escapeHtml(amountLabel)}</p>
+    <p class="summary">${escapeHtml(summaryLine)}</p>
    </section>
-
-   <p class="section-label mono">Transaction Details</p>
+  </div>
+  <div class="tear" aria-hidden="true"><i></i></div>
+  <div class="pad" style="padding-top:0">
    <section class="details">
-    ${receiptRow("Transaction Reference", r.orderRef, true)}
-    ${receiptRow("Date & Time", issuedLabel, true)}
-    ${receiptRow("Service Category", service)}
-    ${plan ? receiptRow("Product / Package", plan) : ""}
-    ${r.phone ? receiptRow("Recipient", r.phone, true) : ""}
-    ${r.networkCode ? receiptRow("Network / Provider", r.networkCode, true) : ""}
-    ${r.meterNumber ? receiptRow("Meter Number", r.meterNumber, true) : ""}
-    ${r.smartCardNumber ? receiptRow("Smart Card / IUC", r.smartCardNumber, true) : ""}
-    ${r.customerName ? receiptRow("Beneficiary / Customer", r.customerName) : ""}
-    ${r.payerName ? receiptRow("Account Holder", r.payerName) : ""}
-    ${receiptRow("Payment Channel", channel)}
+    ${receiptRow("Transaction reference", r.orderRef, true)}
+    ${receiptRow("Date & time", issuedLabel, true)}
+    ${receiptRow("Service category", service)}
+    ${plan ? receiptRow("Product / package", plan) : ""}
+    ${valueRows(r.service, r.amount, faceValueOf(r.meta))
+      .map((row) => receiptRow(row.label, formatNaira(row.naira), true))
+      .join("")}
+    ${r.transferIn ? receiptRow("Sender", r.transferIn.sender) + receiptRow("Recipient", r.transferIn.recipient) : ""}
+    ${r.phone && !r.transferIn ? receiptRow("Recipient", r.phone, true) : ""}
+    ${r.networkCode ? receiptRow("Network / provider", r.networkCode) : ""}
+    ${r.meterNumber ? receiptRow("Meter number", r.meterNumber, true) : ""}
+    ${r.smartCardNumber ? receiptRow("Smart card / IUC", r.smartCardNumber, true) : ""}
+    ${r.customerName ? receiptRow("Beneficiary / customer", r.customerName) : ""}
+    ${r.payerName && !r.transferIn ? receiptRow("Account holder", r.payerName) : ""}
+    ${receiptRow("Payment channel", channel)}
     ${receiptRow("Status", st.label, false, true)}
    </section>
-
    ${
      r.token
-       ? `<section class="token-vault"><div class="token-k mono">Token / PIN · Keep Private</div><div class="token-v mono">${escapeHtml(r.token)}</div></section>`
+       ? `<section class="token-vault"><div class="token-k">Token / PIN · keep private</div><div class="token-v">${tokenHtml(r.token)}</div></section>`
        : ""
    }
-
-   <footer class="foot">
-    <div class="verify">
-     <span class="shield">✓</span>
-     <div>
-      <strong>Verified by DataGrid</strong>
-      <span>Electronically generated official record · datagrid-ng.com<br/>No signature required · Quote reference for support</span>
-     </div>
-    </div>
-    <div class="barcode">
-     ${buildSvgBarcode(r.orderRef)}
-     <div class="barcode-ref mono">${escapeHtml(r.orderRef.slice(-12))}</div>
-    </div>
-   </footer>
   </div>
+  <footer class="foot">
+   <div class="verify">
+    <strong>Verified by DataGrid</strong>
+    <span>${escapeHtml(`Electronically generated record · ${ROOT_DOMAIN}`)}<br/>No signature required. Quote the reference for support.</span>
+   </div>
+   <div class="barcode">
+    ${buildSvgBarcode(r.orderRef)}
+    <div class="barcode-ref num">${escapeHtml(r.orderRef)}</div>
+   </div>
+  </footer>
  </article>
 </main>
 ${opts?.autoPrint ? '<script>window.addEventListener("load",function(){setTimeout(function(){window.print()},250)})</script>' : ""}
@@ -269,10 +250,22 @@ ${opts?.autoPrint ? '<script>window.addEventListener("load",function(){setTimeou
 </html>`;
 }
 
+/** One block per token; lines may only break between hyphen or space groups. */
+function tokenHtml(token: string) {
+  return tokenChunks(token)
+    .map(
+      (chunks) =>
+        `<div>${chunks
+          .map((c) => `<span${c.length > 9 ? ' class="long"' : ""}>${escapeHtml(c.trimEnd())}</span>${/\s$/.test(c) ? " " : "<wbr>"}`)
+          .join("")}</div>`
+    )
+    .join("");
+}
+
 function receiptRow(label: string, value: string, mono = false, accent = false) {
   const cls = [
     "row-v",
-    mono ? "mono" : "",
+    mono ? "num" : "",
     accent ? "accent" : "",
   ]
     .filter(Boolean)
