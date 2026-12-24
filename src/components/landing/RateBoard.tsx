@@ -119,8 +119,8 @@ export function RateBoard({
                   className={cn(
                     "flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] px-2 text-[13px] font-semibold transition",
                     network === tab.code
-                      ? "bg-card text-navy shadow-soft"
-                      : "text-ink/60 hover:text-navy"
+                      ? "bg-card text-forest shadow-soft"
+                      : "text-ink/60 hover:text-forest"
                   )}
                 >
                   {tab.dot && (
@@ -170,7 +170,7 @@ export function RateBoard({
             <span className="icon-tile">
               <Icon name="search" />
             </span>
-            <p className="mt-3 text-sm font-semibold text-navy">No plans to show</p>
+            <p className="mt-3 text-sm font-semibold text-forest">No plans to show</p>
             <p className="mt-1 max-w-xs text-sm text-ink/60">
               {failed
                 ? "Prices could not be loaded. Refresh the page to try again."
@@ -198,10 +198,10 @@ export function RateBoard({
               <tbody key={view} className="rise-group">
                 {visible.map((plan) => (
                   <tr key={plan.id} className="border-t border-line hover:bg-well/60">
-                    <th scope="row" className="num px-6 py-3 text-base font-bold text-navy">
+                    <th scope="row" className="num px-6 py-3 text-base font-bold text-forest">
                       {formatSize(plan.sizeMb)}
                     </th>
-                    <td className="px-4 py-3 text-sm text-navy">
+                    <td className="px-4 py-3 text-sm text-forest">
                       <span className="flex items-center gap-2">
                         <span aria-hidden className={cn("h-2 w-2 rounded-full", carrierOf(plan.networkCode)?.dot)} />
                         {carrierOf(plan.networkCode)?.name ?? plan.networkName}
@@ -209,14 +209,14 @@ export function RateBoard({
                     </td>
                     <td className="px-4 py-3 text-sm text-ink/72">{typeLabel(plan.type)}</td>
                     <td className="num px-4 py-3 text-sm text-ink/72">{validity(plan.validityDays)}</td>
-                    <td className="num px-4 py-3 text-right text-base font-bold text-navy">
+                    <td className="num px-4 py-3 text-right text-base font-bold text-forest">
                       {formatNaira(plan.retailPrice)}
                     </td>
                     <td className="px-6 py-2 text-right">
                       <Link
                         href={buyHref(plan)}
                         aria-label={`Buy ${plan.name}`}
-                        className="inline-flex h-9 items-center rounded-full border border-line-strong bg-card px-5 text-[13px] font-semibold text-navy transition hover:border-brand hover:bg-brand hover:text-white"
+                        className="inline-flex h-9 items-center rounded-full border border-line-strong bg-card px-5 text-[13px] font-semibold text-forest transition hover:border-brand hover:bg-brand hover:text-white"
                       >
                         Buy
                       </Link>
@@ -236,7 +236,7 @@ export function RateBoard({
                   >
                     <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", carrierOf(plan.networkCode)?.dot)} />
                     <span className="min-w-0 flex-1">
-                      <span className="num block text-base font-bold text-navy">
+                      <span className="num block text-base font-bold text-forest">
                         {formatSize(plan.sizeMb)}
                       </span>
                       <span className="block text-xs text-ink/60">
@@ -246,7 +246,7 @@ export function RateBoard({
                         {typeLabel(plan.type)} · {validity(plan.validityDays)}
                       </span>
                     </span>
-                    <span className="num text-base font-bold text-navy">
+                    <span className="num text-base font-bold text-forest">
                       {formatNaira(plan.retailPrice)}
                     </span>
                     <Icon name="chevron-right" size={18} className="shrink-0 text-ink/40" />

@@ -3,13 +3,13 @@ import { cn } from "@/lib/cn";
 import { Icon } from "@/components/ui/Icon";
 
 /** Shared label / message / control styling for Input, Select, Picker and DigitField. */
-export const FIELD_LABEL_CLASS = "text-[13px] font-medium leading-5 text-ink";
+export const FIELD_LABEL_CLASS = "text-[13px] font-semibold leading-5 text-ink";
 
 export const FIELD_CONTROL_CLASS =
-  "border border-line-strong bg-card text-ink outline-none transition-[border-color,box-shadow] duration-150 hover:border-navy/35 focus:border-navy focus:outline-none focus:ring-3 focus:ring-steel-light/40 disabled:bg-well disabled:opacity-60";
+  "border border-line-strong bg-card text-ink outline-none transition-[border-color,box-shadow] duration-150 hover:border-forest/45 focus:border-forest focus:outline-none focus:ring-1 focus:ring-forest-line disabled:bg-well disabled:opacity-60";
 
 // Important: must beat the border colours in FIELD_CONTROL_CLASS (cn does not merge).
-export const FIELD_ERROR_CLASS = "border-danger! focus:ring-danger/20!";
+export const FIELD_ERROR_CLASS = "border-danger! focus:ring-danger!";
 
 export function FieldLabel({
   className,

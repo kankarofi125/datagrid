@@ -394,9 +394,9 @@ export function ReceiptCard({
         </dl>
 
         {token ? (
-          <section className="navy-card mx-5 mt-4 p-4 sm:mx-7">
+          <section className="forest-card mx-5 mt-4 p-4 sm:mx-7">
             <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-xs text-steel-light">{tokenLabel} · keep private</p>
+              <p className="min-w-0 text-xs text-moss-light">{tokenLabel} · keep private</p>
               <Button
                 variant="inverse"
                 size="sm"
@@ -755,7 +755,7 @@ function MicroBarcode({ weights }: { weights: number[] }) {
       height="24"
       viewBox="0 0 96 24"
       preserveAspectRatio="none"
-      className="block fill-navy"
+      className="block fill-forest"
       aria-hidden
     >
       {rects.map((bar, idx) => (

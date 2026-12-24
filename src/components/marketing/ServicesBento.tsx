@@ -21,7 +21,7 @@ function BentoCard({
   title,
   line,
   icon,
-  navy = false,
+  forest = false,
   className,
   children,
 }: {
@@ -30,7 +30,7 @@ function BentoCard({
   title: string;
   line: string;
   icon: IconName;
-  navy?: boolean;
+  forest?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -40,27 +40,27 @@ function BentoCard({
         <div
           className={cn(
             "flex flex-1 flex-col p-5 sm:p-7",
-            navy ? "navy-card rounded-bezel-inner" : "bezel-inner"
+            forest ? "forest-card rounded-bezel-inner" : "bezel-inner"
           )}
         >
           <div className="flex items-center justify-between gap-3">
-            <p className={cn("eyebrow", navy && "text-steel-light")}>
+            <p className={cn("eyebrow", forest && "text-moss-light")}>
               {index} · {label}
             </p>
             <span
               aria-hidden
               className={cn(
                 "grid h-10 w-10 shrink-0 place-items-center rounded-full transition group-hover:bg-brand group-hover:text-white",
-                navy ? "bg-white/10 text-white" : "bg-well text-navy"
+                forest ? "bg-white/10 text-white" : "bg-well text-forest"
               )}
             >
               <Icon name={icon} />
             </span>
           </div>
-          <h3 className={cn("mt-3 text-xl font-semibold tracking-[-0.015em] sm:text-2xl", navy ? "text-white" : "text-navy")}>
+          <h3 className={cn("mt-3 text-xl font-semibold tracking-[-0.015em] sm:text-2xl", forest ? "text-white" : "text-forest")}>
             {title}
           </h3>
-          <p className={cn("mt-2 max-w-md text-sm leading-relaxed", navy ? "text-steel-light" : "text-ink/72")}>
+          <p className={cn("mt-2 max-w-md text-sm leading-relaxed", forest ? "text-moss-light" : "text-ink/72")}>
             {line}
           </p>
           <div aria-hidden className="mt-auto pt-6">
@@ -104,7 +104,7 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
             {CARRIERS.map((c) => (
               <span
                 key={c.code}
-                className="flex items-center justify-center gap-2 rounded-control border border-line bg-card py-4 text-sm font-semibold text-navy"
+                className="flex items-center justify-center gap-2 rounded-control border border-line bg-card py-4 text-sm font-semibold text-forest"
               >
                 <span className={cn("h-2.5 w-2.5 rounded-full", c.dot)} />
                 {c.name}
@@ -132,9 +132,9 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
                     </Tick>
                   )}
                 </p>
-                <p className="num mt-2 text-xl font-bold text-navy sm:text-2xl">{formatSize(plan.sizeMb)}</p>
+                <p className="num mt-2 text-xl font-bold text-forest sm:text-2xl">{formatSize(plan.sizeMb)}</p>
                 <p className="text-[11px] text-ink/60">{plan.validityDays} days</p>
-                <p className="num mt-2 text-[13px] font-bold text-navy sm:text-sm">
+                <p className="num mt-2 text-[13px] font-bold text-forest sm:text-sm">
                   {formatNaira(plan.retailPrice, { compact: true })}
                 </p>
               </div>
@@ -154,8 +154,8 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
         <div className="rounded-control border border-line-strong bg-card px-3.5 py-2.5">
           <p className="text-[11px] text-ink/60">Phone number</p>
           <div className="flex items-center justify-between">
-            <p className="num text-base font-semibold text-navy">0803 ••• 4821</p>
-            <span className="flex items-center gap-1.5 text-xs font-semibold text-navy">
+            <p className="num text-base font-semibold text-forest">0803 ••• 4821</p>
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-forest">
               <span className="h-2 w-2 rounded-full bg-mtn" />
               MTN
             </span>
@@ -167,7 +167,7 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
               key={amount}
               className={cn(
                 "num grid h-10 place-items-center rounded-full border text-[13px] font-semibold",
-                i === 2 ? "border-navy bg-navy text-white" : "border-line bg-card text-navy"
+                i === 2 ? "border-forest bg-forest text-white" : "border-line bg-card text-forest"
               )}
             >
               {amount}
@@ -190,7 +190,7 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
         title="Prepaid and postpaid power"
         line="Check the name on the meter before paying. Your token stays on the receipt."
         icon="bolt"
-        navy
+        forest
         className="lg:col-span-5"
       >
         <div className="rounded-control border border-white/12 bg-white/6 p-3.5">
@@ -200,14 +200,14 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
             </Tick>
             Meter name confirmed
           </p>
-          <p className="num mt-1 text-xs text-steel-light">Meter 4501 •••• 882</p>
+          <p className="num mt-1 text-xs text-moss-light">Meter 4501 •••• 882</p>
         </div>
         <div className="mt-2 flex items-center justify-between gap-3 rounded-control bg-card px-3.5 py-3">
           <div className="min-w-0">
             <p className="text-[11px] text-ink/60">Token</p>
-            <p className="font-code text-[13px] font-semibold text-navy sm:text-sm">4821 0937 5512 6604 3178</p>
+            <p className="font-code text-[13px] font-semibold text-forest sm:text-sm">4821 0937 5512 6604 3178</p>
           </div>
-          <Icon name="copy" size={18} className="shrink-0 text-navy" />
+          <Icon name="copy" size={18} className="shrink-0 text-forest" />
         </div>
       </BentoCard>
 
@@ -222,7 +222,7 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
         <div className="mb-2 flex items-center justify-between gap-3 rounded-control border border-line-strong bg-card px-3.5 py-2.5 sm:mb-3">
           <div>
             <p className="text-[11px] text-ink/60">Smartcard / IUC number</p>
-            <p className="num text-base font-semibold text-navy">7032 •••• 519</p>
+            <p className="num text-base font-semibold text-forest">7032 •••• 519</p>
           </div>
           <span className="flex items-center gap-1.5 text-xs font-semibold text-success">
             <Tick>
@@ -240,7 +240,7 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
                 i === 0 ? "border-brand bg-brand-soft" : "border-line bg-card"
               )}
             >
-              <span className="text-sm font-semibold text-navy">{name}</span>
+              <span className="text-sm font-semibold text-forest">{name}</span>
               <Icon
                 name={i === 0 ? "check-circle" : "chevron-right"}
                 size={16}
@@ -261,10 +261,10 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
       >
         <div className="rounded-control border border-dashed border-line-strong bg-well p-3.5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-navy">WAEC result checker</span>
-            <Icon name="copy" size={16} className="text-navy" />
+            <span className="text-xs font-semibold text-forest">WAEC result checker</span>
+            <Icon name="copy" size={16} className="text-forest" />
           </div>
-          <p className="font-code mt-2 text-sm font-semibold text-navy">PIN •••• •••• 7392</p>
+          <p className="font-code mt-2 text-sm font-semibold text-forest">PIN •••• •••• 7392</p>
         </div>
       </BentoCard>
 
@@ -280,7 +280,7 @@ export function ServicesBento({ plans }: { plans: BentoPlan[] }) {
           {SLIPS.map((slip) => (
             <span
               key={slip.name}
-              className="flex items-center gap-2 rounded-control border border-line bg-card px-3 py-2.5 text-[13px] font-medium text-navy"
+              className="flex items-center gap-2 rounded-control border border-line bg-card px-3 py-2.5 text-[13px] font-medium text-forest"
             >
               <Icon name={slip.icon} size={16} />
               {slip.name}

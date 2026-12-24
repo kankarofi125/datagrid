@@ -69,10 +69,10 @@ export function AboutClient() {
             </div>
 
             <div className="rise bezel" style={{ "--i": 2 } as CSSProperties}>
-              <div className="bezel-inner steel-panel p-4 sm:p-8">
+              <div className="bezel-inner moss-panel p-4 sm:p-8">
                 <div className="surface p-5 sm:p-6">
                   <div className="flex items-center justify-between gap-3">
-                    <p className="text-[15px] font-semibold text-navy">An order, start to finish</p>
+                    <p className="text-[15px] font-semibold text-forest">An order, start to finish</p>
                     <span className="rounded-full bg-well px-2.5 py-1 text-[11px] font-semibold text-ink/60">
                       Example
                     </span>
@@ -96,13 +96,13 @@ export function AboutClient() {
                             style={{ "--i": 10 + i * 3 } as CSSProperties}
                             className={cn(
                               "pop grid h-8 w-8 shrink-0 place-items-center rounded-full",
-                              last ? "bg-success-soft text-success" : "bg-well text-navy"
+                              last ? "bg-success-soft text-success" : "bg-well text-forest"
                             )}
                           >
                             <Icon name="check" size={16} />
                           </span>
                           <span data-reveal="up">
-                            <span className="block text-sm font-semibold text-navy">{step.title}</span>
+                            <span className="block text-sm font-semibold text-forest">{step.title}</span>
                             <span className="block text-xs text-ink/60">{step.detail}</span>
                           </span>
                         </li>
@@ -124,7 +124,7 @@ export function AboutClient() {
                   <span className="icon-tile">
                     <Icon name={pillar.icon} />
                   </span>
-                  <h3 className="mt-5 text-xl font-semibold tracking-[-0.015em] text-navy">{pillar.title}</h3>
+                  <h3 className="mt-5 text-xl font-semibold tracking-[-0.015em] text-forest">{pillar.title}</h3>
                   <p className="mt-2 max-w-lg text-sm leading-relaxed text-ink/72">{pillar.body}</p>
                 </article>
               </li>
@@ -133,21 +133,21 @@ export function AboutClient() {
         </section>
 
         <section className={cn(WRAP, "pb-16 lg:pb-24")}>
-          <div data-reveal="up" className="navy-card flex flex-col gap-6 p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
+          <div data-reveal="up" className="forest-card flex flex-col gap-6 p-6 sm:p-10 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-xl">
               <h2 className="text-2xl font-semibold tracking-[-0.015em]">Read the small print, in plain words</h2>
-              <p className="mt-2 text-sm leading-relaxed text-steel-light">
+              <p className="mt-2 text-sm leading-relaxed text-moss-light">
                 What we collect, how refunds work and what Google sign-in can see.
               </p>
             </div>
             <div className="flex flex-col gap-3 sm:flex-row">
-              <ButtonLink href="/privacy" variant="inverse" size="lg" pill>
+              <ButtonLink href="/privacy" variant="inverse" size="lg">
                 Privacy Policy
               </ButtonLink>
-              <ButtonLink href="/terms" variant="inverse-ghost" size="lg" pill>
+              <ButtonLink href="/terms" variant="inverse-ghost" size="lg">
                 Terms of Service
               </ButtonLink>
-              <ButtonLink href={siteHref("/signup")} size="lg" pill arrow>
+              <ButtonLink href={siteHref("/signup")} size="lg" arrow>
                 Create account
               </ButtonLink>
             </div>

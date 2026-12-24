@@ -224,7 +224,7 @@ export function SkeletonPage({
         <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
           <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-5 xl:col-span-8">
             <div className="bezel order-1">
-              <div className="bezel-inner navy-card p-5 lg:p-7">
+              <div className="bezel-inner forest-card p-5 lg:p-7">
                 <Skeleton className="h-4 w-28 bg-white/15" />
                 <Skeleton className="mt-4 h-10 w-52 bg-white/15" />
                 <div className="mt-6 grid grid-cols-2 gap-2.5 sm:flex">
@@ -414,7 +414,7 @@ export function SkeletonPage({
         <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-5">
           <div className="min-w-0 space-y-4 lg:col-span-8 lg:space-y-5">
             <div className="bezel">
-              <div className="bezel-inner navy-card p-5 lg:p-7">
+              <div className="bezel-inner forest-card p-5 lg:p-7">
                 <Skeleton className="h-5 w-32 bg-white/10" />
                 <Skeleton className="mt-1 h-10 w-52 bg-white/15 lg:h-12" />
                 <Skeleton className="mt-4 h-[65px] w-full rounded-control bg-white/10 lg:h-[46px]" />
@@ -495,7 +495,7 @@ export function SkeletonPage({
         <span className="sr-only">Loading analytics</span>
         <Skeleton className="h-4 w-72 max-w-full" />
         <div className="grid grid-cols-2 gap-3 lg:gap-5 xl:grid-cols-4">
-          <div className="navy-card col-span-2 p-5 lg:col-span-1">
+          <div className="forest-card col-span-2 p-5 lg:col-span-1">
             <Skeleton className="h-3 w-28 bg-white/15" />
             <Skeleton className="mt-3 h-8 w-40 bg-white/15" />
             <Skeleton className="mt-3 h-3 w-20 bg-white/15" />

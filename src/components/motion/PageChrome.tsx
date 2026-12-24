@@ -14,8 +14,7 @@ export function PageShell({
   return (
     <div
       className={cn(
-        "w-full px-3.5 py-4 sm:px-6 sm:py-6",
-        "lg:px-8 lg:py-8 xl:px-10",
+        "w-full px-3 pb-3 pt-1 lg:px-gutter lg:pb-gutter lg:pt-0",
         className
       )}
     >

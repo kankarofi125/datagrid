@@ -1,7 +1,5 @@
-import { arrivalHash, ECHO_AFTER_MS } from "@/lib/arrival";
-import { BROWSER_BAR } from "@/lib/brand-colors";
+import { arrivalHash, WAIT_AFTER_MS } from "@/lib/arrival";
 import { resolveAppDestination } from "@/lib/domains";
-import { holdBrowserBar } from "@/lib/theme";
 
 const COVER_MS = 240;
 /** The next page is asked for before the cover is complete: it never answers sooner. */
@@ -32,20 +30,13 @@ export function warmUpApp() {
 }
 
 /**
- * Leaves sign-in for the dashboard. With the tick badge on screen, the page behind
- * it fades away and the badge stays, for the app to open (lib/arrival.ts).
+ * Leaves sign-in for the dashboard. With the finished mark on screen, the page behind
+ * it fades away and the mark stays, for the app to open (lib/arrival.ts).
  */
 export function leaveForApp() {
   const url = resolveAppDestination("/dashboard");
-  const badge = document.querySelector<SVGSVGElement>("svg[data-code-badge]");
-  const box = badge?.getBoundingClientRect();
-  const core = badge?.querySelector("circle");
-  if (
-    !badge ||
-    !box?.width ||
-    !core ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
+  const squares = Array.from(document.querySelectorAll<HTMLElement>("[data-done-square]"));
+  if (squares.length !== 4 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     window.location.replace(url);
     return;
   }
@@ -54,25 +45,32 @@ export function leaveForApp() {
   cover.setAttribute("aria-hidden", "true");
   cover.className = "fixed inset-0 z-[90] bg-canvas";
   cover.animate([{ opacity: 0 }, { opacity: 1 }], { duration: COVER_MS, easing: "ease-out" });
-  // A copy, because the page around the real one can move or be taken away.
-  const copy = badge.cloneNode(true) as SVGSVGElement;
-  copy.removeAttribute("class");
-  copy.style.cssText = `position:fixed;overflow:visible;z-index:91;left:${box.left}px;top:${box.top}px;width:${box.width}px;height:${box.height}px`;
-  const x = box.left + Number(core.getAttribute("cx"));
-  const y = box.top + Number(core.getAttribute("cy"));
-  const echo = document.createElement("i");
-  echo.className = "badge-echo z-[90]";
-  echo.style.cssText = `left:${x}px;top:${y}px;animation-delay:${ECHO_AFTER_MS}ms`;
-  document.body.append(cover, echo, copy);
-  // The tick is still being drawn at this point: let the copy finish it.
-  const tick = copy.querySelector("path");
-  tick?.animate([{ strokeDashoffset: tick.getAttribute("stroke-dashoffset") ?? 0 }, { strokeDashoffset: 0 }], {
-    duration: 130,
-    easing: "ease-out",
-    fill: "forwards",
+  document.body.append(cover);
+  // Copies, because the page around the real ones can move or be taken away.
+  const [first] = squares.map((square) => {
+    const box = square.getBoundingClientRect();
+    const copy = square.cloneNode(true) as HTMLElement;
+    copy.querySelector("input")?.remove();
+    // The tick is drawn already.
+    copy.querySelector(".draw-tick")?.classList.remove("draw-tick");
+    copy.setAttribute("aria-hidden", "true");
+    copy.style.transform = "none";
+    copy.style.zIndex = "91";
+    copy.style.position = "fixed";
+    copy.style.left = `${box.left}px`;
+    copy.style.top = `${box.top}px`;
+    if (square.dataset.doneSquare !== "3") {
+      copy.animate({ scale: ["1", "0.84", "1"] }, {
+        duration: 1200,
+        delay: WAIT_AFTER_MS + Number(square.dataset.doneSquare) * 170,
+        iterations: Infinity,
+        easing: "ease-in-out",
+      });
+    }
+    document.body.append(copy);
+    return box;
   });
-  holdBrowserBar(BROWSER_BAR.canvas);
 
   const since = Date.now();
-  window.setTimeout(() => window.location.replace(url + arrivalHash(x, y, since)), HEAD_START_MS);
+  window.setTimeout(() => window.location.replace(url + arrivalHash(first!.left, first!.top, since)), HEAD_START_MS);
 }

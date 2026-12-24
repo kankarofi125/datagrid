@@ -103,7 +103,7 @@ const SERVICE_NAMES: Record<string, string> = {
   WALLET_TRANSFER: "Transfer",
 };
 
-export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
+export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string | null }) {
   const [data, setData] = useState<SupportPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState(false);
@@ -216,8 +216,8 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
             How can we help?
           </h1>
           <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink/65">
-            Chat with us, send a ticket or find a quick answer. We reply from
-            07:00 to 22:00 WAT.
+            {whatsappPhone ? "Chat with us, send" : "Send"} a ticket or find a quick answer. We
+            reply from 07:00 to 22:00 WAT.
           </p>
         </div>
         {openTicketCount > 0 && (
@@ -244,20 +244,27 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
         </div>
       )}
 
-      <div className="rise grid gap-4 [--i:1] sm:grid-cols-3 lg:gap-5">
-        <a
-          href={waHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="navy-card pressable flex items-center gap-3 p-4 text-white lg:p-5"
-        >
-          <ContactBody
-            icon="whatsapp"
-            title="Chat on WhatsApp"
-            caption="Talk to a person"
-            inverse
-          />
-        </a>
+      <div
+        className={cn(
+          "rise grid gap-4 [--i:1] lg:gap-5",
+          whatsappPhone ? "sm:grid-cols-3" : "sm:grid-cols-2"
+        )}
+      >
+        {whatsappPhone && (
+          <a
+            href={waHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="forest-card pressable flex items-center gap-3 p-4 text-white lg:p-5"
+          >
+            <ContactBody
+              icon="whatsapp"
+              title="Chat on WhatsApp"
+              caption="Talk to a person"
+              inverse
+            />
+          </a>
+        )}
         <a href="#support-form" className="surface surface-interactive flex items-center gap-3 p-4 lg:p-5">
           <ContactBody icon="mail" title="Send a ticket" caption="Tracked in this app" />
         </a>
@@ -328,7 +335,9 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string }) {
               <div>
                 <h2 className="text-base font-semibold text-ink">Send a ticket</h2>
                 <p className="mt-1 text-[13px] text-ink/60">
-                  Your topic, order and message are also added to the WhatsApp chat.
+                  {whatsappPhone
+                    ? "Your topic, order and message are also added to the WhatsApp chat."
+                    : "Pick a topic, and the order if it is about one."}
                 </p>
               </div>
 
@@ -532,7 +541,7 @@ function ContactBody({
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold">{title}</span>
-        <span className={cn("block text-xs", inverse ? "text-steel-light" : "text-ink/60")}>
+        <span className={cn("block text-xs", inverse ? "text-moss-light" : "text-ink/60")}>
           {caption}
         </span>
       </span>

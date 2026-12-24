@@ -1,93 +1,39 @@
 import {
-  AUTH_ART_COLUMN,
-  AUTH_ART_FRAME,
-  AUTH_HERO_SIZE,
-  AUTH_PANEL_ART,
-  AuthWaves,
-} from "@/components/auth/AuthWaves";
+  AUTH_FRAME,
+  AUTH_TILE,
+  AUTH_TILE_COLUMN,
+  AUTH_TILE_HEIGHT,
+} from "@/components/auth/AuthShell";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 
-/**
- * Instant route placeholder for login/signup.
- * Same boxes as AuthShell's `wave` scene, with the real ribbon art.
- */
-export function AuthPageSkeleton({
-  variant = "login",
-}: {
-  variant?: "login" | "signup";
-} = {}) {
+/** Instant placeholder for sign-in and sign-up: AuthShell's `start` frame, with the tile in place. */
+export function AuthPageSkeleton({ variant = "login" }: { variant?: "login" | "signup" } = {}) {
   const signup = variant === "signup";
   return (
-    <div
-      className={cn(
-        "relative flex min-h-dvh flex-col overflow-x-clip bg-canvas",
-        AUTH_HERO_SIZE[signup ? "short" : "tall"],
-        AUTH_PANEL_ART
-      )}
-      aria-busy="true"
-      aria-label="Loading sign in"
-    >
+    <div className={AUTH_FRAME} aria-busy="true" aria-label="Loading sign in">
       <span className="sr-only">Loading authentication</span>
-
-      <div aria-hidden className={AUTH_ART_COLUMN}>
-        <div className={AUTH_ART_FRAME}>
-          <div className="h-full w-full lg:overflow-hidden lg:rounded-[28px] dark:lg:ring-1 dark:lg:ring-white/10">
-            <div className="h-full lg:hidden">
-              <AuthWaves variant="header" short={signup} intro="hold" />
-            </div>
-            <div className="hidden h-full lg:block">
-              <AuthWaves variant="panel" intro="hold" />
-            </div>
-          </div>
+      <div aria-hidden className={AUTH_TILE_COLUMN}>
+        <div className={cn(AUTH_TILE, AUTH_TILE_HEIGHT[signup ? "short" : "tall"])}>
+          <span className="absolute left-3 top-3 inline-flex min-h-11 items-center px-2 lg:left-6 lg:top-6">
+            <BrandLogo variant="lockup" className="lg:text-2xl" />
+          </span>
+          <p className="display absolute bottom-7 left-8 hidden max-w-[9.2em] text-[clamp(2.5rem,4.1vw,4.25rem)] text-white lg:block">
+            Data, airtime and bills. <br />
+            One wallet.
+          </p>
         </div>
       </div>
-
-      <div className="absolute left-5 top-[calc(env(safe-area-inset-top,0px)+0.75rem)] flex min-h-11 items-center sm:left-6 lg:left-12 lg:top-12">
-        <BrandLogo variant="lockup" tone="inverse" priority />
-      </div>
-
-      <div className="flex flex-1 flex-col lg:grid lg:grid-cols-2">
-        <div
-          className={cn(
-            "relative flex h-[var(--hero)] flex-col justify-end px-6 sm:max-lg:mx-auto sm:max-lg:w-full sm:max-lg:max-w-[448px] lg:sticky lg:top-0 lg:h-dvh lg:min-h-[592px] lg:self-start lg:px-12 lg:pb-14 xl:px-14 xl:pb-16",
-            signup ? "pb-7" : "pb-12"
-          )}
-        >
-          <Skeleton className="h-8 w-3/5 bg-white/15 lg:h-12" />
-          <Skeleton className="mt-2 h-4 w-4/5 bg-white/10 lg:mt-5" />
-        </div>
-
-        <div className="flex min-w-0 flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:min-h-dvh lg:pt-20">
-          <div
-            className={cn(
-              "mx-auto w-full max-w-[448px] px-5 sm:px-6 lg:my-auto lg:pt-0",
-              signup ? "pt-3" : "pt-5"
-            )}
-          >
-            <div className="flex flex-col gap-4 sm:gap-5">
-              {!signup && <Skeleton className="h-[52px] w-[248px] rounded-full" />}
-              <div className="flex flex-col gap-2">
-                {(signup ? [false, true, true] : [true]).map((hint, i) => (
-                  <div key={i}>
-                    <div className="flex h-[58px] items-center gap-4 border-b border-line-strong">
-                      <Skeleton className="h-5 w-5 rounded-full" />
-                      <Skeleton className="h-4 w-32" />
-                    </div>
-                    {hint && <Skeleton className="mb-[4.5px] mt-[9px] h-3 w-40" />}
-                  </div>
-                ))}
-              </div>
-              <Skeleton className="h-12 w-full rounded-control" />
-              <Skeleton className="mx-auto h-4 w-24" />
-              <Skeleton className="h-12 w-full rounded-control" />
-              <Skeleton className="mx-auto my-3 h-4 w-44" />
-            </div>
-          </div>
-          <div className="mt-auto px-5 pt-6 sm:px-6">
-            <Skeleton className="mx-auto h-9 w-full max-w-[340px]" />
-          </div>
+      <div className="flex min-w-0 flex-1 flex-col lg:min-h-dvh lg:pt-20">
+        <div className="mx-auto flex w-full max-w-[27.5rem] flex-1 flex-col px-5 pt-7 sm:px-6 lg:justify-center lg:pt-0">
+          <Skeleton className="h-10 w-3/5" />
+          <Skeleton className="mt-3 h-5 w-4/5" />
+          <Skeleton className="mt-6 h-13 w-52 rounded-[16px]" />
+          {(signup ? [0, 1, 2] : [0]).map((i) => (
+            <Skeleton key={i} className="mt-4 h-16 w-full rounded-[18px]" />
+          ))}
+          <Skeleton className="mt-4 h-13 w-full rounded-control" />
         </div>
       </div>
     </div>

@@ -51,7 +51,7 @@ export function LegalClient({
 
         <div className="motion-lg rise-group max-w-3xl">
           <p className="eyebrow-pill">{documentLabel}</p>
-          <h1 className="mt-5 text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-navy">
+          <h1 className="mt-5 text-[clamp(2.25rem,4.4vw,3.25rem)] font-bold leading-[1.1] tracking-[-0.03em] text-forest">
             {title}
           </h1>
           <p className="mt-4 text-base leading-relaxed text-ink/72 sm:text-lg">{summary}</p>
@@ -72,7 +72,7 @@ export function LegalClient({
                 <li key={section.id}>
                   <a
                     href={`#${section.id}`}
-                    className="flex min-h-11 items-center gap-3 rounded-control px-2 py-1.5 text-[13px] leading-snug text-ink/72 hover:bg-well hover:text-navy lg:min-h-9"
+                    className="flex min-h-11 items-center gap-3 rounded-control px-2 py-1.5 text-[13px] leading-snug text-ink/72 hover:bg-well hover:text-forest lg:min-h-9"
                   >
                     <span className="num w-5 shrink-0 text-ink/60">{index + 1}</span>
                     {section.title}
@@ -90,7 +90,7 @@ export function LegalClient({
                   id={section.id}
                   className="scroll-mt-24 border-b border-line py-8 last:border-b-0"
                 >
-                  <h2 className="flex gap-3 text-xl font-semibold tracking-[-0.015em] text-navy">
+                  <h2 className="flex gap-3 text-xl font-semibold tracking-[-0.015em] text-forest">
                     <span className="num text-ink/60">{index + 1}.</span>
                     {section.title}
                   </h2>
@@ -104,7 +104,7 @@ export function LegalClient({
                       <p key={paragraph}>{paragraph}</p>
                     ))}
                     {section.bullets && section.bullets.length > 0 && (
-                      <ul className="list-disc space-y-2 pl-5 marker:text-steel">
+                      <ul className="list-disc space-y-2 pl-5 marker:text-moss">
                         {section.bullets.map((bullet) => (
                           <li key={bullet}>{bullet}</li>
                         ))}

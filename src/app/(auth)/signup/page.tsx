@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { AUTH_CTA, AuthCodeActions, PinCaption } from "@/components/auth/AuthCodeActions";
+import { AuthCodeActions } from "@/components/auth/AuthCodeActions";
 import { AuthCodeField } from "@/components/auth/AuthCodeField";
 import { AuthField } from "@/components/auth/AuthField";
 import {
@@ -229,7 +229,7 @@ function SignupForm() {
       return;
     }
 
-    // On a phone the envelope folds next: give it the whole screen.
+    // On a phone, clear the keyboard before the next step.
     const screenClear = closeTouchKeyboard();
     void runBusy("start", async () => {
       const res = await fetch("/api/auth/signup/start", {
@@ -413,9 +413,9 @@ function SignupForm() {
     });
   }
 
-  const letter = step === "phone-otp" || step === "email-otp";
+  const codeStep = step === "phone-otp" || step === "email-otp";
   /** A refused code is explained under the title; a refused PIN, beside its boxes. */
-  const errorNotice = error && !(check.rejected && letter) ? (
+  const errorNotice = error && !(check.rejected && codeStep) ? (
     <AuthNotice tone="danger">
       {error}
       {cooldown > 0 ? ` (${cooldown}s)` : ""}
@@ -431,7 +431,7 @@ function SignupForm() {
   }
 
   const view =
-    letter && !emailUnsent
+    codeStep && !emailUnsent
       ? codeStepCopy(check, {
           title: copy.h,
           description: (
@@ -543,7 +543,6 @@ function SignupForm() {
             type="submit"
             fullWidth
             size="lg"
-            className={AUTH_CTA}
             loading={busy === "start"}
             disabled={
               anyBusy ||
@@ -613,7 +612,6 @@ function SignupForm() {
           <Button
             fullWidth
             size="lg"
-            className={AUTH_CTA}
             loading={busy === "resend"}
             disabled={anyBusy || cooldown > 0}
             onClick={() => resend("email")}
@@ -629,7 +627,6 @@ function SignupForm() {
 
       {step === "pin-setup" && (
         <>
-          <PinCaption>Choose 4 digits</PinCaption>
           <AuthCodeField
             aria-label="Create PIN"
             length={4}
@@ -653,7 +650,6 @@ function SignupForm() {
 
       {step === "pin-confirm" && (
         <>
-          <PinCaption>{check.away ? view.title : "Enter the same 4 digits"}</PinCaption>
           <AuthCodeField
             aria-label="Confirm PIN"
             length={4}
@@ -693,12 +689,12 @@ function SignupForm() {
   return (
     <AuthShell
       stepKey={step}
-      scene={letter ? "letter" : "wave"}
+      scene={step === "details" ? "start" : "code"}
       size="short"
       title={view.title}
       description={view.description}
       progress={{ labels: ["Details", "Phone", "Email", "PIN"], index: railIndex(step) }}
-      onBack={letter || step === "pin-confirm" ? goBack : undefined}
+      onBack={codeStep || step === "pin-confirm" ? goBack : undefined}
       backDisabled={anyBusy}
       footerNote={step === "details" ? <AuthLegalFooter /> : undefined}
     >

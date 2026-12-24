@@ -32,7 +32,7 @@ export function NetworkStatusBoard({
         className
       )}
     >
-      <h2 id="network-status-title" className="shrink-0 text-sm font-semibold text-navy">
+      <h2 id="network-status-title" className="shrink-0 text-sm font-semibold text-forest">
         Supported networks
       </h2>
       {!networks?.length ? (
@@ -52,7 +52,7 @@ export function NetworkStatusBoard({
               >
                 <span aria-hidden className={cn("h-2.5 w-2.5 shrink-0 rounded-full", carrier?.dot)} />
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-navy">
+                  <span className="block text-sm font-semibold text-forest">
                     {carrier?.name ?? network.name}
                   </span>
                   <span className={cn("block text-xs font-medium", state.className)}>

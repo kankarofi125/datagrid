@@ -126,7 +126,7 @@ export function BackButton({
       data-haptic="navigation"
       aria-label={ariaLabel || label}
       className={cn(
-        "pressable inline-flex h-11 items-center gap-1.5 rounded-control border border-line-strong bg-card px-3.5 text-[13px] font-semibold text-ink hover:border-navy/40 hover:bg-well lg:h-9",
+        "pressable inline-flex h-11 items-center gap-1.5 rounded-control bg-card px-3.5 text-[13px] font-semibold text-ink hover:bg-well-2 lg:h-10",
         className
       )}
     >

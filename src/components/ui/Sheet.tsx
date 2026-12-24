@@ -240,7 +240,7 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
         onTouchEnd={onTouchEnd}
         onTouchCancel={onTouchEnd}
         className={cn(
-          "relative z-10 flex w-full max-w-lg min-h-0 flex-col border border-line bg-card shadow-lift focus:outline-none",
+          "relative z-10 flex w-full max-w-lg min-h-0 flex-col border border-(--float-line) bg-card shadow-lift focus:outline-none",
           "rounded-t-sheet sm:rounded-card",
           "max-h-[min(94dvh,calc(100dvh-8px))] sm:max-h-[88vh]",
           !dragged && "sheet-enter",
@@ -268,11 +268,11 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
           {title && (
             <div
               data-drag-handle
-              className="mb-4 flex items-center justify-between gap-3 border-b border-line pb-3 sm:mb-5"
+              className="mb-3 flex items-center justify-between gap-3 sm:mb-4"
             >
               <h2
                 id={titleId}
-                className="text-[17px] font-semibold tracking-[-0.015em] text-ink sm:text-lg"
+                className="text-lg font-bold tracking-[-0.02em] text-ink sm:text-xl"
               >
                 {title}
               </h2>
@@ -280,7 +280,7 @@ export function Sheet({ open, onClose, title, children, className }: Props) {
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
-                className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full bg-well text-ink hover:bg-info-soft"
+                className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-control bg-well text-ink hover:bg-well-2"
               >
                 <Icon name="x" size={18} />
               </button>

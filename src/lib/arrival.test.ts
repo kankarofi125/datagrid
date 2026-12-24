@@ -36,7 +36,7 @@ describe("the script in the app's pages", () => {
         documentElement: {},
         createElement: (tag: string) => {
           seen.push(tag);
-          return { getContext: () => null };
+          return {};
         },
       },
       Date: { now: () => NOW + 500 },
@@ -51,7 +51,7 @@ describe("the script in the app's pages", () => {
     assert.deepEqual(run("#main"), []);
   });
   it("clears the address, then draws", () => {
-    assert.deepEqual(run(arrivalHash(195, 400, NOW)), ["address /dashboard?a=1", "canvas"]);
+    assert.deepEqual(run(arrivalHash(195, 400, NOW)), ["address /dashboard?a=1", "div"]);
   });
   it("only clears the address when it is too late, or motion is not wanted", () => {
     const cleared = ["address /dashboard?a=1"];

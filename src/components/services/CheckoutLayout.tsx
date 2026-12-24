@@ -262,8 +262,8 @@ export function CheckoutLayout({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 bg-navy px-4 py-4 text-white sm:px-5 lg:px-6">
-              <p className="text-sm font-medium text-steel-light">Total</p>
+            <div className="flex items-center justify-between gap-3 bg-forest px-4 py-4 text-white sm:px-5 lg:px-6">
+              <p className="text-sm font-medium text-moss-light">Total</p>
               <p className="num text-2xl font-bold">{formatNaira(total)}</p>
             </div>
 

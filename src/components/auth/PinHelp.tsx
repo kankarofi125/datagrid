@@ -21,7 +21,7 @@ export function LockClock({ seconds, className }: { seconds: number; className?:
           <linearGradient id={gradient} x1="1" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="var(--brand-bright)" />
             <stop offset="0.4" stopColor="var(--brand)" />
-            <stop offset="1" stopColor="var(--navy-text)" />
+            <stop offset="1" stopColor="var(--forest-text)" />
           </linearGradient>
         </defs>
         <circle cx="66" cy="66" r={R} fill="none" strokeWidth="7" className="stroke-line" />

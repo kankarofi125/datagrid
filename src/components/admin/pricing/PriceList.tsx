@@ -41,7 +41,7 @@ export function PriceList({
         group ? (
           <span className="flex items-center gap-2">
             {group.service === "DATA" ? (
-              <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", NETWORK_DOT[group.id] ?? "bg-steel")} />
+              <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", NETWORK_DOT[group.id] ?? "bg-moss")} />
             ) : (
               <Icon name="tv" size={17} />
             )}

@@ -121,7 +121,7 @@ export function SecurityOtpStep({
         <p className="mt-1 text-[13px] leading-relaxed text-ink/65">{description}</p>
         {destinationHint && (
           <p className="num mt-2 flex items-start gap-1.5 text-[13px] font-medium text-ink">
-            <Icon name="send" size={15} className="mt-0.5 text-steel" />
+            <Icon name="send" size={15} className="mt-0.5 text-moss" />
             <span className="min-w-0 break-all">Sent to {destinationHint}</span>
           </p>
         )}

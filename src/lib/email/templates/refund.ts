@@ -25,7 +25,7 @@ export function buildRefundEmailHtml(input: RefundEmailInput): string {
   const name = (input.firstName || "there").trim() || "there";
   const label = serviceLabel(input.service);
   const bodyHtml = `
-    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.navy};">
+    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.forest};">
       Hi ${escapeHtml(name)},
     </p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${BRAND.muted};">

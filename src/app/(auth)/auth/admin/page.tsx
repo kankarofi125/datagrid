@@ -73,13 +73,13 @@ function AdminLoginForm() {
       <main className="w-full max-w-[420px]">
         <div className="surface p-6 shadow-card! sm:p-8">
           <div className="flex items-center gap-2.5">
-            <BrandLogo variant="lockup" priority />
-            <span className="rounded-full bg-navy px-2.5 py-1 text-[11px] font-semibold leading-4 text-white">
+            <BrandLogo variant="lockup" />
+            <span className="rounded-full bg-forest px-2.5 py-1 text-[11px] font-semibold leading-4 text-white">
               Admin
             </span>
           </div>
 
-          <h1 className="mt-7 text-2xl font-semibold tracking-[-0.02em] text-navy">
+          <h1 className="mt-7 text-2xl font-semibold tracking-[-0.02em] text-forest">
             Staff sign in
           </h1>
           <p className="mt-1.5 text-sm leading-relaxed text-ink/65">

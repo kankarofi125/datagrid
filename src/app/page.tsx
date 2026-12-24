@@ -25,6 +25,7 @@ import { readPricingRules } from "@/lib/pricing/quote";
 import { createPublicMetadata, SITE_DESCRIPTION, SITE_NAME } from "@/lib/site";
 import { cn } from "@/lib/cn";
 import { siteHref } from "@/lib/domains";
+import { getSupportWhatsApp } from "@/lib/support";
 
 export const dynamic = "force-dynamic";
 export const metadata = createPublicMetadata({
@@ -86,7 +87,7 @@ async function getLandingData() {
 }
 
 export default async function LandingPage() {
-  const data = await getLandingData();
+  const [data, supportPhone] = await Promise.all([getLandingData(), getSupportWhatsApp()]);
 
   // Real catalogue prices for the illustrations: month-long MTN SME plans, or another
   // network's plans while those are off.
@@ -106,7 +107,7 @@ export default async function LandingPage() {
           <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-10 xl:gap-16">
             <div className="rise-group min-w-0">
               <p className="eyebrow-pill">Wallet payments for Nigeria</p>
-              <h1 className="mt-6 text-[clamp(2.25rem,4.7vw,4rem)] font-bold leading-[1.06] tracking-[-0.03em] text-navy">
+              <h1 className="mt-6 text-[clamp(2.25rem,4.7vw,4rem)] font-bold leading-[1.06] tracking-[-0.03em] text-forest">
                 Daily bills, paid <span className="block text-brand">without the wait.</span>
               </h1>
               <p className={cn(LEAD, "mt-6 max-w-lg")}>
@@ -114,14 +115,14 @@ export default async function LandingPage() {
                 wallet. Every order has a status you can follow and a receipt you can keep.
               </p>
               <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-                <ButtonLink href={siteHref("/signup")} size="lg" pill arrow>
+                <ButtonLink href={siteHref("/signup")} size="lg" arrow>
                   Create free account
                 </ButtonLink>
-                <ButtonLink href="/rates" size="lg" variant="ghost" pill>
+                <ButtonLink href="/rates" size="lg" variant="ghost">
                   See data prices
                 </ButtonLink>
               </div>
-              <ul className="mt-8 flex flex-col gap-2 border-t border-line pt-6 text-[13px] font-medium text-navy sm:flex-row sm:flex-wrap sm:gap-x-4">
+              <ul className="mt-8 flex flex-col gap-2 border-t border-line pt-6 text-[13px] font-medium text-forest sm:flex-row sm:flex-wrap sm:gap-x-4">
                 {["PIN protected", "Receipt for every order", "Refunds if orders fail"].map(
                   (item) => (
                     <li key={item} className="flex items-center gap-2">
@@ -157,7 +158,7 @@ export default async function LandingPage() {
             eyebrow="Current prices"
             title="Data prices from our catalogue"
             action={
-              <ButtonLink href="/rates" variant="ghost" pill arrow>
+              <ButtonLink href="/rates" variant="ghost" arrow>
                 Compare all plans
               </ButtonLink>
             }
@@ -177,7 +178,7 @@ export default async function LandingPage() {
       </main>
 
       <MarketingFooter />
-      <WhatsAppFab hideOnMobile />
+      <WhatsAppFab phone={supportPhone} hideOnMobile />
     </>
   );
 }

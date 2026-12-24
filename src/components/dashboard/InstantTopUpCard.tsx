@@ -13,6 +13,7 @@ import { formatNaira, formatPrice } from "@/lib/money";
 import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { NetworkSquares } from "@/components/ui/NetworkSquares";
 import type { DashboardBeneficiary, DashboardProps, DashboardQuickPlan } from "./types";
 import { step } from "@/components/layout/motion";
 
@@ -23,13 +24,6 @@ const TABS = [
   { key: "cable", code: "CABLE", label: "Cable" },
 ] as const;
 type TabMode = (typeof TABS)[number]["key"];
-
-const NETWORK_PILLS: { code: NetworkCode; label: string; dot: string }[] = [
-  { code: "MTN", label: "MTN", dot: "bg-mtn" },
-  { code: "AIRTEL", label: "Airtel", dot: "bg-airtel" },
-  { code: "GLO", label: "Glo", dot: "bg-glo" },
-  { code: "NINEMOBILE", label: "9mobile", dot: "bg-ninemobile" },
-];
 
 const AIRTIME_AMOUNTS = [500, 1000, 2000];
 const DISCO_QUICK = ["IKEDC", "EKEDC", "AEDC", "IBEDC", "KEDCO", "PHED"];
@@ -116,11 +110,11 @@ export function InstantTopUpCard({
 
   return (
     <section
-      className="surface rise flex flex-col gap-4 p-5 lg:p-6"
+      className="surface rise flex flex-col gap-4 p-5"
       style={step(order)}
       data-reveal
     >
-      <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Quick top-up</h2>
+      <h2 className="flex min-h-9 items-center text-[17px] font-bold tracking-[-0.02em] text-ink">Quick top-up</h2>
 
       <div className="segmented flex [&>button]:px-1.5" role="tablist" aria-label="Service type">
         {tabs.map(({ key, label }) => (
@@ -142,28 +136,15 @@ export function InstantTopUpCard({
       <div key={mode} className={cn("flex flex-col gap-4", switched && "rise [--i:0]")}>
         {mode === "data" || mode === "airtime" ? (
           <>
-            <div className="grid grid-cols-4 gap-2" role="group" aria-label="Network">
-              {NETWORK_PILLS.map((net) => {
-                const active = activeNetwork === net.code;
-                return (
-                  <button
-                    key={net.code}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => {
-                      setManualNetwork(net.code);
-                      setSelectedPlanId("");
-                    }}
-                    className="option-card pressable flex h-14 min-w-0 flex-col items-center justify-center gap-1.5 text-xs font-semibold"
-                  >
-                    <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", net.dot)} />
-                    {net.label}
-                  </button>
-                );
-              })}
-            </div>
+            <NetworkSquares
+              value={activeNetwork}
+              onChange={(code) => {
+                setManualNetwork(code);
+                setSelectedPlanId("");
+              }}
+            />
 
-            <div className="flex h-12 items-center justify-between gap-2 rounded-control border border-line-strong bg-card pl-3.5 pr-2 focus-within:border-navy focus-within:ring-3 focus-within:ring-steel-light/40">
+            <div className="flex h-13 items-center justify-between gap-2 rounded-control border border-line-strong bg-card pl-3.5 pr-2 focus-within:border-forest focus-within:ring-1 focus-within:ring-forest-line">
               <input
                 type="tel"
                 inputMode="tel"
@@ -174,7 +155,7 @@ export function InstantTopUpCard({
                 className="num w-0 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink placeholder:font-medium placeholder:text-ink/40 focus:outline-none"
               />
               {savedLabel ? (
-                <span className="max-w-[45%] shrink-0 truncate rounded-lg bg-well px-2 py-1 text-xs font-medium text-steel">
+                <span className="max-w-[45%] shrink-0 truncate rounded-lg bg-well px-2 py-1 text-xs font-medium text-moss">
                   {savedLabel}
                 </span>
               ) : selfPhone ? (
@@ -236,7 +217,7 @@ export function InstantTopUpCard({
               </div>
             )}
 
-            <Button size="lg" fullWidth onClick={handleContinue} className="min-w-0">
+            <Button variant="secondary" size="lg" fullWidth onClick={handleContinue} className="min-w-0">
               <span className="truncate">
                 {mode === "data"
                   ? activePlan
@@ -264,7 +245,7 @@ export function InstantTopUpCard({
                 </button>
               ))}
             </div>
-            <Button size="lg" fullWidth onClick={handleContinue}>
+            <Button variant="secondary" size="lg" fullWidth onClick={handleContinue}>
               Pay electricity bill
               <Icon name="arrow-right" size={18} />
             </Button>
@@ -282,12 +263,12 @@ export function InstantTopUpCard({
                   onClick={() => router.push("/services?service=cable")}
                   className="option-card pressable flex h-16 flex-col items-center justify-center gap-1 text-[13px] font-semibold"
                 >
-                  <Icon name="tv" size={18} className="text-steel" />
+                  <Icon name="tv" size={18} className="text-moss" />
                   {tv}
                 </button>
               ))}
             </div>
-            <Button size="lg" fullWidth onClick={handleContinue}>
+            <Button variant="secondary" size="lg" fullWidth onClick={handleContinue}>
               Renew cable TV
               <Icon name="arrow-right" size={18} />
             </Button>

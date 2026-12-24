@@ -63,7 +63,7 @@ export function MarketingHeader() {
       >
         <div className={cn(WRAP, "flex h-16 items-center justify-between gap-4 lg:h-20")}>
           <Link href="/" aria-label={`${SITE_NAME} home`} className="flex min-h-11 items-center">
-            <BrandLogo variant="lockup" priority />
+            <BrandLogo variant="lockup" />
           </Link>
 
           <nav aria-label="Primary navigation" className="hidden items-center lg:flex">
@@ -76,7 +76,7 @@ export function MarketingHeader() {
                   aria-current={active ? "page" : undefined}
                   className={cn(
                     "group relative flex h-11 items-center rounded-control px-3 text-sm font-medium transition xl:px-4",
-                    active ? "text-brand" : "text-ink/72 hover:text-navy"
+                    active ? "text-brand" : "text-ink/72 hover:text-forest"
                   )}
                 >
                   {item.label}
@@ -96,10 +96,10 @@ export function MarketingHeader() {
           </nav>
 
           <div className="flex items-center gap-1 sm:gap-2">
-            <ThemeButton className="h-11 w-11 text-navy hover:bg-well max-sm:hidden" />
+            <ThemeButton className="h-11 w-11 text-forest hover:bg-well max-sm:hidden" />
             <Link
               href={siteHref("/login")}
-              className="hidden h-11 items-center whitespace-nowrap rounded-control px-3 text-sm font-semibold text-navy hover:text-brand sm:flex"
+              className="hidden h-11 items-center whitespace-nowrap rounded-control px-3 text-sm font-semibold text-forest hover:text-brand sm:flex"
             >
               Log in
             </Link>
@@ -109,7 +109,7 @@ export function MarketingHeader() {
             </ButtonLink>
             <button
               type="button"
-              className="grid h-11 w-11 place-items-center rounded-control text-navy hover:bg-well lg:hidden"
+              className="grid h-11 w-11 place-items-center rounded-control text-forest hover:bg-well lg:hidden"
               aria-expanded={open}
               aria-controls="marketing-menu"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -200,7 +200,20 @@ const FOOTER_COLUMNS = [
   },
 ] as const;
 
+/** The company registration number an admin saved, or nothing until there is one. */
+function useRcNumber(): string | null {
+  const [rcNumber, setRcNumber] = useState<string | null>(null);
+  useEffect(() => {
+    fetch("/api/company")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((company) => setRcNumber(company?.rcNumber ?? null))
+      .catch(() => {});
+  }, []);
+  return rcNumber;
+}
+
 export function MarketingFooter() {
+  const rcNumber = useRcNumber();
   const contactEmail =
     process.env.NEXT_PUBLIC_LEGAL_EMAIL || `privacy@${ROOT_DOMAIN}`;
 
@@ -216,7 +229,7 @@ export function MarketingFooter() {
           <p className="mt-5 text-xs text-ink/60">Privacy and data requests</p>
           <a
             href={`mailto:${contactEmail}`}
-            className="inline-flex min-h-11 items-center gap-2 break-all text-sm font-semibold text-navy hover:text-brand"
+            className="inline-flex min-h-11 items-center gap-2 break-all text-sm font-semibold text-forest hover:text-brand"
           >
             <Icon name="mail" size={18} />
             {contactEmail}
@@ -253,6 +266,7 @@ export function MarketingFooter() {
         >
           <p>
             © {new Date().getFullYear()} {SITE_NAME} · {ROOT_DOMAIN}
+            {rcNumber && <span className="num"> · {rcNumber}</span>}
           </p>
           <p>
             Crafted and Designed by{" "}
@@ -260,7 +274,7 @@ export function MarketingFooter() {
               href="https://www.innovatech-ng.com"
               target="_blank"
               rel="noopener"
-              className="inline-flex min-h-11 items-center font-semibold text-navy hover:text-brand sm:min-h-0"
+              className="inline-flex min-h-11 items-center font-semibold text-forest hover:text-brand sm:min-h-0"
             >
               InnovaTech
             </a>

@@ -104,7 +104,7 @@ export function DesktopProfileView({
         <section aria-label="Profile overview" className="surface rise p-6">
           <span
             aria-hidden
-            className="num grid h-16 w-16 place-items-center rounded-full bg-navy text-xl font-bold text-white"
+            className="num grid h-16 w-16 place-items-center rounded-full bg-forest text-xl font-bold text-white"
           >
             {initialsOf(profile.name)}
           </span>

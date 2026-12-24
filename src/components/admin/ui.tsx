@@ -120,7 +120,7 @@ export function DeltaNote({
 }) {
   if (pct === null) {
     return (
-      <p className={cn("text-xs", inverse ? "text-steel-light" : "text-ink/60", className)}>
+      <p className={cn("text-xs", inverse ? "text-moss-light" : "text-ink/60", className)}>
         No earlier figure to compare
       </p>
     );
@@ -128,7 +128,7 @@ export function DeltaNote({
   const flat = !Number.isFinite(pct) || Math.abs(pct) < 0.05;
   const up = pct > 0;
   return (
-    <p className={cn("flex flex-wrap items-center gap-x-1 text-xs", inverse ? "text-steel-light" : "text-ink/60", className)}>
+    <p className={cn("flex flex-wrap items-center gap-x-1 text-xs", inverse ? "text-moss-light" : "text-ink/60", className)}>
       {flat ? (
         <span className="font-semibold">No change</span>
       ) : (
@@ -150,7 +150,7 @@ export function DeltaNote({
   );
 }
 
-/** Headline figure. Use one `tone="navy"` tile per view. */
+/** Headline figure. Use one `tone="forest"` tile per view. */
 export function StatTile({
   label,
   value,
@@ -168,18 +168,18 @@ export function StatTile({
   /** Shown instead of `value` below the sm breakpoint. */
   compactValue?: ReactNode;
   title?: string;
-  tone?: "white" | "navy";
+  tone?: "white" | "forest";
   badge?: ReactNode;
   footer?: ReactNode;
   spark?: ReactNode;
   href?: string;
   className?: string;
 }) {
-  const navy = tone === "navy";
+  const forest = tone === "forest";
   const body = (
     <>
       <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <p className={cn("text-[13px] font-medium", navy ? "text-steel-light" : "text-ink/72")}>
+        <p className={cn("text-[13px] font-medium", forest ? "text-moss-light" : "text-ink/72")}>
           {label}
         </p>
         {badge}
@@ -189,7 +189,7 @@ export function StatTile({
           title={title}
           className={cn(
             "num min-w-0 truncate text-[22px] font-bold leading-8 tracking-[-0.03em] sm:text-[26px] xl:text-[28px]",
-            navy ? "text-white" : "text-ink"
+            forest ? "text-white" : "text-ink"
           )}
         >
           {compactValue != null ? (
@@ -208,7 +208,7 @@ export function StatTile({
   );
   const cls = cn(
     "flex min-w-0 flex-col p-4 lg:p-5",
-    navy ? "navy-card" : "surface",
+    forest ? "forest-card" : "surface",
     href && "surface-interactive",
     className
   );
@@ -300,4 +300,4 @@ export function ServiceTile({
 
 /** Compact search / filter input matching the foundation field styling. */
 export const FIELD_SEARCH_CLASS =
-  "h-11 w-full min-w-0 rounded-control border border-line-strong bg-card px-3 text-base text-ink placeholder:text-ink/45 focus:border-navy focus:outline-none focus:ring-[3px] focus:ring-steel-light/40 lg:h-9 lg:text-[13px]";
+  "h-11 w-full min-w-0 rounded-control border border-line-strong bg-card px-3 text-base text-ink placeholder:text-ink/45 focus:border-forest focus:outline-none focus:ring-[3px] focus:ring-moss-light/40 lg:h-9 lg:text-[13px]";

@@ -144,7 +144,7 @@ export default function AdminOverviewPage() {
     for (const [service, stats] of Object.entries(data?.byService || {})) {
       if (!MIX_COLORS[service]) other += stats.gmv;
     }
-    if (other > 0) parts.push({ label: "Other", value: other, color: "var(--steel-light)" });
+    if (other > 0) parts.push({ label: "Other", value: other, color: "var(--moss-light)" });
     return parts;
   }, [data]);
 
@@ -259,11 +259,11 @@ export default function AdminOverviewPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
         <StatTile
-          tone="navy"
+          tone="forest"
           label="Net profit"
           title={formatNaira(netProfit)}
           value={compactNaira(netProfit)}
-          badge={<span className="num shrink-0 text-xs font-semibold text-steel-light">{marginPct.toFixed(1)}% margin</span>}
+          badge={<span className="num shrink-0 text-xs font-semibold text-moss-light">{marginPct.toFixed(1)}% margin</span>}
           spark={<Sparkline values={spark.map((d) => d.revenue)} inverse />}
           footer={<DeltaNote inverse pct={data.hasPriorProfit === false ? null : (data.profitDeltaPct ?? 0)} versus={period} />}
         />

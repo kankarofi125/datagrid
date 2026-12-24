@@ -7,7 +7,7 @@ export default function NotFound() {
     <main id="main" className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="surface w-full max-w-md p-6 text-center sm:p-8">
         <BrandLogo alt="DataGrid" className="mx-auto w-12" />
-        <p className="num mt-5 text-sm font-semibold text-steel">404</p>
+        <p className="num mt-5 text-sm font-semibold text-moss">404</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-[-0.015em] text-ink">
           We couldn&apos;t find that page
         </h1>

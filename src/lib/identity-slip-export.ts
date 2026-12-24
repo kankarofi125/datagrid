@@ -136,7 +136,7 @@ function subjectDisplayName(slip: IdentitySlipData): string {
 }
 
 /**
- * Render the NIN summary report: the export of the navy in-app preview.
+ * Render the NIN summary report: the export of the forest in-app preview.
  * Only fields the lookup returned are drawn. It must never look like a
  * government-issued card.
  */
@@ -193,7 +193,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   ctx.fillStyle = BRAND.canvas;
   ctx.fillRect(0, 0, width, height);
   drawRoundedRect(ctx, cx, cy, cw, height - cy * 2, 24);
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.fill();
 
   const text = (
@@ -208,7 +208,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
     ctx.fillText(value, x, y);
   };
   const rule = (y: number) => {
-    ctx.fillStyle = BRAND.lineOnNavy;
+    ctx.fillStyle = BRAND.lineOnForest;
     ctx.fillRect(left, y, right - left, 1);
   };
 
@@ -217,7 +217,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   if (logoImg) {
     ctx.drawImage(logoImg, left, cy + 30, 48, 48);
     drawRoundedRect(ctx, left, cy + 30, 48, 48, 9);
-    ctx.strokeStyle = BRAND.steel;
+    ctx.strokeStyle = BRAND.moss;
     ctx.lineWidth = 1.5;
     ctx.stroke();
     x += 62;
@@ -237,7 +237,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   ctx.fill();
   text(badgeText, right - badgeW + 29, cy + 59, `600 13px ${fonts.sans}`, tone.text);
 
-  text(`Lookup report · ${slip.serviceName}`, left, cy + 118, `500 13px ${fonts.sans}`, BRAND.steelLight);
+  text(`Lookup report · ${slip.serviceName}`, left, cy + 118, `500 13px ${fonts.sans}`, BRAND.mossLight);
   text(
     slip.serviceCode === "NIN_PHONE"
       ? "NIN by phone verification report"
@@ -249,14 +249,14 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   );
 
   if (!verified) {
-    text("No matching record found", left, bodyTop + 30, `600 20px ${fonts.sans}`, tone.onNavy);
-    text("Check the number and try again.", left, bodyTop + 56, `500 13px ${fonts.sans}`, BRAND.steelLight);
+    text("No matching record found", left, bodyTop + 30, `600 20px ${fonts.sans}`, tone.onForest);
+    text("Check the number and try again.", left, bodyTop + 56, `500 13px ${fonts.sans}`, BRAND.mossLight);
   } else {
     // Portrait, or a neutral placeholder
     const pw = 148;
     ctx.save();
     drawRoundedRect(ctx, left, bodyTop, pw, photoH, 14);
-    ctx.fillStyle = BRAND.navy3;
+    ctx.fillStyle = BRAND.forest3;
     ctx.fill();
     ctx.clip();
     if (photoImg) {
@@ -266,7 +266,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
       ctx.drawImage(photoImg, left + (pw - dw) / 2, bodyTop + (photoH - dh) / 2, dw, dh);
     } else {
       const mx = left + pw / 2;
-      ctx.strokeStyle = BRAND.steelLight;
+      ctx.strokeStyle = BRAND.mossLight;
       ctx.lineWidth = 3.5;
       ctx.lineCap = "round";
       ctx.beginPath();
@@ -286,7 +286,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
     data.forEach(([label, value], i) => {
       const dx = gx + (i % 2) * (colW + 20);
       const dy = bodyTop + 56 + Math.floor(i / 2) * 52;
-      text(label, dx, dy, `500 12px ${fonts.sans}`, BRAND.steelLight);
+      text(label, dx, dy, `500 12px ${fonts.sans}`, BRAND.mossLight);
       ctx.font = `600 16px ${fonts.num}`;
       ctx.fillStyle = BRAND.white;
       ctx.fillText(value, dx, dy + 22, colW);
@@ -296,7 +296,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   // Number (or order reference) and barcode
   rule(numberTop);
   const nin = verified ? r.nin : undefined;
-  text(nin ? "NIN" : "Reference", left, numberTop + 32, `500 12px ${fonts.sans}`, BRAND.steelLight);
+  text(nin ? "NIN" : "Reference", left, numberTop + 32, `500 12px ${fonts.sans}`, BRAND.mossLight);
   text(
     nin ? formatGroupedNin(nin) : slip.orderRef,
     left,
@@ -311,7 +311,7 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
   ctx.fillStyle = BRAND.white;
   ctx.fill();
   let bx = right - barsW - 12;
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   for (const w of bars) {
     ctx.fillRect(bx, numberTop + 30, w * 1.4, 42);
     bx += (w + 1.3) * 1.4;
@@ -326,13 +326,13 @@ async function renderPremiumNinCanvas(slip: IdentitySlipData): Promise<HTMLCanva
     left,
     footTop + 56,
     meta,
-    BRAND.steelLight
+    BRAND.mossLight
   );
   if (r.trackingId) {
-    text(`TRACKING: ${r.trackingId}`, left, footTop + 76, meta, BRAND.steelLight);
+    text(`TRACKING: ${r.trackingId}`, left, footTop + 76, meta, BRAND.mossLight);
   }
   ctx.textAlign = "right";
-  text(ROOT_DOMAIN, right, footTop + 56, meta, BRAND.steelLight);
+  text(ROOT_DOMAIN, right, footTop + 56, meta, BRAND.mossLight);
   ctx.textAlign = "left";
 
   return canvas;
@@ -397,7 +397,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
     ctx.restore();
   }
 
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.font = `700 22px ${fonts.sans}`;
   ctx.fillText("DataGrid Verification Report", cx + 92, y + 22);
 
@@ -455,7 +455,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   ctx.font = `700 10px ${fonts.num}`;
   ctx.fillText(slip.verified ? "VERIFIED SUBJECT" : "LOOKUP RESULT", textX, y + 24);
 
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.font = `700 22px ${fonts.sans}`;
   ctx.fillText(
     (slip.verified
@@ -513,7 +513,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
       ctx.fillStyle = BRAND.muted;
       ctx.font = `600 10px ${fonts.num}`;
       ctx.fillText(left.label.toUpperCase(), cx + 32, y + 20);
-      ctx.fillStyle = BRAND.navy;
+      ctx.fillStyle = BRAND.forest;
       ctx.font = `600 14px ${fonts.sans}`;
       const lines = wrapText(ctx, left.value, colW, 2);
       lines.forEach((ln, idx) => ctx.fillText(ln, cx + 32, y + 40 + idx * 17));
@@ -524,7 +524,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
       ctx.fillStyle = BRAND.muted;
       ctx.font = `600 10px ${fonts.num}`;
       ctx.fillText(right.label.toUpperCase(), rx, y + 20);
-      ctx.fillStyle = BRAND.navy;
+      ctx.fillStyle = BRAND.forest;
       ctx.font = `600 14px ${fonts.sans}`;
       const lines = wrapText(ctx, right.value, colW, 2);
       lines.forEach((ln, idx) => ctx.fillText(ln, rx, y + 40 + idx * 17));
@@ -546,7 +546,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
       drawRoundedRect(ctx, cx + 30, y, cw - 60, 36, 10);
       ctx.fillStyle = BRAND.well;
       ctx.fill();
-      ctx.fillStyle = BRAND.navy;
+      ctx.fillStyle = BRAND.forest;
       ctx.font = `600 13px ${fonts.sans}`;
       ctx.fillText(d.name.slice(0, 44), cx + 44, y + 22);
       ctx.fillStyle = BRAND.muted;
@@ -566,7 +566,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   ctx.lineTo(cx + cw - 30, fy - 14);
   ctx.stroke();
 
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.font = `700 12px ${fonts.sans}`;
   ctx.fillText(DISCLAIMER, cx + 32, fy + 6);
   ctx.fillStyle = BRAND.muted;
@@ -585,7 +585,7 @@ async function renderStandardSlipCanvas(slip: IdentitySlipData): Promise<HTMLCan
   // Micro barcode
   const bars = buildBarcodeWeights(slip.reference || slip.orderRef, 28);
   let bx = cx + cw - 178;
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   for (const w of bars) {
     ctx.fillRect(bx, fy, w * 1.4, 30);
     bx += (w + 1.3) * 1.4;

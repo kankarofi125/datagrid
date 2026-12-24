@@ -613,7 +613,7 @@ export default function IdentityService({
                           "flex items-center gap-2 rounded-control border bg-card pl-3.5 pr-1.5 transition-[border-color,box-shadow] focus-within:ring-3",
                           fieldError
                             ? "border-danger focus-within:ring-danger/15"
-                            : "border-line-strong focus-within:border-navy focus-within:ring-steel-light/40"
+                            : "border-line-strong focus-within:border-forest focus-within:ring-moss-light/40"
                         )}
                       >
                         {activeService.requiresCompanyType && (

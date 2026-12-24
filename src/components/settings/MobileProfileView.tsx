@@ -63,7 +63,7 @@ export function MobileProfileView({
       <section aria-label="Profile overview" className="flex flex-col items-center text-center">
         <span
           aria-hidden
-          className="num grid h-20 w-20 place-items-center rounded-full bg-navy text-2xl font-bold text-white shadow-card"
+          className="num grid h-20 w-20 place-items-center rounded-full bg-forest text-2xl font-bold text-white shadow-card"
         >
           {initialsOf(profile.name)}
         </span>

@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 
-type Tone = "success" | "warning" | "danger" | "neutral";
+type Tone = "success" | "warning" | "danger" | "waiting" | "neutral";
 
 const STATUS_TONE: Record<string, Tone> = {
   DELIVERED: "success",
@@ -14,8 +14,8 @@ const STATUS_TONE: Record<string, Tone> = {
   HEALTHY: "success",
   ENABLED: "success",
   ROUTABLE: "success",
-  PROCESSING: "warning",
-  PENDING: "warning",
+  PROCESSING: "waiting",
+  PENDING: "waiting",
   OPEN: "warning",
   INVESTIGATING: "warning",
   DEGRADED: "warning",
@@ -36,7 +36,9 @@ const TONE_CLASSES: Record<Tone, string> = {
   success: "bg-success-soft text-success",
   warning: "bg-warning-soft text-warning",
   danger: "bg-danger-soft text-danger",
-  neutral: "bg-info-soft text-info",
+  /** Blue, so that waiting never looks like the amber "press this". */
+  waiting: "bg-info-soft text-info",
+  neutral: "bg-well text-ink/72",
 };
 
 /** "IN_PROGRESS" → "In progress" */
@@ -85,14 +87,14 @@ export function StatusBadge({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-medium",
+        "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg font-semibold",
         size === "xs" ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-1 text-xs",
         TONE_CLASSES[tone],
         className
       )}
     >
       <span
-        className={cn("h-1.5 w-1.5 shrink-0 rounded-full bg-current", pulse && "pulse-dot")}
+        className={cn("h-1.5 w-1.5 shrink-0 rounded-[2px] bg-current", pulse && "pulse-dot")}
         aria-hidden
       />
       <span>{label || sentenceCase(key)}</span>

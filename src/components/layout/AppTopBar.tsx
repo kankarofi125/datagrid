@@ -1,36 +1,41 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { getUserInitials } from "@/components/layout/app-nav";
 import { NotificationBell } from "@/components/layout/NotificationBell";
-import { APP_NAV } from "@/components/layout/app-nav";
-import { isShellNavActive } from "@/components/layout/shell-nav";
+import { pageTitle, parentOf } from "@/components/layout/page-title";
+import { openAppMenu } from "@/components/layout/places";
 import { BackButton } from "@/components/ui/BackButton";
 import { BalanceAmount } from "@/components/ui/BalanceAmount";
-import { Icon } from "@/components/ui/Icon";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { useMobileScrollChrome } from "@/hooks/useMobileScrollChrome";
-import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
 import { cn } from "@/lib/cn";
 
-function resolveFallbackHref(path: string): string {
-  if (path.startsWith("/history/")) return "/history";
-  if (path.startsWith("/buy/")) return "/services";
-  return "/dashboard";
+/** The customer's square: opens the menu on a phone. */
+export function MenuButton({ name, phone, className }: { name?: string; phone?: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={openAppMenu}
+      aria-label="Open menu"
+      aria-haspopup="dialog"
+      data-haptic="navigation"
+      className={cn(
+        "pressable num grid h-11 w-11 shrink-0 place-items-center rounded-control bg-forest text-[13px] font-bold text-white",
+        className
+      )}
+    >
+      {getUserInitials(name, phone)}
+    </button>
+  );
 }
 
-export function AppTopBar({
-  balance,
-}: {
-  balance: number;
-  phone?: string;
-  name?: string;
-}) {
+export function AppTopBar({ balance, name, phone }: { balance: number; name?: string; phone?: string }) {
   const path = usePathname();
   const { hidden } = useBalanceHidden();
   const [bellOpen, setBellOpen] = useState(false);
-
   const { tucked } = useMobileScrollChrome({
     floatThreshold: 14,
     tuckThreshold: 380,
@@ -38,83 +43,43 @@ export function AppTopBar({
     resetKey: path,
   });
 
-  // The dashboard renders its own greeting row.
-  if (path === "/dashboard") {
-    return null;
-  }
+  // The dashboard has its own greeting row.
+  if (path === "/dashboard") return null;
 
-  const activeItem = APP_NAV.find((item) => isShellNavActive(path, item));
-  const title = path.startsWith("/buy")
-    ? "Services"
-    : path.startsWith("/history/")
-      ? "Receipt"
-      : path === "/settings" || path.startsWith("/settings/")
-        ? "Profile"
-        : path === "/help" || path.startsWith("/help/")
-          ? "Support"
-          : path === "/wallet"
-            ? "Wallet"
-            : path === "/history"
-              ? "Activity"
-              : path === "/schedules"
-                ? "Auto-pay"
-                : path === "/referrals"
-                  ? "Referrals"
-                  : activeItem?.label || "DataGrid";
-  const showBalance = path !== "/wallet";
+  const title = pageTitle(path);
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 border-b border-line bg-card pt-[env(safe-area-inset-top,0px)] focus-within:translate-y-0 lg:hidden",
+        "sticky top-0 z-30 bg-canvas pt-[env(safe-area-inset-top,0px)] focus-within:translate-y-0 lg:hidden",
         "transition-[translate] duration-200 ease-out motion-reduce:transition-none",
         tucked && "-translate-y-full"
       )}
     >
-      <div className="mx-auto grid h-14 max-w-lg grid-cols-[88px_minmax(0,1fr)_88px] items-center px-2">
-        <div className="justify-self-start">
-          <BackButton
-            variant="floating"
-            condensed
-            fallbackHref={resolveFallbackHref(path)}
-            label={title}
-            ariaLabel={`Back from ${title}`}
-            className="border-transparent! shadow-none!"
-          />
-        </div>
-
-        <div className="flex min-w-0 flex-col items-center text-center">
-          <p className="max-w-full truncate text-base font-semibold leading-tight tracking-[-0.015em] text-ink">
-            {title}
-          </p>
-          {showBalance && (
+      <div className="mx-auto flex h-16 max-w-lg items-center gap-2.5 px-3">
+        <BackButton
+          variant="floating"
+          condensed
+          fallbackHref={parentOf(path)}
+          label={title}
+          ariaLabel={`Back from ${title}`}
+          className="rounded-control! border-transparent! shadow-none!"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="display truncate text-[19px] leading-6! text-ink">{title}</p>
+          {path !== "/wallet" && (
             <Link
               href="/wallet?action=fund"
               aria-label="Wallet balance, add money"
-              className="pressable relative mt-0.5 inline-flex max-w-full items-center gap-1.5 text-[11px] after:absolute after:-inset-x-3 after:-bottom-2 after:-top-6"
+              className="relative inline-flex max-w-full items-center gap-1.5 text-xs after:absolute after:-inset-x-2 after:-bottom-3 after:-top-1"
             >
-              <BalanceAmount
-                amount={balance}
-                hidden={hidden}
-                variant="compact"
-                className="text-[11px] font-semibold text-ink/60"
-              />
+              <BalanceAmount amount={balance} hidden={hidden} variant="compact" className="font-semibold text-ink/70" />
               <span className="shrink-0 font-semibold text-brand">Add</span>
             </Link>
           )}
         </div>
-
-        <div className="flex items-center justify-self-end">
-          <button
-            type="button"
-            onClick={openCustomerCommandPalette}
-            aria-label="Quick search"
-            className="pressable grid h-11 w-11 place-items-center rounded-full text-ink transition hover:bg-well"
-          >
-            <Icon name="search" />
-          </button>
-          <NotificationBell tone="floating" onOpenChange={setBellOpen} />
-        </div>
+        <NotificationBell tone="floating" onOpenChange={setBellOpen} />
+        <MenuButton name={name} phone={phone} />
       </div>
     </header>
   );

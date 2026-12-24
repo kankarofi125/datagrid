@@ -66,7 +66,7 @@ export function brandedEmailShell(opts: {
   const ctaHref = opts.ctaHref || homeUrl;
   const ctaLabel = opts.ctaLabel || `Open ${SITE_NAME}`;
   const tone = opts.status ? BRAND_TONES[opts.status.tone] : null;
-  const link = `color:${BRAND.steel};text-decoration:underline;`;
+  const link = `color:${BRAND.moss};text-decoration:underline;`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -76,7 +76,7 @@ export function brandedEmailShell(opts: {
   <meta name="color-scheme" content="light" />
   <title>${escapeHtml(opts.title)} · ${SITE_NAME}</title>
 </head>
-<body style="margin:0;padding:0;background:${BRAND.canvas};color:${BRAND.navy};font-family:${EMAIL_FONT};">
+<body style="margin:0;padding:0;background:${BRAND.canvas};color:${BRAND.forest};font-family:${EMAIL_FONT};">
   ${opts.preheader ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapeHtml(opts.preheader)}</div>` : ""}
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${BRAND.canvas}" style="background:${BRAND.canvas};">
     <tr>
@@ -87,7 +87,7 @@ export function brandedEmailShell(opts: {
               <table role="presentation" cellpadding="0" cellspacing="0">
                 <tr>
                   <td valign="middle"><img src="${logoUrl}" width="36" height="36" alt="" style="display:block;border:0;border-radius:8px;" /></td>
-                  <td valign="middle" style="padding-left:10px;font-size:18px;font-weight:700;letter-spacing:-0.02em;color:${BRAND.navy};">${SITE_NAME}</td>
+                  <td valign="middle" style="padding-left:10px;font-size:18px;font-weight:700;letter-spacing:-0.02em;color:${BRAND.forest};">${SITE_NAME}</td>
                 </tr>
               </table>
             </td>
@@ -99,11 +99,11 @@ export function brandedEmailShell(opts: {
                   ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 14px;"><tr><td bgcolor="${tone.soft}" style="background:${tone.soft};border-radius:999px;padding:5px 12px;font-size:12px;font-weight:600;color:${tone.text};">&#9679;&nbsp;${escapeHtml(opts.status.label)}</td></tr></table>`
                   : ""
               }
-              <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:${BRAND.navy};">${escapeHtml(opts.title)}</h1>
+              <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;color:${BRAND.forest};">${escapeHtml(opts.title)}</h1>
               ${opts.bodyHtml}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:24px;">
                 <tr>
-                  <td align="center" bgcolor="${BRAND.red}" style="background:${BRAND.red};border-radius:999px;">
+                  <td align="center" bgcolor="${BRAND.amber}" style="background:${BRAND.amber};border-radius:999px;">
                     <a href="${escapeHtml(ctaHref)}" style="display:block;padding:14px 22px;font-size:14px;font-weight:600;color:${BRAND.white};text-decoration:none;">${escapeHtml(ctaLabel)}</a>
                   </td>
                 </tr>
@@ -131,13 +131,13 @@ export function brandedEmailShell(opts: {
 </html>`;
 }
 
-/** The single navy block of an email: the amount that moved. */
+/** The single forest block of an email: the amount that moved. */
 export function amountCard(label: string, value: string): string {
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;">
       <tr>
-        <td align="center" bgcolor="${BRAND.navy}" style="background:${BRAND.navy};border-radius:16px;padding:20px 16px;">
-          <div style="font-size:12px;color:${BRAND.steelLight};">${escapeHtml(label)}</div>
+        <td align="center" bgcolor="${BRAND.forest}" style="background:${BRAND.forest};border-radius:16px;padding:20px 16px;">
+          <div style="font-size:12px;color:${BRAND.mossLight};">${escapeHtml(label)}</div>
           <div style="margin-top:4px;font-family:'Plus Jakarta Sans',-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:32px;font-weight:700;letter-spacing:-0.02em;color:${BRAND.white};">${escapeHtml(value)}</div>
         </td>
       </tr>
@@ -155,7 +155,7 @@ export function detailRows(
           return `
         <tr>
           <td valign="top" style="padding:11px 12px 11px 0;border-bottom:${border};font-size:12px;color:${BRAND.muted};width:38%;">${escapeHtml(r.label)}</td>
-          <td align="right" style="padding:11px 0;border-bottom:${border};font-size:${r.emphasize ? "16px" : "13px"};font-weight:${r.emphasize ? "700" : "600"};color:${BRAND.navy};word-break:break-word;${r.emphasize ? `font-family:${EMAIL_CODE_FONT};` : ""}">${escapeHtml(r.value)}</td>
+          <td align="right" style="padding:11px 0;border-bottom:${border};font-size:${r.emphasize ? "16px" : "13px"};font-weight:${r.emphasize ? "700" : "600"};color:${BRAND.forest};word-break:break-word;${r.emphasize ? `font-family:${EMAIL_CODE_FONT};` : ""}">${escapeHtml(r.value)}</td>
         </tr>`;
         })
         .join("")}

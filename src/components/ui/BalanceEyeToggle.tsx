@@ -26,7 +26,7 @@ export function BalanceEyeButton({
       title={hidden ? "Show balance" : "Hide balance"}
       className={cn(
         // Compact ghost control — no large white disc
-        "balance-eye inline-flex shrink-0 items-center justify-center border border-transparent bg-transparent transition pressable",
+        "balance-eye inline-flex shrink-0 items-center justify-center transition pressable",
         "text-current opacity-70 hover:opacity-100",
         className
       )}

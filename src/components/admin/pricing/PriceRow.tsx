@@ -101,8 +101,8 @@ export const PriceRow = memo(function PriceRow({
               onBlur={() => actions.tidy(item)}
               onKeyDown={(event) => onFieldKey(event, () => actions.type(item, which, asTyped(saved)))}
               className={cn(
-                "num h-11 w-full min-w-0 scroll-mb-56 scroll-mt-32 rounded-control border pl-7 pr-2 text-base font-semibold text-ink placeholder:font-medium placeholder:text-ink/45 focus:border-navy focus:outline-none focus:ring-[3px] focus:ring-steel-light/40 lg:h-10 lg:text-sm",
-                altered ? "border-navy bg-info-soft" : "border-line-strong bg-card"
+                "num h-11 w-full min-w-0 scroll-mb-56 scroll-mt-32 rounded-control border pl-7 pr-2 text-base font-semibold text-ink placeholder:font-medium placeholder:text-ink/45 focus:border-forest focus:outline-none focus:ring-[3px] focus:ring-moss-light/40 lg:h-10 lg:text-sm",
+                altered ? "border-forest bg-info-soft" : "border-line-strong bg-card"
               )}
             />
           </span>
@@ -276,7 +276,7 @@ function Provider({
       {note ? <p className="mt-0.5 break-words">{note}</p> : null}
       {offers.length > 1 ? (
         <details className="group">
-          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-0.5 font-semibold text-steel lg:min-h-7 [&::-webkit-details-marker]:hidden">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-0.5 font-semibold text-moss lg:min-h-7 [&::-webkit-details-marker]:hidden">
             {offers.length} providers
             <Icon name="chevron-down" size={14} className="group-open:rotate-180" />
           </summary>

@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/session";
 import { resolveAppDestination } from "@/lib/domains";
 import { createPublicMetadata } from "@/lib/site";
+import { getSupportWhatsApp } from "@/lib/support";
 
 export const dynamic = "force-dynamic";
 
@@ -37,10 +38,9 @@ export default async function PublicSupportPage() {
     redirect(resolveAppDestination("/help", host));
   }
 
-  const phone = process.env.NEXT_PUBLIC_WHATSAPP || "2348000000000";
   return (
     <div className="min-h-screen bg-canvas">
-      <SupportClient phone={phone} />
+      <SupportClient phone={await getSupportWhatsApp()} />
     </div>
   );
 }

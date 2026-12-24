@@ -62,7 +62,7 @@ export function RatesClient({ children }: { children: ReactNode }) {
                       className="surface surface-interactive flex min-h-20 items-center justify-between gap-3 p-4 sm:p-5"
                     >
                       <span>
-                        <span className="flex items-center gap-2 text-base font-semibold text-navy">
+                        <span className="flex items-center gap-2 text-base font-semibold text-forest">
                           <span aria-hidden className={cn("h-2.5 w-2.5 rounded-full", carrier.dot)} />
                           {carrier.name}
                         </span>
@@ -81,8 +81,8 @@ export function RatesClient({ children }: { children: ReactNode }) {
           <ul className="mt-10 grid gap-6 border-t border-line pt-8 md:grid-cols-3 md:gap-8">
             {NOTES.map((note) => (
               <li key={note.title} data-reveal="up">
-                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-navy">
-                  <Icon name="info" size={18} className="text-steel" />
+                <h2 className="flex items-center gap-2 text-[15px] font-semibold text-forest">
+                  <Icon name="info" size={18} className="text-moss" />
                   {note.title}
                 </h2>
                 <p className="mt-2 text-sm leading-relaxed text-ink/72">{note.body}</p>

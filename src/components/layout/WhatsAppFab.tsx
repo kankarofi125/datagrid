@@ -4,13 +4,16 @@ import { cn } from "@/lib/cn";
 import { Icon } from "@/components/ui/Icon";
 
 export function WhatsAppFab({
+  phone,
   orderRef,
   hideOnMobile = false,
 }: {
+  /** From `getSupportWhatsApp`. Without one there is no button. */
+  phone: string | null;
   orderRef?: string;
   hideOnMobile?: boolean;
 }) {
-  const phone = process.env.NEXT_PUBLIC_WHATSAPP || "2348000000000";
+  if (!phone) return null;
   const text = orderRef
     ? encodeURIComponent(`Hi DataGrid support — order ${orderRef}`)
     : encodeURIComponent("Hi DataGrid support");

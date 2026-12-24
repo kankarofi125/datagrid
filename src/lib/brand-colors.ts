@@ -4,44 +4,58 @@
  * globals.css, so the raw values live here and nowhere else.
  */
 export const BRAND = {
-  navy: "#0c1b2e",
-  red: "#e0221e",
-  /** Red used inside the iP mark (matches public/brand/datagrid-mark.svg). */
-  markRed: "#ff2a24",
+  forest: "#0b2e1f",
+  /** Raised areas and hairlines on forest. */
+  forest3: "#1a523a",
+  lineOnForest: "rgba(255,255,255,0.14)",
+  /** The lit square. Always with `ink` on it: white words cannot be read on amber. */
+  amber: "#ffb11a",
+  ink: "#07170f",
+  /** Links and emphasis on white. */
+  green: "#0a6b45",
   white: "#ffffff",
-  canvas: "#f9f8fa",
-  well: "#f2f5f8",
+  canvas: "#e7ede6",
+  well: "#f0f4ef",
   /** Solid equivalent of the `line` hairline on white. */
-  line: "#e7e8ea",
+  line: "#e6e8e7",
   /** Secondary and small text on white. */
-  muted: "#55616f",
-  steel: "#335170",
-  steelLight: "#a9bfd4",
-  /** Raised areas and hairlines on navy. */
-  navy3: "#1d3654",
-  lineOnNavy: "rgba(255,255,255,0.12)",
+  muted: "#4d5953",
+  moss: "#3b6350",
+  mossLight: "#a8cbb9",
 } as const;
 
-/** Colour of the phone's status bar, per theme: that of the bar at the top of the page. */
+/**
+ * The mark on a square of 304: four squares of 140, corners of 30, 24 apart. The last
+ * one is lit. public/brand/*.svg, the app icons and the PDF writer all use this drawing.
+ */
+export const MARK = {
+  size: 304,
+  square: 140,
+  radius: 30,
+  at: [
+    [0, 0],
+    [164, 0],
+    [0, 164],
+    [164, 164],
+  ],
+} as const;
+
+/** Colour of the phone's status bar, per theme: that of the top of the page. */
 export const BROWSER_BAR = {
-  /** `card` */
-  page: { light: "#ffffff", dark: "#14273f" },
-  /** The ribbon art on the sign-in pages. */
-  wave: { light: "#0c1b2e", dark: "#0c1b2e" },
   /** `canvas` */
-  canvas: { light: "#f9f8fa", dark: "#0c1b2e" },
+  page: { light: "#e7ede6", dark: "#06100b" },
 } as const;
 
 export type BrandTone = "success" | "warning" | "danger" | "neutral";
 
 export const BRAND_TONES: Record<
   BrandTone,
-  { text: string; soft: string; line: string; onNavy: string }
+  { text: string; soft: string; line: string; onForest: string }
 > = {
-  success: { text: "#0b7a53", soft: "#e8f6ef", line: "#bfe3d2", onNavy: "#5fd6a4" },
-  warning: { text: "#8f5400", soft: "#fff3dc", line: "#f2d9a6", onNavy: "#ffc56b" },
-  danger: { text: "#a3123a", soft: "#fdeef2", line: "#f3c6d2", onNavy: "#ff9db3" },
-  neutral: { text: "#335170", soft: "#eaf0f6", line: "#ccd9e6", onNavy: "#a9bfd4" },
+  success: { text: "#0a7444", soft: "#dcf3e6", line: "#b4dfc7", onForest: "#78e2ab" },
+  warning: { text: "#a3440a", soft: "#ffead9", line: "#f5cbaa", onForest: "#ffb98a" },
+  danger: { text: "#bd1e2c", soft: "#fde7e8", line: "#f3c0c4", onForest: "#ffa3a3" },
+  neutral: { text: "#22509b", soft: "#e2ebfa", line: "#bcd0f0", onForest: "#a9c6f8" },
 };
 
 /** `#rrggbb` to the 0-1 triplet used by PDF colour operators. */

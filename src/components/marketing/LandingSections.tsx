@@ -55,20 +55,20 @@ export function HowItWorks() {
               <span
                 data-reveal="up"
                 data-reveal-delay={i * 120}
-                className="grid h-14 w-14 place-items-center rounded-card border border-line bg-card text-navy shadow-soft"
+                className="grid h-14 w-14 place-items-center rounded-card border border-line bg-card text-forest shadow-soft"
               >
                 <Icon name={step.icon} size={24} />
               </span>
               <span
                 data-reveal="pop"
                 data-reveal-delay={400 + i * 120}
-                className="num absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-navy text-xs font-bold text-white"
+                className="num absolute -right-2 -top-2 grid h-6 w-6 place-items-center rounded-full bg-forest text-xs font-bold text-white"
               >
                 {i + 1}
               </span>
             </div>
             <div data-reveal="up" data-reveal-delay={80 + i * 120} className="md:mt-6">
-              <h3 className="text-lg font-semibold text-navy">{step.title}</h3>
+              <h3 className="text-lg font-semibold text-forest">{step.title}</h3>
               <p className="mt-1.5 max-w-xs text-sm leading-relaxed text-ink/72">{step.body}</p>
             </div>
           </li>
@@ -98,7 +98,7 @@ function TrailStep({
       </span>
       <div>
         <p className="eyebrow">{tag}</p>
-        <h3 className="mt-1 text-base font-semibold text-navy">{title}</h3>
+        <h3 className="mt-1 text-base font-semibold text-forest">{title}</h3>
         <p className="mt-1 text-sm leading-relaxed text-ink/72">{body}</p>
       </div>
     </div>
@@ -118,7 +118,7 @@ export function FailureTimeline() {
           <li data-reveal="up">
             <TrailStep
               icon="wallet"
-              tone="bg-well text-navy"
+              tone="bg-well text-forest"
               tag="Step 1"
               title="Your wallet is debited"
               body="The order is created with its own reference and marked Processing."
@@ -127,7 +127,7 @@ export function FailureTimeline() {
           <li data-reveal="up">
             <TrailStep
               icon="swap"
-              tone="bg-well text-navy"
+              tone="bg-well text-forest"
               tag="Step 2"
               title="We send it to a provider"
               body="If a provider rejects it outright, a backup provider can be tried."
@@ -144,7 +144,7 @@ export function FailureTimeline() {
             className="absolute -bottom-1 -left-[3px] h-[7px] w-[7px] rounded-full bg-ink"
           />
         </div>
-        <p data-reveal="up" data-reveal-delay="200" className="mt-2 text-center text-sm font-semibold text-navy">Then one of three outcomes</p>
+        <p data-reveal="up" data-reveal-delay="200" className="mt-2 text-center text-sm font-semibold text-forest">Then one of three outcomes</p>
 
         <ul className="mt-4 grid gap-3 lg:grid-cols-3 lg:gap-5">
           <li data-reveal="up" data-reveal-delay="250">
@@ -224,7 +224,7 @@ export function AgentsApi({ enabled }: { enabled: boolean }) {
             </p>
             <ul className="mt-6 space-y-3">
               {points.map((point) => (
-                <li key={point} className="flex items-start gap-3 text-sm font-medium text-navy">
+                <li key={point} className="flex items-start gap-3 text-sm font-medium text-forest">
                   <Icon name="check-circle" size={18} className="mt-px shrink-0 text-success" />
                   {point}
                 </li>
@@ -232,21 +232,21 @@ export function AgentsApi({ enabled }: { enabled: boolean }) {
             </ul>
             <div className="mt-8">
               {enabled ? (
-                <ButtonLink href={siteHref("/signup")} variant="secondary" size="lg" pill arrow>
+                <ButtonLink href={siteHref("/signup")} variant="secondary" size="lg" arrow>
                   Create an account
                 </ButtonLink>
               ) : (
-                <ButtonLink href="/support" variant="ghost" size="lg" pill arrow>
+                <ButtonLink href="/support" variant="ghost" size="lg" arrow>
                   Ask about agent access
                 </ButtonLink>
               )}
             </div>
           </div>
 
-          <figure data-reveal="up" data-reveal-delay="120" className="navy-card min-w-0 overflow-hidden">
+          <figure data-reveal="up" data-reveal-delay="120" className="forest-card min-w-0 overflow-hidden">
             <figcaption className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3 sm:px-5">
               <span className="font-code text-xs font-semibold text-white">POST /v1/data</span>
-              <span className="text-xs text-steel-light">api.{ROOT_DOMAIN}</span>
+              <span className="text-xs text-moss-light">api.{ROOT_DOMAIN}</span>
             </figcaption>
             <pre
               tabIndex={0}
@@ -256,7 +256,7 @@ export function AgentsApi({ enabled }: { enabled: boolean }) {
               <code>{sample}</code>
             </pre>
             <div className="border-t border-white/10 px-4 py-3 sm:px-5">
-              <p className="eyebrow text-steel-light">Response fields</p>
+              <p className="eyebrow text-moss-light">Response fields</p>
               <p className="font-code mt-1.5 text-xs leading-relaxed text-success-bright">
                 ok · orderRef · status · amount · phone · balance
               </p>
@@ -322,7 +322,7 @@ export function Faq() {
               <p className="mt-4 text-base leading-relaxed text-ink/72">
                 Something else on your mind? Send us your question or order reference.
               </p>
-              <ButtonLink href="/support" variant="ghost" pill className="mt-5">
+              <ButtonLink href="/support" variant="ghost" className="mt-5">
                 Contact support
               </ButtonLink>
             </div>
@@ -331,11 +331,11 @@ export function Faq() {
         <div data-reveal="up" className="surface divide-y divide-line lg:col-span-8">
           {FAQS.map((item, i) => (
             <details key={item.q} className="smooth-details group px-5 sm:px-7" open={i === 0}>
-              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-semibold text-navy [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-semibold text-forest [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <span
                   aria-hidden
-                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-well transition group-open:rotate-180 group-open:bg-navy group-open:text-white"
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-well transition group-open:rotate-180 group-open:bg-forest group-open:text-white"
                 >
                   <Icon name="chevron-down" size={16} />
                 </span>
@@ -353,16 +353,16 @@ export function ClosingCta() {
   return (
     <section className={cn(WRAP, "pb-16 lg:pb-24")}>
       <div data-reveal="up" className="bezel">
-        <div className="bezel-inner steel-panel flex flex-col items-center px-5 py-12 text-center sm:py-16">
+        <div className="bezel-inner moss-panel flex flex-col items-center px-5 py-12 text-center sm:py-16">
           <h2 className={cn(H2, "max-w-xl text-balance")}>Put your everyday bills in one place</h2>
           <p className="mt-4 max-w-md text-base leading-relaxed text-ink/72">
             Create an account, add money when you are ready and keep a receipt for everything you pay.
           </p>
           <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-            <ButtonLink href={siteHref("/signup")} size="lg" pill arrow>
+            <ButtonLink href={siteHref("/signup")} size="lg" arrow>
               Create free account
             </ButtonLink>
-            <ButtonLink href={siteHref("/login")} size="lg" variant="ghost" pill>
+            <ButtonLink href={siteHref("/login")} size="lg" variant="ghost">
               Log in
             </ButtonLink>
           </div>

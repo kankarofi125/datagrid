@@ -17,7 +17,7 @@ function AgentComingSoonView() {
   return (
     <div className="mx-auto grid max-w-5xl items-start gap-4 px-4 py-4 sm:px-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-5 lg:px-7 lg:py-6">
       <h1 className="sr-only">Agent and API</h1>
-      <section className="navy-card rise p-6 lg:p-8">
+      <section className="forest-card rise p-6 lg:p-8">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-warning-bright">
           <Icon name="clock" size={14} />
           Coming soon
@@ -25,7 +25,7 @@ function AgentComingSoonView() {
         <h2 className="mt-4 text-2xl font-semibold tracking-[-0.02em] text-white">
           Agent and developer API
         </h2>
-        <p className="mt-2 max-w-md text-sm leading-relaxed text-steel-light">
+        <p className="mt-2 max-w-md text-sm leading-relaxed text-moss-light">
           Wholesale reseller pricing and API keys are not active yet. We’re preparing them for an
           upcoming release.
         </p>

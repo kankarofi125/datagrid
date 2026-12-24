@@ -434,7 +434,7 @@ function AdminUserDetailDialog({
         <div className="flex items-start gap-3">
           <span
             aria-hidden
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-info-soft text-sm font-semibold text-navy"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-info-soft text-sm font-semibold text-forest"
           >
             {u ? userInitials(u.name, u.phone) : <Icon name="user" size={20} />}
           </span>
@@ -641,12 +641,12 @@ function AdminUserDetailDialog({
 
               {activeTab === "wallet" ? (
                 <>
-                  <section className="navy-card p-5">
-                    <p className="text-[13px] font-medium text-steel-light">Spendable balance</p>
+                  <section className="forest-card p-5">
+                    <p className="text-[13px] font-medium text-moss-light">Spendable balance</p>
                     <p className="num mt-1 break-words text-[32px] font-bold leading-10 tracking-[-0.03em] text-white">
                       {formatNaira(w.mainBalance)}
                     </p>
-                    <p className="mt-2 text-xs text-steel-light">
+                    <p className="mt-2 text-xs text-moss-light">
                       Commission{" "}
                       <span className="num font-semibold text-white">{formatNaira(w.commissionBalance)}</span>
                     </p>

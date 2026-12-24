@@ -343,7 +343,7 @@ export async function renderReceiptCanvas(
   if (logoImg) ctx.drawImage(logoImg, innerX, y, 72, 72);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.font = sans(700, 34);
   ctx.fillText("DataGrid", innerX + 92, y + 37);
   ctx.textAlign = "right";
@@ -378,7 +378,7 @@ export async function renderReceiptCanvas(
   const amtX = mid - (wholeW + fracW) / 2;
   ctx.textAlign = "left";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.font = num(700, amtSize);
   ctx.fillText(whole, amtX, y + 254);
   if (frac) {
@@ -400,7 +400,7 @@ export async function renderReceiptCanvas(
       ]
         .filter(Boolean)
         .join("  ·  ");
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   fitFontSize(ctx, summary, innerW, (s) => sans(500, s), 26, 18);
   ctx.fillText(summary, mid, y + 346);
 
@@ -442,7 +442,7 @@ export async function renderReceiptCanvas(
 
     ctx.textAlign = "right";
     ctx.font = row.mono ? num(600, 24) : sans(600, 23);
-    ctx.fillStyle = row.highlight ? st.pillText : BRAND.navy;
+    ctx.fillStyle = row.highlight ? st.pillText : BRAND.forest;
 
     const lines = wrapCanvasLines(ctx, row.value, innerW * 0.6);
     if (lines.length === 1) {
@@ -460,11 +460,11 @@ export async function renderReceiptCanvas(
   if (r.token) {
     y += 24;
     roundedRectPath(ctx, innerX, y, innerW, tokenBoxH, 24);
-    ctx.fillStyle = BRAND.navy;
+    ctx.fillStyle = BRAND.forest;
     ctx.fill();
 
     ctx.textAlign = "left";
-    ctx.fillStyle = BRAND.steelLight;
+    ctx.fillStyle = BRAND.mossLight;
     ctx.font = sans(500, 21);
     ctx.fillText(`${r.tokenLabel || "Token / PIN"} · keep private`, innerX + 32, y + 46);
 
@@ -481,7 +481,7 @@ export async function renderReceiptCanvas(
   y += 24;
   rule(y);
   ctx.textAlign = "left";
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   ctx.font = sans(600, 23);
   ctx.fillText("Verified by DataGrid", innerX, y + 40);
   ctx.fillStyle = BRAND.muted;
@@ -500,7 +500,7 @@ export async function renderReceiptCanvas(
   const barsW = Math.max(190, ctx.measureText(r.orderRef).width);
   const unitW = barsW / totalUnits;
   let bx = innerR - barsW;
-  ctx.fillStyle = BRAND.navy;
+  ctx.fillStyle = BRAND.forest;
   for (const w of bars) {
     ctx.fillRect(bx, y + 30, w * unitW, 48);
     bx += (w + 1.2) * unitW;

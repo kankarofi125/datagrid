@@ -50,15 +50,15 @@ export function buildPurchaseEmailHtml(input: PurchaseEmailInput): string {
   const label = serviceLabel(input.service);
 
   const bodyHtml = `
-    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.navy};">
+    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.forest};">
       Hi ${escapeHtml(name)},
     </p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${BRAND.muted};">
-      Your <strong style="color:${BRAND.navy};">${escapeHtml(label)}</strong> purchase was delivered successfully.
+      Your <strong style="color:${BRAND.forest};">${escapeHtml(label)}</strong> purchase was delivered successfully.
     </p>
     ${
       input.noCode
-        ? `<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${BRAND.navy};"><strong>${ORDER_NO_CODE}</strong></p>`
+        ? `<p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${BRAND.forest};"><strong>${ORDER_NO_CODE}</strong></p>`
         : ""
     }
     ${amountCard("Amount", formatNaira(input.amount))}

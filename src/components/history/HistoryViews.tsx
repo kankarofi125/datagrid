@@ -169,7 +169,7 @@ export function HistoryViews({ rows }: { rows: HistoryRow[] }) {
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="h-12 w-full rounded-control border border-line-strong bg-card pl-11 pr-12 text-base text-ink outline-none placeholder:text-ink/45 focus:border-navy focus:ring-[3px] focus:ring-steel-light/40 lg:h-11 lg:text-sm [&::-webkit-search-cancel-button]:hidden"
+                className="h-12 w-full rounded-control border border-line-strong bg-card pl-11 pr-12 text-base text-ink outline-none placeholder:text-ink/45 focus:border-forest focus:ring-[3px] focus:ring-moss-light/40 lg:h-11 lg:text-sm [&::-webkit-search-cancel-button]:hidden"
               />
               {query && (
                 <button
@@ -203,7 +203,7 @@ export function HistoryViews({ rows }: { rows: HistoryRow[] }) {
                   value={serviceFilter}
                   onChange={(e) => setServiceFilter(e.target.value)}
                   aria-label="Filter by type"
-                  className="h-11 appearance-none rounded-control border border-line-strong bg-card pl-3.5 pr-10 text-sm font-medium text-ink outline-none focus:border-navy focus:ring-[3px] focus:ring-steel-light/40"
+                  className="h-11 appearance-none rounded-control border border-line-strong bg-card pl-3.5 pr-10 text-sm font-medium text-ink outline-none focus:border-forest focus:ring-[3px] focus:ring-moss-light/40"
                 >
                   {services.map((svc) => (
                     <option key={svc} value={svc}>

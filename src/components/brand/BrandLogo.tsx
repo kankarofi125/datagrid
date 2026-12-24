@@ -1,76 +1,52 @@
-import Image from "next/image";
+import { MARK } from "@/lib/brand-colors";
 import { cn } from "@/lib/cn";
 
-const MARK_SRC = "/brand/datagrid-mark.svg";
-/** White tile, navy letters: the navy tile disappears on navy. */
-const MARK_LIGHT_SRC = "/brand/datagrid-mark-light.svg";
-
 /**
- * `mark` (default): logo mark; size it with a width class.
- * `lockup`: mark plus the "DataGrid" wordmark. Never add your own name text next to it.
- * `tone="inverse"` is for navy backgrounds.
- * `instant`: drawn in the very frame it appears, for a copy that takes over mid-animation.
+ * The mark: three squares in the colour of the words around it, one lit.
+ * `mark` (default): size it with a width class. `lockup`: mark plus the "DataGrid"
+ * wordmark, sized with a text class. Never add your own name text next to it.
+ * It follows its tile by itself: forest on light, white on `.forest-card` and in dark.
  */
 export function BrandLogo({
   variant = "mark",
-  tone = "default",
   className,
-  priority = false,
-  instant = false,
   alt = "DataGrid",
 }: {
   variant?: "lockup" | "mark";
-  tone?: "default" | "inverse";
   className?: string;
-  priority?: boolean;
-  instant?: boolean;
   alt?: string;
 }) {
   const lockup = variant === "lockup";
-
+  const label = lockup || !alt ? undefined : alt;
   const mark = (
-    <span
-      className={cn(
-        "relative block aspect-square shrink-0",
-        lockup ? "w-9" : className
-      )}
+    <svg
+      viewBox={`0 0 ${MARK.size} ${MARK.size}`}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+      className={cn("block aspect-square shrink-0 text-forest", lockup ? "w-[1.3em]" : className)}
     >
-      <Image
-        src={tone === "inverse" ? MARK_LIGHT_SRC : MARK_SRC}
-        alt={lockup ? "" : alt}
-        priority={priority}
-        loading={instant ? "eager" : undefined}
-        decoding={instant ? "sync" : undefined}
-        fill
-        unoptimized
-        className={tone === "inverse" ? undefined : "dark:hidden"}
-      />
-      {/* Lazy and hidden, so light pages never download it. */}
-      {tone !== "inverse" && (
-        <Image
-          src={MARK_LIGHT_SRC}
-          alt={lockup ? "" : alt}
-          fill
-          unoptimized
-          className="hidden dark:block"
+      {MARK.at.map(([x, y], i) => (
+        <rect
+          key={i}
+          x={x}
+          y={y}
+          width={MARK.square}
+          height={MARK.square}
+          rx={MARK.radius}
+          fill={i === 3 ? "var(--brand)" : "currentColor"}
         />
-      )}
-    </span>
+      ))}
+    </svg>
   );
-
   if (!lockup) return mark;
 
   return (
-    <span className={cn("inline-flex shrink-0 items-center gap-2.5", className)}>
+    <span
+      className={cn("display inline-flex shrink-0 items-center gap-[0.45em] text-xl text-forest", className)}
+    >
       {mark}
-      <span
-        className={cn(
-          "text-xl font-semibold leading-none tracking-[-0.03em]",
-          tone === "inverse" ? "text-white" : "text-navy"
-        )}
-      >
-        DataGrid
-      </span>
+      DataGrid
     </span>
   );
 }

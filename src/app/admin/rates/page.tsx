@@ -382,10 +382,10 @@ export default function AdminPricesPage() {
               {/* Phones: the same choice behind one button, to keep the tools to two rows. */}
               <label
                 className={cn(
-                  "relative grid h-11 w-11 shrink-0 place-items-center rounded-control border focus-within:ring-[3px] focus-within:ring-steel-light/60 lg:hidden",
+                  "relative grid h-11 w-11 shrink-0 place-items-center rounded-control border focus-within:ring-[3px] focus-within:ring-moss-light/60 lg:hidden",
                   filter.status === "all"
                     ? "border-line-strong bg-card text-ink"
-                    : "border-navy bg-navy text-white"
+                    : "border-forest bg-forest text-white"
                 )}
               >
                 <Icon name="filter" size={18} />
@@ -430,7 +430,7 @@ export default function AdminPricesPage() {
                 <button
                   type="button"
                   onClick={showAll}
-                  className="min-h-11 font-semibold text-steel underline underline-offset-2"
+                  className="min-h-11 font-semibold text-moss underline underline-offset-2"
                 >
                   Show all
                 </button>

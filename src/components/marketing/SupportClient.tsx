@@ -21,7 +21,7 @@ const GUIDES = [
   },
   {
     q: "Wallet funding not reflecting?",
-    a: "Transfers to your dedicated account number are credited once settlement clears. Open Wallet and refresh, or send your payment reference on WhatsApp.",
+    a: "Transfers to your dedicated account number are credited once settlement clears. Open Wallet and refresh, or send us your payment reference.",
   },
   {
     q: "Need an electricity token again?",
@@ -36,13 +36,16 @@ const SHORTCUTS: { href: string; icon: IconName; title: string; sub: string }[] 
   { href: "/privacy", icon: "lock", title: "Privacy", sub: "Your data rights" },
 ];
 
-export function SupportClient({ phone }: { phone: string }) {
+export function SupportClient({ phone }: { phone: string | null }) {
   const [orderRef, setOrderRef] = useState("");
   const cleanRef = orderRef.trim();
   const waMessage = cleanRef
     ? `Hi ${SITE_NAME} support — I need help with order ${cleanRef}`
     : `Hi ${SITE_NAME} support — I need help with my account`;
-  const waHref = `https://wa.me/${phone}?text=${encodeURIComponent(waMessage)}`;
+  // Without a WhatsApp number, questions go in as a ticket from the account they are about.
+  const contactHref = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(waMessage)}`
+    : siteHref("/help");
 
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
@@ -62,10 +65,12 @@ export function SupportClient({ phone }: { phone: string }) {
                 Order help, <span className="block text-brand">from a person.</span>
               </h1>
               <p className={cn(LEAD, "mt-6 max-w-lg")}>
-                Chat with us on WhatsApp. Add your order reference and we can find the exact order.
+                {phone
+                  ? "Chat with us on WhatsApp. Add your order reference and we can find the exact order."
+                  : "Send us a ticket from your account. Pick the order it is about and we can find it at once."}
               </p>
-              <p className="mt-6 flex items-center gap-2 text-sm font-medium text-navy">
-                <Icon name="clock" size={18} className="text-steel" />
+              <p className="mt-6 flex items-center gap-2 text-sm font-medium text-forest">
+                <Icon name="clock" size={18} className="text-moss" />
                 Support hours: <span className="num">07:00 – 22:00 WAT</span>
               </p>
             </div>
@@ -73,30 +78,39 @@ export function SupportClient({ phone }: { phone: string }) {
             <div data-reveal="up" className="rise bezel" style={{ "--i": 2 } as CSSProperties}>
               <div className="bezel-inner p-5 sm:p-8">
                 <span className="icon-tile">
-                  <Icon name="whatsapp" />
+                  <Icon name={phone ? "whatsapp" : "mail"} />
                 </span>
-                <h2 className="mt-4 text-xl font-semibold text-navy">Start a support chat</h2>
-                <p className="mt-1.5 text-sm leading-relaxed text-ink/72">
-                  The reference starts with <span className="num font-semibold">IP-</span> and is on
-                  your receipt. You can leave it empty.
-                </p>
-                <div className="mt-5">
-                  <Input
-                    label="Order reference (optional)"
-                    mono
-                    value={orderRef}
-                    onChange={(e) => setOrderRef(e.target.value)}
-                    placeholder="DG-20260101-XXXXXXXX"
-                  />
-                </div>
+                <h2 className="mt-4 text-xl font-semibold text-forest">
+                  {phone ? "Start a support chat" : "Send a ticket"}
+                </h2>
+                {phone ? (
+                  <>
+                    <p className="mt-1.5 text-sm leading-relaxed text-ink/72">
+                      The reference starts with <span className="num font-semibold">DG-</span> and is
+                      on your receipt. You can leave it empty.
+                    </p>
+                    <div className="mt-5">
+                      <Input
+                        label="Order reference (optional)"
+                        mono
+                        value={orderRef}
+                        onChange={(e) => setOrderRef(e.target.value)}
+                        placeholder="DG-20260101-XXXXXXXX"
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-1.5 text-sm leading-relaxed text-ink/72">
+                    Log in first. Cannot log in? Write to the e-mail address at the bottom of this page.
+                  </p>
+                )}
                 <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={contactHref}
+                  {...(phone ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   className="pressable mt-4 flex h-12 items-center justify-center gap-2 rounded-full bg-brand px-5 text-[15px] font-semibold text-white shadow-brand hover:bg-brand-hover"
                 >
-                  Open WhatsApp chat
-                  <Icon name="external" size={18} />
+                  {phone ? "Open WhatsApp chat" : "Log in and send a ticket"}
+                  <Icon name={phone ? "external" : "chevron-right"} size={18} />
                 </a>
               </div>
             </div>
@@ -110,7 +124,7 @@ export function SupportClient({ phone }: { phone: string }) {
                     <Icon name={item.icon} />
                   </span>
                   <span>
-                    <span className="block text-[15px] font-semibold text-navy">{item.title}</span>
+                    <span className="block text-[15px] font-semibold text-forest">{item.title}</span>
                     <span className="block text-xs text-ink/60">{item.sub}</span>
                   </span>
                 </Link>
@@ -119,13 +133,13 @@ export function SupportClient({ phone }: { phone: string }) {
           </ul>
 
           <section aria-labelledby="quick-answers" className="mt-12 grid gap-6 pb-8 lg:mt-20 lg:grid-cols-12 lg:gap-12">
-            <h2 id="quick-answers" data-reveal="up" className="text-2xl font-semibold tracking-[-0.015em] text-navy lg:col-span-4">
+            <h2 id="quick-answers" data-reveal="up" className="text-2xl font-semibold tracking-[-0.015em] text-forest lg:col-span-4">
               Quick answers
             </h2>
             <dl data-reveal="up" className="surface divide-y divide-line lg:col-span-8">
               {GUIDES.map((g) => (
                 <div key={g.q} className="p-5 sm:px-7">
-                  <dt className="text-base font-semibold text-navy">{g.q}</dt>
+                  <dt className="text-base font-semibold text-forest">{g.q}</dt>
                   <dd className="mt-2 text-sm leading-relaxed text-ink/72">{g.a}</dd>
                 </div>
               ))}

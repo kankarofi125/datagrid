@@ -1,6 +1,6 @@
 import { NETWORK_LABELS, type NetworkCode } from "@/lib/phone";
 import { formatServiceLabel } from "@/components/ui/StatusBadge";
-import type { IconName } from "@/components/ui/Icon";
+import type { GlyphName } from "@/components/ui/Glyph";
 import type { ServiceCode } from "@/lib/pricing/rules";
 
 export type DashboardTx = {
@@ -155,17 +155,18 @@ export function carrierDotClass(code: string | null): string | null {
   return (code && CARRIER_DOT[code]) || null;
 }
 
-/** Icon for a transaction tile. Carrier identity is shown as a small dot. */
-export function txIcon(tx: DashboardTx): IconName {
-  if (isCreditTx(tx)) return "arrow-down-left";
-  if (tx.service === "WALLET_TRANSFER") return "arrow-up-right";
-  if (tx.service === "ELECTRICITY") return "bolt";
-  if (tx.service === "CABLE") return "tv";
-  if (tx.service === "EXAM_PIN") return "cap";
-  if (tx.service === "IDENTITY") return "id-card";
-  if (tx.service === "AIRTIME") return "phone";
+/** Picture for a transaction tile. The network shows as a small square in its corner. */
+export function txGlyph(tx: DashboardTx): GlyphName {
+  if (tx.service === "WALLET_FUND") return "bank";
+  if (tx.service === "WALLET_TRANSFER") return "send";
+  if (tx.service === "COMMISSION_PAYOUT") return "refer";
+  if (tx.service === "ELECTRICITY") return "electricity";
+  if (tx.service === "CABLE") return "cable";
+  if (tx.service === "EXAM_PIN") return "pins";
+  if (tx.service === "IDENTITY") return "identity";
+  if (tx.service === "AIRTIME") return "airtime";
   if (tx.service === "DATA") return "data";
-  return "receipt";
+  return "activity";
 }
 
 export function formatShortTxTime(iso: string): string {
@@ -195,39 +196,4 @@ export function maskShortNumber(value: string | null): string {
   const digits = value.replace(/\s+/g, "");
   if (digits.length <= 8) return digits;
   return `${digits.slice(0, 4)}…${digits.slice(-4)}`;
-}
-
-/** Smooth SVG path for sparklines from an array of numbers */
-export function buildSparklineSvg(
-  points: number[],
-  width: number,
-  height: number
-): { line: string; area: string; lastX: number; lastY: number } {
-  const vals = points.length >= 2 ? points : [0, 0, 0, 0, 0, 0, 0];
-  const max = Math.max(...vals, 1);
-  const hasActivity = vals.some((v) => v > 0);
-  const padX = 4;
-  const padTop = 6;
-  const padBottom = 5;
-  const usableW = width - padX * 2;
-  const usableH = height - padTop - padBottom;
-
-  const coords = vals.map((v, i) => {
-    const x = padX + (i / (vals.length - 1)) * usableW;
-    const ratio = hasActivity ? v / max : 0.15 + (i / (vals.length - 1)) * 0.1;
-    const y = padTop + (1 - ratio) * usableH;
-    return [Number(x.toFixed(1)), Number(y.toFixed(1))] as const;
-  });
-
-  let line = `M ${coords[0]![0]} ${coords[0]![1]}`;
-  for (let i = 1; i < coords.length; i += 1) {
-    const [x0, y0] = coords[i - 1]!;
-    const [x1, y1] = coords[i]!;
-    const cx = Number(((x0 + x1) / 2).toFixed(1));
-    line += ` C ${cx} ${y0}, ${cx} ${y1}, ${x1} ${y1}`;
-  }
-
-  const last = coords[coords.length - 1]!;
-  const area = `${line} L ${last[0]} ${height - 1} L ${coords[0]![0]} ${height - 1} Z`;
-  return { line, area, lastX: last[0], lastY: last[1] };
 }

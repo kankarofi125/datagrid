@@ -98,7 +98,7 @@ function buildSvgBarcode(orderRef: string): string {
       return `<rect x="${rx}" y="0" width="${rw}" height="28" rx="0.5"/>`;
     })
     .join("");
-  return `<svg width="100%" height="28" viewBox="0 0 104 28" preserveAspectRatio="none" fill="${BRAND.navy}" aria-hidden="true">${rects}</svg>`;
+  return `<svg width="100%" height="28" viewBox="0 0 104 28" preserveAspectRatio="none" fill="${BRAND.forest}" aria-hidden="true">${rects}</svg>`;
 }
 
 /** Standalone HTML receipt with print and PDF download toolbar. */
@@ -137,14 +137,14 @@ export function receiptHtml(
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>DataGrid Receipt · ${escapeHtml(r.orderRef)}</title>
 <style>
-  :root{--canvas:${BRAND.canvas};--card:${BRAND.white};--navy:${BRAND.navy};--muted:${BRAND.muted};--line:${BRAND.line};--well:${BRAND.well};--red:${BRAND.red};--steel:${BRAND.steelLight}}
+  :root{--canvas:${BRAND.canvas};--card:${BRAND.white};--forest:${BRAND.forest};--muted:${BRAND.muted};--line:${BRAND.line};--well:${BRAND.well};--red:${BRAND.amber};--moss:${BRAND.mossLight}}
   *,*::before,*::after{box-sizing:border-box}
-  body{margin:0;background:var(--canvas);color:var(--navy);font-family:Poppins,"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;background:var(--canvas);color:var(--forest);font-family:Poppins,"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .num{font-family:"Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums}
   .page{width:min(100% - 28px,460px);margin:24px auto 40px}
   .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:16px}
-  .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--navy);font-family:inherit;font-size:13px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer}
-  .btn:hover{border-color:var(--steel)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;height:44px;padding:0 20px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--forest);font-family:inherit;font-size:13px;font-weight:600;line-height:1;text-decoration:none;cursor:pointer}
+  .btn:hover{border-color:var(--moss)}
   .btn-primary{background:var(--red);border-color:var(--red);color:#fff}
   .btn-primary:hover{border-color:var(--red);filter:brightness(.92)}
   .receipt{border:1px solid var(--line);border-radius:24px;background:var(--card);box-shadow:0 24px 56px -36px rgba(12,27,46,.3)}
@@ -171,8 +171,8 @@ export function receiptHtml(
   .row-k{font-size:12.5px;color:var(--muted);flex:0 0 auto}
   .row-v{min-width:0;font-size:13px;font-weight:600;text-align:right;overflow-wrap:anywhere}
   .row-v.accent{color:${tone.text}}
-  .token-vault{margin-top:16px;padding:16px 18px;border-radius:16px;background:var(--navy);color:#fff}
-  .token-k{font-size:12px;font-weight:500;color:var(--steel)}
+  .token-vault{margin-top:16px;padding:16px 18px;border-radius:16px;background:var(--forest);color:#fff}
+  .token-k{font-size:12px;font-weight:500;color:var(--moss)}
   .token-v{margin-top:8px;font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:20px;font-weight:600;letter-spacing:.06em;line-height:1.45;overflow-wrap:anywhere}
   .token-v div+div{margin-top:8px}
   .token-v span{white-space:nowrap}

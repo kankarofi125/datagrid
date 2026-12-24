@@ -119,7 +119,7 @@ const STATUS_META: Record<string, { label: string; color: string }> = {
   PROCESSING: { label: "Processing", color: "var(--warning)" },
   PENDING: { label: "Pending", color: "var(--warning)" },
   FAILED: { label: "Failed", color: "var(--danger)" },
-  REFUNDED: { label: "Refunded", color: "var(--steel)" },
+  REFUNDED: { label: "Refunded", color: "var(--moss)" },
 };
 
 function formatSignedNaira(amount: number, compact = false): string {
@@ -236,7 +236,7 @@ export default function AdminAnalyticsPage() {
     .map(([status, value]) => ({
       label: STATUS_META[status]?.label ?? status.charAt(0) + status.slice(1).toLowerCase(),
       value,
-      color: STATUS_META[status]?.color ?? "var(--steel-light)",
+      color: STATUS_META[status]?.color ?? "var(--moss-light)",
     }))
     .sort((a, b) => b.value - a.value);
   const statusTotal = statusRows.reduce((sum, r) => sum + r.value, 0);
@@ -257,11 +257,11 @@ export default function AdminAnalyticsPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
         <StatTile
-          tone="navy"
+          tone="forest"
           label="Net profit"
           title={formatSignedNaira(data.netProfit)}
           value={compactNaira(data.netProfit)}
-          badge={<span className="num shrink-0 text-xs font-semibold text-steel-light">{data.marginPct.toFixed(1)}% margin</span>}
+          badge={<span className="num shrink-0 text-xs font-semibold text-moss-light">{data.marginPct.toFixed(1)}% margin</span>}
           spark={<Sparkline values={spark.map((d) => d.revenue)} inverse />}
           footer={<DeltaNote inverse pct={data.hasPriorProfit === false ? null : data.profitDeltaPct} versus={period} />}
         />

@@ -19,7 +19,7 @@ export function getUserInitials(name?: string, phone?: string): string {
     return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
   }
   const digits = (phone || "").replace(/\D/g, "");
-  return digits.length >= 2 ? digits.slice(-2) : "IP";
+  return digits.length >= 2 ? digits.slice(-2) : "DG";
 }
 
 export function formatKycTierLabel(tier?: string): string {

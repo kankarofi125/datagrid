@@ -5,19 +5,6 @@ import { Button } from "@/components/ui/Button";
 import { Spinner } from "@/components/ui/Spinner";
 import { cn } from "@/lib/cn";
 
-/** The one main button on a sign-in screen: the ribbon colours, left to right. */
-export const AUTH_CTA =
-  "bg-linear-to-r from-brand via-[#c21d2b] to-[#641843] transition-[filter,opacity] hover:brightness-110 disabled:text-white disabled:not-aria-busy:opacity-45";
-
-/** On desktop the title is across the page from the PIN boxes, so this says it again beside them. */
-export function PinCaption({ children }: { children: ReactNode }) {
-  return (
-    <p aria-hidden="true" className="hidden text-center text-[15px] font-medium text-ink/75 lg:block">
-      {children}
-    </p>
-  );
-}
-
 /** What sits under the code boxes: time left and resend, or one clear button once it has expired. */
 export function AuthCodeActions({
   hidden,
@@ -29,7 +16,7 @@ export function AuthCodeActions({
   onResend,
   children,
 }: {
-  /** Fades out (and leaves the tab order) while the boxes are curled up. */
+  /** Fades out (and leaves the tab order) while the boxes are gathered. */
   hidden: boolean;
   remainingSec: number;
   counting: boolean;
@@ -57,7 +44,6 @@ export function AuthCodeActions({
           <Button
             fullWidth
             size="lg"
-            className={AUTH_CTA}
             loading={sending}
             disabled={disabled || cooldown > 0}
             onClick={onResend}

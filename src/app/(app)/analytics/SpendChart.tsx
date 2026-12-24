@@ -76,7 +76,7 @@ export function SpendChart({ days }: { days: DayPoint[] }) {
             </div>
             {point && active !== null && (
               <div
-                className="pointer-events-none absolute -top-10 z-10 whitespace-nowrap rounded-lg bg-navy px-2.5 py-1.5 text-xs text-white shadow-lift"
+                className="pointer-events-none absolute -top-10 z-10 whitespace-nowrap rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lift"
                 style={{
                   left: `${((active + 0.5) / days.length) * 100}%`,
                   transform: `translateX(-${((active + 0.5) / days.length) * 100}%)`,

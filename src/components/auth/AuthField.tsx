@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import { hasTouchKeyboard } from "@/lib/touch-keyboard";
 
 /**
- * Underline field: leading icon, and a label that rests as the placeholder and
+ * A tall tile of a field: leading icon, and a label that rests as the placeholder and
  * lifts on focus or once there is a value (typed or autofilled).
  * `autoFocus` is for computers: on a phone the keyboard waits for a tap.
  */
@@ -41,7 +41,12 @@ export function AuthField({
 
   return (
     <div className="w-full text-left">
-      <div className="relative h-[58px] has-[:disabled]:opacity-55">
+      <div
+        className={cn(
+          "relative h-16 rounded-[18px] border-2 bg-card transition-colors has-[:disabled]:opacity-55",
+          error ? "border-danger" : "border-transparent focus-within:border-forest"
+        )}
+      >
         <input
           {...props}
           ref={inputRef}
@@ -50,7 +55,7 @@ export function AuthField({
           aria-invalid={error ? true : invalid}
           aria-describedby={cn(describedBy, note && noteId) || undefined}
           className={cn(
-            "peer h-full w-full appearance-none rounded-none border-0 bg-transparent pb-0.5 pl-9 pr-1 pt-5 text-base font-medium text-ink caret-brand outline-none focus:outline-none focus-visible:outline-none",
+            "peer h-full w-full appearance-none rounded-[16px] border-0 bg-transparent pb-0.5 pl-13 pr-4 pt-5 text-[17px] font-semibold text-ink outline-none focus:outline-none focus-visible:outline-none",
             "placeholder:font-normal placeholder:text-transparent focus:placeholder:text-ink/45",
             "autofill:[transition:background-color_100000s_ease-in-out]",
             className
@@ -59,8 +64,8 @@ export function AuthField({
         <span
           aria-hidden
           className={cn(
-            "pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 transition-colors peer-focus:text-brand",
-            error ? "text-danger" : "text-steel"
+            "pointer-events-none absolute left-4.5 top-1/2 -translate-y-1/2 transition-colors peer-focus:text-ink",
+            error ? "text-danger" : "text-moss"
           )}
         >
           <Icon name={icon} size={20} />
@@ -68,7 +73,7 @@ export function AuthField({
         <label
           htmlFor={inputId}
           className={cn(
-            "pointer-events-none absolute left-9 top-[17px] max-w-[calc(100%-2.25rem)] origin-left truncate text-base leading-6 transition-transform duration-200 motion-reduce:transition-none",
+            "pointer-events-none absolute left-13 top-[18px] max-w-[calc(100%-4.25rem)] origin-left truncate text-base leading-6 transition-transform duration-200 motion-reduce:transition-none",
             "peer-focus:-translate-y-[13px] peer-focus:scale-75",
             "peer-[:not(:placeholder-shown)]:-translate-y-[13px] peer-[:not(:placeholder-shown)]:scale-75",
             "peer-autofill:-translate-y-[13px] peer-autofill:scale-75",
@@ -79,20 +84,6 @@ export function AuthField({
         >
           {label}
         </label>
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 h-px",
-            error ? "bg-danger" : "bg-line-strong"
-          )}
-        />
-        <span
-          aria-hidden
-          className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 transition-transform duration-300 ease-out peer-focus:scale-x-100 motion-reduce:transition-none",
-            error ? "bg-danger" : "bg-ink"
-          )}
-        />
       </div>
       {note && (
         <p

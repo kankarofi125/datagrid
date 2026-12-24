@@ -91,7 +91,7 @@ export function RecipientPicker({
                   onClick={() => person.phone && onChange(person.phone)}
                   className="option-card pressable flex min-h-12 shrink-0 snap-start items-center gap-2 py-1.5 pl-2 pr-3.5 text-left"
                 >
-                  <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-navy text-[11px] font-semibold text-white">
+                  <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-forest text-[11px] font-semibold text-white">
                     {initials(person.label)}
                   </span>
                   <span className="min-w-0">

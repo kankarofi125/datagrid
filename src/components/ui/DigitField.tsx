@@ -188,11 +188,9 @@ function DigitBoxes({
               aria-label={`${ariaLabel}, digit ${i + 1} of ${length}`}
               aria-invalid={Boolean(error)}
               className={cn(
-                // min 44px touch height; slightly taller on small phones for OTP
-                // min 44px touch height; slightly taller on larger screens
-                "num h-12 min-h-12 min-w-0 flex-1 rounded-control text-center text-lg font-semibold sm:h-[3.25rem]",
+                "num h-14 min-w-0 flex-1 rounded-[16px] text-center text-xl font-bold",
                 FIELD_CONTROL_CLASS,
-                filled && "border-navy/45",
+                filled && "border-forest bg-well",
                 error && FIELD_ERROR_CLASS
               )}
             />

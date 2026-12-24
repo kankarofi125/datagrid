@@ -1,142 +1,157 @@
 @import "tailwindcss";
 
 /*
- * Light is the brand's own look and the default. `data-theme` on <html> picks the
- * other one (lib/theme.ts). Where one colour does two jobs in light mode, each job
- * has its own name here, so that dark mode can tell them apart:
- *   --navy / --brand / --success-fill   surfaces that carry white text
- *   --navy-text, --brand-text ...       words and icons
- *   --navy-line, --brand-line           borders of what is focused or selected
+ * DataGrid's look comes from its mark: four rounded squares, three forest, one lit.
+ * docs/DESIGN.md has the rules. The short version:
+ *   - Everything sits on flat tiles with one narrow gutter. No borders or shadows
+ *     on tiles; only what floats above the page (menus, sheets) casts a shadow.
+ *   - Amber (`brand`) is the lit square: the one next thing to press. Dark text on it.
+ *   - Forest is "chosen": the selected plan, tab or network, and the big tiles.
+ *   - Words that link are green (`text-brand`), because amber words cannot be read on white.
+ *
+ * `data-theme` on <html> picks light (the default) or dark (lib/theme.ts). Where one
+ * colour does two jobs in light mode, each job has its own name, so dark can tell them
+ * apart: --forest is a surface that carries white text, --forest-text is words and icons.
  * Add a colour to both blocks. data-theme="light" on an element keeps it light.
  */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --canvas: #f9f8fa;
+  --canvas: #e7ede6;
   --card: #ffffff;
-  --well: #f2f5f8;
-  --ink: #0c1b2e;
-  --line: rgba(12, 27, 46, 0.1);
-  --line-strong: rgba(12, 27, 46, 0.18);
-  --brand: #e0221e;
-  --brand-hover: #c81c18;
-  --brand-text: #e0221e;
-  --brand-text-hover: #c81c18;
-  --brand-line: #e0221e;
-  --brand-soft: #fdefee;
-  --brand-bright: #ff7f76;
-  --navy: #0c1b2e;
-  --navy-2: #13263f;
-  --navy-3: #1d3654;
-  --navy-text: #0c1b2e;
-  --navy-line: #0c1b2e;
-  --steel: #335170;
-  --steel-light: #a9bfd4;
-  --success: #0b7a53;
-  --success-fill: #0b7a53;
-  --success-soft: #e8f6ef;
-  --success-bright: #5fd6a4;
-  --warning: #8f5400;
-  --warning-soft: #fff3dc;
-  --warning-bright: #ffc56b;
-  --danger: #a3123a;
-  --danger-soft: #fdeef2;
-  --danger-bright: #ff9db3;
-  --info: #335170;
-  --info-soft: #eaf0f6;
+  --well: #f0f4ef;
+  --well-2: #e3eae2;
+  --ink: #07170f;
+  --line: rgba(7, 23, 15, 0.1);
+  --line-strong: rgba(7, 23, 15, 0.2);
+  --brand: #ffb11a;
+  --brand-hover: #ffc044;
+  --on-brand: #07170f;
+  --brand-text: #0a6b45;
+  --brand-text-hover: #074d32;
+  --brand-line: #0b3a28;
+  --brand-soft: #ffeec7;
+  --brand-bright: #ffc44d;
+  --forest: #0b2e1f;
+  --forest-2: #123f2c;
+  --forest-3: #1a523a;
+  --forest-text: #0b2e1f;
+  --forest-line: #0b2e1f;
+  --moss: #3b6350;
+  --moss-light: #a8cbb9;
+  --success: #0a7444;
+  --success-fill: #0a7444;
+  --success-soft: #dcf3e6;
+  --success-bright: #78e2ab;
+  --warning: #a3440a;
+  --warning-soft: #ffead9;
+  --warning-bright: #ffb98a;
+  --danger: #bd1e2c;
+  --danger-soft: #fde7e8;
+  --danger-bright: #ffa3a3;
+  --info: #22509b;
+  --info-soft: #e2ebfa;
+  --info-bright: #a9c6f8;
   --mtn: #ffcc00;
   --glo: #3dae2b;
   --airtel: #e4002b;
   --ninemobile: #00a94f;
-  --chart-1: #2f6db5;
-  --chart-2: #e0221e;
-  --chart-3: #1a9f7a;
-  --chart-4: #c98200;
-  --chart-5: #6f55c9;
+  --chart-1: #0e6b48;
+  --chart-2: #e39a00;
+  --chart-3: #3f77c4;
+  --chart-4: #c4512d;
+  --chart-5: #7f5fc4;
 
   /* Parts of the recipes below */
-  --label: rgba(12, 27, 46, 0.66);
-  --thumb: #ffffff;
-  --focus: #0c1b2e;
-  --scrim: #0c1b2e;
-  --scrim-rgb: 12 27 46;
-  --bezel: rgba(255, 255, 255, 0.6);
-  --shimmer: rgba(255, 255, 255, 0.62);
-  --row-hover: rgba(242, 245, 248, 0.6);
-  --selection: rgba(224, 34, 30, 0.18);
-  --deep-from: #13263f;
-  --deep-to: #0c1b2e;
-  --deep-line: rgba(255, 255, 255, 0.08);
-  --band-from: #eaf0f6;
-  --band-to: #f2f5f8;
-  --elev-soft: 0 1px 2px rgba(12, 27, 46, 0.04), 0 6px 16px -10px rgba(12, 27, 46, 0.12);
-  --elev-card: 0 1px 2px rgba(12, 27, 46, 0.05), 0 18px 40px -26px rgba(12, 27, 46, 0.24);
-  --elev-lift: 0 2px 4px rgba(12, 27, 46, 0.05), 0 22px 44px -22px rgba(12, 27, 46, 0.3);
-  --elev-brand: 0 10px 22px -10px rgba(224, 34, 30, 0.55);
+  --label: rgba(7, 23, 15, 0.68);
+  --thumb: #0b2e1f;
+  --thumb-text: #ffffff;
+  --focus: #0a6b45;
+  --scrim: #07170f;
+  --scrim-rgb: 7 23 15;
+  --shimmer: rgba(255, 255, 255, 0.65);
+  --row-hover: #f0f4ef;
+  --selection: rgba(255, 177, 26, 0.42);
+  --sage: #cfe0d3;
+  --float-line: rgba(7, 23, 15, 0.08);
+  /* Not `none`: Tailwind puts these in a list of shadows. */
+  --elev-none: 0 0 #0000;
+  --elev-float: 0 2px 6px rgba(7, 23, 15, 0.06), 0 28px 60px -24px rgba(7, 23, 15, 0.38);
 }
 
 /* Screens only: a printed page is always the light one. */
 @media screen {
   [data-theme="dark"] {
     color-scheme: dark;
-    --canvas: #0c1b2e;
-    --card: #14273f;
-    --well: #1d3552;
-    --ink: #f3f6fa;
+    --canvas: #06100b;
+    --card: #101e17;
+    --well: #1a2c22;
+    --well-2: #24392d;
+    --ink: #eef6f1;
     --line: rgba(255, 255, 255, 0.1);
-    --line-strong: rgba(255, 255, 255, 0.2);
-    --brand-text: #ff8a80;
-    --brand-text-hover: #ffa79f;
-    --brand-line: #ff5c54;
-    --brand-soft: #43242f;
-    /* Lifted, or navy cards and buttons would vanish into the page. */
-    --navy: #2a4a73;
-    --navy-2: #325784;
-    --navy-3: #3b6496;
-    --navy-text: #f3f6fa;
-    --navy-line: #8fb0d3;
-    --steel: #a9bfd4;
-    --steel-light: #c2d3e5;
-    --success: #5fd6a4;
-    --success-fill: #12805a;
-    --success-soft: #123d3a;
-    --warning: #ffc56b;
-    --warning-soft: #3d3425;
-    --danger: #ff9db3;
-    --danger-soft: #48263b;
-    --info: #a9bfd4;
-    --info-soft: #244165;
-    --chart-1: #4a8ad4;
-    --chart-2: #ef4f46;
-    --chart-3: #1f9d78;
-    --chart-4: #c4860f;
-    --chart-5: #8f78e4;
+    --line-strong: rgba(255, 255, 255, 0.22);
+    --brand-hover: #ffc657;
+    --brand-text: #7fe0ae;
+    --brand-text-hover: #a6ecc8;
+    --brand-line: #7fe0ae;
+    --brand-soft: #3a2f12;
+    /* Lifted, or forest tiles and buttons would vanish into the page. */
+    --forest: #17503a;
+    --forest-2: #1e6147;
+    --forest-3: #277556;
+    --forest-text: #eef6f1;
+    --forest-line: #7fe0ae;
+    --moss: #a8cbb9;
+    --moss-light: #bfdacb;
+    --success: #78e2ab;
+    --success-fill: #14824f;
+    --success-soft: #113726;
+    --warning: #ffb98a;
+    --warning-soft: #3d2516;
+    --danger: #ffa3a3;
+    --danger-soft: #431d20;
+    --info: #a9c6f8;
+    --info-soft: #1a2c4a;
+    --chart-1: #2f9d70;
+    --chart-2: #d99a1e;
+    --chart-3: #5a8fdb;
+    --chart-4: #d9694a;
+    --chart-5: #9a7ee0;
 
-    --label: rgba(243, 246, 250, 0.76);
-    --thumb: #345273;
-    --focus: #a9c4e4;
-    --scrim: #040a13;
-    --scrim-rgb: 4 10 19;
-    --bezel: rgba(255, 255, 255, 0.05);
-    --shimmer: rgba(255, 255, 255, 0.07);
-    --row-hover: rgba(255, 255, 255, 0.03);
-    --selection: rgba(224, 34, 30, 0.45);
-    --deep-from: #294870;
-    --deep-to: #1a3454;
-    --deep-line: rgba(255, 255, 255, 0.12);
-    /* Between the page and its cards, as in light mode. */
-    --band-from: #132a45;
-    --band-to: #0f2137;
-    --elev-soft: 0 1px 2px rgba(0, 0, 0, 0.2), 0 6px 16px -10px rgba(0, 0, 0, 0.5);
-    --elev-card: 0 1px 2px rgba(0, 0, 0, 0.24), 0 18px 40px -26px rgba(0, 0, 0, 0.7);
-    --elev-lift: 0 2px 4px rgba(0, 0, 0, 0.24), 0 22px 44px -20px rgba(0, 0, 0, 0.75);
-    --elev-brand: 0 10px 22px -10px rgba(224, 34, 30, 0.5);
+    --label: rgba(238, 246, 241, 0.74);
+    --thumb: #277556;
+    --focus: #7fe0ae;
+    --scrim: #020604;
+    --scrim-rgb: 2 6 4;
+    --shimmer: rgba(255, 255, 255, 0.06);
+    --row-hover: rgba(255, 255, 255, 0.04);
+    --selection: rgba(255, 177, 26, 0.4);
+    --sage: #1c3327;
+    --float-line: rgba(255, 255, 255, 0.12);
+    --elev-float: 0 2px 6px rgba(0, 0, 0, 0.3), 0 28px 60px -20px rgba(0, 0, 0, 0.8);
   }
+}
+
+/* What the page uses, for things that open out of a tile with its own colours. */
+:root {
+  --page-ink: var(--ink);
+  --page-card: var(--card);
+  --page-well: var(--well);
+  --page-focus: var(--focus);
 }
 
 :root {
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-press: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* One soft overshoot, for squares that land in their place. */
+  --ease-land: linear(0, 0.36 9%, 0.72 19%, 0.94 28%, 1.03 37%, 1.045 45%, 1.02 60%, 1.003 78%, 1);
+  /** Between tiles, everywhere. */
+  --gutter: 8px;
+}
+@media (min-width: 1024px) {
+  :root {
+    --gutter: 12px;
+  }
 }
 
 /* `dark:` for the few things a colour name cannot do, such as swapping a picture. */
@@ -146,18 +161,21 @@
   --color-canvas: var(--canvas);
   --color-card: var(--card);
   --color-well: var(--well);
+  --color-well-2: var(--well-2);
+  --color-sage: var(--sage);
   --color-ink: var(--ink);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
   --color-brand-soft: var(--brand-soft);
   --color-brand-bright: var(--brand-bright);
-  --color-navy: var(--navy);
-  --color-navy-2: var(--navy-2);
-  --color-navy-3: var(--navy-3);
-  --color-steel: var(--steel);
-  --color-steel-light: var(--steel-light);
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-forest-3: var(--forest-3);
+  --color-moss: var(--moss);
+  --color-moss-light: var(--moss-light);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
   --color-success-bright: var(--success-bright);
@@ -169,6 +187,7 @@
   --color-danger-bright: var(--danger-bright);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-info-bright: var(--info-bright);
   --color-mtn: var(--mtn);
   --color-glo: var(--glo);
   --color-airtel: var(--airtel);
@@ -182,34 +201,36 @@
   --color-foreground: var(--ink);
   --color-focus: var(--focus);
   --color-scrim: var(--scrim);
-  /* Never flip: white buttons on navy, and anything that shows a sheet of paper. */
+  /* Never flip: white buttons on forest, and anything that shows a sheet of paper. */
   --color-paper: #ffffff;
-  --color-paper-ink: #0c1b2e;
-  --color-paper-well: #f2f5f8;
+  --color-paper-ink: #07170f;
+  --color-paper-well: #f0f4ef;
 
-  /* `text-navy` and `bg-navy` are the same colour in light mode only (see the top). */
-  --text-color-navy: var(--navy-text);
-  --fill-navy: var(--navy-text);
-  --stroke-navy: var(--navy-text);
-  --border-color-navy: var(--navy-line);
+  /* `text-forest` and `bg-forest`, `text-brand` and `bg-brand` are different jobs (see the top). */
+  --text-color-forest: var(--forest-text);
+  --fill-forest: var(--forest-text);
+  --stroke-forest: var(--forest-text);
+  --border-color-forest: var(--forest-line);
+  --color-forest-line: var(--forest-line);
   --text-color-brand: var(--brand-text);
   --text-color-brand-hover: var(--brand-text-hover);
   --border-color-brand: var(--brand-line);
   --background-color-success: var(--success-fill);
 
-  --font-sans: var(--font-poppins), var(--font-jakarta), system-ui, sans-serif;
-  --font-mono: var(--font-plex), ui-monospace, monospace;
+  --font-sans: var(--font-archivo), system-ui, sans-serif;
+  --font-mono: var(--font-code), ui-monospace, monospace;
 
-  --shadow-soft: var(--elev-soft);
-  --shadow-card: var(--elev-card);
-  --shadow-lift: var(--elev-lift);
-  --shadow-brand: var(--elev-brand);
+  --shadow-soft: var(--elev-none);
+  --shadow-card: var(--elev-float);
+  --shadow-lift: var(--elev-float);
+  --shadow-brand: var(--elev-none);
 
-  --radius-control: 12px;
-  --radius-card: 20px;
-  --radius-bezel: 28px;
-  --radius-bezel-inner: 22px;
-  --radius-sheet: 28px;
+  --spacing-gutter: var(--gutter);
+  --radius-control: 14px;
+  --radius-card: 24px;
+  --radius-bezel: 24px;
+  --radius-bezel-inner: 24px;
+  --radius-sheet: 30px;
 }
 
 @layer base {
@@ -222,7 +243,7 @@
   body {
     background: var(--canvas);
     color: var(--ink);
-    font-family: var(--font-poppins), var(--font-jakarta), system-ui, sans-serif;
+    font-family: var(--font-archivo), system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     -webkit-tap-highlight-color: transparent;
@@ -233,6 +254,7 @@
   h1,
   h2,
   h3 {
+    font-stretch: 112%;
     text-wrap: balance;
   }
 
@@ -265,110 +287,169 @@
 
 /* ── Type helpers ─────────────────────────────── */
 @layer components {
-  /* Amounts, counts, phone / meter numbers, references, dates. Carries ₦ and tabular figures. */
-  .num,
-  .font-mono-num,
-  .font-num {
-    font-family: var(--font-jakarta), system-ui, sans-serif;
+  /* Amounts, counts, phone / meter numbers, references, dates. */
+  .num {
     font-variant-numeric: tabular-nums;
   }
 
+  /* The wide cut of the typeface: page titles, balances, prices that matter. */
+  .display {
+    font-stretch: 120%;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+
   .font-code {
-    font-family: var(--font-plex), ui-monospace, monospace;
+    font-family: var(--font-code), ui-monospace, monospace;
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* ── Recipes (DESIGN.md §3). Layered so Tailwind utilities can override. ── */
+/* ── Tiles that change the colours of everything inside them ──
+ * Put any normal content in these: text-ink, bg-well, border-line and the status
+ * colours follow the tile, so nothing inside needs its own "on dark" version. */
 @layer components {
-  .surface,
-  .app-card,
-  .erp-card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-card);
-    box-shadow: var(--elev-soft);
-  }
-
-  .bezel {
-    background: var(--bezel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-bezel);
-    padding: 6px;
-    box-shadow: var(--elev-card);
-  }
-
-  .bezel-inner {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-bezel-inner);
-  }
-
-  .navy-card,
-  .wallet-card,
-  .surface-deep,
-  .erp-hero-card {
-    background:
-      radial-gradient(120% 90% at 100% 0%, rgba(169, 191, 212, 0.18), transparent 55%),
-      linear-gradient(158deg, var(--deep-from) 0%, var(--deep-to) 68%);
-    border: 1px solid var(--deep-line);
-    border-radius: var(--radius-card);
+  .forest-card,
+  .on-forest,
+  .chip:is([aria-pressed="true"], [aria-selected="true"], [data-selected="true"]),
+  .option-card:is([data-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
+    --ink: #ffffff;
+    --card: rgba(255, 255, 255, 0.1);
+    --well: rgba(255, 255, 255, 0.1);
+    --well-2: rgba(255, 255, 255, 0.18);
+    --sage: rgba(255, 255, 255, 0.16);
+    --line: rgba(255, 255, 255, 0.14);
+    --line-strong: rgba(255, 255, 255, 0.28);
+    --label: rgba(255, 255, 255, 0.76);
+    --thumb: #ffffff;
+    --thumb-text: #0b2e1f;
+    --forest-text: #ffffff;
+    --forest-line: rgba(255, 255, 255, 0.75);
+    --moss: #a8cbb9;
+    --brand-text: #ffc44d;
+    --brand-text-hover: #ffd886;
+    --brand-line: #ffb11a;
+    --brand-soft: rgba(255, 177, 26, 0.2);
+    --success: #78e2ab;
+    --success-soft: rgba(120, 226, 171, 0.16);
+    --warning: #ffb98a;
+    --warning-soft: rgba(255, 185, 138, 0.16);
+    --danger: #ffa3a3;
+    --danger-soft: rgba(255, 163, 163, 0.16);
+    --info: #a9c6f8;
+    --info-soft: rgba(169, 198, 248, 0.18);
+    --row-hover: rgba(255, 255, 255, 0.06);
+    --shimmer: rgba(255, 255, 255, 0.1);
+    --focus: #ffffff;
     color: #ffffff;
-    box-shadow: var(--elev-card);
   }
 
-  .bezel > .bezel-inner {
-    border-radius: var(--radius-bezel-inner);
+  /* A menu that opens out of a forest tile goes back to the page's own colours. */
+  .on-forest .float-card {
+    --ink: var(--page-ink);
+    --card: var(--page-card);
+    --well: var(--page-well);
+    --focus: var(--page-focus);
+    color: var(--ink);
+  }
+
+  /* The lit tile. At most one on a screen. */
+  .amber-card {
+    --ink: #07170f;
+    --card: rgba(255, 255, 255, 0.5);
+    --well: rgba(7, 23, 15, 0.1);
+    --well-2: rgba(7, 23, 15, 0.16);
+    --line: rgba(7, 23, 15, 0.16);
+    --line-strong: rgba(7, 23, 15, 0.3);
+    --label: rgba(7, 23, 15, 0.76);
+    --forest-text: #07170f;
+    --forest-line: #07170f;
+    --moss: #4a3a10;
+    --brand-text: #07170f;
+    --brand-text-hover: #07170f;
+    --focus: #07170f;
+    --lit: #ffffff;
+    background: var(--brand);
+    border: 1px solid transparent;
+    border-radius: var(--radius-card);
+    color: #07170f;
+  }
+}
+
+/* ── Recipes (docs/DESIGN.md §3). Layered so Tailwind utilities can override. ── */
+@layer components {
+  /* A tile. The see-through border shows up in Windows high-contrast mode. */
+  .surface {
+    background: var(--card);
+    border: 1px solid transparent;
+    border-radius: var(--radius-card);
+  }
+
+  .forest-card {
+    background: var(--forest);
+    border: 1px solid transparent;
+    border-radius: var(--radius-card);
+  }
+
+  .moss-panel {
+    background: var(--sage);
+    border: 1px solid transparent;
+    border-radius: var(--radius-card);
+  }
+
+  /* Menus, sheets and other things above the page. */
+  .float-card {
+    background: var(--card);
+    border: 1px solid var(--float-line);
+    border-radius: var(--radius-card);
+    box-shadow: var(--elev-float);
+  }
+
+  /* Tiles side by side: the one gutter. */
+  .bento {
+    display: grid;
+    gap: var(--gutter);
+  }
+
+  /* Four faint squares, cut off by the edge of a big tile. Decoration only. */
+  .grid-mark {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .grid-mark::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    right: -3.25rem;
+    bottom: -3.25rem;
+    width: 15rem;
+    height: 15rem;
+    background: currentColor;
+    opacity: 0.055;
+    pointer-events: none;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 304 304'%3E%3Crect width='140' height='140' rx='30'/%3E%3Crect x='164' width='140' height='140' rx='30'/%3E%3Crect y='164' width='140' height='140' rx='30'/%3E%3Crect x='164' y='164' width='140' height='140' rx='30'/%3E%3C/svg%3E")
+      center / contain no-repeat;
   }
 
   /* Defaults live here so radius / background / size utilities can override them. */
   .skeleton {
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--line);
   }
 
   .balance-eye {
     width: 1.75rem;
     height: 1.75rem;
-    border-radius: 6px;
-  }
-
-  .steel-panel {
-    background: linear-gradient(160deg, var(--band-from) 0%, var(--band-to) 100%);
-  }
-
-  .eyebrow,
-  .eyebrow-pill {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    border-radius: 9px;
   }
 
   .eyebrow {
-    color: var(--steel);
-  }
-
-  .eyebrow-pill {
-    display: inline-flex;
-    width: fit-content;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.375rem 0.75rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    background: var(--card);
-    color: var(--ink);
-    box-shadow: var(--elev-soft);
-  }
-
-  .eyebrow-pill::before {
-    content: "";
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--brand);
+    color: var(--moss);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.125rem;
   }
 
   .icon-tile,
@@ -376,8 +457,8 @@
     display: inline-grid;
     flex-shrink: 0;
     place-items: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
     border-radius: var(--radius-control);
     background: var(--well);
     color: var(--ink);
@@ -385,14 +466,13 @@
 
   .icon-tile-brand {
     background: var(--brand-soft);
-    color: var(--brand-text);
   }
 
   .segmented {
     display: inline-flex;
-    gap: 2px;
+    gap: 4px;
     padding: 4px;
-    border-radius: var(--radius-control);
+    border-radius: 16px;
     background: var(--well);
   }
 
@@ -403,21 +483,20 @@
     justify-content: center;
     gap: 0.375rem;
     min-height: 2.5rem;
-    padding: 0 0.75rem;
-    border-radius: 9px;
+    padding: 0 0.875rem;
+    border-radius: 12px;
     color: var(--label);
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
     white-space: nowrap;
     transition:
       background-color 0.18s ease,
-      color 0.18s ease,
-      box-shadow 0.18s ease;
+      color 0.18s ease;
   }
 
   @media (min-width: 1024px) {
     .segmented > button {
-      min-height: 2rem;
+      min-height: 2.25rem;
     }
   }
 
@@ -425,12 +504,9 @@
     color: var(--ink);
   }
 
-  .segmented > button[aria-selected="true"],
-  .segmented > button[aria-pressed="true"] {
+  .segmented > button:is([aria-selected="true"], [aria-pressed="true"]) {
     background: var(--thumb);
-    color: var(--ink);
-    font-weight: 600;
-    box-shadow: var(--elev-soft);
+    color: var(--thumb-text);
   }
 
   .chip {
@@ -440,77 +516,82 @@
     justify-content: center;
     gap: 0.375rem;
     min-height: 2.75rem;
-    padding: 0 0.875rem;
-    border: 1px solid var(--line-strong);
-    border-radius: 999px;
-    background: var(--card);
+    padding: 0 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    background: var(--well);
     color: var(--ink);
     font-size: 0.8125rem;
-    font-weight: 500;
+    font-weight: 600;
     white-space: nowrap;
     transition:
       background-color 0.18s ease,
-      border-color 0.18s ease,
       color 0.18s ease;
   }
 
   @media (min-width: 1024px) {
     .chip {
-      min-height: 2.25rem;
+      min-height: 2.375rem;
+      padding: 0 0.875rem;
     }
   }
 
   .chip:hover {
-    border-color: var(--navy-line);
+    background: var(--well-2);
   }
 
-  .chip[aria-pressed="true"],
-  .chip[aria-selected="true"],
-  .chip[data-selected="true"] {
-    border-color: var(--navy-line);
-    background: var(--navy);
-    color: #ffffff;
+  .chip:is([aria-pressed="true"], [aria-selected="true"], [data-selected="true"]) {
+    background: var(--forest);
   }
 
+  /* A choice. Chosen turns it forest, and everything inside follows. */
   .option-card {
     position: relative;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--card);
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background: var(--well);
     color: var(--ink);
     transition:
       background-color 0.18s ease,
-      border-color 0.18s ease,
-      box-shadow 0.18s ease;
+      color 0.18s ease,
+      scale 0.18s var(--ease-press);
   }
 
   .option-card:hover {
-    border-color: var(--line-strong);
-    box-shadow: var(--elev-soft);
+    background: var(--well-2);
   }
 
-  .option-card[data-selected="true"],
-  .option-card[aria-pressed="true"],
-  .option-card[aria-checked="true"],
-  .option-card[aria-selected="true"] {
-    border-color: var(--brand-line);
-    background: var(--brand-soft);
-    box-shadow: 0 0 0 1px var(--brand-line);
+  .option-card:active {
+    scale: 0.98;
   }
 
-  /* Put on an <Icon name="check-circle"> inside .option-card; shows only when selected. */
+  .option-card:is([data-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"]) {
+    background: var(--forest);
+  }
+
+  /* The lit corner square of a chosen card. Put on an <Icon name="check"> inside .option-card. */
   .option-card-check {
     position: absolute;
     top: 0.5rem;
     right: 0.5rem;
-    color: var(--brand-text);
+    width: 1.25rem;
+    height: 1.25rem;
+    padding: 0.1875rem;
+    border-radius: 6px;
+    background: var(--brand);
+    color: var(--on-brand);
     opacity: 0;
+    scale: 0.4;
     pointer-events: none;
+    transition:
+      opacity 0.15s ease,
+      scale 0.32s var(--ease-land);
   }
 
   .option-card:is([data-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"])
     .option-card-check {
     opacity: 1;
+    scale: 1;
   }
 
   .list-row {
@@ -525,7 +606,7 @@
   a.list-row:hover,
   button.list-row:hover,
   .list-row[data-interactive]:hover {
-    background: var(--well);
+    background: var(--row-hover);
   }
 
   .list-row + .list-row,
@@ -543,7 +624,7 @@
   .data-table th {
     height: 2.5rem;
     padding: 0 0.875rem;
-    background: var(--well);
+    border-bottom: 1px solid var(--line);
     color: var(--label);
     font-size: 0.75rem;
     font-weight: 500;
@@ -572,53 +653,8 @@
   }
 }
 
-/* Deep brand surfaces */
-.bg-grid {
-  background-color: var(--navy);
-}
-
-.bg-grid-paper {
-  background-color: var(--canvas);
-}
-
-.app-canvas,
-.erp-canvas {
+.app-canvas {
   background: var(--canvas);
-}
-
-.app-hero-radiant {
-  background: linear-gradient(158deg, var(--deep-from) 0%, var(--deep-to) 68%);
-}
-
-.app-sidebar,
-.erp-sidebar {
-  background: var(--card);
-  border-right: 1px solid var(--line);
-}
-
-/* Solid bars and pills used by the current shell until it is rebuilt */
-.app-liquid-dock,
-.floating-glass-pill,
-.floating-glass-pill-elevated {
-  background: var(--card);
-  border: 1px solid var(--line);
-  box-shadow: var(--elev-card);
-}
-
-.app-liquid-dock-active {
-  background: var(--brand-soft);
-  color: var(--brand-text-hover);
-}
-
-.floating-glass-pill-hero {
-  background: var(--navy-3);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.erp-dock {
-  background: var(--navy);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--elev-lift);
 }
 
 .scroll-fade-x {
@@ -634,9 +670,7 @@ dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   /* The spare value is for browsers whose backdrops do not see the variables. */
-  background: rgb(var(--scrim-rgb, 12 27 46) / 0.46);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgb(var(--scrim-rgb, 7 23 15) / 0.5);
 }
 
 .no-scrollbar {
@@ -646,27 +680,84 @@ dialog::backdrop {
   display: none;
 }
 
-/* Link cards lift 2px */
-.surface-interactive,
-.edge-card {
+/* A tile that goes somewhere: it gives a little under the pointer. */
+.surface-interactive {
   transition:
-    transform 0.2s var(--ease-out-expo),
-    box-shadow 0.2s var(--ease-out-expo),
-    border-color 0.2s ease;
+    background-color 0.2s ease,
+    scale 0.25s var(--ease-press);
 }
-.surface-interactive:hover,
-.edge-card:hover {
-  transform: translateY(-2px);
-  box-shadow: var(--elev-lift);
-  border-color: var(--line-strong);
+.surface-interactive:hover {
+  background-color: color-mix(in oklab, var(--card) 60%, var(--sage));
 }
 .surface-interactive:active {
-  transform: translateY(0) scale(0.99);
+  scale: 0.98;
 }
-.edge-card {
-  position: relative;
-  overflow: hidden;
-  border-left-width: 3px;
+
+/* ── Four squares ─────────────────────────────── */
+/*
+ * <span class="squares"><i /><i /><i /><i /></span>: the mark as a working part.
+ *   .squares              the mark itself, in the size of its font (1em)
+ *   .squares[data-busy]   the light goes round: something is on its way
+ *   .squares[data-lit=n]  n of 4 are filled: how far an order is
+ */
+.squares {
+  --sq-dim: color-mix(in oklab, currentColor 22%, transparent);
+  display: inline-grid;
+  flex-shrink: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 14%;
+  width: 1em;
+  height: 1em;
+}
+.squares > i {
+  border-radius: 24%;
+  background: currentColor;
+}
+.squares[data-lit] > i {
+  background: var(--sq-dim);
+  transition: background-color 0.3s ease;
+}
+.squares[data-lit]:not([data-lit="0"]) > i:nth-child(1),
+.squares:is([data-lit="2"], [data-lit="3"], [data-lit="4"]) > i:nth-child(2),
+.squares:is([data-lit="3"], [data-lit="4"]) > i:nth-child(3) {
+  background: currentColor;
+}
+.squares[data-lit="4"] > i:nth-child(4),
+.squares[data-mark] > i:nth-child(4) {
+  background: var(--brand);
+}
+.squares[data-busy] > i {
+  background: var(--sq-dim);
+  animation: square-light 1.12s linear infinite;
+}
+/* Clockwise: top left, top right, bottom right, bottom left. */
+.squares[data-busy] > i:nth-child(2) {
+  animation-delay: 0.28s;
+}
+.squares[data-busy] > i:nth-child(4) {
+  animation-delay: 0.56s;
+}
+.squares[data-busy] > i:nth-child(3) {
+  animation-delay: 0.84s;
+}
+@keyframes square-light {
+  0%,
+  6% {
+    background: currentColor;
+    scale: 1.08;
+  }
+  46%,
+  100% {
+    background: var(--sq-dim);
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .squares[data-busy] > i {
+    scale: none;
+    animation-duration: 2.24s;
+    animation-timing-function: steps(4);
+  }
 }
 
 /* ── Motion ───────────────────────────────────── */
@@ -684,34 +775,6 @@ dialog::backdrop {
 
 .pulse-dot {
   animation: status-pulse 1.8s ease-in-out infinite;
-}
-
-/* Blocking loader: slim indeterminate progress line */
-.blocking-loader-track {
-  position: relative;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--well);
-}
-
-.blocking-loader-bar {
-  position: absolute;
-  inset-block: 0;
-  left: 0;
-  width: 40%;
-  border-radius: inherit;
-  background: var(--brand);
-  animation: blocking-slide 1.1s ease-in-out infinite;
-}
-
-@keyframes blocking-slide {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(250%);
-  }
 }
 
 @keyframes stamp-in {
@@ -837,7 +900,7 @@ dialog::backdrop {
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(var(--rise-by, 12px));
+    transform: translateY(var(--rise-by, 10px)) scale(0.965);
   }
 }
 @keyframes pop-in {
@@ -861,27 +924,58 @@ dialog::backdrop {
   }
 }
 
-/* What the tick badge sends out while the app is on its way (lib/arrival.ts). */
-@keyframes badge-echo {
-  from {
-    opacity: 0.34;
-    transform: scale(0.96);
+/* Sign-in: the wall of squares (AuthMosaic) and the code boxes (AuthCodeField). */
+.mosaic-cell {
+  --cell: color-mix(in oklab, #ffffff 7%, var(--forest));
+  background: var(--cell);
+  color: color-mix(in oklab, #ffffff 34%, var(--forest));
+  --lit: color-mix(in oklab, #ffffff 58%, var(--forest));
+  transition:
+    background-color 0.7s ease,
+    color 0.7s ease;
+}
+.mosaic-cell[data-lit] {
+  --cell: var(--brand);
+  --lit: #ffffff;
+  color: var(--on-brand);
+  transition-duration: 0.16s;
+}
+.code-box {
+  transition:
+    transform 0.5s var(--ease-land),
+    width 0.45s var(--ease-out-expo),
+    height 0.45s var(--ease-out-expo),
+    border-radius 0.45s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+.code-light {
+  animation: code-light 0.96s linear infinite;
+  animation-delay: calc(0.3s + var(--turn) * 0.24s);
+}
+@keyframes code-light {
+  0% {
+    background-color: var(--brand);
   }
-  80%,
-  to {
-    opacity: 0;
-    transform: scale(2.1);
+  55%,
+  100% {
+    background-color: var(--forest);
   }
 }
-.badge-echo {
-  position: fixed;
-  width: 94px;
-  height: 94px;
-  margin: -47px 0 0 -47px;
-  background: var(--brand-bright);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-47 -47 94 94'%3E%3Ccircle r='41.5'/%3E%3Ccircle cx='13' cy='-22.5' r='21'/%3E%3Ccircle cx='26' cy='0' r='21'/%3E%3Ccircle cx='13' cy='22.5' r='21'/%3E%3Ccircle cx='-13' cy='22.5' r='21'/%3E%3Ccircle cx='-26' cy='0' r='21'/%3E%3Ccircle cx='-13' cy='-22.5' r='21'/%3E%3C/svg%3E") center / contain no-repeat;
-  animation: badge-echo 1.5s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
-  opacity: 0;
+@keyframes draw-tick {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.draw-tick path {
+  stroke-dasharray: 24;
+  animation: draw-tick 0.34s 0.14s ease-out backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .code-box,
+  .mosaic-cell {
+    transition-duration: 0.01s;
+  }
 }
 
 .motion-lg {
@@ -909,6 +1003,10 @@ dialog::backdrop {
     animation: grow-y-in 0.7s var(--ease-out-expo) backwards;
     animation-delay: calc(var(--i, 0) * 45ms);
   }
+}
+/* Until the amber square has opened, the dashboard waits behind it (lib/arrival.ts). */
+html[data-arriving] :is(.rise, .rise-group > *, .pop, .grow-x, .grow-y) {
+  animation-play-state: paused !important;
 }
 .rise-group > :nth-child(2) {
   --i: 1;
@@ -966,9 +1064,8 @@ dialog::backdrop {
     pointer-events: none;
   }
   .segmented::before {
-    border-radius: 9px;
+    border-radius: 12px;
     background: var(--thumb);
-    box-shadow: var(--elev-soft);
   }
   .slide-nav::before {
     border-radius: var(--slide-radius, var(--radius-control));
@@ -1013,11 +1110,6 @@ dialog::backdrop {
 :focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-}
-
-:is(.navy-card, .wallet-card, .surface-deep, .erp-hero-card, .app-hero-radiant, .bg-grid, .erp-dock, .bg-navy)
-  :focus-visible {
-  outline-color: #ffffff;
 }
 
 @media (forced-colors: active) {
@@ -1078,10 +1170,8 @@ dialog.modal-animated {
 dialog.modal-animated::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(12, 27, 46, 0);
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
-  transition-property: background-color, backdrop-filter, display, overlay;
+  background-color: rgba(7, 23, 15, 0);
+  transition-property: background-color, display, overlay;
   transition-duration: 0.26s;
   transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
@@ -1103,14 +1193,10 @@ dialog.modal-animated::backdrop {
   }
 
   &::backdrop {
-    background-color: rgb(var(--scrim-rgb, 12 27 46) / 0.56);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background-color: rgb(var(--scrim-rgb, 7 23 15) / 0.56);
 
     @starting-style {
-      background-color: rgba(12, 27, 46, 0);
-      backdrop-filter: blur(0px);
-      -webkit-backdrop-filter: blur(0px);
+      background-color: rgba(7, 23, 15, 0);
     }
   }
 }
@@ -1157,10 +1243,8 @@ dialog.customer-menu-sheet {
 dialog.customer-menu-sheet::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgba(12, 27, 46, 0);
-  backdrop-filter: blur(0px);
-  -webkit-backdrop-filter: blur(0px);
-  transition-property: background-color, backdrop-filter, display, overlay;
+  background-color: rgba(7, 23, 15, 0);
+  transition-property: background-color, display, overlay;
   transition-duration: 0.26s;
   transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
@@ -1182,14 +1266,10 @@ dialog.customer-menu-sheet::backdrop {
   }
 
   &::backdrop {
-    background-color: rgb(var(--scrim-rgb, 12 27 46) / 0.54);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background-color: rgb(var(--scrim-rgb, 7 23 15) / 0.54);
 
     @starting-style {
-      background-color: rgba(12, 27, 46, 0);
-      backdrop-filter: blur(0px);
-      -webkit-backdrop-filter: blur(0px);
+      background-color: rgba(7, 23, 15, 0);
     }
   }
 }
@@ -1211,9 +1291,7 @@ dialog.admin-drawer {
 }
 
 dialog.admin-drawer::backdrop {
-  background: rgb(var(--scrim-rgb, 12 27 46) / 0.92);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgb(var(--scrim-rgb, 7 23 15) / 0.92);
   opacity: calc(var(--drawer-backdrop) * 0.68);
 }
 
@@ -1287,20 +1365,16 @@ dialog.admin-drawer::backdrop {
   }
   .pulse-dot,
   .stamp-delivered,
-  .sheet-enter,
-  .blocking-loader-bar {
+  .sheet-enter {
     animation: none !important;
-  }
-  .blocking-loader-bar {
-    width: 100%;
   }
   .skeleton-shimmer::after {
     animation: none !important;
     display: none;
   }
-  .surface-interactive:hover,
-  .edge-card:hover {
-    transform: none;
+  .surface-interactive:active,
+  .option-card:active {
+    scale: none;
   }
 }
 
@@ -1310,7 +1384,7 @@ dialog.admin-drawer::backdrop {
   left: -9999px;
   top: 0;
   z-index: 100;
-  background: var(--navy);
+  background: var(--forest);
   color: #ffffff;
   border-radius: var(--radius-control);
   padding: 0.5rem 1rem;
@@ -1320,15 +1394,21 @@ dialog.admin-drawer::backdrop {
   top: 0.5rem;
 }
 
-/* Customer mobile bottom bar. Fixed footers elsewhere can sit at
+/* The floating dock on phones. Fixed things above it sit at
    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom)). */
 :root {
-  --tabbar-h: 4rem;
+  --tabbar-h: 5.75rem;
 }
 
-/* Clears the bar plus the raised Pay button above it. */
 .pb-tabbar {
-  padding-bottom: calc(var(--tabbar-h) + 2rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--tabbar-h) + 0.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* A checkout's own bar takes the dock's place: one thing to press, at the thumb. */
+@media (max-width: 1023px) {
+  body:has([data-paybar]) .app-tabbar {
+    display: none;
+  }
 }
 
 /* Stay out of the way while the on-screen keyboard is up. */
@@ -1392,10 +1472,6 @@ html[data-theme-switching] *::after {
 }
 
 /* Low-data mode */
-html.low-data .bg-grid,
-html.low-data .bg-grid-paper {
-  background-image: none !important;
-}
 html.low-data .pulse-dot,
 html.low-data .stamp-delivered {
   animation: none !important;
@@ -1428,7 +1504,7 @@ dialog.dg-slip-modal {
 dialog.dg-slip-modal[open] {
   display: flex;
   flex-direction: column;
-  animation: ipSlipModalIn 260ms var(--ease-out-expo) both;
+  animation: slip-modal-in 260ms var(--ease-out-expo) both;
 }
 
 dialog.dg-slip-modal:modal {
@@ -1436,14 +1512,12 @@ dialog.dg-slip-modal:modal {
 }
 
 dialog.dg-slip-modal::backdrop {
-  background: rgb(var(--scrim-rgb, 12 27 46) / 0.56);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+  background: rgb(var(--scrim-rgb, 7 23 15) / 0.56);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
-@keyframes ipSlipModalIn {
+@keyframes slip-modal-in {
   from {
     opacity: 0;
     transform: translate3d(0, 22px, 0) scale(0.985);

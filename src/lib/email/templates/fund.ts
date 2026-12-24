@@ -26,7 +26,7 @@ export function buildFundEmailHtml(input: FundEmailInput): string {
   const walletUrl = appAbsoluteUrl("/wallet");
 
   const bodyHtml = `
-    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.navy};">
+    <p style="margin:0 0 12px;font-size:16px;line-height:1.5;color:${BRAND.forest};">
       Hi ${escapeHtml(name)},
     </p>
     <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:${BRAND.muted};">

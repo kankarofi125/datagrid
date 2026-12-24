@@ -189,7 +189,7 @@ const STATUS_STYLE: Record<string, { label: string; bar: string }> = {
   PENDING: { label: "Pending", bar: "bg-warning-bright" },
   FAILED: { label: "Failed", bar: "bg-danger" },
   REFUNDED: { label: "Refunded", bar: "bg-info" },
-  CANCELLED: { label: "Cancelled", bar: "bg-steel-light" },
+  CANCELLED: { label: "Cancelled", bar: "bg-moss-light" },
 };
 
 const CARD = "surface rise p-5 lg:p-6";
@@ -208,12 +208,12 @@ function AnalyticsContent({ data }: { data: AnalyticsData }) {
       </p>
 
       <div className="grid grid-cols-2 gap-3 lg:gap-5 xl:grid-cols-4">
-        <div className="navy-card rise col-span-2 p-5 [--i:1] lg:col-span-1" data-reveal>
-          <p className="text-[13px] text-steel-light">Spent successfully</p>
+        <div className="forest-card rise col-span-2 p-5 [--i:1] lg:col-span-1" data-reveal>
+          <p className="text-[13px] text-moss-light">Spent successfully</p>
           <p className="num mt-1.5 text-[32px] font-bold leading-tight tracking-[-0.02em] xl:text-[28px] min-[1360px]:text-[32px]">
             {formatNaira(data.spend)}
           </p>
-          <p className="mt-1 text-xs text-steel-light">Last 30 days</p>
+          <p className="mt-1 text-xs text-moss-light">Last 30 days</p>
         </div>
         <Stat
           order={2}
@@ -333,7 +333,7 @@ function AnalyticsContent({ data }: { data: AnalyticsData }) {
                       )}
                       style={{ flexGrow: row.value, flexBasis: 0, minWidth: 6 }}
                     >
-                      <span className="num pointer-events-none absolute bottom-full right-0 z-10 mb-1.5 hidden whitespace-nowrap rounded-lg bg-navy px-2.5 py-1.5 text-xs text-white shadow-lift group-first:left-0 group-first:right-auto group-hover:block">
+                      <span className="num pointer-events-none absolute bottom-full right-0 z-10 mb-1.5 hidden whitespace-nowrap rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lift group-first:left-0 group-first:right-auto group-hover:block">
                         {STATUS_STYLE[row.status]?.label ?? row.status}: {row.value}
                       </span>
                     </span>
@@ -447,7 +447,7 @@ function Bars({
             </p>
             <span
               aria-hidden
-              className="num pointer-events-none absolute -top-8 right-0 z-10 hidden whitespace-nowrap rounded-lg bg-navy px-2.5 py-1.5 text-xs text-white shadow-lift group-hover:block"
+              className="num pointer-events-none absolute -top-8 right-0 z-10 hidden whitespace-nowrap rounded-lg bg-forest px-2.5 py-1.5 text-xs text-white shadow-lift group-hover:block"
             >
               {row.label} · {formatNaira(row.value)}
             </span>

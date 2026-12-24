@@ -34,7 +34,7 @@ export function StatusTrail({
                 className={cn(
                   "h-2.5 w-2.5 rounded-full",
                   ended && i === 2
-                    ? current === "FAILED" ? "bg-danger" : "bg-steel"
+                    ? current === "FAILED" ? "bg-danger" : "bg-moss"
                     : current === "PROCESSING" && s === current
                       ? "pulse-dot bg-warning"
                       : done ? "bg-success" : "bg-line-strong"

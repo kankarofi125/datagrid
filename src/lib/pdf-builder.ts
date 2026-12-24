@@ -274,9 +274,9 @@ function brandMarkOps(x: number, top: number, size: number): string {
   return [
     "q",
     `${s.toFixed(5)} 0 0 ${(-s).toFixed(5)} ${n(x)} ${n(top)} cm`,
-    fill(BRAND.navy),
+    fill(BRAND.forest),
     "338 0 m 586 0 676 90 676 338 c 676 586 586 676 338 676 c 90 676 0 586 0 338 c 0 90 90 0 338 0 c h f",
-    fill(BRAND.markRed),
+    fill(BRAND.amber),
     "236.5 199.8 m 236.5 229.6 212.3 253.8 182.5 253.8 c 152.7 253.8 128.5 229.6 128.5 199.8 c 128.5 169.9 152.7 145.8 182.5 145.8 c 212.3 145.8 236.5 169.9 236.5 199.8 c h f",
     fill(BRAND.white),
     "139.3 351 m 139.3 327.1 158.6 307.8 182.5 307.8 c 206.3 307.8 225.7 327.1 225.7 351 c 225.7 489.2 l 225.7 513.1 206.3 532.4 182.5 532.4 c 158.6 532.4 139.3 513.1 139.3 489.2 c h f",
@@ -352,7 +352,7 @@ export function buildVectorReceiptPdf(r: ReceiptData): Uint8Array {
     x: number,
     y: number,
     text: string,
-    hex: string = BRAND.navy
+    hex: string = BRAND.forest
   ) => {
     ops.push(
       `BT /${font} ${n(size)} Tf ${fill(hex)} 1 0 0 1 ${n(x)} ${n(y)} Tm (${pdfEscapeText(text)}) Tj ET`
@@ -425,7 +425,7 @@ export function buildVectorReceiptPdf(r: ReceiptData): Uint8Array {
     textAt("F1", 9.2, innerX, y - 17, k, BRAND.muted);
     const lines = wrapText(v, font, size, innerW - 120);
     lines.forEach((part, idx) =>
-      textRight(font, size, y - 17 - idx * 12, part, isStatus ? tone.text : BRAND.navy)
+      textRight(font, size, y - 17 - idx * 12, part, isStatus ? tone.text : BRAND.forest)
     );
     y -= 27 + (lines.length - 1) * 12;
     if (i < rows.length - 1) rule(y);
@@ -439,8 +439,8 @@ export function buildVectorReceiptPdf(r: ReceiptData): Uint8Array {
     ).flatMap((line) => wrapText(line, "F3", 14, innerW - 32));
     const boxH = 42 + lines.length * 18;
     y -= 14;
-    ops.push(`${fill(BRAND.navy)} ${roundedRect(innerX, y - boxH, innerW, boxH, 12)} f`);
-    textAt("F1", 8.5, innerX + 16, y - 19, "Token / PIN (keep private)", BRAND.steelLight);
+    ops.push(`${fill(BRAND.forest)} ${roundedRect(innerX, y - boxH, innerW, boxH, 12)} f`);
+    textAt("F1", 8.5, innerX + 16, y - 19, "Token / PIN (keep private)", BRAND.mossLight);
     lines.forEach((part, idx) =>
       textAt("F3", 14, innerX + 16, y - 40 - idx * 18, part, BRAND.white)
     );

@@ -160,8 +160,8 @@ export default function AdminSettingsPage() {
 
         <AdminPanel title="Support and business">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            {field("support.whatsapp", "Support WhatsApp", "Start with 234, digits only.")}
-            {field("brand.cac_rc", "CAC RC number", "Your company registration number.")}
+            {field("support.whatsapp", "Support WhatsApp", "Customers chat with this number. Left empty, the WhatsApp buttons are hidden.")}
+            {field("brand.cac_rc", "CAC RC number", "Shown at the bottom of the public pages once it is set.")}
           </div>
         </AdminPanel>
 

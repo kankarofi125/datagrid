@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins, Plus_Jakarta_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Archivo, Geist_Mono } from "next/font/google";
 import { CookieNotice } from "@/components/legal/CookieNotice";
 import { ScrollReveal } from "@/components/motion/ScrollReveal";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
@@ -21,27 +21,20 @@ import {
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const poppins = Poppins({
+/** One family. Its width axis gives the wide cut for titles and amounts (`.display`). Has ₦. */
+const archivo = Archivo({
   subsets: ["latin", "latin-ext"],
-  variable: "--font-poppins",
+  axes: ["wdth"],
+  variable: "--font-archivo",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
-  // Poppins has no ₦: the generated Arial fallback would win the glyph over Jakarta.
-  adjustFontFallback: false,
 });
 
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin", "latin-ext"],
-  variable: "--font-jakarta",
-  display: "swap",
-  weight: ["500", "600", "700", "800"],
-});
-
-const plex = IBM_Plex_Mono({
+/** References, tokens and code samples only, so it loads when one is on the page. */
+const code = Geist_Mono({
   subsets: ["latin"],
-  variable: "--font-plex",
+  variable: "--font-code",
   display: "swap",
-  weight: ["400", "500", "600", "700"],
+  preload: false,
 });
 
 const PAGE_TITLE = `${SITE_NAME} — Buy data, airtime & pay bills`;
@@ -214,7 +207,7 @@ export default function RootLayout({
     <html
       lang="en-NG"
       data-scroll-behavior="smooth"
-      className={`${poppins.variable} ${jakarta.variable} ${plex.variable} antialiased`}
+      className={`${archivo.variable} ${code.variable} antialiased`}
       suppressHydrationWarning
     >
       <head>

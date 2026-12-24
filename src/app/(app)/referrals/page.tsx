@@ -121,8 +121,8 @@ export default function ReferralsPage() {
       <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-5">
         <div className="min-w-0 space-y-4 lg:col-span-8 lg:space-y-5">
           <section className="bezel rise">
-            <div className="bezel-inner navy-card p-5 lg:p-7">
-              <p className="text-[13px] font-medium text-steel-light">Your referral code</p>
+            <div className="bezel-inner forest-card p-5 lg:p-7">
+              <p className="text-[13px] font-medium text-moss-light">Your referral code</p>
               <p className="num mt-1 break-all text-4xl font-bold tracking-[0.02em] text-white lg:text-[44px]">
                 {data.referralCode}
               </p>

@@ -56,8 +56,8 @@ export function NetworkRateClient({ network }: { network: string }) {
                       className={cn(
                         "flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition",
                         carrier.code === code
-                          ? "border-navy bg-navy text-white"
-                          : "border-line bg-card text-navy hover:border-line-strong hover:bg-well"
+                          ? "border-forest bg-forest text-white"
+                          : "border-line bg-card text-forest hover:border-line-strong hover:bg-well"
                       )}
                     >
                       <span aria-hidden className={cn("h-2 w-2 rounded-full", carrier.dot)} />

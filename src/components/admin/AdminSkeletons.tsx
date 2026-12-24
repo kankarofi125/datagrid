@@ -17,7 +17,7 @@ function Tiles() {
   return (
     <div className="grid grid-cols-2 gap-3 lg:gap-4 xl:grid-cols-4">
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className={cn("p-4 lg:p-5", i === 0 ? "navy-card" : "surface")}>
+        <div key={i} className={cn("p-4 lg:p-5", i === 0 ? "forest-card" : "surface")}>
           <Skeleton className={cn("h-3 w-20", i === 0 && "bg-white/12")} />
           <Skeleton className={cn("mt-3 h-7 w-28 max-w-full", i === 0 && "bg-white/12")} />
           <Skeleton className={cn("mt-3 h-3 w-24 max-w-full", i === 0 && "bg-white/12")} />

@@ -82,7 +82,7 @@ export function ChartLegend({
 }
 
 /**
- * Daily trend (line or columns) with crosshair, navy tooltip, keyboard access
+ * Daily trend (line or columns) with crosshair, forest tooltip, keyboard access
  * (focus the plot, then arrow keys) and a table view of the same numbers.
  */
 export function TrendChart({
@@ -295,7 +295,7 @@ export function TrendChart({
         {hasData && current != null ? (
           <div
             aria-hidden
-            className="pointer-events-none absolute top-1 z-10 w-max max-w-[220px] rounded-control bg-navy px-3 py-2 text-white shadow-lift"
+            className="pointer-events-none absolute top-1 z-10 w-max max-w-[220px] rounded-control bg-forest px-3 py-2 text-white shadow-lift"
             style={
               width < 480
                 ? // No room beside the line: slides along with it instead, never past an edge.
@@ -305,7 +305,7 @@ export function TrendChart({
                   : { left: tipLeft + 12 }
             }
           >
-            <p className="text-[11px] text-steel-light">{points[current].fullLabel ?? points[current].label}</p>
+            <p className="text-[11px] text-moss-light">{points[current].fullLabel ?? points[current].label}</p>
             <ul className="mt-1 space-y-0.5">
               {series.map((s) => (
                 <li key={s.label} className="flex items-center gap-2 text-xs">
@@ -313,14 +313,14 @@ export function TrendChart({
                   <strong className="num text-[13px] font-semibold">
                     {s.values[current] == null ? "No sales" : format(s.values[current]!)}
                   </strong>
-                  <span className="text-steel-light">{s.label}</span>
+                  <span className="text-moss-light">{s.label}</span>
                 </li>
               ))}
               {extra?.map((e) => (
                 <li key={e.label} className="flex items-center gap-2 text-xs">
                   <span className="w-3 shrink-0" />
                   <strong className="num text-[13px] font-semibold">{e.values[current]}</strong>
-                  <span className="text-steel-light">{e.label}</span>
+                  <span className="text-moss-light">{e.label}</span>
                 </li>
               ))}
             </ul>
@@ -473,7 +473,7 @@ export function Sparkline({
   const last = pts[pts.length - 1];
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden className="grow-x block">
-      <path d={toD(pts)} fill="none" stroke="var(--steel-light)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={toD(pts)} fill="none" stroke="var(--moss-light)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={last.x} cy={last.y} r="3" fill={inverse ? "white" : "var(--chart-1)"} />
     </svg>
   );

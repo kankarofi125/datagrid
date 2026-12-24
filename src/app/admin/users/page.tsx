@@ -51,7 +51,7 @@ function Avatar({ name, phone }: { name: string | null; phone: string }) {
   return (
     <span
       aria-hidden
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-info-soft text-xs font-semibold text-navy"
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-info-soft text-xs font-semibold text-forest"
     >
       {initials(name, phone)}
     </span>

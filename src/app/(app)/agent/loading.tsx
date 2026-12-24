@@ -8,7 +8,7 @@ export default function Loading() {
       aria-label="Loading agent and API"
     >
       <span className="sr-only">Loading agent and API</span>
-      <div className="navy-card p-6 lg:p-8">
+      <div className="forest-card p-6 lg:p-8">
         <Skeleton className="h-6 w-28 rounded-full bg-white/10" />
         <Skeleton className="mt-4 h-8 w-4/5 bg-white/15" />
         <div className="mt-3 space-y-2">

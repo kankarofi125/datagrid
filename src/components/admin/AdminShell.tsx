@@ -384,10 +384,10 @@ function AdminShellContent({
         >
           <Link href="/admin" aria-label="DataGrid admin home" className="flex items-center gap-2.5">
             {collapsed ? (
-              <BrandLogo variant="mark" priority alt="" className="w-9" />
+              <BrandLogo variant="mark" alt="" className="w-9" />
             ) : (
               <>
-                <BrandLogo variant="lockup" priority alt="" />
+                <BrandLogo variant="lockup" alt="" />
                 <AdminTag />
               </>
             )}
@@ -415,7 +415,7 @@ function AdminShellContent({
           <div className={cn("flex items-center", collapsed ? "flex-col gap-2 py-1" : "gap-2.5 px-1 py-1")}>
             <span
               title={collapsed ? `${identity} · ${roleLabel}` : undefined}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-navy text-xs font-semibold text-white"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-forest text-xs font-semibold text-white"
             >
               {initials}
             </span>
@@ -462,7 +462,7 @@ function AdminShellContent({
                 />
               ) : (
                 <Link href="/admin" aria-label="DataGrid admin home" className="grid h-11 w-11 shrink-0 place-items-center">
-                  <BrandLogo variant="mark" priority alt="" className="w-9" />
+                  <BrandLogo variant="mark" alt="" className="w-9" />
                 </Link>
               )}
               <div className="min-w-0">
@@ -645,7 +645,7 @@ function AdminShellContent({
 
 function AdminTag() {
   return (
-    <span className="rounded-md bg-navy px-1.5 py-0.5 text-[11px] font-semibold text-white">
+    <span className="rounded-md bg-forest px-1.5 py-0.5 text-[11px] font-semibold text-white">
       Admin
     </span>
   );
@@ -665,7 +665,7 @@ function FloatTile({
   enabled: number;
   onSelect?: () => void;
 }) {
-  const dot = enabled === 0 ? "bg-steel-light" : healthy >= enabled ? "bg-success" : "bg-warning";
+  const dot = enabled === 0 ? "bg-moss-light" : healthy >= enabled ? "bg-success" : "bg-warning";
   const health = enabled > 0 ? `${healthy} of ${enabled} healthy` : "No health data yet";
   const value = compactNaira(amount);
 

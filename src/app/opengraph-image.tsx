@@ -50,7 +50,7 @@ export default async function OpenGraphImage() {
           justifyContent: "space-between",
           padding: "64px 72px",
           background: BRAND.canvas,
-          color: BRAND.navy,
+          color: BRAND.forest,
           fontFamily: "Poppins",
         }}
       >
@@ -73,7 +73,7 @@ export default async function OpenGraphImage() {
             }}
           >
             <div style={{ display: "flex" }}>Daily bills, paid</div>
-            <div style={{ display: "flex", color: BRAND.red }}>without the wait.</div>
+            <div style={{ display: "flex", color: BRAND.amber }}>without the wait.</div>
           </div>
           <div
             style={{ display: "flex", marginTop: 24, fontSize: 28, fontWeight: 500, color: BRAND.muted }}

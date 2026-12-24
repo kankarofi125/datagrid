@@ -13,7 +13,7 @@ import {
 const ACTION =
   "pressable inline-flex min-h-11 items-center gap-1.5 rounded-control px-3.5 text-[13px] font-semibold lg:min-h-9";
 const OUTLINE =
-  "border border-line-strong bg-card text-ink hover:border-navy/40 hover:bg-well disabled:cursor-not-allowed disabled:border-line disabled:bg-well disabled:text-ink/45";
+  "border border-line-strong bg-card text-ink hover:border-forest/40 hover:bg-well disabled:cursor-not-allowed disabled:border-line disabled:bg-well disabled:text-ink/45";
 
 export function AdminReceiptActions({
   receipt,
@@ -51,7 +51,7 @@ export function AdminReceiptActions({
     <div className="flex flex-wrap items-center gap-2">
       <a
         href={`/api/receipts/${encodedRef}?format=pdf`}
-        className={cn(ACTION, "bg-navy text-white hover:bg-navy-3")}
+        className={cn(ACTION, "bg-forest text-white hover:bg-forest-3")}
       >
         <Icon name="download" size={16} />
         Download PDF

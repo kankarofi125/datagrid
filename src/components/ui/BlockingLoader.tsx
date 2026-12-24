@@ -11,7 +11,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { cn } from "@/lib/cn";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import { Squares } from "@/components/ui/Squares";
 
 type BlockingOptions = {
   /** Prevent a quick response from flashing the overlay too briefly. */
@@ -27,7 +27,8 @@ type BlockingLoaderContextValue = {
 };
 
 const BlockingLoaderContext = createContext<BlockingLoaderContextValue | null>(null);
-const LOADER_MINIMUM_MS = 1400;
+/** Long enough not to flash; the customer is never kept waiting for show. */
+const LOADER_MINIMUM_MS = 350;
 
 function BlockingOverlay({
   active,
@@ -56,19 +57,16 @@ function BlockingOverlay({
           transition={{ duration: reduced ? 0 : 0.18, ease: "easeOut" }}
         >
           <motion.div
-            className="flex w-full max-w-[15rem] flex-col items-center gap-4 rounded-card bg-card p-6 shadow-lift"
+            className="flex flex-col items-center gap-4 rounded-card bg-card px-9 py-7 shadow-lift"
             initial={reduced ? false : { y: 8, scale: 0.98 }}
             animate={{ y: 0, scale: 1 }}
             exit={reduced ? undefined : { y: 4, scale: 0.99 }}
             transition={{ duration: reduced ? 0 : 0.2, ease: "easeOut" }}
           >
-            <BrandLogo alt="" className="w-11" />
+            <Squares busy className="text-5xl text-forest" />
             <p aria-hidden className="text-sm font-semibold text-ink">
-              Processing…
+              Working on it
             </p>
-            <div aria-hidden className="blocking-loader-track w-full">
-              <span className="blocking-loader-bar" />
-            </div>
           </motion.div>
         </motion.div>
       )}
@@ -145,7 +143,7 @@ export function BlockingLoaderProvider({
         if (element.isConnected) element.inert = wasInert;
       });
       root.style.overflow = previousOverflow;
-      if (priorFocus.current?.isConnected) priorFocus.current.focus();
+      if (priorFocus.current?.isConnected) priorFocus.current.focus({ preventScroll: true });
     };
   }, [active]);
 

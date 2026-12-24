@@ -303,12 +303,12 @@ function CodeSample() {
 GET  ${API_ORIGIN}/v1/status?orderRef=DG-…`;
 
   return (
-    <section className="navy-card rise p-5 [--i:2]" data-reveal>
+    <section className="forest-card rise p-5 [--i:2]" data-reveal>
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-white">Public API v1</h2>
         <CopyButton value={command} label="Copy curl command" />
       </div>
-      <pre className="font-code mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-steel-light">
+      <pre className="font-code mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-moss-light">
         {`${command}\n\n${reference}`}
       </pre>
     </section>

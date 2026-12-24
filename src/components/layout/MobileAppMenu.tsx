@@ -9,38 +9,17 @@ import {
   useState,
   type TouchEvent,
 } from "react";
-import { BrandLogo } from "@/components/brand/BrandLogo";
 import { ThemePicker } from "@/components/theme/ThemeControls";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Glyph } from "@/components/ui/Glyph";
+import { Icon } from "@/components/ui/Icon";
 import { openCustomerCommandPalette } from "@/components/layout/CustomerCommandPalette";
 import { formatKycTierLabel, getUserInitials } from "@/components/layout/app-nav";
+import { HELP, isAt, MORE, onOpenAppMenu, PROFILE, type Place } from "@/components/layout/places";
 import { performClientLogout } from "@/lib/auth/client-logout";
 import { cn } from "@/lib/cn";
 import { resolveAuthDestination } from "@/lib/domains";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { step } from "@/components/layout/motion";
-
-type MenuRowItem = {
-  href: string;
-  label: string;
-  caption: string;
-  icon: IconName;
-  badge?: string;
-};
-
-const TOOL_ROWS: readonly MenuRowItem[] = [
-  { href: "/analytics", label: "Analytics", caption: "Spend and insights", icon: "chart" },
-  { href: "/schedules", label: "Auto-pay", caption: "Scheduled bills", icon: "repeat" },
-  { href: "/referrals", label: "Referrals", caption: "Earn rewards", icon: "gift" },
-  { href: "/agent", label: "Agent & API", caption: "Reseller tools", icon: "code", badge: "Soon" },
-  {
-    href: "/services?service=identity",
-    label: "Identity verification",
-    caption: "NIN slip, BVN, TIN & CAC checks",
-    icon: "id-card",
-    badge: "New",
-  },
-];
 
 const DISMISS_PX = 84;
 const DISMISS_VELOCITY = 0.45;
@@ -77,21 +56,18 @@ function supportsTopLayerExit(): boolean {
 }
 
 export function MobileAppMenu({
-  id,
-  open,
-  onClose,
   phone,
   name,
   kycTier,
 }: {
-  id?: string;
-  open: boolean;
-  onClose: () => void;
   phone?: string;
   name?: string;
   kycTier?: string;
 }) {
   const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => onOpenAppMenu(() => setOpen(true)), []);
+  const onClose = useCallback(() => setOpen(false), []);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const closingRef = useRef(false);
@@ -321,12 +297,36 @@ export function MobileAppMenu({
     window.setTimeout(() => openCustomerCommandPalette(), 40);
   }
 
-  const isPathActive = (href: string) =>
-    pathname === href || pathname.startsWith(`${href}/`);
+  const tile = (place: Place, index: number) => {
+    const at = isAt(pathname, place);
+    return (
+      <Link
+        key={place.href}
+        href={place.href}
+        onClick={closeImmediately}
+        aria-current={at ? "page" : undefined}
+        style={step(1 + index)}
+        className={cn(
+          "rise pressable flex min-h-28 flex-col justify-between rounded-card p-4",
+          at ? "forest-card" : "bg-card text-ink"
+        )}
+      >
+        <span className="flex items-start justify-between">
+          <Glyph name={place.glyph} size={26} cut={at ? "var(--forest)" : "var(--card)"} />
+          {place.badge && (
+            <span className="rounded-md bg-well px-1.5 py-0.5 text-[11px] font-semibold text-ink/70">{place.badge}</span>
+          )}
+        </span>
+        <span>
+          <span className="block text-[15px] font-bold">{place.label}</span>
+          <span className="block text-xs leading-snug text-ink/65">{place.note}</span>
+        </span>
+      </Link>
+    );
+  };
 
   return (
     <dialog
-      id={id}
       ref={dialogRef}
       {...({ closedby: "any" } as Record<string, string>)}
       aria-label="Account and app menu"
@@ -340,36 +340,33 @@ export function MobileAppMenu({
         className="flex max-h-[min(92dvh,780px)] flex-col overflow-hidden rounded-t-sheet bg-canvas shadow-lift"
         style={{
           transform: dragY ? `translate3d(0, ${dragY}px, 0)` : undefined,
-          transition: draggingUi
-            ? "none"
-            : "transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)",
-          paddingBottom: "max(16px, env(safe-area-inset-bottom, 0px))",
+          transition: draggingUi ? "none" : "transform 0.24s cubic-bezier(0.16, 1, 0.3, 1)",
+          paddingBottom: "max(12px, env(safe-area-inset-bottom, 0px))",
         }}
       >
-        {/* Drag handle and header */}
         <div
           data-menu-drag
-          className="shrink-0 cursor-grab touch-none select-none px-4 pb-2 pt-2.5 active:cursor-grabbing"
+          className="shrink-0 cursor-grab touch-none select-none px-3 pb-2 pt-2.5 active:cursor-grabbing"
         >
-          <div
-            className="mx-auto mb-2 h-1 w-10 rounded-full bg-line-strong"
-            aria-hidden
-          />
-          <div className="flex items-center justify-between gap-3">
-            <Link
-              href="/dashboard"
-              onClick={closeImmediately}
-              className="flex min-h-11 min-w-0 items-center"
-              aria-label="DataGrid home"
+          <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong" aria-hidden />
+          <div className="flex items-center gap-3 pl-1">
+            <span
+              aria-hidden
+              className="num grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-forest text-sm font-bold text-white"
             >
-              <BrandLogo variant="lockup" />
-            </Link>
-
+              {initials}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-base font-bold leading-tight text-ink">{displayName}</span>
+              <span className="num block truncate text-[13px] text-ink/65">
+                {formattedPhone ? `${formattedPhone} · ${tierLabel}` : tierLabel}
+              </span>
+            </span>
             <button
               type="button"
               onClick={requestClose}
               aria-label="Close menu"
-              className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-card text-ink"
+              className="pressable grid h-11 w-11 shrink-0 place-items-center rounded-control bg-card text-ink"
             >
               <Icon name="x" size={18} />
             </button>
@@ -377,94 +374,31 @@ export function MobileAppMenu({
         </div>
 
         {/* Plays again on every opening: a closed dialog is not rendered. */}
-        <div className="no-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-2 pt-1 [--rise-step:30ms]">
-          <Link
-            href="/settings"
-            onClick={closeImmediately}
-            className="surface pressable rise flex items-center gap-3 p-4"
-          >
-            <span className="num grid h-12 w-12 shrink-0 place-items-center rounded-full bg-navy text-sm font-bold text-white">
-              {initials}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-semibold leading-tight text-ink">
-                {displayName}
-              </span>
-              <span className="num mt-1 block truncate text-xs text-ink/60">
-                {formattedPhone || "Manage profile and security"}
-              </span>
-              <span className="block truncate text-xs text-ink/60">{tierLabel}</span>
-            </span>
-            <Icon name="chevron-right" size={18} className="text-ink/60" />
-          </Link>
-
-          <nav aria-label="App tools and features" className="surface overflow-hidden">
-            {TOOL_ROWS.map((row, index) => {
-              const active = !row.href.includes("?") && isPathActive(row.href);
-              return (
-                <Link
-                  key={row.href}
-                  href={row.href}
-                  onClick={closeImmediately}
-                  aria-current={active ? "page" : undefined}
-                  style={step(1 + index)}
-                  className={cn("list-row rise min-h-14 py-2", active && "bg-brand-soft")}
-                >
-                  <MenuRowBody {...row} active={active} />
-                </Link>
-              );
-            })}
+        <div className="no-scrollbar min-h-0 flex-1 space-y-gutter overflow-y-auto overscroll-contain px-3 pt-1 [--rise-step:30ms]">
+          <nav aria-label="More" className="bento grid-cols-2">
+            {[...MORE, PROFILE, HELP].map(tile)}
           </nav>
 
-          <div className="surface rise overflow-hidden" style={step(6)}>
-            <Link
-              href="/settings"
-              onClick={closeImmediately}
-              aria-current={isPathActive("/settings") ? "page" : undefined}
-              className={cn("list-row min-h-14 py-2", isPathActive("/settings") && "bg-brand-soft")}
-            >
-              <MenuRowBody
-                icon="shield"
-                label="Profile & security"
-                caption="PIN, 2FA and NIN verification"
-                active={isPathActive("/settings")}
-              />
-            </Link>
+          <button
+            type="button"
+            onClick={openSearch}
+            className="rise pressable flex h-14 w-full items-center gap-3 rounded-[18px] bg-card px-4 text-left text-sm font-semibold text-ink"
+            style={step(5)}
+          >
+            <Icon name="search" />
+            Search or jump to
+          </button>
 
-            <button type="button" onClick={openSearch} className="list-row min-h-14 w-full py-2 text-left">
-              <MenuRowBody
-                icon="search"
-                label="Quick search"
-                caption="Jump to plans, receipts and transfers"
-              />
-            </button>
-
-            <Link
-              href="/help"
-              onClick={closeImmediately}
-              aria-current={isPathActive("/help") ? "page" : undefined}
-              className={cn("list-row min-h-14 py-2", isPathActive("/help") && "bg-brand-soft")}
-            >
-              <MenuRowBody
-                icon="help"
-                label="Help & support"
-                caption="Tickets, disputes and WhatsApp"
-                active={isPathActive("/help")}
-              />
-            </Link>
+          <div className="rise rounded-[20px] bg-card p-1.5" style={step(6)}>
+            <ThemePicker className="flex bg-transparent p-0" />
           </div>
 
-          <div className="surface rise p-2" style={step(7)}>
-            <ThemePicker className="flex" />
-          </div>
-        </div>
-
-        <div className="shrink-0 px-4 pt-2">
           <button
             type="button"
             onClick={signOut}
             disabled={signingOut}
-            className="pressable flex min-h-12 w-full items-center justify-center gap-2 rounded-control border border-danger/45 bg-card text-sm font-semibold text-danger disabled:opacity-50"
+            className="rise pressable flex h-13 w-full items-center justify-center gap-2 rounded-[18px] bg-danger-soft text-sm font-semibold text-danger disabled:opacity-50"
+            style={step(6)}
           >
             <Icon name="logout" size={18} />
             <span>{signingOut ? "Signing out…" : "Sign out"}</span>
@@ -472,44 +406,5 @@ export function MobileAppMenu({
         </div>
       </div>
     </dialog>
-  );
-}
-
-function MenuRowBody({
-  icon,
-  label,
-  caption,
-  badge,
-  active = false,
-}: {
-  icon: IconName;
-  label: string;
-  caption: string;
-  badge?: string;
-  active?: boolean;
-}) {
-  return (
-    <>
-      <span className={active ? "icon-tile-brand bg-card" : "icon-tile"}>
-        <Icon name={icon} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span
-          className={cn(
-            "block truncate text-sm font-semibold",
-            active ? "text-brand-hover" : "text-ink"
-          )}
-        >
-          {label}
-        </span>
-        <span className="block truncate text-xs text-ink/60">{caption}</span>
-      </span>
-      {badge && (
-        <span className="shrink-0 rounded-full bg-well px-2 py-0.5 text-[11px] font-medium text-ink/60">
-          {badge}
-        </span>
-      )}
-      <Icon name="chevron-right" size={18} className="text-ink/40" />
-    </>
   );
 }

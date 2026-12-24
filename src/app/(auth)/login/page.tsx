@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
-import { AUTH_CTA, AuthCodeActions, PinCaption } from "@/components/auth/AuthCodeActions";
+import { AuthCodeActions } from "@/components/auth/AuthCodeActions";
 import { AuthCodeField } from "@/components/auth/AuthCodeField";
 import { AuthField } from "@/components/auth/AuthField";
 import {
@@ -275,7 +275,7 @@ function LoginForm() {
       return;
     }
 
-    // On a phone the envelope folds next: give it the whole screen.
+    // On a phone, clear the keyboard before the next step.
     const screenClear = closeTouchKeyboard();
     void runBusy(
       googleState === "phone" ? "sendOtp" : "lookup",
@@ -709,11 +709,11 @@ function LoginForm() {
     (error.toLowerCase().includes("no account") ||
       error.toLowerCase().includes("create an account"));
 
-  const letter = step === "otp" || step === "login-2fa" || step === "reset-code";
-  /** The sign-in PIN step shares the envelope scene, but not the wording about codes. */
-  const onLetter = letter || step === "pin-login";
-  /** On the envelope a refusal is explained under the title; elsewhere, beside the boxes. */
-  const errorNotice = error && !(check.rejected && onLetter) ? (
+  const codeStep = step === "otp" || step === "login-2fa" || step === "reset-code";
+  /** The sign-in PIN step looks the same, but does not share the wording about codes. */
+  const codeOrPin = codeStep || step === "pin-login";
+  /** There a refusal is explained under the title; elsewhere, beside the boxes. */
+  const errorNotice = error && !(check.rejected && codeOrPin) ? (
     <AuthNotice tone="danger">
       {error}
       {cooldown > 0 ? ` (${cooldown}s)` : ""}
@@ -755,7 +755,7 @@ function LoginForm() {
           title: "Account locked",
           description: "Too many wrong PINs. Wait until the time is up, or reset your PIN.",
         }
-      : letter && !(step === "login-2fa" && emailSendFailed)
+      : codeStep && !(step === "login-2fa" && emailSendFailed)
       ? codeStepCopy(check, {
           title: copy.h,
           description: (
@@ -884,7 +884,6 @@ function LoginForm() {
             type="submit"
             fullWidth
             size="lg"
-            className={AUTH_CTA}
             loading={busy === "lookup" || busy === "sendOtp"}
             disabled={
               anyBusy ||
@@ -967,7 +966,6 @@ function LoginForm() {
               <Button
                 fullWidth
                 size="lg"
-                className={AUTH_CTA}
                 loading={busy === "resend2fa"}
                 disabled={anyBusy || cooldown > 0}
                 onClick={retryLoginEmail}
@@ -1120,7 +1118,6 @@ function LoginForm() {
 
       {step === "pin-setup" && (
         <>
-          <PinCaption>Choose 4 digits</PinCaption>
           <AuthCodeField
             aria-label="Create PIN"
             length={4}
@@ -1151,7 +1148,6 @@ function LoginForm() {
 
       {step === "pin-confirm" && (
         <>
-          <PinCaption>{check.away ? view.title : "Enter the same 4 digits"}</PinCaption>
           <AuthCodeField
             aria-label="Confirm PIN"
             length={4}
@@ -1191,7 +1187,7 @@ function LoginForm() {
   return (
     <AuthShell
       stepKey={step}
-      scene={onLetter ? "letter" : "wave"}
+      scene={step === "identify" ? "start" : "code"}
       size={step === "identify" ? "tall" : "short"}
       title={view.title}
       description={view.description}

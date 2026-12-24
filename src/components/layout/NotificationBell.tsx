@@ -72,8 +72,8 @@ export function NotificationBell({
           tone === "glass" || tone === "inverse"
             ? "h-11 w-11 rounded-full border border-white/20 bg-white/8 text-white hover:bg-white/16"
             : tone === "floating"
-              ? "h-11 w-11 rounded-full text-ink hover:bg-well"
-              : "h-10 w-10 rounded-control border border-line bg-card text-ink hover:border-line-strong hover:bg-well"
+              ? "h-11 w-11 rounded-control bg-card text-ink hover:bg-well-2"
+              : "h-11 w-11 rounded-control bg-card text-ink hover:bg-well-2"
         )}
         aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`}
         aria-haspopup="dialog"
@@ -82,7 +82,7 @@ export function NotificationBell({
         <Icon name="bell" />
         {unread > 0 && (
           <span className={cn(
-            "pop num absolute flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-bold leading-none text-white ring-2 ring-card",
+            "pop num absolute flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-brand px-1 text-[11px] font-bold leading-none text-on-brand ring-2 ring-card",
             tone === "floating" ? "right-1 top-1" : "-right-0.5 -top-0.5"
           )}>
             {unread > 9 ? "9+" : unread}
@@ -99,7 +99,7 @@ export function NotificationBell({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.985 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="fixed right-2.5 top-[calc(max(10px,env(safe-area-inset-top,10px))+56px)] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-card border border-line bg-card text-left shadow-lift sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px]"
+            className="fixed right-2.5 top-[calc(max(10px,env(safe-area-inset-top,10px))+56px)] z-[80] w-[min(calc(100vw-20px),340px)] overflow-hidden rounded-card border border-(--float-line) bg-card text-left shadow-lift sm:absolute sm:right-0 sm:top-[calc(100%+10px)] sm:w-[370px]"
           >
             <div className="flex items-center justify-between gap-2 border-b border-line py-2 pl-4 pr-2 sm:gap-3">
               <div>
@@ -121,7 +121,7 @@ export function NotificationBell({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="flex h-11 w-11 items-center justify-center rounded-full text-ink/60 hover:bg-well hover:text-ink"
+                  className="flex h-11 w-11 items-center justify-center rounded-control text-ink/60 hover:bg-well hover:text-ink"
                   aria-label="Close notifications"
                 >
                   <Icon name="x" size={18} />
@@ -175,7 +175,7 @@ export function NotificationBell({
                       <div className="rise flex items-start gap-2.5" style={step(1 + index)}>
                         <span
                           className={cn(
-                            "mt-1.5 h-2 w-2 shrink-0 rounded-full",
+                            "mt-1.5 h-2 w-2 shrink-0 rounded-[3px]",
                             note.status === "UNREAD" ? "bg-brand" : "bg-line-strong"
                           )}
                         />

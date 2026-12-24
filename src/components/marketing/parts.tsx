@@ -5,9 +5,9 @@ import { cn } from "@/lib/cn";
 export const WRAP = "mx-auto w-full max-w-[1200px] px-4 sm:px-6 lg:px-8";
 
 export const H1 =
-  "text-[clamp(2.5rem,5.6vw,4.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-navy";
+  "text-[clamp(2.5rem,5.6vw,4.25rem)] font-bold leading-[1.06] tracking-[-0.03em] text-forest";
 export const H2 =
-  "text-[clamp(1.875rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.03em] text-navy";
+  "text-[clamp(1.875rem,3.6vw,2.75rem)] font-bold leading-[1.12] tracking-[-0.03em] text-forest";
 export const LEAD = "text-base leading-relaxed text-ink/72 sm:text-lg";
 
 /** Carrier presentation. `code` matches the catalogue, `slug` the rates route. */

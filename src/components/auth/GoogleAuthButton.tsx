@@ -19,7 +19,7 @@ export function GoogleAuthButton({
       href={href}
       className={cn(
         "pressable flex min-h-12 w-full items-center justify-center gap-3 rounded-control border border-line-strong bg-card px-4 text-[15px] font-semibold text-ink",
-        "transition-colors hover:border-navy/40 hover:bg-well",
+        "transition-colors hover:border-forest/40 hover:bg-well",
         className
       )}
       data-haptic="navigation"

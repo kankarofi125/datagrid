@@ -19,13 +19,13 @@ export function useCodeCheck() {
   const [phase, setPhase] = useState<CodePhase>("idle");
   /** The last code was refused; stays true until the customer types again. */
   const [rejected, setRejected] = useState(false);
-  const curled = useRef(false);
+  const gathered = useRef(false);
 
-  /** Sends the request while the boxes curl up. Null means it never got through. */
+  /** Sends the request while the boxes gather. Null means it never got through. */
   async function check(request: () => Promise<Response>): Promise<Response | null> {
     // A second request in the same check (sign-up without an email step) has nothing to wait for.
-    const minimum = reduced || curled.current ? 0 : CODE_CHECK_MIN_MS;
-    curled.current = true;
+    const minimum = reduced || gathered.current ? 0 : CODE_CHECK_MIN_MS;
+    gathered.current = true;
     setRejected(false);
     setPhase("checking");
     try {
@@ -37,7 +37,7 @@ export function useCodeCheck() {
   }
 
   function reject() {
-    curled.current = false;
+    gathered.current = false;
     setRejected(true);
     setPhase("wrong");
   }
@@ -47,13 +47,13 @@ export function useCodeCheck() {
    * a little early: the last of it plays while the next page is on its way.
    */
   async function confirm({ leaving = false }: { leaving?: boolean } = {}) {
-    curled.current = false;
+    gathered.current = false;
     setPhase("done");
     await wait(reduced ? 0 : leaving ? CODE_DONE_MS * 0.8 : CODE_DONE_MS);
   }
 
   function reset() {
-    curled.current = false;
+    gathered.current = false;
     setRejected(false);
     setPhase("idle");
   }
@@ -61,7 +61,7 @@ export function useCodeCheck() {
   return {
     phase,
     rejected,
-    /** Boxes are curled up or finished: hide what sits under them. */
+    /** Boxes are gathered or finished: hide what sits under them. */
     away: phase === "checking" || phase === "done",
     check,
     reject,

@@ -56,13 +56,13 @@ export function IdentityPreview({
 
   return (
     <div className="space-y-3">
-      <article className="navy-card min-w-0 p-5">
+      <article className="forest-card min-w-0 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <BrandLogo variant="lockup" tone="inverse" />
+          <BrandLogo variant="lockup" />
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full bg-card/10 px-2.5 py-1 text-xs font-semibold",
-              !slip ? "text-steel-light" : !verified ? "text-danger-bright" : slip.sandboxMode ? "text-warning-bright" : "text-success-bright"
+              !slip ? "text-moss-light" : !verified ? "text-danger-bright" : slip.sandboxMode ? "text-warning-bright" : "text-success-bright"
             )}
           >
             <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -70,13 +70,13 @@ export function IdentityPreview({
           </span>
         </div>
 
-        <p className="mt-5 text-xs text-steel-light">
+        <p className="mt-5 text-xs text-moss-light">
           Lookup report · {slip?.serviceName || serviceName}
         </p>
 
         <div className="mt-3 flex items-center gap-4">
           {isPerson && (
-            <div className="grid h-24 w-20 shrink-0 place-items-center overflow-hidden rounded-control bg-navy-3 text-steel-light">
+            <div className="grid h-24 w-20 shrink-0 place-items-center overflow-hidden rounded-control bg-forest-3 text-moss-light">
               {record?.photoDataUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={record.photoDataUrl} alt={name || "Verified portrait"} className="h-full w-full object-cover" />
@@ -86,17 +86,17 @@ export function IdentityPreview({
             </div>
           )}
           <div className="min-w-0 flex-1 space-y-2">
-            <p className={cn("break-words text-lg font-semibold leading-6", !name && "text-steel-light")}>
+            <p className={cn("break-words text-lg font-semibold leading-6", !name && "text-moss-light")}>
               {name || "Name appears here"}
             </p>
             {isPerson && (
               <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
                 <div>
-                  <dt className="text-steel-light">Date of birth</dt>
+                  <dt className="text-moss-light">Date of birth</dt>
                   <dd className="num text-sm font-semibold">{record?.dateOfBirth || "—"}</dd>
                 </div>
                 <div>
-                  <dt className="text-steel-light">Gender</dt>
+                  <dt className="text-moss-light">Gender</dt>
                   <dd className="text-sm font-semibold">{record?.gender || "—"}</dd>
                 </div>
               </dl>
@@ -106,7 +106,7 @@ export function IdentityPreview({
 
         <div className="mt-5 flex flex-wrap items-end justify-between gap-3 border-t border-white/12 pt-4">
           <div className="min-w-0">
-            <p className="text-xs text-steel-light">{number?.label || (slip ? "Reference" : "You are checking")}</p>
+            <p className="text-xs text-moss-light">{number?.label || (slip ? "Reference" : "You are checking")}</p>
             <p className="num break-all text-2xl font-bold tracking-wide">
               {number
                 ? number.label === "NIN" || number.label === "BVN"
@@ -129,7 +129,7 @@ export function IdentityPreview({
           )}
         </div>
 
-        <p className="mt-4 text-[11px] leading-4 text-steel-light">
+        <p className="mt-4 text-[11px] leading-4 text-moss-light">
           DataGrid lookup result. Not a government-issued ID.
         </p>
       </article>

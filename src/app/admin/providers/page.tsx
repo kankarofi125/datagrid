@@ -388,12 +388,12 @@ export default function AdminProvidersPage() {
 
       {engine && (
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
-          <section aria-label="Total provider balance" className="navy-card p-5 lg:col-span-5">
-            <p className="text-[13px] font-medium text-steel-light">Total provider balance</p>
+          <section aria-label="Total provider balance" className="forest-card p-5 lg:col-span-5">
+            <p className="text-[13px] font-medium text-moss-light">Total provider balance</p>
             <p className="num mt-1 break-words text-[30px] font-bold leading-10 tracking-[-0.03em] text-white">
               {formatNaira(totalBalance)}
             </p>
-            <p className="mt-2 text-xs text-steel-light">
+            <p className="mt-2 text-xs text-moss-light">
               Across {balances.size} {balances.size === 1 ? "provider" : "providers"} reporting a balance
             </p>
           </section>
@@ -428,7 +428,7 @@ export default function AdminProvidersPage() {
                         <span
                           className={cn(
                             "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                            p.role === "PRIMARY" ? "bg-navy text-white" : "bg-well text-ink/72"
+                            p.role === "PRIMARY" ? "bg-forest text-white" : "bg-well text-ink/72"
                           )}
                         >
                           {p.role === "PRIMARY" ? "Primary" : p.role === "FALLBACK" ? "Fallback" : p.role}
