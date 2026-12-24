@@ -9,7 +9,7 @@ export const LIMIT = DAY;
  * someone to look at them, and some of those were delivered: only a plain answer from the
  * provider can end one, never the clock or a list that no longer shows it.
  */
-export const SETTLES_ITSELF_FROM = new Date("2026-12-24T00:00:00Z");
+export const SETTLES_ITSELF_FROM = new Date("2026-12-24T04:02:00Z");
 export const isFromBefore = (order: { createdAt: Date }) => order.createdAt < SETTLES_ITSELF_FROM;
 /** How long to wait for a token or pin once the provider says "delivered". */
 const CODE_WAIT = 30 * MINUTE;
