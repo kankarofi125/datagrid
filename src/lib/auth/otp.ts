@@ -185,10 +185,12 @@ export async function requestOtp(rawPhoneOrInput: string | RequestOtpInput) {
   if (recent && !input.skipCooldown) {
     const elapsed = Date.now() - recent.createdAt.getTime();
     if (elapsed < RESEND_COOLDOWN_MS) {
+      const cooldownSec = Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000);
+      const seconds = `${cooldownSec} second${cooldownSec === 1 ? "" : "s"}`;
       return {
         ok: false as const,
-        error: "Wait before requesting another code",
-        cooldownSec: Math.ceil((RESEND_COOLDOWN_MS - elapsed) / 1000),
+        error: `Wait ${seconds} before requesting another code.`,
+        cooldownSec,
       };
     }
   }

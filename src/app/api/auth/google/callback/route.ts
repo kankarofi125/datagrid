@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getIronSession } from "iron-session";
 import { prisma } from "@/lib/db";
+import { APP_HOME, forgetCookie, pathInCookies } from "@/lib/after-login";
 import { CacheKeys, invalidate } from "@/lib/cache";
 import {
   GOOGLE_OAUTH_COOKIES,
@@ -312,7 +313,9 @@ async function finishReturningGoogleUser(
 
   await invalidate(CacheKeys.appShell(user.id));
   const needsPin = !user.pinHash;
-  const nextPath = needsPin ? "/login?setup=pin" : "/dashboard";
+  const nextPath = needsPin
+    ? "/login?setup=pin"
+    : (pathInCookies(request.headers.get("cookie")) ?? APP_HOME);
   const response = NextResponse.redirect(
     new URL(
       `/api/auth/session/continue?next=${encodeURIComponent(nextPath)}`,
@@ -321,6 +324,7 @@ async function finishReturningGoogleUser(
     303
   );
   clearOAuthCookies(response);
+  if (!needsPin) response.headers.append("set-cookie", forgetCookie());
 
   const session = await getIronSession<SessionData>(
     request,

@@ -203,7 +203,8 @@ function SignupForm() {
         setStep("pin-setup");
       } else if (p.phoneVerified) {
         setStep("email-otp");
-        startOtpCountdown();
+        setEmailSendFailed(p.emailUnsent === true);
+        if (!p.emailUnsent) startOtpCountdown();
       } else {
         setStep("phone-otp");
         startOtpCountdown();
@@ -418,7 +419,6 @@ function SignupForm() {
   const errorNotice = error && !(check.rejected && codeStep) ? (
     <AuthNotice tone="danger">
       {error}
-      {cooldown > 0 ? ` (${cooldown}s)` : ""}
     </AuthNotice>
   ) : null;
 

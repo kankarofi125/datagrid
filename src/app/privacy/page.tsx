@@ -122,7 +122,7 @@ const sections: LegalSection[] = [
     id: "cookies",
     title: "Cookies and local storage",
     paragraphs: [
-      "DataGrid uses only the cookies it needs to work, plus local browser storage to remember application preferences and your choices about installing the app. None of this is for advertising, and we do not use analytics or advertising cookies. If that ever changes, this policy and any required consent controls will be updated before they are used.",
+      "DataGrid uses only the cookies it needs to work, plus local browser storage to remember application preferences, your choices about installing the app and, for up to a day, a code for an order that got no answer, so that trying again cannot charge you twice. None of this is for advertising, and we do not use analytics or advertising cookies. If that ever changes, this policy and any required consent controls will be updated before they are used.",
       "These are the cookies and what each one is for:",
     ],
     bullets: [
@@ -130,6 +130,7 @@ const sections: LegalSection[] = [
       "dg_theme: remembers whether you chose light, dark or the same as your device.",
       "dg_cookies: remembers that you have read our cookie notice, for one year.",
       "datagrid_google_state, datagrid_google_nonce, datagrid_google_verifier and datagrid_google_referral: short-lived checks that protect Google sign-in and carry a referral code through it.",
+      "dg_next: remembers for up to thirty minutes which page you were opening when we asked you to sign in.",
       "g_state: set by Google’s own sign-in button to remember how you responded to its sign-in prompt.",
     ],
   },

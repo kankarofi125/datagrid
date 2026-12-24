@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { OrderAnswer } from "@/lib/vtu/order-answer";
-import { decide, type CheckState } from "./decide";
+import { decide, LIMIT, SETTLES_ITSELF_FROM, type CheckState } from "./decide";
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
-const placed = new Date("2026-12-23T08:00:00Z");
+const placed = new Date(SETTLES_ITSELF_FROM.getTime() + 8 * HOUR);
 const after = (ms: number) => new Date(placed.getTime() + ms);
 const say = (verdict: OrderAnswer["verdict"], more: Partial<OrderAnswer> = {}): OrderAnswer => ({ verdict, ...more });
 const at = (ms: number, answer: OrderAnswer, check?: CheckState, needsCode = false) =>
@@ -91,5 +91,39 @@ describe("no clear answer", () => {
     const check = waits(at(MIN, say("no_answer", { said: "HTTP 401 · Invalid token." })));
     assert.deepEqual([check.asked, check.last, check.said], [1, "no_answer", "HTTP 401 · Invalid token."]);
     assert.equal(waits(at(2 * MIN, say("working"), check)).asked, 2);
+  });
+});
+
+describe("orders from before this version", () => {
+  const DAY = 24 * HOUR;
+  const old = new Date(SETTLES_ITSELF_FROM.getTime() - 1);
+  const then = (ms: number, answer: OrderAnswer, check?: CheckState, needsCode = false) =>
+    decide({ createdAt: old, needsCode }, check, answer, new Date(old.getTime() + ms));
+  const nextIn = (ms: number, check: CheckState) => new Date(check.nextAt!).getTime() - (old.getTime() + ms);
+
+  it("are delivered or refunded on a plain answer, however old", () => {
+    for (const ms of [HOUR, 40 * DAY]) {
+      assert.deepEqual(then(ms, say("delivered")), { do: "deliver" });
+      assert.deepEqual(then(ms, say("delivered"), undefined, true), { do: "deliver" });
+      assert.deepEqual(then(ms, say("failed")), { do: "refund", why: "failed" });
+    }
+  });
+  for (const verdict of ["not_found", "no_answer", "working"] as const) {
+    it(`${verdict}: are never refunded for it, and are asked about once a day`, () => {
+      let check: CheckState | undefined;
+      for (let ms = 11 * MIN; ms < 40 * DAY; ms += DAY) {
+        check = waits(then(ms, say(verdict), check));
+        assert.equal(nextIn(ms, check), DAY);
+      }
+    });
+  }
+  it("still get half an hour for a token that is on its way", () => {
+    const check = waits(then(10 * MIN, say("delivered"), undefined, true));
+    assert.ok(nextIn(10 * MIN, check) <= 5 * MIN);
+    assert.deepEqual(then(31 * MIN, say("no_answer"), check, true), { do: "deliver" });
+  });
+  it("an order made at that very moment follows the new rule", () => {
+    const now = new Date(SETTLES_ITSELF_FROM.getTime() + LIMIT);
+    assert.deepEqual(decide({ createdAt: new Date(SETTLES_ITSELF_FROM), needsCode: false }, undefined, say("working"), now), { do: "refund", why: "limit" });
   });
 });

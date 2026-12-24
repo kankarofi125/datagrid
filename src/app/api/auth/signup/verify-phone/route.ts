@@ -64,6 +64,8 @@ export async function POST(req: Request) {
     });
 
     if (!emailOtp.ok) {
+      session.pendingSignup.emailUnsent = true;
+      await session.save();
       return applyCookies(
         privateJson(
           {

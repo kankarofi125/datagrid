@@ -1,8 +1,16 @@
 import type { OrderAnswer } from "@/lib/vtu/order-answer";
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 /** A customer never waits longer than this for their money. */
-export const LIMIT = 24 * 60 * MINUTE;
+export const LIMIT = DAY;
+/**
+ * When this way of settling orders went live. Orders from before it were left waiting for
+ * someone to look at them, and some of those were delivered: only a plain answer from the
+ * provider can end one, never the clock or a list that no longer shows it.
+ */
+export const SETTLES_ITSELF_FROM = new Date("2026-12-24T00:00:00Z");
+export const isFromBefore = (order: { createdAt: Date }) => order.createdAt < SETTLES_ITSELF_FROM;
 /** How long to wait for a token or pin once the provider says "delivered". */
 const CODE_WAIT = 30 * MINUTE;
 /** "Never received" has to be heard this many times, this far apart, on an order this old. */
@@ -47,6 +55,7 @@ export function decide(
 ): Decision {
   const age = now.getTime() - order.createdAt.getTime();
   const { verdict } = answer;
+  const before = isFromBefore(order);
 
   const delivered =
     verdict === "delivered" || (check?.delivered && verdict !== "working" && verdict !== "failed");
@@ -60,14 +69,19 @@ export function decide(
       missing += 1;
       missingAt = now.toISOString();
     }
-    if (missing >= MISSING_TIMES && age >= MISSING_AGE && !delivered) return { do: "refund", why: "not_found" };
+    if (missing >= MISSING_TIMES && age >= MISSING_AGE && !delivered && !before) {
+      return { do: "refund", why: "not_found" };
+    }
   } else if (verdict !== "no_answer") {
     missing = 0;
     missingAt = undefined;
   }
-  if (age >= LIMIT) return { do: "refund", why: "limit" };
+  if (age >= LIMIT && !before) return { do: "refund", why: "limit" };
 
-  const nextAt = Math.min(now.getTime() + gapAt(age), order.createdAt.getTime() + LIMIT);
+  const nextAt =
+    before && !delivered
+      ? now.getTime() + DAY
+      : Math.min(now.getTime() + gapAt(age), order.createdAt.getTime() + LIMIT);
   return {
     do: "wait",
     check: {

@@ -4,10 +4,13 @@ import {
   AUTH_ORIGIN,
   MARKETING_ORIGIN,
   classifyHost,
+  isClientAppPath,
   isSubdomainRoutingActive,
   isTrustedCustomerOrigin,
+  matchesPrefix,
   normalizeHostname,
 } from "@/lib/domains";
+import { ASKED_PATH_HEADER, rememberCookie } from "@/lib/after-login";
 
 /**
  * Site-wide pause. When HOSTING_PAUSED is "1" / "true" / "on",
@@ -27,31 +30,20 @@ const PAUSED_HTML = `<!DOCTYPE html>
   <meta name="robots" content="noindex, nofollow" />
   <title>DataGrid is paused</title>
   <style>
-    html, body { margin: 0; min-height: 100%; background: #f9f8fa; color: #0c1b2e; }
-    body {
-      display: grid;
-      place-items: center;
-      min-height: 100vh;
-      box-sizing: border-box;
-      font-family: Poppins, ui-sans-serif, system-ui, -apple-system, sans-serif;
-      padding: 24px;
-    }
-    main {
-      max-width: 340px;
-      padding: 32px 24px;
-      text-align: center;
-      background: #fff;
-      border: 1px solid #e7e8ea;
-      border-radius: 20px;
-    }
-    h1 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.02em; }
-    p { margin: 0; font-size: 16px; line-height: 1.6; color: #55616f; }
+    body { margin: 0; min-height: 100vh; box-sizing: border-box; padding: 8px; display: flex; background: #e7ede6; font-family: Archivo, system-ui, sans-serif; }
+    main { flex: 1; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 28px 24px; border-radius: 26px; background: #0b2e1f; color: #fff; }
+    svg { width: 72px; }
+    h1 { margin: 0 0 14px; font-size: clamp(40px, 11vw, 80px); line-height: 1; letter-spacing: -0.04em; }
+    p { margin: 0; font-size: 18px; line-height: 1.5; color: #a8cbb9; }
   </style>
 </head>
 <body>
   <main>
-    <h1>DataGrid is paused</h1>
-    <p>The service is temporarily unavailable. Please check back soon.</p>
+    <svg viewBox="0 0 304 304" aria-hidden="true" fill="#fff"><rect width="140" height="140" rx="30"/><rect x="164" width="140" height="140" rx="30"/><rect y="164" width="140" height="140" rx="30"/><rect x="164" y="164" width="140" height="140" rx="30" fill="#ffb11a"/></svg>
+    <div>
+      <h1>DataGrid is paused</h1>
+      <p>We will be back soon.</p>
+    </div>
   </main>
 </body>
 </html>`;
@@ -72,20 +64,6 @@ const ADMIN_SHORTHAND_PREFIXES = [
   "/settings",
 ];
 
-const CLIENT_APP_PREFIXES = [
-  "/dashboard",
-  "/wallet",
-  "/buy",
-  "/history",
-  "/schedules",
-  "/referrals",
-  "/agent",
-  "/settings",
-  "/analytics",
-  "/services",
-  "/help",
-];
-
 const MARKETING_ONLY_PREFIXES = [
   "/about",
   "/support",
@@ -94,14 +72,6 @@ const MARKETING_ONLY_PREFIXES = [
   "/privacy",
   "/terms",
 ];
-
-function matchesPrefix(pathname: string, prefix: string): boolean {
-  return pathname === prefix || pathname.startsWith(`${prefix}/`);
-}
-
-function isClientAppPath(pathname: string): boolean {
-  return CLIENT_APP_PREFIXES.some((p) => matchesPrefix(pathname, p));
-}
 
 function isMarketingOnlyPath(pathname: string): boolean {
   return MARKETING_ONLY_PREFIXES.some((p) => matchesPrefix(pathname, p));
@@ -183,6 +153,21 @@ function resolveOriginForLocalSubdomain(
       : `http://${subdomain}.localhost${port}`;
   }
   return prodFallback;
+}
+
+/** On to the page. The app's layout learns which one, and sign-in remembers where to go after. */
+function toPage(request: NextRequest): NextResponse {
+  const { pathname, search, searchParams } = request.nextUrl;
+  const headers = new Headers(request.headers);
+  headers.delete(ASKED_PATH_HEADER);
+  if (isClientAppPath(pathname)) headers.set(ASKED_PATH_HEADER, pathname + search);
+  const res = NextResponse.next({ request: { headers } });
+
+  if (matchesPrefix(pathname, "/login") || matchesPrefix(pathname, "/signup")) {
+    const cookie = rememberCookie(searchParams.get("next"), process.env.NODE_ENV === "production");
+    if (cookie) res.headers.append("set-cookie", cookie);
+  }
+  return res;
 }
 
 export function proxy(request: NextRequest) {
@@ -313,7 +298,7 @@ export function proxy(request: NextRequest) {
       pathname === "/privacy" ||
       pathname === "/terms"
     ) {
-      const res = NextResponse.next();
+      const res = toPage(request);
       res.headers.set("x-robots-tag", "noindex, nofollow");
       return res;
     }
@@ -473,7 +458,7 @@ export function proxy(request: NextRequest) {
       );
     }
 
-    const res = NextResponse.next();
+    const res = toPage(request);
     res.headers.set("x-robots-tag", "noindex, nofollow");
     return res;
   }
@@ -509,7 +494,7 @@ export function proxy(request: NextRequest) {
     }
   }
 
-  return NextResponse.next();
+  return toPage(request);
 }
 
 export const config = {

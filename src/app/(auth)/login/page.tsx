@@ -716,7 +716,6 @@ function LoginForm() {
   const errorNotice = error && !(check.rejected && codeOrPin) ? (
     <AuthNotice tone="danger">
       {error}
-      {cooldown > 0 ? ` (${cooldown}s)` : ""}
     </AuthNotice>
   ) : null;
 

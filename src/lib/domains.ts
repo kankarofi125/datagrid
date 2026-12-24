@@ -45,6 +45,29 @@ export function isSubdomainRoutingActive(): boolean {
 
 export type HostZone = "main" | "app" | "auth" | "api" | "admin" | "local";
 
+/** Pages of the signed-in app. */
+const CLIENT_APP_PREFIXES = [
+  "/dashboard",
+  "/wallet",
+  "/buy",
+  "/history",
+  "/schedules",
+  "/referrals",
+  "/agent",
+  "/settings",
+  "/analytics",
+  "/services",
+  "/help",
+];
+
+export function matchesPrefix(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+export function isClientAppPath(pathname: string): boolean {
+  return CLIENT_APP_PREFIXES.some((p) => matchesPrefix(pathname, p));
+}
+
 /** Strip port and lowercase a Host / X-Forwarded-Host header value. */
 export function normalizeHostname(rawHost: string | null | undefined): string {
   if (!rawHost) return "";

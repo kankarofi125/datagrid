@@ -4,6 +4,7 @@ import { CacheKeys, CacheTags, invalidate } from "@/lib/cache";
 import {
   awardPurchaseCommission,
   maybeSignupBonus,
+  reversePurchaseCommissionAndVolumeInTx,
   trackVolumeAndMaybePromote,
 } from "@/lib/commissions";
 import { prisma } from "@/lib/db";
@@ -11,7 +12,7 @@ import { serviceLabel } from "@/lib/email/templates/purchase";
 import { toKoboInt } from "@/lib/money";
 import { adminChannel, publishRealtime, userChannel } from "@/lib/realtime";
 import { ORDER_NO_CODE, ORDER_WAITING } from "@/lib/receipt-text";
-import { creditWalletInTx, runWalletTransaction, type TxClient } from "@/lib/wallet/service";
+import { creditWalletInTx, runWalletTransaction, WalletError, type TxClient } from "@/lib/wallet/service";
 
 /**
  * The only place that ends an order. The purchase itself, a provider's notification and
@@ -187,18 +188,90 @@ export async function holdOrder(order: Transaction, facts: OrderFacts): Promise<
   return { settled: false, order: held ?? (await latest(order.id)) };
 }
 
-/** What this order took from the customer's wallet, and what of it has not come back. */
-async function paidFor(db: TxClient, order: Transaction) {
+type Paid = { taken: number; returned: number; owed: number };
+type Order = Pick<Transaction, "id" | "userId" | "status" | "amount">;
+
+/** What each order took from its customer's wallet, and what of it has not come back. */
+async function paidForEach(db: TxClient, orders: Pick<Order, "id" | "userId">[]): Promise<Map<string, Paid>> {
   const entries = await db.walletLedger.findMany({
-    where: { transactionId: order.id, wallet: { userId: order.userId!, kind: "MAIN" } },
-    select: { direction: true, amount: true },
+    where: { transactionId: { in: orders.map((order) => order.id) }, wallet: { kind: "MAIN" } },
+    select: { transactionId: true, direction: true, amount: true, wallet: { select: { userId: true } } },
   });
-  const sum = (direction: string) =>
-    entries
-      .filter((entry) => entry.direction === direction)
-      .reduce((total, entry) => total + toKoboInt(Number(entry.amount)), 0);
-  const taken = sum("DEBIT");
-  return { taken: taken / 100, owed: (taken - sum("CREDIT")) / 100 };
+  return new Map(
+    orders.map(({ id, userId }) => {
+      const sum = (direction: string) =>
+        entries
+          .filter((entry) => entry.transactionId === id && entry.wallet.userId === userId)
+          .filter((entry) => entry.direction === direction)
+          .reduce((total, entry) => total + toKoboInt(Number(entry.amount)), 0);
+      const [taken, returned] = [sum("DEBIT"), sum("CREDIT")];
+      return [id, { taken: taken / 100, returned: returned / 100, owed: (taken - returned) / 100 }];
+    })
+  );
+}
+
+const paidFor = async (db: TxClient, order: Pick<Order, "id" | "userId">) =>
+  (await paidForEach(db, [order])).get(order.id)!;
+
+/**
+ * What a refund by hand would put back for each order, whatever its status. A delivered
+ * order that the wallet has no record of paying for counts as paid at its price.
+ */
+export async function refundableForEach(db: TxClient, orders: Order[]): Promise<Map<string, number>> {
+  const paid = await paidForEach(db, orders);
+  return new Map(
+    orders.map((order) => {
+      const { taken, returned, owed } = paid.get(order.id)!;
+      const unrecorded = taken === 0 && order.status === "DELIVERED";
+      const due = unrecorded ? toKoboInt(Number(order.amount)) - toKoboInt(returned) : toKoboInt(owed);
+      return [order.id, order.userId ? Math.max(0, due) / 100 : 0];
+    })
+  );
+}
+
+/**
+ * Pays an order back on an admin's decision, inside the caller's transaction. Returns null,
+ * for the caller to undo everything, when nothing is owed. `touched` are the customers whose
+ * wallets changed.
+ */
+export async function refundByHandInTx(
+  db: TxClient,
+  id: string,
+  note: string
+): Promise<{ amount: number; from: TxStatus; touched: string[] } | null> {
+  const order = await db.transaction.findUniqueOrThrow({ where: { id } });
+  // From here on nobody else can end this order or pay it back, so the ledger is read after it.
+  const { count } = await db.transaction.updateMany({
+    where: { id, status: order.status, service: { in: ORDER_SERVICES } },
+    data: { status: "REFUNDED" },
+  });
+  if (count !== 1) throw new WalletError("The order was changed at the same moment", "CONFLICT");
+  const { userId } = order;
+  const amount = (await refundableForEach(db, [order])).get(id)!;
+  if (!userId || amount <= 0) return null;
+
+  const balance = await creditWalletInTx(db, {
+    userId,
+    amount,
+    transactionId: id,
+    memo: `${note} ${order.orderRef}`,
+  });
+  // Read again: whoever had the order last can have added to its history.
+  const { statusTrail } = await db.transaction.findUniqueOrThrow({ where: { id }, select: { statusTrail: true } });
+  await db.transaction.update({
+    where: { id },
+    data: { statusTrail: addStep(statusTrail, "REFUNDED", `${note} · balance ₦${balance}`) },
+  });
+  // Only a delivered order was counted as a sale.
+  const earners =
+    order.status === "DELIVERED"
+      ? await reversePurchaseCommissionAndVolumeInTx(db, {
+          transactionId: id,
+          buyerId: userId,
+          amount: Number(order.amount),
+        })
+      : [];
+  return { amount, from: order.status, touched: [...new Set([userId, ...earners])] };
 }
 
 export async function refundOrder(

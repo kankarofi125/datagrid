@@ -6,6 +6,7 @@
  * - /APIElectricityV1.asp {ElectricCompany, MeterType, MeterNo, Amount, PhoneNo?, RequestID}
  * - /APIVerifyElectricityV1.asp {ElectricCompany, meterno}
  * - /APICableTVV1.asp {CableTV, SmartCardNo, Package, RequestID}
+ * - /APICableTVPackagesV2.asp {} — public list of cable packages with their prices
  * - /APIVerifyCableTVV1.asp {CableTV, smartcardno}
  * - /APIQueryV1.asp {OrderID}
  * - /APIWalletBalanceV1.asp {}
@@ -54,6 +55,32 @@ function isInvalidCustomerName(name) {
         return true;
     return /^(invalid|error|fail|not\s*found|null|none)/i.test(n);
 }
+const plain = (text) => String(text ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/**
+ * Every package in their list with the cable company it is under. The documented shape is
+ * {TV_ID: {DStv: [{ID, PRODUCT: [{PACKAGE_ID, PACKAGE_AMOUNT}]}]}}, but nothing here depends
+ * on more than a package having an id and standing somewhere below its company.
+ */
+function listCablePackages(list, companyCodes) {
+    const companies = new Set(companyCodes.map(plain));
+    const companyIn = (text) => (companies.has(plain(text)) ? plain(text) : undefined);
+    const found = [];
+    (function walk(node, company) {
+        if (!node || typeof node !== "object")
+            return;
+        const field = (name) => Object.entries(node).find(([key]) => plain(key) === name)?.[1];
+        const id = String(field("packageid") ?? "").trim();
+        if (id) {
+            const price = Number(String(field("packageamount") ?? "").replace(/[₦,\s]/g, ""));
+            found.push({ company, id, price: price > 0 && Number.isFinite(price) ? price : null });
+            return;
+        }
+        const here = companyIn(field("id")) ?? company;
+        for (const [key, child] of Object.entries(node))
+            walk(child, companyIn(key) ?? here);
+    })(list, undefined);
+    return found;
+}
 export function createClubKonnectAdapter(config, fetchFn) {
     const baseUrl = config.baseUrl;
     const timeoutMs = config.timeoutMs ?? 15000;
@@ -62,6 +89,7 @@ export function createClubKonnectAdapter(config, fetchFn) {
         airtime: config.paths?.airtime ?? "/APIAirtimeV1.asp",
         electricity: config.paths?.electricity ?? "/APIElectricityV1.asp",
         cable: config.paths?.cable ?? "/APICableTVV1.asp",
+        cablePackages: config.paths?.cablePackages ?? "/APICableTVPackagesV2.asp",
         verifyElectricity: config.paths?.verifyElectricity ?? "/APIVerifyElectricityV1.asp",
         verifyCable: config.paths?.verifyCable ?? "/APIVerifyCableTVV1.asp",
         requery: config.paths?.requery ?? "/APIQueryV1.asp",
@@ -85,15 +113,14 @@ export function createClubKonnectAdapter(config, fetchFn) {
                 err.name === "TimeoutError" ||
                 /abort|timeout|econnreset|socket|fetch failed|und_err/i.test(err.message)));
     }
-    async function ckRawGet(path, params, overrideTimeoutMs) {
+    function ckRawGet(path, params, overrideTimeoutMs) {
+        return getJson(path, { UserID: config.userId ?? "", APIKey: config.apiKey ?? "", ...params }, overrideTimeoutMs);
+    }
+    async function getJson(path, params, overrideTimeoutMs) {
         const ctrl = new AbortController();
         const t = setTimeout(() => ctrl.abort(), overrideTimeoutMs ?? timeoutMs);
         try {
-            const q = new URLSearchParams({
-                UserID: config.userId ?? "",
-                APIKey: config.apiKey ?? "",
-                ...params,
-            });
+            const q = new URLSearchParams(params);
             const res = await fetchImpl(`${joinUrl(baseUrl, path)}?${q.toString()}`, {
                 signal: ctrl.signal,
             });
@@ -154,6 +181,25 @@ export function createClubKonnectAdapter(config, fetchFn) {
                 ambiguous: amb ? true : undefined,
             };
         }
+    }
+    /**
+     * Their own id and price for a cable package. Throws when the list cannot be read or
+     * leaves any doubt: nothing has been sent at that point.
+     */
+    async function findCablePackage(cableCode, packageCode) {
+        const { http, data } = await getJson(paths.cablePackages, {});
+        if (http >= 400)
+            throw new Error(`ClubKonnect package list: HTTP ${http}`);
+        const company = plain(cableCode);
+        const bare = (id) => (plain(id).startsWith(company) ? plain(id).slice(company.length) : plain(id));
+        const wanted = bare(packageCode);
+        const matches = listCablePackages(data, Object.values(cableValues)).filter((p) => p.company === company && wanted && bare(p.id) === wanted);
+        if (matches.length === 0)
+            throw new Error(`ClubKonnect has no package like ${cableCode}:${packageCode}`);
+        const { id, price } = matches[0];
+        if (!price || matches.some((p) => p.price !== price))
+            throw new Error(`ClubKonnect shows no clear price for ${id}`);
+        return { id, price };
     }
     const notSupported = (what) => ({
         ok: false,
@@ -288,14 +334,33 @@ export function createClubKonnectAdapter(config, fetchFn) {
                     message: `ClubKonnect has no service for biller ${a.biller}`,
                 };
             }
+            // Their price is only known from their list, and an order cannot be taken back.
+            let found;
+            try {
+                found = await findCablePackage(cableCode, a.packageCode);
+            }
+            catch (err) {
+                return {
+                    ok: false,
+                    status: "failed",
+                    message: err instanceof Error ? err.message : "ClubKonnect package list could not be read",
+                };
+            }
+            if (found.price > a.amount) {
+                return {
+                    ok: false,
+                    status: "failed",
+                    message: `ClubKonnect price ₦${found.price} exceeds charged ₦${a.amount}`,
+                };
+            }
             const r = await ckGet(paths.cable, {
                 CableTV: cableCode,
                 SmartCardNo: a.smartCard,
-                Package: a.packageCode,
+                Package: found.id,
                 ...(a.phone ? { PhoneNo: a.phone } : {}),
                 RequestID: ckRequestId(a.idempotencyKey),
             });
-            return r.ok ? { ...r, priceNgn: a.amount } : r;
+            return { ...r, priceNgn: found.price };
         },
         async buyExamPin() {
             return notSupported("exam pins");

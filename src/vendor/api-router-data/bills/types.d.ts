@@ -207,6 +207,8 @@ export interface BillsClubKonnectConfig extends BillsProviderConfigBase {
         airtime?: string;
         electricity?: string;
         cable?: string;
+        /** Public list of cable packages with their prices. */
+        cablePackages?: string;
         verifyElectricity?: string;
         verifyCable?: string;
         requery?: string;

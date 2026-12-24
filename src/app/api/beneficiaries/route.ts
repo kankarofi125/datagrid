@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { detectNetwork, toLocalPhone } from "@/lib/phone";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
+import { withUserLocked } from "@/lib/user-lock";
 
 const ALLOWED_SERVICES = new Set<TxService>([
   "DATA",
@@ -62,16 +63,7 @@ export async function POST(req: Request) {
   if (!session?.userId) {
     return privateJson({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const count = await prisma.beneficiary.count({
-    where: { userId: session.userId },
-  });
-  if (count >= MAX_BENEFICIARIES) {
-    return privateJson(
-      { error: `Maximum of ${MAX_BENEFICIARIES} saved beneficiaries reached` },
-      { status: 400 }
-    );
-  }
+  const { userId } = session;
 
   const body = await req.json().catch(() => ({}));
   const local = toLocalPhone(String(body.phone || ""));
@@ -83,21 +75,41 @@ export async function POST(req: Request) {
     return privateJson({ error: "Invalid service" }, { status: 400 });
   }
   const service = rawService as TxService;
-  const label = String(body.label || local).trim().slice(0, 40) || local;
-  const rawNetwork = body.networkCode
-    ? String(body.networkCode).trim().toUpperCase().slice(0, 20)
-    : detectNetwork(local);
+  const label = String(body.label || "").trim().slice(0, 40);
+  // Every data purchase saves its number with the number as its label. That is not a name.
+  const isNamed = label !== "" && toLocalPhone(label) !== local;
+  const networkCode = String(body.networkCode || "").trim().toUpperCase().slice(0, 20);
 
-  const b = await prisma.beneficiary.create({
-    data: {
-      userId: session.userId,
-      label,
-      phone: local,
-      networkCode: rawNetwork || null,
-      service,
-    },
+  const b = await withUserLocked(userId, async (tx) => {
+    const saved = await tx.beneficiary.findFirst({
+      where: { userId, phone: local, service },
+      orderBy: { createdAt: "desc" },
+    });
+    if (saved) {
+      return tx.beneficiary.update({
+        where: { id: saved.id },
+        data: { ...(isNamed ? { label } : {}), ...(networkCode ? { networkCode } : {}) },
+      });
+    }
+    const count = await tx.beneficiary.count({ where: { userId } });
+    if (count >= MAX_BENEFICIARIES) return null;
+    return tx.beneficiary.create({
+      data: {
+        userId,
+        label: label || local,
+        phone: local,
+        networkCode: networkCode || detectNetwork(local),
+        service,
+      },
+    });
   });
-  await invalidate(CacheTags.beneficiaries(session.userId), true);
+  if (!b) {
+    return privateJson(
+      { error: `Maximum of ${MAX_BENEFICIARIES} saved beneficiaries reached` },
+      { status: 400 }
+    );
+  }
+  await invalidate(CacheTags.beneficiaries(userId), true);
 
   return privateJson({
     beneficiary: {

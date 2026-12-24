@@ -175,6 +175,8 @@ export type SessionData = {
     referral?: string;
     phoneVerified: boolean;
     emailVerified: boolean;
+    /** The email code could not be sent: there is nothing to type in yet. */
+    emailUnsent?: boolean;
     googleSub?: string;
     googleAvatar?: string;
     expiresAt: number;

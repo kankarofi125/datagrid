@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
+import { takeAppPath } from "@/lib/after-login";
 import { classifyHost, resolveAppDestination } from "@/lib/domains";
 
 type Props = {
@@ -138,7 +139,7 @@ export function GoogleOneTap({
           typeof data.redirectTo === "string" ? data.redirectTo : "/dashboard";
         const isAuthPath =
           dest.startsWith("/login") || dest.startsWith("/signup");
-        window.location.replace(isAuthPath ? dest : resolveAppDestination(dest));
+        window.location.replace(isAuthPath ? dest : resolveAppDestination(takeAppPath()));
       } catch {
         setError("Network error. Try Continue with Google instead.");
       } finally {

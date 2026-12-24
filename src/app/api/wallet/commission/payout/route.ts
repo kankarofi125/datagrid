@@ -53,6 +53,31 @@ export async function POST(req: Request) {
     );
   }
 
+  // First of all: once the money has moved there is nothing left to pay out.
+  const idem = rawIdem
+    ? `${user.id}:cmp:${rawIdem}`
+    : `${user.id}:${makeIdempotencyKey("cmp")}`;
+
+  const existing = await prisma.transaction.findFirst({
+    where: { idempotencyKey: idem, userId: user.id },
+  });
+  if (existing) {
+    if (existing.status === "DELIVERED") {
+      const balance = await getWalletBalance(user.id, "MAIN");
+      return privateJson({
+        ok: true,
+        replayed: true,
+        orderRef: existing.orderRef,
+        amount: Number(existing.amount),
+        balance,
+      });
+    }
+    return privateJson(
+      { error: "This payout did not go through. Start a new one.", code: "IDEMPOTENCY_FAILED" },
+      { status: 409 }
+    );
+  }
+
   const commission = await prisma.wallet.findUnique({
     where: { userId_kind: { userId: user.id, kind: "COMMISSION" } },
   });
@@ -85,30 +110,6 @@ export async function POST(req: Request) {
     return privateJson(
       { error: `Available commission: ₦${available.toLocaleString("en-NG")}` },
       { status: 400 }
-    );
-  }
-
-  const idem = rawIdem
-    ? `${user.id}:cmp:${rawIdem}`
-    : `${user.id}:${makeIdempotencyKey("cmp")}`;
-
-  const existing = await prisma.transaction.findFirst({
-    where: { idempotencyKey: idem, userId: user.id },
-  });
-  if (existing) {
-    if (existing.status === "DELIVERED") {
-      const balance = await getWalletBalance(user.id, "MAIN");
-      return privateJson({
-        ok: true,
-        replayed: true,
-        orderRef: existing.orderRef,
-        amount: Number(existing.amount),
-        balance,
-      });
-    }
-    return privateJson(
-      { error: "Payout already in progress or failed" },
-      { status: 409 }
     );
   }
 

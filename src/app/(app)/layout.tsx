@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   getRequestHostFromHeaders,
@@ -10,6 +11,7 @@ import { prisma } from "@/lib/db";
 import { resolveAuthDestination } from "@/lib/domains";
 import { AppShell } from "@/components/layout/AppShell";
 import { InlineScript } from "@/components/motion/InlineScript";
+import { ASKED_PATH_HEADER, loginPathTo } from "@/lib/after-login";
 import { ARRIVAL_SCRIPT } from "@/lib/arrival";
 import { cached, CacheKeys, CacheTags, CacheTTL } from "@/lib/cache";
 
@@ -38,12 +40,13 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [session, host] = await Promise.all([
+  const [session, host, asked] = await Promise.all([
     getSession(),
     getRequestHostFromHeaders(),
+    headers().then((list) => list.get(ASKED_PATH_HEADER)),
   ]);
-  const loginDest = resolveAuthDestination("/login", host);
-  const setupPinDest = resolveAuthDestination("/login?setup=pin", host);
+  const loginDest = resolveAuthDestination(loginPathTo(asked), host);
+  const setupPinDest = resolveAuthDestination(loginPathTo(asked, { setup: "pin" }), host);
 
   if (!session.isLoggedIn || !session.userId) {
     redirect(loginDest);
@@ -58,7 +61,8 @@ export default async function AppLayout({
   // (they throw and surface "This page couldn't finish loading").
   // Clearing the cookie happens in /api/auth/session/expire.
   if (isLoggedInIdle(session)) {
-    redirect("/api/auth/session/expire?next=/login?session=expired");
+    const login = loginPathTo(asked, { session: "expired" });
+    redirect(`/api/auth/session/expire?next=${encodeURIComponent(login)}`);
   }
 
   // Force PIN setup before the main app (no session.save in layout).

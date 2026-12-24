@@ -6,6 +6,7 @@
  * - /APIElectricityV1.asp {ElectricCompany, MeterType, MeterNo, Amount, PhoneNo?, RequestID}
  * - /APIVerifyElectricityV1.asp {ElectricCompany, meterno}
  * - /APICableTVV1.asp {CableTV, SmartCardNo, Package, RequestID}
+ * - /APICableTVPackagesV2.asp {} — public list of cable packages with their prices
  * - /APIVerifyCableTVV1.asp {CableTV, smartcardno}
  * - /APIQueryV1.asp {OrderID}
  * - /APIWalletBalanceV1.asp {}

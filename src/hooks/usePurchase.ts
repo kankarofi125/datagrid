@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 import { useWaitingOrders } from "@/hooks/useWaitingOrders";
 import { formatPrice } from "@/lib/money";
+import { orderKeys, type Attempt } from "@/lib/order-keys";
 import { readPinProblem, type PinProblem, type PinReply } from "@/lib/pin-feedback";
 import { isWaiting } from "@/lib/receipt-text";
 
@@ -28,26 +29,19 @@ export type PurchaseReply = PinReply & {
   transaction?: PaidOrder;
 };
 
+const UNANSWERED_BEFORE =
+  "You sent this same order before and got no answer. Enter your PIN to finish that one: you will not pay twice.";
+
 /** `unconfirmed`: no clear answer came back, so the order may or may not have gone through. */
 export type PurchaseStatus = "idle" | "processing" | "delivered" | "failed" | "unconfirmed";
-
-/** Refusals that ended an order. After any other one, the same order can still be tried again. */
-const ORDER_ENDED = ["INSUFFICIENT", "PROVIDER_FAILED", "IDEMPOTENCY_FAILED"];
-
-function newOrderKey(): string {
-  const random =
-    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-      ? crypto.randomUUID()
-      : `${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
-  return `web_${Date.now()}_${random}`;
-}
 
 /**
  * One checkout: the wallet balance, the PIN sheet and the payment itself.
  *
  * The customer pays the amount they were shown. If it went up in the meantime, the server
  * refuses and the sheet asks again with the new price. Every try of an order carries the
- * same key until that order ends, so trying again after a dropped connection cannot pay twice.
+ * same key until that order ends (`order-keys.ts`), so trying again after a dropped
+ * connection cannot pay twice, not even after a reload.
  */
 export function usePurchase<Reply extends PurchaseReply = PurchaseReply>({
   endpoint,
@@ -77,7 +71,7 @@ export function usePurchase<Reply extends PurchaseReply = PurchaseReply>({
   const [pinProblem, setPinProblem] = useState<PinProblem | null>(null);
   const [canRetry, setCanRetry] = useState(true);
   const [order, setOrder] = useState<PaidOrder | null>(null);
-  const attempt = useRef({ key: "", order: "", unanswered: false });
+  const attempt = useRef<Attempt | null>(null);
 
   const loadBalance = useCallback(
     () =>
@@ -108,19 +102,16 @@ export function usePurchase<Reply extends PurchaseReply = PurchaseReply>({
   function begin(total: number, body: object) {
     setError(null);
     setPinProblem(null);
-    if (balance !== null && balance < total) {
+    // Closing the sheet or the page without an answer and starting again is still the same order.
+    const { unanswered } = (attempt.current = orderKeys.open(endpoint, body));
+    // That one can have been paid already, which is why there is less in the wallet now.
+    if (!unanswered && balance !== null && balance < total) {
       setError("Insufficient balance. Add money to your wallet first.");
       return;
     }
-    // Closing the sheet without an answer and starting again is still the same order.
-    const order = JSON.stringify(body);
-    const { unanswered, order: earlier } = attempt.current;
-    if (!unanswered || earlier !== order) {
-      attempt.current = { key: newOrderKey(), order, unanswered: false };
-    }
     setRequest({ amount: total, body });
     setOrder(null);
-    setNotice(null);
+    setNotice(unanswered ? UNANSWERED_BEFORE : null);
     setPin("");
     setTrail([]);
     setStatus("idle");
@@ -128,7 +119,8 @@ export function usePurchase<Reply extends PurchaseReply = PurchaseReply>({
   }
 
   function pay(code: string) {
-    if (!request || code.length < 4) return;
+    const order = attempt.current;
+    if (!request || !order || code.length < 4) return;
     setPin(code);
     start(() =>
       runBlocking(async () => {
@@ -137,6 +129,7 @@ export function usePurchase<Reply extends PurchaseReply = PurchaseReply>({
         setPinProblem(null);
         let reply: Reply;
         let ok: boolean;
+        orderKeys.sending(order);
         try {
           const res = await fetch(endpoint, {
             method: "POST",
@@ -145,22 +138,20 @@ export function usePurchase<Reply extends PurchaseReply = PurchaseReply>({
               ...request.body,
               expectedAmount: request.amount,
               pin: code,
-              idempotencyKey: attempt.current.key,
+              idempotencyKey: order.key,
             }),
           });
           reply = await res.json();
           ok = res.ok;
+          orderKeys.heard(order, { ok, status: res.status, code: reply.code });
         } catch {
-          attempt.current.unanswered = true;
+          orderKeys.heard(order, null);
           setStatus("unconfirmed");
           return;
         }
         if (reply.code === "RUNNING") {
           setStatus("unconfirmed");
           return;
-        }
-        if (ok || ORDER_ENDED.includes(reply.code ?? "")) {
-          attempt.current = { ...attempt.current, key: newOrderKey(), unanswered: false };
         }
         if (reply.balance != null) setBalance(reply.balance);
         else if (ok) void loadBalance();

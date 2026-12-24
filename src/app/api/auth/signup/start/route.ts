@@ -193,6 +193,7 @@ export async function GET(req: Request) {
         phoneLocal: pending.phoneLocal,
         phoneVerified: pending.phoneVerified,
         emailVerified: pending.emailVerified,
+        emailUnsent: pending.emailUnsent === true,
         expiresAt: pending.expiresAt,
       },
     });

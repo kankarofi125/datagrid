@@ -21,7 +21,8 @@ Domain: `datagrid-ng.com`.
 - Prisma + **PostgreSQL** (Neon Postgres via `DATABASE_URL` / `DIRECT_URL`)
 - Upstash Redis (sessions revocation, distributed rate limits, VTU idempotency, realtime pub/sub, caching)
 - 6-digit OTP via **Sendchamp** (WhatsApp/SMS) & **Brevo** (Email SMTP) — simulated in dev (`OTP_MODE=simulate`)
-- Payments via **Monnify** & **Paystack** (webhooks + server verification; simulation blocked in production)
+- Payments via **Payrant** (own account number and checkout), **Monnify** & **Paystack** (webhooks + server verification; simulation blocked in production)
+- NIN, BVN and other identity checks via **Prembly**
 - Vendored `api-router-data` VTU engine with multi-provider failover and price ceilings; orders without a clear outcome settle themselves
 
 ## Quick start
@@ -44,7 +45,7 @@ Open [http://localhost:3000](http://localhost:3000).
 | User  | `/login`      | Phone `08030000000` · 6-digit OTP `123456` (sim) | 1234 |
 | Admin | `/auth/admin` | Username `admin` · Password `admin1234`          | 1234 |
 
-OTP: `OTP_MODE=simulate` logs 6-digit codes to the server console (dev only). For production set `OTP_MODE=sendchamp`, `SENDCHAMP_API_KEY`, `BREVO_SMTP_USER`, and `BREVO_SMTP_PASS`.
+OTP: `OTP_MODE=simulate` logs 6-digit codes to the server console (dev only). For production set `OTP_MODE=sendchamp`, `SENDCHAMP_API_KEY`, `BREVO_SMTP_USER`, and `BREVO_SMTP_PASSWORD`.
 
 ## Scripts
 
@@ -58,9 +59,9 @@ OTP: `OTP_MODE=simulate` logs 6-digit codes to the server console (dev only). Fo
 
 ## Money path & services
 
-1. Sign in → **Wallet** → Fund via Monnify or Paystack (verified server-side + webhook idempotency).
+1. Sign in → **Wallet** → Fund via Payrant, Monnify or Paystack (verified server-side + webhook idempotency).
 2. **Data** / **Airtime** / **Electricity** / **Cable** / **Exam Pins** → validate destination → 4-digit PIN pad → atomic wallet debit → VTU provider routing → receipt (`HTML` / `TXT`).
-3. A clear failure refunds at once. If the reply is lost or unclear, the order stays `PROCESSING` and settles itself: the platform asks the provider what became of it and delivers or refunds on the answer, 24 hours after the purchase at the latest. No admin step is involved. See [Waiting orders](docs/realtime-and-cron.md#waiting-orders).
+3. A clear failure refunds at once. If the reply is lost or unclear, the order stays `PROCESSING` and settles itself: the platform asks the provider what became of it and delivers or refunds on the answer, 24 hours after the purchase at the latest. No admin step is involved, except for orders from before this was introduced. See [Waiting orders](docs/realtime-and-cron.md#waiting-orders).
 
 ```bash
 # Authenticated APIs (session cookie or Bearer token)
@@ -70,7 +71,8 @@ POST /api/vtu/electricity   { billerCode, meter, amount, pin }
 POST /api/vtu/cable         { billerCode, smartCard, packageCode, pin }
 POST /api/vtu/pins          { billerCode, quantity, pin }
 GET  /api/wallet
-POST /api/wallet/fund       { amount, method: "paystack"|"monnify"|"monnify_checkout" }
+POST /api/wallet/fund       { amount, method: "payrant"|"payrant_checkout"|"paystack"|"monnify"|"monnify_checkout" }
+POST /api/webhooks/payrant
 POST /api/webhooks/paystack
 POST /api/webhooks/monnify
 ```
@@ -110,14 +112,14 @@ Staff authenticate with dedicated username + password credentials at `/auth/admi
 | `/admin/transactions` | Search, filter, and audit orders |
 | `/admin/rates` | Prices: provider price, what customers and resellers pay, on/off |
 | `/admin/providers` | Primary/fallback routing, health probes, logs |
-| `/admin/users` | Role, suspend (revokes sessions), KYC |
-| `/admin/wallets` | Manual credit dual-approval |
-| `/admin/disputes` | Open/resolve + atomic refund with commission clawback |
+| `/admin/users` | Customers: role, suspend (revokes sessions), KYC |
+| `/admin/wallets` | Manual credit or debit, approved by a second admin |
+| `/admin/disputes` | Open and resolve disputes; refund what an order still owes, once, with commission clawback |
 | `/admin/gateways` | Payment gateway toggles |
 | `/admin/integrations` | Runtime rail health (Postgres, Redis, Sendchamp, Brevo, VTU) |
-| `/admin/settings` | Referral/agent thresholds and brand settings |
+| `/admin/settings` | Referral and agent thresholds, support WhatsApp number, company number in the public footer |
 | `/admin/audit` | Full audit trail with actor IP |
-| `/admin/team` | Change your own password; super admins add, reset and suspend admins |
+| `/admin/team` | Admin access: change your own password; super admins add, reset and suspend admins |
 
 ## Environment
 
@@ -129,6 +131,8 @@ Key production variables:
 - `CRON_SECRET` (`>= 32` chars)
 - `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 - `REALTIME_WS_PUBLISH_SECRET`, `REALTIME_WS_TICKET_SECRET` (if running `services/realtime-ws/`)
-- `SENDCHAMP_API_KEY`, `SENDCHAMP_WEBHOOK_SECRET`, `BREVO_SMTP_USER`, `BREVO_SMTP_PASS`
+- `SENDCHAMP_API_KEY`, `SENDCHAMP_WEBHOOK_SECRET`, `BREVO_SMTP_USER`, `BREVO_SMTP_PASSWORD`
+- `PAYRANT_API_KEY`, `PAYRANT_WEBHOOK_SECRET` (optional: `PAYRANT_CREDIT_MODE=gross` credits the full deposit and absorbs their fee, the default `net` does not; `PAYRANT_BASE_URL`)
+- `PREMBLY_API_KEY` for identity checks, `IDENTITY_VAULT_SECRET` to encrypt the saved slips (falls back to `SESSION_SECRET`; changing it makes earlier slips unreadable)
 - `MONNIFY_API_KEY`, `MONNIFY_SECRET_KEY`, `MONNIFY_CONTRACT_CODE`, `PAYSTACK_SECRET_KEY`
 - `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` (add exact callback URL to Google Cloud Authorized redirect URIs and page origin to Authorized JavaScript origins)

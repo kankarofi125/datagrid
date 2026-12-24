@@ -8,8 +8,11 @@ import type { ScheduleFrequency, TxService } from "@prisma/client";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { quoteAirtime, quotePlan, readPricingRules } from "@/lib/pricing/quote";
+import { withUserLocked } from "@/lib/user-lock";
 
 const MAX_SCHEDULES_PER_USER = 10;
+/** The same schedule again within this time is a repeated tap or a retry, not a second one. */
+const REPEAT_MS = 2 * 60 * 1000;
 
 export async function GET() {
   const session = await requireUser();
@@ -88,16 +91,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const existingCount = await prisma.scheduledTopUp.count({
-    where: { userId: session.userId },
-  });
-  if (existingCount >= MAX_SCHEDULES_PER_USER) {
-    return privateJson(
-      { error: `Maximum of ${MAX_SCHEDULES_PER_USER} schedules per account` },
-      { status: 400 }
-    );
-  }
-
   const local = toLocalPhone(String(body.phone || ""));
   if (!local) {
     return privateJson({ error: "Invalid phone" }, { status: 400 });
@@ -159,7 +152,9 @@ export async function POST(req: Request) {
       return privateJson({ error: "Select a valid active data plan" }, { status: 400 });
     }
     const quote = quotePlan(rules, plan, user.role);
-    if (!quote.ok) return privateJson({ error: quote.error }, { status: quote.status });
+    if (!quote.ok) {
+      return privateJson({ error: quote.error, code: quote.code }, { status: quote.status });
+    }
     resolvedPlanId = plan.id;
     resolvedNetworkCode = plan.network.code.toUpperCase();
   } else {
@@ -180,7 +175,9 @@ export async function POST(req: Request) {
       value: amount,
       role: user.role,
     });
-    if (!quote.ok) return privateJson({ error: quote.error }, { status: quote.status });
+    if (!quote.ok) {
+      return privateJson({ error: quote.error, code: quote.code }, { status: quote.status });
+    }
     resolvedAmount = amount;
   }
 
@@ -191,23 +188,36 @@ export async function POST(req: Request) {
     minuteWat,
   });
 
-  const row = await prisma.scheduledTopUp.create({
-    data: {
-      userId: session.userId,
-      service,
-      phone: local,
-      networkCode: resolvedNetworkCode,
-      planId: resolvedPlanId,
-      amount: resolvedAmount,
-      frequency,
-      dayOfWeek: frequency === "WEEKLY" ? dayOfWeek : null,
-      hourWat,
-      minuteWat,
-      nextRunAt,
-      isActive: true,
-    },
-    include: { plan: true },
+  const wanted = {
+    userId: user.id,
+    service,
+    phone: local,
+    networkCode: resolvedNetworkCode,
+    planId: resolvedPlanId,
+    amount: resolvedAmount,
+    frequency,
+    dayOfWeek: frequency === "WEEKLY" ? dayOfWeek : null,
+    hourWat,
+    minuteWat,
+    isActive: true,
+  };
+  const row = await withUserLocked(user.id, async (tx) => {
+    // Before the limit: a repeat adds nothing, so it is fine with ten schedules as well.
+    const same = await tx.scheduledTopUp.findFirst({
+      where: { ...wanted, createdAt: { gt: new Date(Date.now() - REPEAT_MS) } },
+      include: { plan: true },
+    });
+    if (same) return same;
+    const count = await tx.scheduledTopUp.count({ where: { userId: user.id } });
+    if (count >= MAX_SCHEDULES_PER_USER) return null;
+    return tx.scheduledTopUp.create({ data: { ...wanted, nextRunAt }, include: { plan: true } });
   });
+  if (!row) {
+    return privateJson(
+      { error: `Maximum of ${MAX_SCHEDULES_PER_USER} schedules per account` },
+      { status: 400 }
+    );
+  }
   await invalidate(CacheTags.schedules(session.userId), true);
 
   return privateJson({

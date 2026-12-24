@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState, useTransition, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/Button";
+import { Button, ButtonLink } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { PhoneInput } from "@/components/ui/PhoneInput";
 import { Sheet } from "@/components/ui/Sheet";
@@ -12,11 +12,15 @@ import { Spinner } from "@/components/ui/Spinner";
 import { formatServiceLabel } from "@/components/ui/StatusBadge";
 import { formatNaira, MAX_TRANSFER_NGN } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
-import { BalanceAmount } from "@/components/ui/BalanceAmount";
-import { BalanceEyeButton } from "@/components/ui/BalanceEyeToggle";
+import { WalletSkeleton } from "@/components/layout/PageSkeletons";
+import { LoadFailure } from "@/components/ui/Skeleton";
+import { Glyph, type GlyphName } from "@/components/ui/Glyph";
+import { BalanceTile } from "@/components/dashboard/BalanceTile";
+import { CardTitle } from "@/components/dashboard/shared";
+import { PageShell } from "@/components/motion/PageChrome";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 import { PinEntry } from "@/components/buy/PinEntry";
+import { orderKeys } from "@/lib/order-keys";
 import { readPinProblem, type PinProblem } from "@/lib/pin-feedback";
 import { useBlockingLoader } from "@/components/ui/BlockingLoader";
 import { ReceiptCard } from "@/components/buy/ReceiptCard";
@@ -53,16 +57,35 @@ type RecipientLookupState =
 
 function recipientInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "IP";
+  if (parts.length === 0) return "DG";
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
 }
 
-function makeClientTransferKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
+const TRANSFER = "/api/wallet/transfer";
+const PAYOUT = "/api/wallet/commission/payout";
+const NO_ANSWER = "No answer yet. Enter your PIN to try again: the money moves only once.";
+
+/**
+ * Sends a transfer or payout under a key that stays the same until the server has said what
+ * became of it. Null when no answer came back.
+ */
+async function sendMoney(endpoint: string, order: object, pin: string) {
+  const attempt = orderKeys.open(endpoint, order);
+  orderKeys.sending(attempt);
+  try {
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...order, pin, idempotencyKey: attempt.key }),
+    });
+    const data = await res.json();
+    orderKeys.heard(attempt, { ok: res.ok, status: res.status, code: data.code });
+    return { ok: res.ok, data };
+  } catch {
+    orderKeys.heard(attempt, null);
+    return null;
   }
-  return `xfer-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 const QUICK_SEND = [500, 1000, 2000, 5000];
@@ -71,10 +94,10 @@ const QUICK_FUND = [1000, 2000, 5000, 10000];
 const PARTNER_FEE_RATE = 0.01;
 
 type WalletTab = "fund" | "send" | "statement";
-const TABS: [WalletTab, string][] = [
-  ["fund", "Fund"],
-  ["send", "Send"],
-  ["statement", "Statement"],
+const TABS: [WalletTab, string, GlyphName][] = [
+  ["fund", "Add money", "add"],
+  ["send", "Send", "send"],
+  ["statement", "Statement", "activity"],
 ];
 
 /** Memos can hold service codes ("WALLET_FUND", "EXAM_PIN DG-…", "Scheduled DATA"); show those as words. */
@@ -97,7 +120,7 @@ export default function WalletPage() {
   const [ledger, setLedger] = useState<LedgerRow[]>([]);
   const [virtualAccount, setVirtualAccount] =
     useState<DedicatedAccountInfo | null>(null);
-  const [profileMeta, setProfileMeta] = useState({ name: "", email: "" });
+  const [profileMeta, setProfileMeta] = useState({ name: "", email: "", phone: "" });
   const [ledgerFilter, setLedgerFilter] = useState<"ALL" | "CREDIT" | "DEBIT">("ALL");
   const { hidden } = useBalanceHidden();
   const [open, setOpen] = useState(false);
@@ -106,7 +129,6 @@ export default function WalletPage() {
   const [xferPhone, setXferPhone] = useState("");
   const [xferAmount, setXferAmount] = useState("500");
   const [xferPin, setXferPin] = useState("");
-  const [xferIdemKey, setXferIdemKey] = useState("");
   const [xferFormError, setXferFormError] = useState<string | null>(null);
   const [lookupCache, setLookupCache] = useState<{
     phone: string;
@@ -148,6 +170,7 @@ export default function WalletPage() {
           setProfileMeta({
             name: String(d.profile.name || ""),
             email: String(d.profile.email || ""),
+            phone: String(d.profile.phone || ""),
           });
         }
       })
@@ -264,7 +287,7 @@ export default function WalletPage() {
             phone: xferDigits,
             state: {
               status: "error",
-              error: data.error || "Could not find an DataGrid account.",
+              error: data.error || "Could not find a DataGrid account.",
             },
           });
           return;
@@ -304,7 +327,6 @@ export default function WalletPage() {
     setXferError(null);
     setXferPinProblem(null);
     setXferFormError(null);
-    setXferIdemKey("");
   }, []);
 
   /** Leaves the send tab. */
@@ -354,7 +376,9 @@ export default function WalletPage() {
       setXferFormError("Enter a transfer amount of at least ₦50.");
       return;
     }
-    if (amt > balance) {
+    // One that got no answer can have been paid already, which is why there is less in the wallet.
+    const { unanswered } = orderKeys.open(TRANSFER, { phone: digits, amount: amt });
+    if (amt > balance && !unanswered) {
       setXferFormError(
         `Insufficient wallet balance (${formatNaira(balance, { compact: true })} available).`
       );
@@ -366,7 +390,7 @@ export default function WalletPage() {
       document.activeElement.blur();
     }
     setXferPin("");
-    setXferIdemKey(makeClientTransferKey());
+    setXferError(unanswered ? NO_ANSWER : null);
     setXferStep("confirm");
     window.requestAnimationFrame(() => {
       xferConfirmHeadingRef.current?.focus({ preventScroll: true });
@@ -385,18 +409,14 @@ export default function WalletPage() {
           setXferError(null);
           setXferPinProblem(null);
           setTransferReceipt(null);
-          const res = await fetch("/api/wallet/transfer", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              phone: xferPhone,
-              amount: Number(xferAmount),
-              pin: code,
-              idempotencyKey: xferIdemKey || undefined,
-            }),
-          });
-          const data = await res.json();
-          if (!res.ok) {
+          const reply = await sendMoney(TRANSFER, { phone: xferDigits, amount: Number(xferAmount) }, code);
+          if (!reply) {
+            setXferPin("");
+            setXferError(NO_ANSWER);
+            return;
+          }
+          const { ok, data } = reply;
+          if (!ok) {
             const problem = readPinProblem(data);
             if (problem) setXferPinProblem(problem);
             else setXferError(data.error || "Transfer failed");
@@ -446,13 +466,14 @@ export default function WalletPage() {
         setPayoutError(null);
         setPayoutPinProblem(null);
         setPayoutReceipt(null);
-        const res = await fetch("/api/wallet/commission/payout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin: code }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
+        const reply = await sendMoney(PAYOUT, {}, code);
+        if (!reply) {
+          setPayoutPin("");
+          setPayoutError(NO_ANSWER);
+          return;
+        }
+        const { ok, data } = reply;
+        if (!ok) {
           const problem = readPinProblem(data);
           if (problem) setPayoutPinProblem(problem);
           else setPayoutError(data.error || "Payout failed");
@@ -518,10 +539,10 @@ export default function WalletPage() {
             className="flex items-center justify-between gap-2 focus:outline-none"
           >
             <span aria-current="step" className="text-[13px] font-medium text-ink/65">
-              Step 2 of 2 · Review and PIN
+              Check and enter your PIN
             </span>
             <Button
-              variant="ghost"
+              variant="soft"
               size="sm"
               className="max-lg:h-11"
               onClick={() => {
@@ -537,34 +558,28 @@ export default function WalletPage() {
             </Button>
           </div>
 
-          <div className="rounded-card border border-line">
-            <div className="border-b border-line px-4 py-4 text-center">
-              <p className="text-xs text-ink/65">You are sending</p>
-              <p className="num mt-1 text-[32px] font-bold leading-tight text-ink">
-                {formatNaira(parsedXferAmount)}
-              </p>
-            </div>
-            <dl className="px-4 py-1 text-sm">
-              <div className="flex items-center justify-between gap-3 border-b border-line py-3">
-                <dt className="text-ink/65">To</dt>
+          <div className="forest-card p-5">
+            <p className="text-sm font-semibold text-moss">You are sending</p>
+            <p className="display num mt-1 text-[2.75rem] text-ink">{formatNaira(parsedXferAmount)}</p>
+            <dl className="mt-5 text-sm">
+              <div className="flex items-start justify-between gap-3 border-t border-line py-3">
+                <dt className="text-ink/72">To</dt>
                 <dd className="min-w-0 text-right">
-                  <span className="block font-semibold text-ink">
+                  <span className="block font-bold text-ink">
                     {recipientLookup.status === "found"
                       ? recipientLookup.name
                       : "DataGrid user"}
                   </span>
-                  <span className="num text-xs text-ink/65">
+                  <span className="num text-[13px] text-ink/72">
                     {recipientLookup.status === "found"
                       ? recipientLookup.phone
                       : xferPhone}
                   </span>
                 </dd>
               </div>
-              <div className="flex items-center justify-between gap-3 py-3">
-                <dt className="text-ink/65">Balance after</dt>
-                <dd className="num font-semibold text-ink">
-                  {formatNaira(xferBalanceAfter)}
-                </dd>
+              <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
+                <dt className="text-ink/72">Balance after</dt>
+                <dd className="num font-bold text-ink">{formatNaira(xferBalanceAfter)}</dd>
               </div>
             </dl>
           </div>
@@ -600,9 +615,9 @@ export default function WalletPage() {
         <ReceiptCard {...payoutReceipt} celebrate onClose={closePayoutSheet} />
       ) : (
         <>
-          <div className="mb-4 rounded-card bg-well px-4 py-3 text-center">
-            <p className="text-xs text-ink/65">Available rewards</p>
-            <p className="num mt-0.5 text-2xl font-bold text-ink">
+          <div className="forest-card mb-4 p-5">
+            <p className="text-sm font-semibold text-moss">Available rewards</p>
+            <p className="display num mt-1 text-[2.25rem] text-ink">
               {formatNaira(commission)}
             </p>
           </div>
@@ -610,7 +625,7 @@ export default function WalletPage() {
             value={payoutPin}
             onChange={setPayoutPin}
             onComplete={(full) => {
-              if (commission < 1) {
+              if (commission < 1 && !orderKeys.open(PAYOUT, {}).unanswered) {
                 setPayoutError("No commission available");
                 return;
               }
@@ -632,7 +647,7 @@ export default function WalletPage() {
   );
 
   if (loading) {
-    return <SkeletonPage variant="wallet" />;
+    return <WalletSkeleton />;
   }
 
   if (loadError) {
@@ -651,59 +666,52 @@ export default function WalletPage() {
       : ledger.filter((l) => l.direction === ledgerFilter);
 
   return (
-    <div className="mx-auto max-w-[1320px] px-4 py-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+    <PageShell>
       <h1 className="sr-only">Wallet</h1>
 
       {msg && (
         <p
-          className="rise mb-4 flex items-start gap-2 rounded-control bg-info-soft [--i:0] px-4 py-3 text-sm font-medium text-ink"
+          className="rise mb-gutter flex items-start gap-2.5 rounded-[18px] bg-info-soft [--i:0] px-4 py-3.5 text-[15px] font-semibold text-info"
           role="status"
         >
-          <Icon name="info" size={18} className="mt-px shrink-0 text-info" />
+          <Icon name="info" size={18} className="mt-0.5 shrink-0" />
           {msg}
         </p>
       )}
 
       {/* One tree for both viewports: the columns dissolve on mobile and `order` takes over. */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-12 lg:items-start lg:gap-5">
-        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-5 xl:col-span-8">
-          <section className="bezel rise order-1" aria-label="Wallet balance">
-            <div className="bezel-inner navy-card p-5 lg:p-7">
-              <div className="flex items-center gap-1.5">
-                <h2 className="text-[13px] font-medium text-steel-light">Wallet balance</h2>
-                <BalanceEyeButton className="h-11 w-11 rounded-full text-steel-light opacity-100 hover:bg-white/10 hover:text-white lg:h-8 lg:w-8" />
-              </div>
-              <div className="mt-1 lg:mt-3">
-                <BalanceAmount amount={balance} hidden={hidden} variant="hero" className="text-white" />
-              </div>
-              <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex lg:mt-6">
-                <Button variant="inverse" onClick={() => selectTab("fund")}>
-                  <Icon name="plus" size={18} />
-                  Add money
-                </Button>
-                <Button variant="inverse-ghost" onClick={() => selectTab("send")}>
-                  <Icon name="send" size={18} />
-                  Send money
-                </Button>
-              </div>
-            </div>
-          </section>
+      <div className="flex flex-col gap-gutter lg:grid lg:grid-cols-12 lg:items-start">
+        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-gutter xl:col-span-8">
+          <BalanceTile balance={balance} phone={profileMeta.phone} className="rise order-1 min-h-52 lg:min-h-64" />
 
-          <div className="segmented rise order-2 flex [--i:1]" role="tablist" aria-label="Wallet sections">
-            {TABS.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`wallet-tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls="wallet-panel"
-                className="max-lg:!min-h-11"
-                onClick={() => selectTab(key)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className="rise order-2 grid grid-cols-3 gap-gutter [--i:1]" role="tablist" aria-label="Wallet sections">
+            {TABS.map(([key, label, glyph]) => {
+              const chosen = tab === key;
+              // Lit until one of the two money forms, with its own lit button, is open.
+              const lit = key === "fund" && tab === "statement";
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  id={`wallet-tab-${key}`}
+                  aria-selected={chosen}
+                  aria-controls="wallet-panel"
+                  className={cn(
+                    "pressable flex h-24 flex-col items-start justify-between p-3.5 text-left text-sm font-bold lg:h-28 lg:p-5 lg:text-lg",
+                    chosen ? "forest-card" : lit ? "amber-card hover:bg-brand-hover" : "surface surface-interactive"
+                  )}
+                  onClick={() => selectTab(key)}
+                >
+                  <Glyph
+                    name={glyph}
+                    size={26}
+                    cut={chosen ? "var(--forest)" : lit ? "var(--brand)" : "var(--card)"}
+                  />
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
           <div
@@ -717,14 +725,14 @@ export default function WalletPage() {
             {tab === "send" && (
               <form
                 onSubmit={proceedToTransferConfirm}
-                className="surface rise space-y-5 p-5 lg:p-6"
+                className="surface rise space-y-5 p-4 pt-5 lg:p-7"
                 style={after(0)}
                 noValidate
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  <h2 className="text-base font-semibold text-ink">Send to an DataGrid wallet</h2>
-                  <span aria-current="step" className="text-xs text-ink/60">
-                    Step 1 of 2 · Recipient and amount
+                  <h2 className="display text-[1.625rem] text-ink lg:text-[2rem]">Send to a DataGrid wallet</h2>
+                  <span aria-current="step" className="sr-only">
+                    Step 1 of 2: recipient and amount
                   </span>
                 </div>
 
@@ -750,10 +758,10 @@ export default function WalletPage() {
                     )}
 
                     {recipientLookup.status === "found" && (
-                      <div className="rise flex min-h-14 items-center gap-3 rounded-control border border-success/30 bg-success-soft px-3 py-2.5 [--i:0]">
+                      <div className="rise flex min-h-16 items-center gap-3 rounded-[18px] bg-success-soft px-3 py-2.5 [--i:0]">
                         <span
                           aria-hidden
-                          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-success text-[13px] font-semibold text-white"
+                          className="grid h-11 w-11 shrink-0 place-items-center rounded-control bg-forest text-sm font-bold text-white"
                         >
                           {recipientInitials(recipientLookup.name)}
                         </span>
@@ -766,7 +774,7 @@ export default function WalletPage() {
                             <span className="num">{recipientLookup.phone}</span>
                           </p>
                         </div>
-                        <Icon name="check-circle" className="shrink-0 text-success" />
+                        <Icon name="check" strokeWidth={2.6} className="mr-1 shrink-0 text-success" />
                       </div>
                     )}
 
@@ -797,7 +805,7 @@ export default function WalletPage() {
                       if (xferFormError) setXferFormError(null);
                     }}
                   />
-                  <div className="mt-2.5 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+                  <div className="mt-2 grid grid-cols-4 gap-1.5">
                     {QUICK_SEND.map((preset) => (
                       <button
                         key={preset}
@@ -807,7 +815,7 @@ export default function WalletPage() {
                           setXferAmount(String(preset));
                           if (xferFormError) setXferFormError(null);
                         }}
-                        className="chip num max-sm:px-2"
+                        className="chip num min-h-12! px-2!"
                       >
                         {formatNaira(preset, { compact: true })}
                       </button>
@@ -836,12 +844,16 @@ export default function WalletPage() {
             )}
 
             {tab === "statement" && (
-              <section className="surface overflow-hidden" aria-label="Wallet statement">
+              <section className="surface overflow-hidden pb-2" aria-label="Wallet statement">
                 {/* The card stays still; its heading and rows arrive. */}
-                <div className="rise flex flex-wrap items-center justify-between gap-3 px-4 py-4 lg:px-6" style={after(0)} data-reveal>
+                <div
+                  className="rise flex flex-wrap items-center justify-between gap-3 px-4 pb-3 pt-4 lg:px-6 lg:pt-6"
+                  style={after(0)}
+                  data-reveal
+                >
                   <div>
-                    <h2 className="text-base font-semibold text-ink">Statement</h2>
-                    <p className="text-xs text-ink/60">
+                    <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">Statement</h2>
+                    <p className="text-[13px] text-ink/65">
                       <span className="num">{filteredLedger.length}</span>{" "}
                       {filteredLedger.length === 1 ? "entry" : "entries"} from your latest 20
                     </p>
@@ -856,7 +868,7 @@ export default function WalletPage() {
                           if (key !== ledgerFilter) setSwitched(true);
                         }}
                         aria-pressed={ledgerFilter === key}
-                        className="max-lg:!min-h-11"
+                        className="max-lg:min-h-11!"
                       >
                         {key === "ALL" ? "All" : key === "CREDIT" ? "Money in" : "Money out"}
                       </button>
@@ -865,11 +877,8 @@ export default function WalletPage() {
                 </div>
 
                 {filteredLedger.length === 0 ? (
-                  <div key={ledgerFilter} className="rise flex flex-col items-center border-t border-line px-6 py-10 text-center" style={after(1)} data-reveal>
-                    <span className="icon-tile">
-                      <Icon name="receipt" />
-                    </span>
-                    <p className="mt-3 text-sm font-semibold text-ink">
+                  <div key={ledgerFilter} className="rise flex flex-col items-start gap-4 px-4 py-6 lg:px-6" style={after(1)} data-reveal>
+                    <p className="text-[15px] font-semibold text-ink">
                       {ledger.length === 0
                         ? "No movements yet"
                         : ledgerFilter === "CREDIT"
@@ -877,7 +886,7 @@ export default function WalletPage() {
                           : "No money out among these entries"}
                     </p>
                     {ledger.length === 0 && (
-                      <Button variant="secondary" className="mt-4" onClick={() => selectTab("fund")}>
+                      <Button variant="secondary" onClick={() => selectTab("fund")}>
                         Add money
                       </Button>
                     )}
@@ -887,7 +896,7 @@ export default function WalletPage() {
                     <div key={`${ledgerFilter}-${group.key}`}>
                       <h3
                         className={cn(
-                          "border-t border-line bg-well px-4 py-2 text-xs font-medium text-ink/65 lg:px-6",
+                          "px-4 pb-1 pt-4 text-[13px] font-semibold text-ink/65 lg:px-6",
                           filteredLedger.indexOf(group.rows[0]!) < 10 && "rise"
                         )}
                         style={after(1 + filteredLedger.indexOf(group.rows[0]!))}
@@ -907,7 +916,7 @@ export default function WalletPage() {
                               style={moves ? after(1 + place) : undefined}
                               data-reveal={moves ? "" : undefined}
                             >
-                              <div className="list-row border-t border-line px-4 lg:px-6">
+                              <div className="list-row px-4 lg:px-6">
                                 <span
                                   aria-hidden
                                   className={cn("icon-tile", isCredit && "bg-success-soft text-success")}
@@ -915,23 +924,23 @@ export default function WalletPage() {
                                   <Icon name={isCredit ? "arrow-down-left" : "arrow-up-right"} size={18} />
                                 </span>
                                 <div className="min-w-0 flex-1">
-                                  <p className="line-clamp-2 text-sm font-medium text-ink">
+                                  <p className="line-clamp-2 text-sm font-semibold text-ink lg:text-[15px]">
                                     {ledgerTitle(l.memo, isCredit)}
                                   </p>
-                                  <p className="num text-xs text-ink/60">{lagosTime(l.createdAt)}</p>
+                                  <p className="num text-xs text-ink/65">{lagosTime(l.createdAt)}</p>
                                 </div>
                                 <div className="shrink-0 text-right">
                                   <p
                                     className={cn(
-                                      "num text-sm font-semibold",
+                                      "num text-sm font-bold lg:text-[15px]",
                                       isCredit ? "text-success" : "text-ink"
                                     )}
                                   >
                                     {isCredit ? "+" : "−"}
                                     {formatNaira(l.amount)}
                                   </p>
-                                  <p className="num text-xs text-ink/60">
-                                    Bal {hidden ? "₦••••" : formatNaira(l.balanceAfter)}
+                                  <p className="num text-xs text-ink/65">
+                                    Balance {hidden ? "₦••••" : formatNaira(l.balanceAfter)}
                                   </p>
                                 </div>
                               </div>
@@ -944,17 +953,16 @@ export default function WalletPage() {
                 )}
                 <Link
                   href="/history"
-                  className="flex min-h-12 items-center justify-center gap-1 border-t border-line text-[13px] font-semibold text-brand hover:bg-well hover:text-brand-hover"
+                  className="mx-2 mt-2 flex min-h-12 items-center justify-center gap-1 rounded-[16px] bg-well text-sm font-semibold text-ink hover:bg-well-2"
                 >
                   All activity and receipts
-                  <Icon name="chevron-right" size={16} />
                 </Link>
               </section>
             )}
           </div>
         </div>
 
-        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-5 xl:col-span-4">
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-gutter xl:col-span-4">
           <div
             className={cn("rise [--i:2]", tab === "fund" ? "order-3" : "order-4")}
             data-reveal
@@ -972,59 +980,39 @@ export default function WalletPage() {
           </div>
 
           {commission > 0 && (
-            <section
-              className="surface rise order-5 flex flex-wrap items-center gap-3 p-5 [--i:3]"
-              aria-label="Referral rewards"
-              data-reveal
-            >
-              <span className="icon-tile bg-success-soft text-success">
-                <Icon name="gift" />
-              </span>
-              <div className="flex-1">
-                <p className="text-xs text-ink/65">Referral rewards</p>
-                <p className="num whitespace-nowrap text-xl font-bold text-ink">
+            <section className="surface rise order-5 p-5 [--i:3] lg:p-6" aria-label="Referral rewards" data-reveal>
+              <CardTitle href="/referrals" linkLabel="Open referrals">
+                Rewards
+              </CardTitle>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                <p className="display num whitespace-nowrap text-[2rem] text-ink">
                   {hidden ? "₦••••" : formatNaira(commission)}
                 </p>
+                <Button variant="secondary" onClick={() => setPayoutOpen(true)}>
+                  Move to wallet
+                </Button>
               </div>
-              <Button variant="secondary" size="sm" className="max-lg:h-11" onClick={() => setPayoutOpen(true)}>
-                Move to wallet
-              </Button>
             </section>
           )}
 
-          <section
-            className="surface rise order-6 p-5 [--i:4]"
-            aria-labelledby="wallet-limits"
-            data-reveal
-          >
-            <h2 id="wallet-limits" className="text-[15px] font-semibold text-ink">
-              Limits and help
+          <section className="surface rise order-6 p-5 [--i:4] lg:p-6" aria-labelledby="wallet-limits" data-reveal>
+            <h2 id="wallet-limits" className="text-[17px] font-bold tracking-[-0.02em] text-ink">
+              Limits
             </h2>
-            <dl className="mt-3 space-y-2 text-[13px]">
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink/65">Smallest transfer</dt>
-                <dd className="num font-semibold text-ink">{formatNaira(50, { compact: true })}</dd>
+            <dl className="mt-3 text-sm">
+              <div className="flex justify-between gap-3 py-2">
+                <dt className="text-ink/72">Smallest transfer</dt>
+                <dd className="num font-bold text-ink">{formatNaira(50, { compact: true })}</dd>
               </div>
-              <div className="flex justify-between gap-3">
-                <dt className="text-ink/65">Largest single transfer</dt>
-                <dd className="num font-semibold text-ink">
-                  {formatNaira(MAX_TRANSFER_NGN, { compact: true })}
-                </dd>
+              <div className="flex justify-between gap-3 border-t border-line py-2">
+                <dt className="text-ink/72">Largest transfer</dt>
+                <dd className="num font-bold text-ink">{formatNaira(MAX_TRANSFER_NGN, { compact: true })}</dd>
               </div>
             </dl>
-            <Link
-              href="/help"
-              className="mt-2 flex min-h-11 items-center justify-between gap-2 border-t border-line pt-2 text-[13px] font-semibold text-ink hover:text-brand"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Icon name="help" size={18} />
-                Get help with your wallet
-              </span>
-              <Icon name="chevron-right" size={16} />
-            </Link>
+            <ButtonLink href="/help" variant="soft" fullWidth className="mt-3">
+              Get help
+            </ButtonLink>
           </section>
-
-          <AirtimeToCashPreview />
         </div>
       </div>
 
@@ -1034,7 +1022,7 @@ export default function WalletPage() {
       {fundReceiptSheet}
       {xferSheet}
       {payoutSheet}
-    </div>
+    </PageShell>
   );
 }
 
@@ -1071,13 +1059,13 @@ function FundPanel({ hasAccount, style }: { hasAccount: boolean; style: CSSPrope
   const fee = Math.round(value * PARTNER_FEE_RATE * 100) / 100;
 
   return (
-    <section className="surface rise space-y-5 p-5 lg:p-6" style={style} data-reveal>
+    <section className="surface rise space-y-5 p-4 pt-5 lg:p-7" style={style} data-reveal>
       <div>
-        <h2 className="text-base font-semibold text-ink">Add money by bank transfer</h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-ink/65">
+        <h2 className="display text-[1.625rem] text-ink lg:text-[2rem]">Add money by bank transfer</h2>
+        <p className="mt-2 max-w-xl text-[15px] leading-normal text-ink/72">
           {hasAccount
-            ? "Send any amount to your account number from any Nigerian bank app. Your wallet is credited automatically."
-            : "Activate your dedicated account first. Then send money to it from any Nigerian bank app."}
+            ? "Send any amount to your account number from any Nigerian bank app. It arrives in your wallet by itself."
+            : "Activate your account number first. Then send money to it from any Nigerian bank app."}
         </p>
       </div>
 
@@ -1092,14 +1080,14 @@ function FundPanel({ hasAccount, style }: { hasAccount: boolean; style: CSSPrope
           value={amount}
           onChange={(e) => setAmount(e.target.value.replace(/\D/g, "").slice(0, 8))}
         />
-        <div className="mt-2.5 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
           {QUICK_FUND.map((preset) => (
             <button
               key={preset}
               type="button"
               aria-pressed={value === preset}
               onClick={() => setAmount(String(preset))}
-              className="chip num max-sm:px-2"
+              className="chip num min-h-12! px-2!"
             >
               {formatNaira(preset, { compact: true })}
             </button>
@@ -1107,49 +1095,20 @@ function FundPanel({ hasAccount, style }: { hasAccount: boolean; style: CSSPrope
         </div>
       </div>
 
-      <dl className="rounded-control bg-well px-4 py-1 text-[13px]">
-        <div className="flex justify-between gap-3 border-b border-line py-2.5">
-          <dt className="text-ink/65">You transfer</dt>
-          <dd className="num font-semibold text-ink">{formatNaira(value)}</dd>
+      <dl className="rounded-[18px] bg-well px-4 py-1 text-sm">
+        <div className="flex justify-between gap-3 border-b border-line py-3">
+          <dt className="text-ink/72">You transfer</dt>
+          <dd className="num font-bold text-ink">{formatNaira(value)}</dd>
         </div>
-        <div className="flex justify-between gap-3 border-b border-line py-2.5">
-          <dt className="text-ink/65">Partner fee (1%)</dt>
-          <dd className="num font-semibold text-ink">−{formatNaira(fee)}</dd>
+        <div className="flex justify-between gap-3 border-b border-line py-3">
+          <dt className="text-ink/72">Partner fee (1%)</dt>
+          <dd className="num font-bold text-ink">−{formatNaira(fee)}</dd>
         </div>
-        <div className="flex items-center justify-between gap-3 py-3">
-          <dt className="font-semibold text-ink">Wallet receives about</dt>
-          <dd className="num text-lg font-bold text-ink">{formatNaira(value - fee)}</dd>
+        <div className="flex items-center justify-between gap-3 py-3.5">
+          <dt className="font-bold text-ink">Your wallet gets about</dt>
+          <dd className="display num text-2xl text-ink">{formatNaira(value - fee)}</dd>
         </div>
       </dl>
-    </section>
-  );
-}
-
-function AirtimeToCashPreview() {
-  const [send, setSend] = useState(5000);
-  const rate = 0.75;
-  const get = Math.floor(send * rate);
-  return (
-    <section
-      className="rise order-7 rounded-card border border-dashed border-line-strong p-5 [--i:5]"
-      aria-label="Airtime to cash preview"
-      data-reveal
-    >
-      <p className="text-[13px] font-semibold text-ink">Airtime to cash is coming soon</p>
-      <label className="mt-3 flex items-center gap-2 text-[13px] text-ink/65">
-        <span>MTN airtime (₦)</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          className="num h-11 w-28 rounded-control border border-line-strong bg-card px-3 text-sm text-ink outline-none focus:border-navy focus:ring-2 focus:ring-steel-light/40"
-          value={send}
-          onChange={(e) => setSend(Number(e.target.value) || 0)}
-        />
-      </label>
-      <p className="mt-2 text-[13px] text-ink/65">
-        You would get about <span className="num font-semibold text-ink">{formatNaira(get)}</span> at an
-        indicative 75%.
-      </p>
     </section>
   );
 }

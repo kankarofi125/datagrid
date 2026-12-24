@@ -2,8 +2,8 @@ import type { DisputeStatus, TxService } from "@prisma/client";
 import { adminGate } from "@/lib/admin";
 import { prisma } from "@/lib/db";
 import { writeAudit } from "@/lib/audit";
-import { creditWalletInTx, runWalletTransaction } from "@/lib/wallet/service";
-import { reversePurchaseCommissionAndVolumeInTx } from "@/lib/commissions";
+import { refundableForEach, refundByHandInTx } from "@/lib/orders/settle";
+import { invalidateWalletCache, runWalletTransaction, WalletError } from "@/lib/wallet/service";
 import { cached, CacheKeys, CacheTags, CacheTTL, invalidate } from "@/lib/cache";
 import { privateJson } from "@/lib/http-cache";
 import { getClientIp } from "@/lib/rate-limit";
@@ -15,6 +15,11 @@ const REFUNDABLE_SERVICES: TxService[] = [
   "CABLE",
   "EXAM_PIN",
 ];
+
+const isOpenStatus = (status: DisputeStatus) => status === "OPEN" || status === "INVESTIGATING";
+
+/** Undoes everything a refund had started. */
+class NothingOwed extends Error {}
 
 const VALID_STATUSES: DisputeStatus[] = [
   "OPEN",
@@ -36,10 +41,17 @@ export async function GET() {
         include: {
           user: { select: { phoneLocal: true, name: true } },
           transaction: {
-            select: { orderRef: true, amount: true, status: true, service: true },
+            select: { id: true, userId: true, orderRef: true, amount: true, status: true, service: true },
           },
         },
       });
+      const refundable = await refundableForEach(
+        prisma,
+        disputes
+          .filter((dispute) => isOpenStatus(dispute.status))
+          .map((dispute) => dispute.transaction)
+          .filter((order) => REFUNDABLE_SERVICES.includes(order.service))
+      );
 
       return {
         disputes: disputes.map((dispute) => ({
@@ -51,6 +63,8 @@ export async function GET() {
           userPhone: dispute.user.phoneLocal,
           orderRef: dispute.transaction.orderRef,
           amount: Number(dispute.transaction.amount),
+          /** What "Resolve with refund" would pay right now. */
+          refundable: (isOpenStatus(dispute.status) && refundable.get(dispute.transactionId)) || 0,
           txStatus: dispute.transaction.status,
           service: dispute.transaction.service,
         })),
@@ -89,7 +103,12 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    if (tx.status !== "DELIVERED" && tx.status !== "PROCESSING") {
+    // An order that has ended can still be repaired while money is owed on it.
+    if (
+      tx.status !== "DELIVERED" &&
+      tx.status !== "PROCESSING" &&
+      !(await refundableForEach(prisma, [tx])).get(tx.id)
+    ) {
       return privateJson(
         { error: "Transaction is not eligible for dispute" },
         { status: 400 }
@@ -156,13 +175,19 @@ export async function PATCH(req: Request) {
   if (!dispute) {
     return privateJson({ error: "Not found" }, { status: 404 });
   }
-  if (dispute.status === "RESOLVED" || dispute.status === "REJECTED") {
+  if (!isOpenStatus(dispute.status)) {
     return privateJson(
       { error: "Dispute is already finalized" },
       { status: 409 }
     );
   }
 
+  if (wantRefund && status !== "RESOLVED") {
+    return privateJson(
+      { error: "Money only goes back when the dispute is resolved." },
+      { status: 400 }
+    );
+  }
   if (wantRefund && !REFUNDABLE_SERVICES.includes(dispute.transaction.service)) {
     return privateJson(
       { error: "Non-purchase transactions cannot be refunded via disputes" },
@@ -170,11 +195,9 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const affectedUsers = new Set<string>();
-  if (dispute.transaction.userId) affectedUsers.add(dispute.transaction.userId);
-
-  const outcome = await runWalletTransaction(
-    async (db) => {
+  let refund: Awaited<ReturnType<typeof refundByHandInTx>> = null;
+  try {
+    refund = await runWalletTransaction(async (db) => {
       const disputeClaim = await db.dispute.updateMany({
         where: { id, status: { in: ["OPEN", "INVESTIGATING"] } },
         data: {
@@ -183,46 +206,33 @@ export async function PATCH(req: Request) {
           resolvedBy: session!.userId,
         },
       });
-      if (disputeClaim.count !== 1) {
-        return { ok: false as const, reason: "CONFLICT" };
-      }
-
-      let refunded = false;
-      if (status === "RESOLVED" && wantRefund && dispute.transaction.userId) {
-        const txClaim = await db.transaction.updateMany({
-          where: {
-            id: dispute.transactionId,
-            status: "DELIVERED",
-            service: { in: REFUNDABLE_SERVICES },
-          },
-          data: { status: "REFUNDED" },
-        });
-        if (txClaim.count === 1) {
-          const amt = Number(dispute.transaction.amount);
-          await creditWalletInTx(db, {
-            userId: dispute.transaction.userId,
-            amount: amt,
-            transactionId: dispute.transaction.id,
-            memo: `Dispute refund ${dispute.transaction.orderRef}`,
-          });
-          const clawedUsers = await reversePurchaseCommissionAndVolumeInTx(db, {
-            transactionId: dispute.transaction.id,
-            buyerId: dispute.transaction.userId,
-            amount: amt,
-          });
-          for (const uid of clawedUsers) affectedUsers.add(uid);
-          refunded = true;
-        }
-      }
-
-      return { ok: true as const, refunded };
-    },
-    Array.from(affectedUsers)
-  );
-
-  if (!outcome.ok) {
-    return privateJson({ error: "Dispute already finalized" }, { status: 409 });
+      if (disputeClaim.count !== 1) throw new WalletError("Dispute already finalized", "INVALID");
+      if (!wantRefund) return null;
+      const paid = await refundByHandInTx(db, dispute.transactionId, "Dispute refund");
+      if (!paid) throw new NothingOwed();
+      return paid;
+    });
+  } catch (e) {
+    if (e instanceof NothingOwed) {
+      return privateJson(
+        {
+          error:
+            "Nothing is owed on this order: the wallet was never charged for it, or the money is already back. Resolve it without a refund.",
+          code: "NOTHING_OWED",
+        },
+        { status: 409 }
+      );
+    }
+    if (e instanceof WalletError) {
+      const busy = e.code === "CONFLICT";
+      return privateJson(
+        { error: busy ? "This order was changed at the same moment. Try again." : e.message },
+        { status: 409 }
+      );
+    }
+    throw e;
   }
+  await Promise.all((refund?.touched ?? []).map(invalidateWalletCache));
 
   await writeAudit({
     actorId: session!.userId,
@@ -230,10 +240,10 @@ export async function PATCH(req: Request) {
     entityType: "Dispute",
     entityId: id,
     ip: getClientIp(req),
-    before: { status: dispute.status, txStatus: dispute.transaction.status },
-    after: { status, refunded: outcome.refunded },
+    before: { status: dispute.status, txStatus: refund?.from ?? dispute.transaction.status },
+    after: { status, refunded: Boolean(refund), amount: refund?.amount },
   });
   await invalidate(CacheTags.admin, true).catch(() => {});
 
-  return privateJson({ ok: true, refunded: outcome.refunded });
+  return privateJson({ ok: true, refunded: Boolean(refund), amount: refund?.amount });
 }

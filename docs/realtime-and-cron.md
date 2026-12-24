@@ -24,6 +24,8 @@ An order whose provider reply was lost or unclear is settled without an admin. `
 
 An exam PIN order at Alrahuz, or any order at ClubKonnect, cannot be looked up if its reply never came. Only the 24 hours apply to those.
 
+Orders from before `SETTLES_ITSELF_FROM` (in `decide.ts`) are asked about once a day at most, and only a clear "delivered" or "failed" ends them. They are never refunded for being old or unknown, because an admin may have paid them back by hand already. Close those from `/admin/disputes`. Set that date to the moment this version goes live.
+
 The checks always run after a reply has been sent, so they never hold up a purchase or a page:
 
 - for about 40 seconds after the purchase itself

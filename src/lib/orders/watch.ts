@@ -12,7 +12,7 @@ import {
   type OrderAnswer,
 } from "@/lib/vtu/order-answer";
 import { askAbout, providersFor, readOrderList, recallOrder } from "@/lib/vtu/router-data";
-import { decide, LIMIT, type CheckState } from "./decide";
+import { decide, isFromBefore, LIMIT, SETTLES_ITSELF_FROM, type CheckState } from "./decide";
 import { finishOrder } from "./finish";
 import { deliverOrder, isOpen, needsCode, openOrder, OPEN, ORDER_SERVICES, refundOrder } from "./settle";
 
@@ -213,6 +213,8 @@ export async function checkOrder(
   if (!order?.userId) return null;
   const running = order.status === "PENDING" || !order.providerMeta;
   if (running && Date.now() - order.createdAt.getTime() < CUT_OFF) return order;
+  // Nobody can be asked how an identity check went, so one from before is left to an admin.
+  if (order.status !== "PENDING" && order.service === "IDENTITY" && isFromBefore(order)) return order;
   if (order.status === "PENDING" || order.service === "IDENTITY") {
     return (await refundOrder(order, { reason: ORDER_ENDED.interrupted })).order;
   }
@@ -284,23 +286,39 @@ export type Round = { checked: number; delivered: number; refunded: number; pend
 /** Asks about every waiting order that is due, a few at a time, until the time is up. */
 export async function checkWaitingOrders(opts: { budgetMs?: number } = {}): Promise<Round> {
   const stopAt = Date.now() + (opts.budgetMs ?? 20 * SECOND);
-  const open = await prisma.transaction.findMany({
-    where: { status: { in: OPEN }, service: { in: ORDER_SERVICES }, userId: { not: null } },
-    orderBy: { createdAt: "asc" },
-    take: 500,
-    select: { id: true, status: true, service: true, createdAt: true, providerMeta: true },
-  });
-  const due = open
-    .filter((order) => dueAt(order) <= Date.now())
-    .sort((a, b) => dueAt(a) - dueAt(b));
+  const open = { status: { in: OPEN }, service: { in: ORDER_SERVICES }, userId: { not: null } };
+  const select = { id: true, status: true, service: true, createdAt: true, providerMeta: true } as const;
+  const [fresh, before] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { ...open, createdAt: { gte: SETTLES_ITSELF_FROM } },
+      orderBy: { createdAt: "asc" },
+      take: 500,
+      select,
+    }),
+    // However many there are, each gets its turn: asking about one puts it at the back.
+    prisma.transaction.findMany({
+      where: {
+        ...open,
+        createdAt: { lt: SETTLES_ITSELF_FROM },
+        NOT: { service: "IDENTITY", status: "PROCESSING" },
+      },
+      orderBy: { updatedAt: "asc" },
+      take: 100,
+      select,
+    }),
+  ]);
+  const dueNow = (orders: typeof fresh) =>
+    orders.filter((order) => dueAt(order) <= Date.now()).sort((a, b) => dueAt(a) - dueAt(b));
+  // Those from before come last, so they only ever get the time that is left over.
+  const due = [...dueNow(fresh), ...dueNow(before)];
 
   const round: Round = { checked: 0, delivered: 0, refunded: 0, pending: 0 };
   const silence = new Map<string, number>();
   const work = async () => {
     for (let next = due.shift(); next && Date.now() < stopAt; next = due.shift()) {
       const provider = metaOf(next).engineProvider ?? "";
-      const old = Date.now() - next.createdAt.getTime() >= LIMIT;
-      if ((silence.get(provider) ?? 0) >= SILENT && !old) continue;
+      const lastChance = !isFromBefore(next) && Date.now() - next.createdAt.getTime() >= LIMIT;
+      if ((silence.get(provider) ?? 0) >= SILENT && !lastChance) continue;
       const order = await checkOrder(next.id).catch((error) => {
         console.error("[orders] check", next.id, error);
         return null;

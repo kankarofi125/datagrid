@@ -103,7 +103,7 @@ export async function POST(req: Request) {
       });
     }
     return privateJson(
-      { error: "Transfer already in progress or failed. Use a new request." },
+      { error: "This transfer did not go through. Start a new one.", code: "IDEMPOTENCY_FAILED" },
       { status: 409 }
     );
   }

@@ -54,6 +54,10 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      if (pending.emailUnsent) {
+        session.pendingSignup = { ...pending, emailUnsent: false };
+        await session.save();
+      }
       return NextResponse.json({
         ok: true,
         channel: "email",
