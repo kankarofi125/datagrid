@@ -27,6 +27,14 @@ export const NETWORK_LABELS: Record<NetworkCode, string> = {
   NINEMOBILE: "9mobile",
 };
 
+/** A network the way customers know it; anything that is not one of the four stays as it is. */
+export function networkName(code: string): string;
+export function networkName(code: string | null | undefined): string | null;
+export function networkName(code: string | null | undefined): string | null {
+  if (!code) return null;
+  return NETWORK_LABELS[code as NetworkCode] ?? code;
+}
+
 /**
  * Sanitize live typing/paste into local digit form (max 11).
  * Accepts 0812…, 812…, 234812…, +234812… and caps length.

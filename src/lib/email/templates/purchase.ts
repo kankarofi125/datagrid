@@ -2,6 +2,7 @@ import { appAbsoluteUrl } from "@/lib/domains";
 import { SITE_NAME } from "@/lib/site";
 import { BRAND } from "@/lib/brand-colors";
 import { formatNaira } from "@/lib/money";
+import { networkName } from "@/lib/phone";
 import { ORDER_NO_CODE, valueRows } from "@/lib/receipt-text";
 import {
   brandedEmailShell,
@@ -73,7 +74,7 @@ export function buildPurchaseEmailHtml(input: PurchaseEmailInput): string {
           value: formatNaira(row.naira),
         })),
         ...(input.networkCode
-          ? [{ label: "Network", value: input.networkCode }]
+          ? [{ label: "Network", value: networkName(input.networkCode) }]
           : []),
         ...(input.phone ? [{ label: "Recipient", value: input.phone }] : []),
         ...(input.customerName

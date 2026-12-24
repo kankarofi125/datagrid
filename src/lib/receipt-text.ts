@@ -1,6 +1,6 @@
 /** Wording and token layout shared by the receipts on the page, as a web page, a picture and a PDF. */
 import type { BrandTone } from "@/lib/brand-colors";
-import { formatPhoneDisplay } from "@/lib/phone";
+import { formatPhoneDisplay, networkName } from "@/lib/phone";
 import { formatNigeriaDateTime } from "@/lib/time";
 
 /** The two sides of money received from another wallet. */
@@ -130,7 +130,7 @@ export function receiptCells(
     ...product,
     ...valueRows(r.service, r.amount, r.faceValue).map((row) => ({ label: row.label, value: money(row.naira) })),
     ...numbers,
-    ...cell("Network", r.networkCode),
+    ...cell("Network", networkName(r.networkCode)),
     ...cell("Customer", r.customerName),
     ...cell("Account holder", r.transferIn ? null : r.payerName),
     ...paidWith,

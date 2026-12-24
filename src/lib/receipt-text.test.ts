@@ -70,6 +70,10 @@ describe("the facts on a ticket", () => {
       lines: ["Network + Status", "Customer"],
     });
   });
+  it("name the network the way customers know it", () => {
+    const { lines } = receiptCells({ orderRef: "DG-1", service: "AIRTIME", status: "DELIVERED", amount: 100, phone: "08091234567", networkCode: "NINEMOBILE" }, (naira) => `₦${naira}`);
+    assert.equal(lines.flat().find((c) => c.label === "Network")?.value, "9mobile");
+  });
   it("never leave the reference out silently: it is not a cell, the stub shows it", () => {
     assert.ok(!JSON.stringify(cells({})).includes("Reference"));
   });
