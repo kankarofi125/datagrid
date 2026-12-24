@@ -1,5 +1,5 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { SchedulesSkeleton } from "@/components/schedules/SchedulesSkeleton";
 
 export default function Loading() {
-  return <SkeletonPage variant="list" />;
+  return <SchedulesSkeleton />;
 }

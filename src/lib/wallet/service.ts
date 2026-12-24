@@ -181,22 +181,6 @@ export async function debitWalletInTx(
   return balanceAfter;
 }
 
-/** Credit wallet (funding, refunds, commissions) with bounded OCC retry. */
-export async function creditWallet(opts: {
-  userId: string;
-  amount: number;
-  transactionId?: string;
-  memo?: string;
-  kind?: WalletKind;
-}) {
-  assertPositiveKobo(opts.amount);
-  const balance = await withOccRetry(() =>
-    prisma.$transaction((tx) => creditWalletInTx(tx, opts))
-  );
-  await invalidateWalletCache(opts.userId);
-  return balance;
-}
-
 /** Debit wallet (purchases) with bounded OCC retry. Throws INSUFFICIENT if low. */
 export async function debitWallet(opts: {
   userId: string;
@@ -211,19 +195,6 @@ export async function debitWallet(opts: {
   );
   await invalidateWalletCache(opts.userId);
   return balance;
-}
-
-/** Refund after failed VTU — credit back with OCC retry. */
-export async function refundToWallet(opts: {
-  userId: string;
-  amount: number;
-  transactionId?: string;
-  memo?: string;
-}) {
-  return creditWallet({
-    ...opts,
-    memo: opts.memo || "Auto-refund",
-  });
 }
 
 /** Run an atomic multi-wallet operation inside a single Prisma transaction with OCC retry. */

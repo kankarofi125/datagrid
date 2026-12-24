@@ -8,9 +8,8 @@ export function LowDataToggle() {
 
   return (
     <SettingLine
-      icon="signal"
       title="Low data mode"
-      description="Skips heavy images and video. Better on 2G and 3G."
+      description="Skips heavy images and video."
       trailing={<Switch checked={lowData} label="Low data mode" onClick={() => toggle()} />}
     />
   );

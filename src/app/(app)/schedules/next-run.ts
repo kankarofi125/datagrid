@@ -48,3 +48,70 @@ export function describeSchedule(
   }
   return `Every month at ${time}`;
 }
+
+const DAY_MS = 86_400_000;
+
+/** A day number in Nigeria: whole days since 1970. */
+const watDay = (time: number) => Math.floor((time + WAT_OFFSET_MS) / DAY_MS);
+
+/** The same day next month, clamped, as the server steps a monthly schedule. */
+function nextMonth(day: number): number {
+  const date = new Date(day * DAY_MS);
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth();
+  const last = new Date(Date.UTC(year, month + 2, 0)).getUTCDate();
+  return Date.UTC(year, month + 1, Math.min(date.getUTCDate(), last)) / DAY_MS;
+}
+
+export type PlanDay = {
+  day: number;
+  date: Date;
+  past: boolean;
+  today: boolean;
+  planned: boolean;
+  next: boolean;
+};
+
+/**
+ * Whole weeks from this Monday, marking the days an active schedule will buy. Display only:
+ * it steps on from each schedule's own next run, which the server worked out.
+ */
+export function planDays(
+  schedules: { frequency: string; nextRunAt: string; isActive: boolean }[],
+  now = new Date()
+): PlanDay[] {
+  const today = watDay(now.getTime());
+  // Day 0 (1 January 1970) was a Thursday, three days after a Monday.
+  const start = today - ((today + 3) % 7);
+  const active = schedules.filter((s) => s.isActive);
+  // An overdue run is picked up today.
+  const firsts = active.map((s) => Math.max(today, watDay(new Date(s.nextRunAt).getTime())));
+  const next = firsts.length ? Math.min(...firsts) : null;
+  // Five weeks, or more if the next run is further off.
+  const length = Math.max(35, next === null ? 0 : Math.ceil((next - start + 1) / 7) * 7);
+  const end = start + length;
+
+  const planned = new Set<number>();
+  for (const s of active) {
+    const step = (day: number) =>
+      s.frequency === "DAILY" ? day + 1 : s.frequency === "WEEKLY" ? day + 7 : nextMonth(day);
+    let day = watDay(new Date(s.nextRunAt).getTime());
+    if (day < today) {
+      planned.add(today);
+      while (day <= today) day = step(day);
+    }
+    for (; day < end; day = step(day)) planned.add(day);
+  }
+
+  return Array.from({ length }, (_, i) => {
+    const day = start + i;
+    return {
+      day,
+      date: new Date(day * DAY_MS),
+      past: day < today,
+      today: day === today,
+      planned: planned.has(day),
+      next: day === next,
+    };
+  });
+}

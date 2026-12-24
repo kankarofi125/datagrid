@@ -8,9 +8,8 @@ export function HideBalanceToggle() {
 
   return (
     <SettingLine
-      icon={hidden ? "eye-off" : "eye"}
       title="Hide balance"
-      description="Masks your wallet balance on this device."
+      description="On this device."
       trailing={<Switch checked={hidden} label="Hide balance" onClick={toggle} />}
     />
   );

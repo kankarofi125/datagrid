@@ -78,7 +78,7 @@ export function ServiceHubNav({
       <h1 className="sr-only">{HEADINGS[active]}</h1>
       <nav
         aria-label="Services"
-        className="no-scrollbar flex snap-x scroll-px-3 gap-gutter overflow-x-auto px-3 lg:grid lg:grid-cols-6 lg:overflow-visible lg:px-0"
+        className="no-scrollbar flex snap-x scroll-px-3 gap-gutter overflow-x-auto px-3 md:grid md:grid-cols-6 md:overflow-visible lg:px-0"
       >
         {SERVICE_OPTIONS.map((service) => {
           const isSelected = displayActive === service.key;
@@ -95,7 +95,7 @@ export function ServiceHubNav({
               data-selected={isSelected}
               aria-current={isSelected ? "page" : undefined}
               className={cn(
-                "pressable relative flex h-[5.5rem] w-[5.5rem] shrink-0 snap-start flex-col justify-between p-3 lg:h-24 lg:w-auto lg:min-w-0 lg:p-4",
+                "pressable relative flex h-[5.5rem] w-[5.5rem] shrink-0 snap-start flex-col justify-between p-3 md:w-auto md:min-w-0 lg:h-24 lg:p-4",
                 isSelected ? "forest-card" : "surface surface-interactive text-ink"
               )}
             >

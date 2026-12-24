@@ -24,7 +24,7 @@ export async function POST(req: Request) {
   const reason = String(body.reason || "").trim().slice(0, 500);
   if (!orderRef || reason.length < 3) {
     return privateJson(
-      { error: "orderRef and a brief reason are required" },
+      { error: orderRef ? "Tell us in a few words what went wrong." : "Order not found" },
       { status: 400 }
     );
   }

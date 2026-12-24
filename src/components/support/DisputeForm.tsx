@@ -16,14 +16,19 @@ export function DisputeForm({ orderRef }: { orderRef: string }) {
     start(async () => {
       setError(null);
       setMsg(null);
-      const res = await fetch("/api/disputes", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderRef, reason }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Could not open dispute");
+      try {
+        const res = await fetch("/api/disputes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderRef, reason }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setError(data.error || "Could not open the dispute. Try again.");
+          return;
+        }
+      } catch {
+        setError("No answer yet. Check your connection and try again.");
         return;
       }
       setMsg("Dispute opened. Support will review.");
@@ -33,21 +38,15 @@ export function DisputeForm({ orderRef }: { orderRef: string }) {
 
   return (
     <form
-      className="surface p-5"
+      // Opens inside the receipt's own tile.
+      className="mt-4 border-t border-line pt-4"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
       }}
     >
-      <div className="flex items-center gap-3">
-        <span className="icon-tile">
-          <Icon name="alert" />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[15px] font-semibold text-ink">Dispute this order</p>
-          <p className="text-xs text-ink/60">We review every dispute on this order.</p>
-        </div>
-      </div>
+      <p className="text-[17px] font-bold tracking-[-0.02em] text-ink">Dispute this order</p>
+      <p className="mt-1 text-[13px] text-ink/65">We review every dispute on this order.</p>
       <div className="mt-4">
         <Input
           label="What went wrong?"

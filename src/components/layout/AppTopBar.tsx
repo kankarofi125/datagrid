@@ -56,7 +56,7 @@ export function AppTopBar({ balance, name, phone }: { balance: number; name?: st
         tucked && "-translate-y-full"
       )}
     >
-      <div className="mx-auto flex h-16 max-w-lg items-center gap-2.5 px-3">
+      <div className="mx-auto flex h-16 max-w-lg md:max-w-3xl items-center gap-2.5 px-3">
         <BackButton
           variant="floating"
           condensed

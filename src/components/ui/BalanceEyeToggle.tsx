@@ -1,7 +1,6 @@
 "use client";
 
 import { cn } from "@/lib/cn";
-import { BalanceAmount } from "@/components/ui/BalanceAmount";
 import { Icon } from "@/components/ui/Icon";
 import { useBalanceHidden } from "@/hooks/useBalanceHidden";
 
@@ -33,44 +32,5 @@ export function BalanceEyeButton({
     >
       <Icon name={hidden ? "eye-off" : "eye"} size={18} className={iconClassName} />
     </button>
-  );
-}
-
-/**
- * Amount + eye toggle; respects the shared hide preference.
- * Eye is always vertically centered beside the amount (no stray top margin).
- */
-export function BalanceWithEye({
-  amount,
-  variant = "hero",
-  compact,
-  className,
-  rowClassName,
-  eyeClassName,
-}: {
-  amount: number | string;
-  variant?: "hero" | "card" | "compact";
-  compact?: boolean;
-  className?: string;
-  rowClassName?: string;
-  eyeClassName?: string;
-}) {
-  const { hidden } = useBalanceHidden();
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center gap-1.5",
-        rowClassName
-      )}
-    >
-      <BalanceAmount
-        amount={amount}
-        hidden={hidden}
-        variant={variant}
-        compact={compact}
-        className={className}
-      />
-      <BalanceEyeButton className={eyeClassName} />
-    </div>
   );
 }

@@ -1,5 +1,5 @@
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { ReferralsSkeleton } from "@/components/referrals/ReferralsSkeleton";
 
 export default function Loading() {
-  return <SkeletonPage variant="referrals" />;
+  return <ReferralsSkeleton />;
 }

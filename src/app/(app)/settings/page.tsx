@@ -9,16 +9,14 @@ import { cached, CacheKeys } from "@/lib/cache";
 import { PinSettings } from "@/components/auth/PinSettings";
 import { Email2faSettings } from "@/components/auth/Email2faSettings";
 import { DedicatedAccountCard } from "@/components/settings/DedicatedAccountCard";
-import { DesktopProfileView } from "@/components/settings/DesktopProfileView";
 import { HapticsToggle } from "@/components/settings/HapticsToggle";
 import { LowDataToggle } from "@/components/settings/LowDataToggle";
 import { HideBalanceToggle } from "@/components/settings/HideBalanceToggle";
 import { ThemeSetting } from "@/components/settings/ThemeSetting";
-import { MobileProfileView } from "@/components/settings/MobileProfileView";
+import { ProfileView } from "@/components/settings/ProfileView";
 import { ProfileEditor } from "@/components/settings/ProfileEditor";
 import { CopyButton } from "@/components/settings/SettingsUI";
 import { tierLabel } from "@/components/settings/profile";
-import { MobileOnly, DesktopOnly } from "@/components/layout/Responsive";
 
 async function loadProfile(userId: string) {
   const [user, activeApiKeys] = await Promise.all([
@@ -143,11 +141,11 @@ export default async function SettingsPage() {
       <div className="flex items-center justify-between gap-3 rounded-control bg-well p-4">
         <div className="min-w-0">
           <p className="text-xs text-ink/65">Referral code</p>
-          <p className="num break-all text-lg font-bold tracking-[0.04em] text-ink">
+          <p className="display num break-all text-[22px] text-ink">
             {profile.referralCode}
           </p>
         </div>
-        <CopyButton value={profile.referralCode} label="Copy referral code" />
+        <CopyButton value={profile.referralCode} label="Copy referral code" className="bg-card" />
       </div>
       <dl className="divide-y divide-line text-[13px]">
         <DetailRow label="Verification tier" value={tierLabel(profile.kycTier)} />
@@ -178,37 +176,18 @@ export default async function SettingsPage() {
   );
 
   return (
-    <>
-      <h1 className="sr-only">Profile and security</h1>
-      <MobileOnly>
-        <MobileProfileView
-          profile={profile}
-          completion={completion}
-          personalSheet={personalNode}
-          pinSheet={pinNode}
-          twofaSheet={twofaNode}
-          bankingSheet={bankingNode}
-          preferences={preferencesNode}
-          accountSheet={accountNode}
-          showGoogle={showGoogle}
-        />
-      </MobileOnly>
-
-      <DesktopOnly>
-        <DesktopProfileView
-          profile={profile}
-          completion={completion}
-          memberSince={formatDate(profile.createdAt)}
-          personalPanel={personalNode}
-          pinPanel={pinNode}
-          twofaPanel={twofaNode}
-          bankingPanel={bankingNode}
-          preferencesPanel={preferencesNode}
-          accountPanel={accountNode}
-          showGoogle={showGoogle}
-        />
-      </DesktopOnly>
-    </>
+    <ProfileView
+      profile={profile}
+      completion={completion}
+      memberSince={formatDate(profile.createdAt)}
+      personalPanel={personalNode}
+      pinPanel={pinNode}
+      twofaPanel={twofaNode}
+      bankingPanel={bankingNode}
+      preferences={preferencesNode}
+      accountPanel={accountNode}
+      showGoogle={showGoogle}
+    />
   );
 }
 

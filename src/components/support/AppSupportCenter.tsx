@@ -9,9 +9,11 @@ import {
   FieldLabel,
   FieldMessage,
 } from "@/components/ui/Field";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { SkeletonPage } from "@/components/ui/Skeleton";
+import { Glyph, type GlyphName } from "@/components/ui/Glyph";
+import { PageShell } from "@/components/motion/PageChrome";
+import { HelpSkeleton } from "@/components/support/HelpSkeleton";
 import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { formatNigeriaDateTime } from "@/lib/time";
@@ -181,7 +183,7 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string | nu
   }
 
   if (loading) {
-    return <SkeletonPage variant="panel" />;
+    return <HelpSkeleton />;
   }
 
   const userName = data?.user.name || "DataGrid member";
@@ -209,344 +211,287 @@ export function AppSupportCenter({ whatsappPhone }: { whatsappPhone: string | nu
   );
 
   return (
-    <div className="w-full max-w-full space-y-4 overflow-x-clip px-4 pb-8 pt-4 sm:px-6 lg:space-y-5 lg:px-8 lg:py-8 xl:px-10">
-      <div className="rise flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-ink lg:text-[28px]">
-            How can we help?
-          </h1>
-          <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink/65">
-            {whatsappPhone ? "Chat with us, send" : "Send"} a ticket or find a quick answer. We
-            reply from 07:00 to 22:00 WAT.
-          </p>
-        </div>
-        {openTicketCount > 0 && (
-          <a
-            href="#support-cases"
-            className="inline-flex min-h-11 shrink-0 items-center gap-2 self-start rounded-full bg-warning-soft px-3.5 text-[13px] font-medium text-warning sm:self-auto"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
-            {openTicketCount} open case{openTicketCount > 1 ? "s" : ""}
-          </a>
-        )}
-      </div>
-
-      {loadErr && (
-        <div
-          role="alert"
-          className="rise flex items-center gap-3 rounded-control bg-danger-soft py-1 pl-4 pr-2 text-[13px] text-danger"
-        >
-          <Icon name="alert" size={18} />
-          <span className="min-w-0 flex-1">Couldn’t load your past tickets.</span>
-          <button type="button" onClick={load} className="min-h-11 px-2 font-semibold underline">
-            Retry
-          </button>
-        </div>
-      )}
-
-      <div
-        className={cn(
-          "rise grid gap-4 [--i:1] lg:gap-5",
-          whatsappPhone ? "sm:grid-cols-3" : "sm:grid-cols-2"
-        )}
-      >
-        {whatsappPhone && (
-          <a
-            href={waHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="forest-card pressable flex items-center gap-3 p-4 text-white lg:p-5"
-          >
-            <ContactBody
-              icon="whatsapp"
-              title="Chat on WhatsApp"
-              caption="Talk to a person"
-              inverse
-            />
-          </a>
-        )}
-        <a href="#support-form" className="surface surface-interactive flex items-center gap-3 p-4 lg:p-5">
-          <ContactBody icon="mail" title="Send a ticket" caption="Tracked in this app" />
-        </a>
-        <Link href="/history" className="surface surface-interactive flex items-center gap-3 p-4 lg:p-5">
-          <ContactBody icon="receipt" title="View receipts" caption="Tokens, PINs and status" />
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12 lg:gap-5">
-        <div className="min-w-0 space-y-4 lg:col-span-7 lg:space-y-5">
-          <div className="min-w-0">
-            <section
-              className="surface rise min-w-0 p-5 [--i:2] lg:p-6"
-              aria-labelledby="faq-title"
-              data-reveal
-            >
-              <h2 id="faq-title" className="text-base font-semibold text-ink">
-                Quick answers
-              </h2>
-              <div className="relative mt-3">
-                <Icon
-                  name="search"
-                  size={18}
-                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/60"
-                />
-                <input
-                  type="search"
-                  value={faqQuery}
-                  onChange={(e) => setFaqQuery(e.target.value)}
-                  placeholder="Search answers"
-                  aria-label="Search answers"
-                  className={cn(FIELD_CONTROL_CLASS, "h-12 w-full rounded-control pl-11 pr-3.5 text-base sm:text-sm")}
-                />
-              </div>
-              {faqs.length === 0 ? (
-                <p className="mt-4 text-sm text-ink/60">
-                  No answer matches that. Send us a ticket below.
-                </p>
-              ) : (
-                <div className="mt-2 divide-y divide-line">
-                  {faqs.map((item) => (
-                    <details key={item.q} className="smooth-details group">
-                      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-sm font-medium text-ink marker:hidden [&::-webkit-details-marker]:hidden">
-                        <span className="min-w-0 flex-1">{item.q}</span>
-                        <Icon
-                          name="chevron-down"
-                          size={18}
-                          className="text-ink/60 transition-transform group-open:rotate-180"
-                        />
-                      </summary>
-                      <p className="pb-4 pr-8 text-[13px] leading-relaxed text-ink/72">
-                        {item.a}
-                      </p>
-                    </details>
-                  ))}
-                </div>
-              )}
-            </section>
-          </div>
-
-          <div className="min-w-0">
-            <form
-              id="support-form"
-              onSubmit={submitTicket}
-              className="surface rise min-w-0 scroll-mt-24 space-y-5 p-5 [--i:3] lg:p-6"
-              data-reveal
-            >
-              <div>
-                <h2 className="text-base font-semibold text-ink">Send a ticket</h2>
-                <p className="mt-1 text-[13px] text-ink/60">
-                  {whatsappPhone
-                    ? "Your topic, order and message are also added to the WhatsApp chat."
-                    : "Pick a topic, and the order if it is about one."}
-                </p>
-              </div>
-
-              <div>
-                <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>Topic</p>
-                <div className="flex flex-wrap gap-2">
-                  {TOPICS.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setTopic(item)}
-                      aria-pressed={topic === item}
-                      className="chip"
-                    >
-                      {TOPIC_LABELS[item]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {data && data.recentOrders.length > 0 && (
-                <div className="min-w-0">
-                  <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>
-                    Attach a recent order (optional)
-                  </p>
-                  <div className="no-scrollbar flex w-full max-w-full gap-2 overflow-x-auto p-px">
-                    {data.recentOrders.slice(0, 8).map((ord) => {
-                      const active = selectedOrderRef === ord.orderRef;
-                      return (
-                        <button
-                          key={ord.orderRef}
-                          type="button"
-                          aria-pressed={active}
-                          data-selected={active}
-                          onClick={() =>
-                            setSelectedOrderRef(active ? "" : ord.orderRef)
-                          }
-                          className="option-card pressable shrink-0 px-3.5 py-2.5 text-left"
-                        >
-                          <span className="flex items-center justify-between gap-3">
-                            <span className="text-[13px] font-semibold text-ink">
-                              {SERVICE_NAMES[ord.service] || ord.service}
-                            </span>
-                            <span className="num text-[13px] font-semibold text-ink">
-                              {formatNaira(ord.amount, { compact: true })}
-                            </span>
-                          </span>
-                          <span className="num mt-0.5 block text-[11px] text-ink/60">
-                            {ord.orderRef}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <FieldLabel htmlFor="support-order-ref" className="mb-1.5 block">
-                  Order reference (optional)
-                </FieldLabel>
-                <input
-                  id="support-order-ref"
-                  type="text"
-                  value={selectedOrderRef}
-                  onChange={(e) => setSelectedOrderRef(e.target.value)}
-                  placeholder="DG-…"
-                  className={cn(FIELD_CONTROL_CLASS, "num h-12 w-full rounded-control px-3.5 text-base sm:text-sm")}
-                />
-              </div>
-
-              <div>
-                <FieldLabel htmlFor="support-message" className="mb-1.5 block">
-                  What happened?
-                </FieldLabel>
-                <textarea
-                  id="support-message"
-                  rows={4}
-                  value={message}
-                  onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Tell us what went wrong and when"
-                  className={cn(FIELD_CONTROL_CLASS, "w-full resize-none rounded-control px-3.5 py-3 text-base sm:text-sm")}
-                />
-              </div>
-
-              {submitErr && <FieldMessage error={submitErr} />}
-              {submitOk && (
-                <p
-                  role="status"
-                  className="rise flex items-start gap-2 rounded-control bg-success-soft px-3.5 py-3 text-[13px] font-medium text-success [--i:0]"
+    <PageShell>
+      <div className="bento lg:grid-cols-12 lg:items-start">
+        <div className="contents lg:col-span-7 lg:flex lg:flex-col lg:gap-gutter">
+          <section className="forest-card rise order-1 min-w-0 p-5 lg:p-7" aria-labelledby="help-title">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h1 id="help-title" className="display text-[clamp(1.9rem,8vw,2.75rem)] text-ink">
+                How can we help?
+              </h1>
+              {openTicketCount > 0 && (
+                <a
+                  href="#support-cases"
+                  className="num inline-flex min-h-11 shrink-0 items-center rounded-control bg-warning-soft px-3.5 text-[13px] font-bold text-warning"
                 >
-                  <Icon name="check-circle" size={18} />
-                  {submitOk}
+                  {openTicketCount} open case{openTicketCount > 1 ? "s" : ""}
+                </a>
+              )}
+            </div>
+            <div className="relative mt-5">
+              <Icon
+                name="search"
+                size={18}
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink/72"
+              />
+              <input
+                type="search"
+                value={faqQuery}
+                onChange={(e) => setFaqQuery(e.target.value)}
+                placeholder="Search answers"
+                aria-label="Search answers"
+                className={cn(FIELD_CONTROL_CLASS, "h-13 w-full rounded-control pl-11 pr-3.5 text-base")}
+              />
+            </div>
+            {faqs.length === 0 ? (
+              <p className="mt-4 text-sm text-ink/72">No answer matches that. Send us a ticket below.</p>
+            ) : (
+              <div className="mt-2 divide-y divide-line">
+                {faqs.map((item) => (
+                  <details key={item.q} className="smooth-details group">
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-3 text-[15px] font-bold text-ink marker:hidden [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1">{item.q}</span>
+                      <Icon
+                        name="chevron-down"
+                        size={18}
+                        className="text-ink/72 transition-transform group-open:rotate-180"
+                      />
+                    </summary>
+                    <p className="pb-4 pr-8 text-sm leading-relaxed text-ink/80">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <form
+            id="support-form"
+            onSubmit={submitTicket}
+            className="surface rise order-3 min-w-0 scroll-mt-24 space-y-5 p-5 lg:p-7"
+            style={step(2)}
+          >
+            <div>
+              <h2 className="display text-[26px] text-ink">Send a ticket</h2>
+              {whatsappPhone && (
+                <p className="mt-1.5 text-[13px] text-ink/65">
+                  Your topic, order and message are also added to the WhatsApp chat.
                 </p>
               )}
+            </div>
 
-              <Button type="submit" size="lg" fullWidth disabled={pending}>
-                {pending ? "Submitting ticket…" : "Submit ticket"}
-              </Button>
-            </form>
-          </div>
+            <div>
+              <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>Topic</p>
+              <div className="flex flex-wrap gap-2">
+                {TOPICS.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setTopic(item)}
+                    aria-pressed={topic === item}
+                    className="chip"
+                  >
+                    {TOPIC_LABELS[item]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {data && data.recentOrders.length > 0 && (
+              <div className="min-w-0">
+                <p className={cn(FIELD_LABEL_CLASS, "mb-2")}>Attach a recent order (optional)</p>
+                <div className="no-scrollbar flex w-full max-w-full gap-2 overflow-x-auto p-px">
+                  {data.recentOrders.slice(0, 8).map((ord) => {
+                    const active = selectedOrderRef === ord.orderRef;
+                    return (
+                      <button
+                        key={ord.orderRef}
+                        type="button"
+                        aria-pressed={active}
+                        data-selected={active}
+                        onClick={() => setSelectedOrderRef(active ? "" : ord.orderRef)}
+                        className="option-card pressable shrink-0 px-3.5 py-2.5 text-left"
+                      >
+                        <span className="flex items-center justify-between gap-3">
+                          <span className="text-[13px] font-semibold text-ink">
+                            {SERVICE_NAMES[ord.service] || ord.service}
+                          </span>
+                          <span className="num text-[13px] font-semibold text-ink">
+                            {formatNaira(ord.amount, { compact: true })}
+                          </span>
+                        </span>
+                        <span className="num mt-0.5 block text-[11px] text-ink/65">{ord.orderRef}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <FieldLabel htmlFor="support-order-ref" className="mb-1.5 block">
+                Order reference (optional)
+              </FieldLabel>
+              <input
+                id="support-order-ref"
+                type="text"
+                value={selectedOrderRef}
+                onChange={(e) => setSelectedOrderRef(e.target.value)}
+                placeholder="DG-…"
+                className={cn(FIELD_CONTROL_CLASS, "num h-12 w-full rounded-control px-3.5 text-base sm:text-sm")}
+              />
+            </div>
+
+            <div>
+              <FieldLabel htmlFor="support-message" className="mb-1.5 block">
+                What happened?
+              </FieldLabel>
+              <textarea
+                id="support-message"
+                rows={4}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Tell us what went wrong and when"
+                className={cn(FIELD_CONTROL_CLASS, "w-full resize-none rounded-control px-3.5 py-3 text-base sm:text-sm")}
+              />
+            </div>
+
+            {submitErr && <FieldMessage error={submitErr} />}
+            {submitOk && (
+              <p
+                role="status"
+                className="rise flex items-start gap-2 rounded-control bg-success-soft px-3.5 py-3 text-[13px] font-medium text-success [--i:0]"
+              >
+                <Icon name="check-circle" size={18} />
+                {submitOk}
+              </p>
+            )}
+
+            <Button type="submit" size="lg" fullWidth disabled={pending}>
+              {pending ? "Submitting ticket…" : "Submit ticket"}
+            </Button>
+          </form>
         </div>
 
-        <div className="min-w-0 lg:col-span-5">
-          <div className="min-w-0">
-            <section id="support-cases" className="surface min-w-0 scroll-mt-24 overflow-hidden">
-              <div className="rise flex items-center justify-between gap-2 px-5 py-4 [--i:3]" data-reveal>
-                <h2 className="text-base font-semibold text-ink">
-                  Your tickets and disputes
-                </h2>
-                <span className="num rounded-full bg-well px-2.5 py-0.5 text-xs font-semibold text-ink/72">
-                  {caseCount}
-                </span>
-              </div>
-
-              {!data || caseCount === 0 ? (
-                <div className="rise flex flex-col items-center border-t border-line px-6 py-8 text-center [--i:4]" data-reveal>
-                  <span className="icon-tile">
-                    <Icon name="help" />
+        <div className="contents lg:col-span-5 lg:flex lg:flex-col lg:gap-gutter">
+          <div className="bento order-2 grid-cols-2">
+            {whatsappPhone && (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="moss-panel surface-interactive rise col-span-2 flex min-h-24 items-center gap-4 p-5 text-ink"
+              >
+                <Icon name="whatsapp" size={30} />
+                <span className="min-w-0 flex-1">
+                  <span className="display block text-[22px]">Chat on WhatsApp</span>
+                  <span className="mt-1 block text-[13px] text-ink/72">
+                    Talk to a person, 07:00 to 22:00 WAT
                   </span>
-                  <p className="mt-3 text-sm font-medium text-ink">Nothing here yet</p>
-                  <p className="mt-1 text-[13px] text-ink/60">
-                    Tickets and order disputes show here with their status.
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-line border-t border-line">
-                  {data.tickets.map((t, index) => (
-                    <li key={`t-${t.id}`} className="rise px-5 py-4" style={step(4 + index)} data-reveal>
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold text-ink">
-                          {t.subject}
-                        </p>
-                        <StatusBadge status={t.status} size="xs" />
-                      </div>
-                      <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink/72">
-                        {t.body}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink/60">
-                        <span className="num">{formatNigeriaDateTime(t.createdAt)}</span>
-                        {t.orderRef && <OrderLink orderRef={t.orderRef} />}
-                      </div>
-                    </li>
-                  ))}
-
-                  {data.disputes.map((d, index) => (
-                    <li
-                      key={`d-${d.id}`}
-                      className="rise px-5 py-4"
-                      style={step(4 + data.tickets.length + index)}
-                      data-reveal
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold text-ink">
-                          Dispute · {SERVICE_NAMES[d.service] || d.service}{" "}
-                          <span className="num">
-                            ({formatNaira(d.amount, { compact: true })})
-                          </span>
-                        </p>
-                        <StatusBadge status={d.status} size="xs" />
-                      </div>
-                      <p className="mt-1 text-[13px] leading-relaxed text-ink/72">
-                        {d.reason}
-                      </p>
-                      {d.resolution && (
-                        <p className="mt-2 rounded-control bg-success-soft px-3 py-2 text-xs text-success">
-                          Resolution: {d.resolution}
-                        </p>
-                      )}
-                      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink/60">
-                        <span className="num">{formatNigeriaDateTime(d.createdAt)}</span>
-                        <OrderLink orderRef={d.orderRef} />
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+                </span>
+                <Icon name="arrow-right" size={18} />
+              </a>
+            )}
+            <ContactTile href="#support-form" glyph="help" title="Send a ticket" />
+            <ContactTile href="/history" glyph="activity" title="View receipts" />
+            {!whatsappPhone && (
+              <p className="col-span-2 px-1 text-[13px] text-ink/65">We reply from 07:00 to 22:00 WAT.</p>
+            )}
           </div>
+
+          {loadErr && (
+            <div
+              role="alert"
+              className="rise order-2 flex items-center gap-3 rounded-card bg-danger-soft py-2 pl-5 pr-3 text-[13px] font-semibold text-danger"
+            >
+              <Icon name="alert" size={18} />
+              <span className="min-w-0 flex-1">Couldn’t load your past tickets.</span>
+              <button type="button" onClick={load} className="min-h-11 px-2 font-bold underline">
+                Retry
+              </button>
+            </div>
+          )}
+
+          <section
+            id="support-cases"
+            className="surface rise order-4 min-w-0 scroll-mt-24 overflow-hidden"
+            style={step(3)}
+          >
+            <div className="flex items-center justify-between gap-2 px-5 py-4">
+              <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">Your tickets and disputes</h2>
+              <span className="num rounded-lg bg-well px-2.5 py-0.5 text-xs font-bold text-ink/72">
+                {caseCount}
+              </span>
+            </div>
+
+            {!data || caseCount === 0 ? (
+              <div className="border-t border-line px-5 py-5">
+                <p className="text-sm font-bold text-ink">Nothing here yet</p>
+                <p className="mt-1 text-[13px] text-ink/65">
+                  Tickets and order disputes show here with their status.
+                </p>
+              </div>
+            ) : (
+              <ul className="divide-y divide-line border-t border-line">
+                {data.tickets.map((t) => (
+                  <li key={`t-${t.id}`} className="px-5 py-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-bold text-ink">{t.subject}</p>
+                      <StatusBadge status={t.status} size="xs" />
+                    </div>
+                    <p className="mt-1 line-clamp-2 break-words text-[13px] leading-relaxed text-ink/72">{t.body}</p>
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink/65">
+                      <span className="num">{formatNigeriaDateTime(t.createdAt)}</span>
+                      {t.orderRef && <OrderLink orderRef={t.orderRef} />}
+                    </div>
+                  </li>
+                ))}
+
+                {data.disputes.map((d) => (
+                  <li key={`d-${d.id}`} className="px-5 py-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-bold text-ink">
+                        Dispute · {SERVICE_NAMES[d.service] || d.service}{" "}
+                        <span className="num">({formatNaira(d.amount, { compact: true })})</span>
+                      </p>
+                      <StatusBadge status={d.status} size="xs" />
+                    </div>
+                    <p className="mt-1 break-words text-[13px] leading-relaxed text-ink/72">{d.reason}</p>
+                    {d.resolution && (
+                      <p className="mt-2 rounded-control bg-success-soft px-3 py-2 text-xs text-success">
+                        Resolution: {d.resolution}
+                      </p>
+                    )}
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-ink/65">
+                      <span className="num">{formatNigeriaDateTime(d.createdAt)}</span>
+                      <OrderLink orderRef={d.orderRef} />
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
 
-function ContactBody({
-  icon,
-  title,
-  caption,
-  inverse = false,
-}: {
-  icon: IconName;
-  title: string;
-  caption: string;
-  inverse?: boolean;
-}) {
-  return (
+function ContactTile({ href, glyph, title }: { href: string; glyph: GlyphName; title: string }) {
+  const body = (
     <>
-      <span className={inverse ? "grid h-10 w-10 shrink-0 place-items-center rounded-control bg-white/10 text-white" : "icon-tile-brand"}>
-        <Icon name={icon} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{title}</span>
-        <span className={cn("block text-xs", inverse ? "text-moss-light" : "text-ink/60")}>
-          {caption}
-        </span>
-      </span>
-      <Icon name="arrow-right" size={16} />
+      <Glyph name={glyph} size={30} />
+      <span className="text-[15px] font-bold">{title}</span>
     </>
+  );
+  const className = "surface surface-interactive rise flex min-h-28 min-w-0 flex-col justify-between gap-4 p-4 text-ink";
+  return href.startsWith("#") ? (
+    <a href={href} className={className}>
+      {body}
+    </a>
+  ) : (
+    <Link href={href} className={className}>
+      {body}
+    </Link>
   );
 }
 

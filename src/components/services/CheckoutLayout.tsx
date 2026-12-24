@@ -226,7 +226,7 @@ export function PayBar({
       onMouseDown={(event) => event.preventDefault()}
       className="on-forest fixed inset-x-0 bottom-0 z-30 rounded-t-card bg-forest px-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] pt-3 shadow-lift lg:hidden"
     >
-      <div className="mx-auto flex max-w-lg items-center gap-3">
+      <div className="mx-auto flex max-w-lg md:max-w-3xl items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="num display truncate text-[26px] leading-8">{formatNaira(total)}</p>
           {note && (

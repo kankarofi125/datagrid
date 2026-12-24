@@ -83,12 +83,12 @@ One family, Archivo, with a width axis.
 | `NetworkSquares` | choosing a network, everywhere a network is chosen |
 | `BalanceTile` | the balance, on Home and Wallet |
 | `ServiceTile`, `CardTitle`, `TxTile` | `components/dashboard/shared.tsx` |
-| `.option-card` with `.option-card-check` | plans, packages, amounts |
+| `.option-card` | plans, packages, amounts |
 | `.segmented`, `.chip` | two to four views; filters |
 | `.list-row`, `.data-table` | lists and tables |
 | `StatusBadge` | every status |
 | `Sheet` | everything that opens over the page |
-| `Input`, `Select`, `Picker`, `PhoneInput`, `SearchField` | fields; labels above |
+| `Input`, `Select`, `PhoneInput` | fields; labels above |
 | `.grid-mark` | four faint squares in the corner of a big forest tile |
 | `SERVICES`, `MORE`, … in `components/layout/places.ts` | names, links and pictures of places. Never retype them |
 

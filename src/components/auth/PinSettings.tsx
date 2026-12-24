@@ -31,7 +31,6 @@ export function PinSettings({ hasPin: initial }: { hasPin: boolean }) {
   return (
     <div className="space-y-4">
       <SettingLine
-        icon="lock"
         title="Transaction PIN"
         description={
           hasPin

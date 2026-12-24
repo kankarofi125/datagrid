@@ -244,9 +244,6 @@ export const adminSessionOptions: SessionOptions = {
   },
 };
 
-/** Default fallback user session options (host-only). Prefer getUserSessionOptions(host). */
-export const sessionOptions: SessionOptions = getUserSessionOptions(null);
-
 function formatExpiredCookie(name: string, domain?: string): string {
   const parts = [
     `${name}=`,

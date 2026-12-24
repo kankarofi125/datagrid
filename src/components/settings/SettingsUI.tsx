@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { triggerHaptic } from "@/lib/haptics";
 
 export function useCopy() {
@@ -38,7 +38,7 @@ export function CopyButton({
       onClick={() => copy(value)}
       aria-label={label}
       className={cn(
-        "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border border-line-strong bg-card px-3 text-[13px] font-semibold text-ink hover:bg-well",
+        "pressable inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control bg-well px-3.5 text-[13px] font-bold text-ink hover:bg-well-2",
         className
       )}
     >
@@ -73,18 +73,18 @@ export function Switch({
       disabled={disabled}
       data-haptic={haptic}
       onClick={onClick}
-      className="group grid h-11 w-12 shrink-0 place-items-center rounded-full disabled:opacity-50"
+      className="group grid h-11 w-12 shrink-0 place-items-center rounded-control disabled:opacity-50"
     >
       <span
         aria-hidden
         className={cn(
-          "relative block h-7 w-12 rounded-full transition-colors duration-200",
-          checked ? "bg-success" : "bg-line-strong"
+          "relative block h-7 w-12 rounded-[10px] transition-colors duration-200",
+          checked ? "bg-forest" : "bg-line-strong"
         )}
       >
         <span
           className={cn(
-            "absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-paper shadow-soft transition-transform duration-200 motion-reduce:transition-none",
+            "absolute left-1 top-1 h-5 w-5 rounded-[7px] bg-paper transition-transform duration-200 ease-(--ease-land) motion-reduce:transition-none",
             checked && "translate-x-5"
           )}
         />
@@ -93,15 +93,13 @@ export function Switch({
   );
 }
 
-/** Icon tile + title + supporting line + control. */
+/** A setting: its name, a short line if it needs one, and the control. */
 export function SettingLine({
-  icon,
   title,
   description,
   trailing,
   className,
 }: {
-  icon: IconName;
   title: ReactNode;
   description?: ReactNode;
   trailing?: ReactNode;
@@ -109,13 +107,10 @@ export function SettingLine({
 }) {
   return (
     <div className={cn("flex min-h-11 items-center gap-3", className)}>
-      <span className="icon-tile shrink-0">
-        <Icon name={icon} />
-      </span>
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-ink">{title}</p>
+        <p className="text-[15px] font-bold tracking-[-0.01em] text-ink">{title}</p>
         {description && (
-          <p className="mt-0.5 text-xs leading-relaxed text-ink/65">{description}</p>
+          <p className="mt-0.5 text-[13px] leading-snug text-ink/65">{description}</p>
         )}
       </div>
       {trailing}
@@ -123,15 +118,13 @@ export function SettingLine({
   );
 }
 
-/** Navigable row of a grouped list (link or button). */
+/** A row that opens something (link or button). */
 export function NavRow({
-  icon,
   label,
   trailing,
   href,
   onClick,
 }: {
-  icon: IconName;
   label: string;
   trailing?: ReactNode;
   href?: string;
@@ -139,20 +132,18 @@ export function NavRow({
 }) {
   const body = (
     <>
-      <span className="icon-tile shrink-0">
-        <Icon name={icon} />
-      </span>
-      <span className="min-w-0 flex-1 text-sm font-medium text-ink">{label}</span>
-      {trailing && <span className="shrink-0 text-xs font-medium text-ink/60">{trailing}</span>}
-      <Icon name="chevron-right" size={16} className="shrink-0 text-ink/40" />
+      <span className="min-w-0 flex-1 text-[15px] font-bold tracking-[-0.01em] text-ink">{label}</span>
+      {trailing && <span className="shrink-0 text-[13px] font-semibold text-ink/65">{trailing}</span>}
+      <Icon name="chevron-right" size={16} className="shrink-0 text-ink/45" />
     </>
   );
+  const className = "list-row min-h-14 w-full px-5 text-left";
   return href ? (
-    <Link href={href} data-haptic="navigation" className="list-row w-full px-3.5">
+    <Link href={href} data-haptic="navigation" className={className}>
       {body}
     </Link>
   ) : (
-    <button type="button" onClick={onClick} data-haptic="selection" className="list-row w-full px-3.5 text-left">
+    <button type="button" onClick={onClick} data-haptic="selection" className={className}>
       {body}
     </button>
   );
@@ -162,13 +153,12 @@ export function Pill({ tone, children }: { tone: "success" | "warning" | "info";
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold",
+        "inline-flex items-center whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-bold",
         tone === "success" && "bg-success-soft text-success",
         tone === "warning" && "bg-warning-soft text-warning",
         tone === "info" && "bg-info-soft text-info"
       )}
     >
-      <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
       {children}
     </span>
   );

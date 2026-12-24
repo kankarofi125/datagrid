@@ -1,49 +1,33 @@
 "use client";
 
-import { useId, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
+import { Squares } from "@/components/ui/Squares";
 import { cn } from "@/lib/cn";
 import { clockText, LOCK_SECONDS } from "@/lib/pin-feedback";
 
-const R = 58;
-const AROUND = 2 * Math.PI * R;
-
-/** The time a lock has left, in a ring that empties. */
+/** The time a lock has left. The four squares of the mark go out one by one. */
 export function LockClock({ seconds, className }: { seconds: number; className?: string }) {
-  const gradient = useId();
-  // Where the lock began is not known on a later visit: the ring starts full for the time left.
+  // Where the lock began is not known on a later visit: all four start lit for the time left.
   const [whole] = useState(() => LOCK_SECONDS.find((length) => length >= seconds) ?? seconds);
+  const lit = Math.min(4, Math.max(0, Math.ceil((4 * seconds) / whole))) as 0 | 1 | 2 | 3 | 4;
   return (
-    <div role="timer" aria-label={`Locked for ${clockText(seconds)}`} className={cn("relative size-36", className)}>
-      <svg aria-hidden="true" viewBox="0 0 132 132" className="size-full -rotate-90">
-        <defs>
-          <linearGradient id={gradient} x1="1" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="var(--brand-bright)" />
-            <stop offset="0.4" stopColor="var(--brand)" />
-            <stop offset="1" stopColor="var(--forest-text)" />
-          </linearGradient>
-        </defs>
-        <circle cx="66" cy="66" r={R} fill="none" strokeWidth="7" className="stroke-line" />
-        <circle
-          cx="66"
-          cy="66"
-          r={R}
-          fill="none"
-          strokeWidth="7"
-          strokeLinecap="round"
-          stroke={`url(#${gradient})`}
-          strokeDasharray={AROUND}
-          strokeDashoffset={AROUND * (1 - Math.min(1, seconds / whole))}
-          className="transition-[stroke-dashoffset] duration-1000 ease-linear motion-reduce:transition-none"
-        />
-      </svg>
-      <div aria-hidden="true" className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-ink">
-        <Icon name="lock" size={20} className="text-ink/65" />
-        <span className={cn("num font-bold tracking-[-0.02em]", seconds >= 3600 ? "text-xl" : "text-[28px] leading-none")}>
+    <div
+      role="timer"
+      aria-label={`Locked for ${clockText(seconds)}`}
+      className={cn("flex w-full items-center justify-between gap-4 rounded-card bg-well p-5 text-left text-ink", className)}
+    >
+      <div aria-hidden="true" className="min-w-0">
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink/65">
+          <Icon name="lock" size={15} />
+          Locked for
+        </p>
+        <p className={cn("num display mt-1 leading-none", seconds >= 3600 ? "text-[34px]" : "text-[44px]")}>
           {clockText(seconds)}
-        </span>
+        </p>
       </div>
+      <Squares lit={lit} className="text-[52px]" />
     </div>
   );
 }
@@ -82,12 +66,12 @@ export function PinLocked({
 /** Offered after the second wrong PIN, because the next one locks the account. */
 export function LastTry({ resetting, onReset }: { resetting?: boolean; onReset: () => void }) {
   return (
-    <div className="rise flex flex-wrap items-center gap-x-3 gap-y-3 rounded-card border border-warning/25 bg-warning-soft p-3.5 text-left">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-warning">
+    <div className="rise flex flex-wrap items-center gap-x-3 gap-y-3 rounded-[18px] bg-warning-soft p-3.5 text-left">
+      <span className="grid size-10 shrink-0 place-items-center rounded-[12px] bg-card text-warning">
         <Icon name="lock" size={19} />
       </span>
       <p className="min-w-40 flex-1 text-[13px] leading-snug text-ink/75">
-        <strong className="block text-sm font-semibold text-ink">Not sure of your PIN?</strong>
+        <strong className="block text-sm font-bold text-ink">Not sure of your PIN?</strong>
         Reset it now, before your account locks.
       </p>
       <Button type="button" variant="secondary" loading={resetting} onClick={onReset} className="grow">

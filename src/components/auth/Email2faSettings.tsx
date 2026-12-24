@@ -85,7 +85,6 @@ export function Email2faSettings({
   return (
     <div className="space-y-3">
       <SettingLine
-        icon="mail"
         title="Email two-factor (2FA)"
         description={
           <>

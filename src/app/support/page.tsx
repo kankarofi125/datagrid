@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata = createPublicMetadata({
   title: "Support",
   description:
-    "Get help with an DataGrid order, wallet payment, receipt or account through our customer-support channel.",
+    "Get help with a DataGrid order, wallet payment, receipt or account through our customer-support channel.",
   path: "/support",
   keywords: ["DataGrid support", "DataGrid customer service", "VTU support Nigeria"],
 });

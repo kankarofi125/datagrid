@@ -117,10 +117,6 @@ async function logProvider(
   }
 }
 
-export function getVTUProviders() {
-  return Object.values(registry);
-}
-
 export const vtuRouter = {
   buyAirtime: (input: Parameters<VTUProvider["buyAirtime"]>[0]) =>
     withFailover((p) => p.buyAirtime(input), "buyAirtime"),

@@ -533,7 +533,7 @@ function SignupForm() {
           {referral && (
             <p className="flex items-center gap-2 text-[13px] text-ink/65">
               Referral code
-              <span className="font-code rounded-full bg-well px-2.5 py-0.5 text-xs font-medium text-ink">
+              <span className="font-code rounded-[8px] bg-well px-2.5 py-0.5 text-xs font-medium text-ink">
                 {referral}
               </span>
             </p>

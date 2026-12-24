@@ -32,7 +32,6 @@ export function ProfileEditor({
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [emailDraft, setEmailDraft] = useState<string | null>(null);
   const [emailPin, setEmailPin] = useState("");
-  // Desktop and mobile copies can be mounted together, so ids must be unique.
   const idBase = useId();
   const [emailTouched, setEmailTouched] = useState(false);
 
@@ -243,7 +242,7 @@ export function ProfileEditor({
           />
           <Button
             type="button"
-            variant="ghost"
+            variant="soft"
             loading={pending && action === "name"}
             disabled={!nameChanged || pending || emailStep === "otp"}
             onClick={saveNameOnly}
@@ -255,8 +254,8 @@ export function ProfileEditor({
         <div className="border-t border-line pt-5">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-ink">Email address</p>
-              <p className="mt-1 text-xs leading-relaxed text-ink/65">
+              <p className="text-[15px] font-bold text-ink">Email address</p>
+              <p className="mt-1 text-[13px] leading-snug text-ink/65">
                 Used for receipts, recovery, and login 2FA. Adding or changing
                 it requires a code sent to that inbox.
               </p>

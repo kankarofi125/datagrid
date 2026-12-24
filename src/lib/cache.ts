@@ -184,45 +184,6 @@ export async function cached<T>(
   return load;
 }
 
-export async function cacheGet<T>(
-  key: string,
-  localTtlSec = 10
-): Promise<T | null> {
-  const redis = getRedis();
-  const useLocal = !isVolatileKey(key) || !redis;
-  if (useLocal) {
-    const localHit = localFresh<T>(key);
-    if (localHit !== null) return localHit;
-  }
-  if (!redis) return null;
-  try {
-    const hit = (await redis.get<T>(key)) ?? null;
-    if (hit !== null && useLocal) {
-      localSet(key, hit, Math.min(Math.max(localTtlSec, 1), MAX_LOCAL_PUBLIC_TTL));
-    }
-    return hit;
-  } catch {
-    return null;
-  }
-}
-
-export async function cacheSet<T>(key: string, value: T, ttl = DEFAULT_TTL) {
-  const redis = getRedis();
-  if (!isVolatileKey(key) || !redis) {
-    localSet(
-      key,
-      value,
-      redis ? Math.min(ttl, MAX_LOCAL_PUBLIC_TTL) : ttl
-    );
-  }
-  if (!redis) return;
-  try {
-    await redis.set(key, value, { ex: ttl });
-  } catch (e) {
-    console.warn("[cache] set failed", key, e);
-  }
-}
-
 /** Delete one key or every key under a tag */
 export async function invalidate(keysOrTag: string | string[], asTag = false) {
   const targets = Array.isArray(keysOrTag) ? keysOrTag : [keysOrTag];

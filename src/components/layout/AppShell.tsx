@@ -39,7 +39,7 @@ export function AppShell({
           <DesktopTopBar balance={balance} name={name} />
 
           <main id="main" className="app-canvas flex-1 pb-tabbar lg:pb-gutter">
-            <div className="mx-auto w-full max-w-lg lg:max-w-[1400px]">{children}</div>
+            <div className="mx-auto w-full max-w-lg md:max-w-3xl lg:max-w-[1400px]">{children}</div>
           </main>
         </div>
 

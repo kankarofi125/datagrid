@@ -7,7 +7,6 @@ export const WRAP = "mx-auto w-full max-w-[1640px] px-2 lg:px-gutter";
 
 export const H1 = "display text-[clamp(2.75rem,7.4vw,6.25rem)] text-ink";
 export const H2 = "display text-[clamp(2.125rem,4.8vw,4rem)] text-ink";
-export const LEAD = "text-[17px] leading-relaxed text-ink/72 lg:text-lg";
 
 /** Carrier presentation. `code` matches the catalogue, `slug` the rates route. */
 export const CARRIERS: { code: NetworkCode; name: string; slug: string; dot: string }[] = [

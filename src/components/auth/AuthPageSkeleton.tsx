@@ -44,32 +44,28 @@ export function AuthPageSkeleton({ variant = "login" }: { variant?: "login" | "s
 export function AdminAuthSkeleton() {
   return (
     <div
-      className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-8"
+      className="grid-mark flex min-h-dvh flex-col items-center justify-center bg-forest px-3 py-8 text-white"
       aria-busy="true"
       aria-label="Loading staff sign in"
     >
       <span className="sr-only">Loading staff sign in</span>
-      <div className="w-full max-w-[420px]">
-        <div className="surface p-6 sm:p-8">
-          <div className="flex items-center gap-2.5">
-            <Skeleton className="h-9 w-9 rounded-control" />
-            <Skeleton className="h-5 w-24" />
-            <Skeleton className="h-6 w-14 rounded-full" />
-          </div>
-          <Skeleton className="mt-7 h-8 w-44" />
-          <Skeleton className="mt-1.5 h-[23px] w-full" />
-          <Skeleton className="mt-0 h-[23px] w-1/3 sm:hidden" />
+      <div className="w-full max-w-[400px]">
+        <div className="mb-6 flex flex-col items-center gap-3">
+          <Skeleton className="h-16 w-16 rounded-[18px] bg-white/12" />
+          <Skeleton className="h-9 w-48 bg-white/12" />
+        </div>
+        <div className="surface p-5 sm:p-7">
+          <Skeleton className="h-7 w-44" />
           {[0, 1].map((i) => (
-            <div key={i} className={i === 0 ? "mt-6" : "mt-4"}>
+            <div key={i} className={i === 0 ? "mt-5" : "mt-4"}>
               <Skeleton className="h-5 w-28" />
               <Skeleton className="mt-1.5 h-12 w-full rounded-control" />
             </div>
           ))}
-          <Skeleton className="mt-6 h-12 w-full rounded-control" />
-          <Skeleton className="mx-auto mt-5 h-5 w-4/5" />
-          <Skeleton className="mx-auto mt-0 h-5 w-1/2 sm:hidden" />
+          <Skeleton className="mt-12 h-13 w-full rounded-control" />
         </div>
-        <Skeleton className="mx-auto mt-4 h-11 w-28 rounded-full" />
+        <Skeleton className="mx-auto mt-5 h-3 w-4/5 bg-white/12" />
+        <Skeleton className="mx-auto mt-4 h-9 w-28 rounded-control bg-white/12" />
       </div>
     </div>
   );

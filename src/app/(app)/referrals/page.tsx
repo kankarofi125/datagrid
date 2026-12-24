@@ -5,7 +5,12 @@ import { formatNigeriaDateTime } from "@/lib/time";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { formatNaira } from "@/lib/money";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure } from "@/components/ui/Skeleton";
+import { ReferralsSkeleton } from "@/components/referrals/ReferralsSkeleton";
+import { PageShell } from "@/components/motion/PageChrome";
+import { Glyph } from "@/components/ui/Glyph";
+import { Squares } from "@/components/ui/Squares";
+import { cn } from "@/lib/cn";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Pill } from "@/components/settings/SettingsUI";
@@ -94,7 +99,7 @@ export default function ReferralsPage() {
   }
 
   if (!data) {
-    return <SkeletonPage variant="referrals" />;
+    return <ReferralsSkeleton />;
   }
 
   const months = data.windowMonths ?? 12;
@@ -116,92 +121,85 @@ export default function ReferralsPage() {
   const referralCount = data.referrals.length >= 50 ? "50+" : String(data.referrals.length);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+    <PageShell>
       <h1 className="sr-only">Referrals and rewards</h1>
-      <div className="grid items-start gap-4 lg:grid-cols-12 lg:gap-5">
-        <div className="min-w-0 space-y-4 lg:col-span-8 lg:space-y-5">
-          <section className="bezel rise">
-            <div className="bezel-inner forest-card p-5 lg:p-7">
-              <p className="text-[13px] font-medium text-moss-light">Your referral code</p>
-              <p className="num mt-1 break-all text-4xl font-bold tracking-[0.02em] text-white lg:text-[44px]">
-                {data.referralCode}
-              </p>
-              <p className="num mt-4 break-all rounded-control border border-white/12 bg-white/8 px-3.5 py-3 text-[13px] text-white">
-                {data.link}
-              </p>
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:flex">
-                <Button type="button" variant="inverse" onClick={copyLink}>
-                  <Icon name={copied ? "check" : "copy"} size={16} className={copied ? "pop [--i:0]" : undefined} />
-                  <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
-                </Button>
-                <Button type="button" variant="inverse-ghost" onClick={shareInvite}>
-                  <Icon name="share" size={16} />
-                  Share invite
-                </Button>
-              </div>
-            </div>
-          </section>
+      <div className="bento lg:grid-cols-12 lg:items-start">
+        <section className="forest-card grid-mark rise p-5 lg:col-span-7 lg:self-stretch lg:p-8 xl:col-span-8">
+          <p className="text-[15px] font-semibold text-ink/72">Your referral code</p>
+          <p
+            className={cn(
+              "display mt-3 break-all text-ink",
+              data.referralCode.length > 10 ? "text-[clamp(1.5rem,7vw,3rem)]" : "text-[clamp(2.25rem,11vw,4rem)]"
+            )}
+          >
+            {data.referralCode}
+          </p>
+          <p className="num mt-6 break-all rounded-control bg-well px-4 py-3 text-[13px] text-ink">
+            {data.link}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:flex">
+            <Button type="button" size="lg" onClick={shareInvite}>
+              <Icon name="share" size={16} />
+              Share invite
+            </Button>
+            <Button type="button" size="lg" variant="inverse-ghost" onClick={copyLink}>
+              <Icon name={copied ? "check" : "copy"} size={16} className={copied ? "pop [--i:0]" : undefined} />
+              <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+            </Button>
+          </div>
+        </section>
 
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2 lg:gap-5 xl:grid-cols-3">
-            <div
-              className="surface rise col-span-2 p-5 [--i:1] sm:col-span-1 lg:col-span-2 xl:col-span-1"
-              data-reveal
+        <section aria-label="Earnings" className="surface rise flex flex-col p-5 lg:col-span-5 lg:self-stretch lg:p-6 xl:col-span-4" style={step(1)}>
+          <Glyph name="wallet" size={32} />
+          <p className="mt-4 text-[13px] font-semibold text-ink/65">Commission wallet</p>
+          <p className="display num mt-1 break-words text-[40px] text-ink">
+            {formatNaira(data.commissionBalance)}
+          </p>
+          {data.commissionBalance >= 1 && (
+            <Link
+              href="/wallet"
+              className="mt-1 inline-flex min-h-11 items-center gap-1 self-start text-[13px] font-bold text-brand"
             >
-              <p className="text-xs text-ink/65">Commission wallet</p>
-              <p className="num mt-1 text-2xl font-bold text-ink">
-                {formatNaira(data.commissionBalance)}
-              </p>
-              {data.commissionBalance >= 1 && (
-                <Link
-                  href="/wallet"
-                  className="mt-1 inline-flex min-h-11 items-center gap-1 text-[13px] font-semibold text-brand lg:min-h-8"
-                >
-                  Move to wallet
-                  <Icon name="chevron-right" size={14} />
-                </Link>
-              )}
-            </div>
-            <div className="surface rise p-5 [--i:2]" data-reveal>
-              <p className="text-xs text-ink/65">Total earned</p>
-              <p className="num mt-1 text-2xl font-bold text-ink">
+              Move to wallet
+              <Icon name="chevron-right" size={14} />
+            </Link>
+          )}
+          <div className="mt-auto grid grid-cols-2 gap-2 pt-5">
+            <div className="rounded-control bg-well p-3">
+              <p className="display num truncate text-[22px] text-ink">
                 {formatNaira(data.totalEarned, { compact: true })}
               </p>
+              <p className="mt-1 text-xs text-ink/65">Total earned</p>
             </div>
-            <div className="surface rise p-5 [--i:3]" data-reveal>
-              <p className="text-xs text-ink/65">People referred</p>
-              <p className="num mt-1 text-2xl font-bold text-ink">{referralCount}</p>
+            <div className="rounded-control bg-well p-3">
+              <p className="display num text-[22px] text-ink">{referralCount}</p>
+              <p className="mt-1 text-xs text-ink/65">People referred</p>
             </div>
           </div>
+        </section>
 
-          <section className="surface overflow-hidden">
-            <h2 className="rise px-5 pb-2 pt-5 text-base font-semibold text-ink [--i:4]" data-reveal>
+        <div className="min-w-0 space-y-gutter lg:col-span-7 xl:col-span-8">
+          <section className="surface rise overflow-hidden" style={step(2)}>
+            <h2 className="px-5 pb-2 pt-5 text-[17px] font-bold tracking-[-0.02em] text-ink">
               Your referrals
             </h2>
             {data.referrals.length === 0 ? (
-              <div className="rise flex flex-col items-center px-6 pb-8 pt-4 text-center [--i:5]" data-reveal>
-                <span className="icon-tile">
-                  <Icon name="users" />
-                </span>
-                <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-ink/65">
-                  No one has joined with your link yet. Share it to get started.
-                </p>
-              </div>
+              <p className="px-5 pb-6 text-[13px] leading-snug text-ink/65">
+                No one has joined with your link yet. Share it to get started.
+              </p>
             ) : (
               <ul>
-                {data.referrals.map((r, index) => (
-                  <li key={r.id} className="rise" style={step(5 + index)} data-reveal>
+                {data.referrals.map((r) => (
+                  <li key={r.id}>
                     <div className="list-row px-5">
-                      <span className="icon-tile shrink-0">
-                        <Icon name="user" />
-                      </span>
                       <div className="min-w-0 flex-1">
-                        <p className="num text-sm font-semibold text-ink">{r.phone}</p>
+                        <p className="num text-[15px] font-bold text-ink">{r.phone}</p>
                         <p className="num text-xs text-ink/65">
                           Joined {formatNigeriaDateTime(r.joinedAt, { dateOnly: true })}
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="num text-sm font-semibold text-ink">
+                        <p className="num text-sm font-bold text-ink">
                           {formatNaira(r.volume, { compact: true })}
                         </p>
                         <p className="text-xs text-ink/65">spent</p>
@@ -214,21 +212,19 @@ export default function ReferralsPage() {
           </section>
 
           {data.commissions.length > 0 && (
-            <section className="surface overflow-hidden">
-              <h2 className="rise px-5 pb-2 pt-5 text-base font-semibold text-ink [--i:5]" data-reveal>
+            <section className="surface rise overflow-hidden" style={step(3)}>
+              <h2 className="px-5 pb-2 pt-5 text-[17px] font-bold tracking-[-0.02em] text-ink">
                 Commission history
               </h2>
               <ul>
-                {data.commissions.map((c, index) => (
-                  <li key={c.id} className="rise" style={step(6 + index)} data-reveal>
+                {data.commissions.map((c) => (
+                  <li key={c.id}>
                     <div className="list-row px-5">
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-ink">{sentenceCase(c.kind)}</p>
-                        <p className="num text-xs text-ink/65">
-                          {formatNigeriaDateTime(c.createdAt)}
-                        </p>
+                        <p className="text-sm font-bold text-ink">{sentenceCase(c.kind)}</p>
+                        <p className="num text-xs text-ink/65">{formatNigeriaDateTime(c.createdAt)}</p>
                       </div>
-                      <p className="num text-sm font-semibold text-success">
+                      <p className="num text-sm font-bold text-success">
                         +{formatNaira(c.amount, { compact: true })}
                       </p>
                     </div>
@@ -239,66 +235,57 @@ export default function ReferralsPage() {
           )}
         </div>
 
-        <div className="min-w-0 space-y-4 lg:col-span-4 lg:space-y-5">
-          <section className="surface rise p-5 [--i:2]" data-reveal>
-            <h2 className="text-base font-semibold text-ink">How it works</h2>
+        <div className="min-w-0 space-y-gutter lg:col-span-5 xl:col-span-4">
+          <section className="moss-panel rise p-5 lg:p-6" style={step(3)}>
+            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">How it works</h2>
             <ol className="mt-4 space-y-4">
-              {steps.map((step, i) => (
-                <li key={step.title} className="flex gap-3">
-                  <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-full bg-well text-sm font-bold text-ink">
-                    {i + 1}
-                  </span>
+              {steps.map((item, i) => (
+                <li key={item.title} className="flex gap-3">
+                  <Squares lit={(i + 1) as 1 | 2 | 3} className="mt-0.5 shrink-0 text-base" />
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">{step.title}</p>
-                    <p className="mt-0.5 text-[13px] leading-relaxed text-ink/65">{step.text}</p>
+                    <p className="text-sm font-bold text-ink">{item.title}</p>
+                    <p className="mt-0.5 text-[13px] leading-snug text-ink/72">{item.text}</p>
                   </div>
                 </li>
               ))}
             </ol>
           </section>
 
-          <section className="surface rise p-5 [--i:3]" data-reveal>
+          <section className="surface rise p-5 lg:p-6" style={step(4)}>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-ink">Agent tier</h2>
-              <Pill tone={data.isAgent ? "success" : "info"}>
-                {data.isAgent ? "Agent" : "Not yet"}
-              </Pill>
+              <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">Agent tier</h2>
+              <Pill tone={data.isAgent ? "success" : "info"}>{data.isAgent ? "Agent" : "Not yet"}</Pill>
             </div>
-            <p className="mt-2 text-[13px] leading-relaxed text-ink/65">
+            <p className="mt-2 text-[13px] leading-snug text-ink/65">
               Wholesale rates unlock at{" "}
-              <span className="num font-semibold text-ink">
+              <span className="num font-bold text-ink">
                 {formatNaira(data.agentThreshold, { compact: true })}
               </span>{" "}
               lifetime spend.{!isAgentApiEnabled() && " The developer API is coming soon."}
             </p>
             <div
-              className="mt-3 h-1.5 overflow-hidden rounded-full bg-well"
+              className="mt-3 h-3 overflow-hidden rounded-[4px] bg-well"
               role="progressbar"
               aria-label="Progress to agent tier"
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(data.progressPct)}
             >
-              <div className="h-full origin-left" data-reveal="line-x">
-                <div
-                  className="grow-x h-full rounded-full bg-success"
-                  style={{ width: `${data.progressPct}%` }}
-                />
-              </div>
+              <div className="grow-x h-full rounded-[4px] bg-success" style={{ width: `${data.progressPct}%` }} />
             </div>
             <p className="num mt-2 text-xs text-ink/65">
               {formatNaira(data.lifetimeVolume, { compact: true })} of{" "}
               {formatNaira(data.agentThreshold, { compact: true })} ({data.progressPct.toFixed(0)}%)
             </p>
             {data.isAgent && (
-              <ButtonLink href="/agent" variant="ghost" fullWidth className="mt-4">
+              <ButtonLink href="/agent" variant="soft" fullWidth className="mt-4">
                 Open agent tools
               </ButtonLink>
             )}
           </section>
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }
 

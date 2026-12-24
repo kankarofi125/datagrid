@@ -2,7 +2,7 @@ import type { LabelHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 import { Icon } from "@/components/ui/Icon";
 
-/** Shared label / message / control styling for Input, Select, Picker and DigitField. */
+/** Shared label / message / control styling for Input, Select and DigitField. */
 export const FIELD_LABEL_CLASS = "text-[13px] font-semibold leading-5 text-ink";
 
 export const FIELD_CONTROL_CLASS =

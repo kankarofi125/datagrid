@@ -57,9 +57,9 @@ export function DashboardMobile({
           </Link>
         </div>
 
-        <nav aria-label="Services" className="bento rise grid-cols-3" style={step(3)} data-reveal>
+        <nav aria-label="Services" className="bento rise grid-cols-3 md:grid-cols-6" style={step(3)} data-reveal>
           {SERVICES.map((service) => (
-            <ServiceTile key={service.href} service={service} className="aspect-[1.12]" />
+            <ServiceTile key={service.href} service={service} className="aspect-[1.12] md:aspect-square" />
           ))}
         </nav>
 

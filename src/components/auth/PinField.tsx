@@ -60,7 +60,7 @@ export function PinField({
   return (
     <div ref={rootRef} className={cn("scroll-mb-24 scroll-mt-4 lg:scroll-mb-4", className)}>
       {resetting ? (
-        <div className="rounded-card border border-line bg-card p-4">
+        <div className="rounded-[18px] bg-well p-4">
           <PinReset
             hasPin
             onDone={() => {

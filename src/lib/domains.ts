@@ -30,7 +30,6 @@ export const APEX_ORIGIN = `https://${ROOT_DOMAIN}`;
 export const APP_ORIGIN = `https://${APP_HOST}`;
 export const AUTH_ORIGIN = `https://${AUTH_HOST}`;
 export const API_ORIGIN = `https://${API_HOST}`;
-export const ADMIN_ORIGIN = `https://${ADMIN_HOST}`;
 
 /**
  * Outbound cross-subdomain enforcement flag.

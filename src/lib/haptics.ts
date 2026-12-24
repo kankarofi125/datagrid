@@ -34,13 +34,6 @@ const CHANGE_EVENT = "dg-haptics-pref-change";
 
 let lastFiredAt = 0;
 
-export function supportsHaptics(): boolean {
-  return (
-    typeof navigator !== "undefined" &&
-    typeof navigator.vibrate === "function"
-  );
-}
-
 export function isHapticsEnabled(): boolean {
   if (typeof window === "undefined") return true;
   try {

@@ -31,23 +31,9 @@ export function isDark(): boolean {
   return document.documentElement.dataset.theme === "dark";
 }
 
-type BarColours = { light: string; dark: string };
-let bar: BarColours = BROWSER_BAR.page;
-
 function paintBar() {
   const meta = document.getElementById(BAR_ID) as HTMLMetaElement | null;
-  if (meta) meta.content = isDark() ? bar.dark : bar.light;
-}
-
-/** Keeps the phone's status bar in other colours until the returned function is called. */
-export function holdBrowserBar(colours: BarColours): () => void {
-  bar = colours;
-  paintBar();
-  return () => {
-    if (bar !== colours) return;
-    bar = BROWSER_BAR.page;
-    paintBar();
-  };
+  if (meta) meta.content = isDark() ? BROWSER_BAR.page.dark : BROWSER_BAR.page.light;
 }
 
 /** Brings the page in line with the saved choice, if it is not already. */

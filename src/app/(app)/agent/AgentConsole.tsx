@@ -3,14 +3,18 @@
 import { useEffect, useState, useTransition } from "react";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { PinField } from "@/components/auth/PinField";
-import { readPinProblem, type PinProblem } from "@/lib/pin-feedback";
+import { readPinProblem, type PinProblem, type PinReply } from "@/lib/pin-feedback";
 import { Input } from "@/components/ui/Input";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
+import { Sheet } from "@/components/ui/Sheet";
+import { PageShell } from "@/components/motion/PageChrome";
+import { AgentSkeleton } from "@/components/agent/AgentSkeleton";
+import { cn } from "@/lib/cn";
 import { formatNaira } from "@/lib/money";
 import { formatNigeriaDateTime } from "@/lib/time";
-import { LoadFailure, SkeletonPage } from "@/components/ui/Skeleton";
+import { LoadFailure } from "@/components/ui/Skeleton";
 import { API_ORIGIN } from "@/lib/domains";
-import { CopyButton, Pill } from "@/components/settings/SettingsUI";
+import { CopyButton } from "@/components/settings/SettingsUI";
 
 type KeyRow = {
   id: string;
@@ -21,10 +25,10 @@ type KeyRow = {
   createdAt: string;
 };
 
-const BENEFITS: { icon: IconName; title: string; text: string }[] = [
-  { icon: "tag", title: "Wholesale rates", text: "Applied to your purchases automatically." },
-  { icon: "code", title: "API keys", text: "Up to 5 active keys for your own apps." },
-  { icon: "server", title: "Three endpoints", text: "Buy data, buy airtime and check order status." },
+const BENEFITS = [
+  { title: "Wholesale rates", text: "Applied to your purchases automatically." },
+  { title: "API keys", text: "Up to 5 active keys for your own apps." },
+  { title: "Three endpoints", text: "Buy data, buy airtime and check order status." },
 ];
 
 export function AgentConsoleView() {
@@ -35,6 +39,8 @@ export function AgentConsoleView() {
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pinProblem, setPinProblem] = useState<PinProblem | null>(null);
+  const [revoking, setRevoking] = useState<KeyRow | null>(null);
+  const [revokeError, setRevokeError] = useState(false);
   const [pending, start] = useTransition();
   const [volume, setVolume] = useState(0);
   const [threshold, setThreshold] = useState(500000);
@@ -74,29 +80,44 @@ export function AgentConsoleView() {
         setError("Enter your 4-digit transaction PIN");
         return;
       }
-      const res = await fetch("/api/agent/keys", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, pin }),
-      });
-      const data = await res.json();
+      let res: Response;
+      let data: PinReply & { rawKey?: string };
+      try {
+        res = await fetch("/api/agent/keys", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, pin }),
+        });
+        data = await res.json();
+      } catch {
+        // The key may exist, but its secret is shown once and that answer is lost.
+        setError("No answer yet. If a new key is in the list below, revoke it and create another.");
+        void load();
+        return;
+      }
       const problem = res.ok ? null : readPinProblem(data);
       setPinProblem(problem);
       if (problem) return;
       if (!res.ok) {
-        setError(data.error || "Failed");
+        setError(data.error || "The key could not be created. Try again.");
         return;
       }
-      setRawKey(data.rawKey);
+      setRawKey(data.rawKey ?? null);
       setPin("");
       load();
     });
   }
 
   function revoke(id: string) {
+    setRevoking(null);
+    setRevokeError(false);
     start(async () => {
-      await fetch(`/api/agent/keys?id=${id}`, { method: "DELETE" });
-      load();
+      const done = await fetch(`/api/agent/keys?id=${encodeURIComponent(id)}`, { method: "DELETE" }).then(
+        (r) => r.ok,
+        () => false
+      );
+      setRevokeError(!done);
+      await load();
     });
   }
 
@@ -114,60 +135,59 @@ export function AgentConsoleView() {
   }
 
   if (allowed === null) {
-    return <SkeletonPage variant="panel" />;
+    return <AgentSkeleton />;
   }
 
   if (!allowed) {
     const pct = Math.min(100, Math.max(0, (volume / Math.max(1, threshold)) * 100));
     return (
-      <div className="mx-auto max-w-3xl space-y-4 px-4 py-4 sm:px-5 lg:space-y-5 lg:px-7 lg:py-6">
+      <PageShell>
         <h1 className="sr-only">Agent and API</h1>
-        <section className="surface rise p-5 lg:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-base font-semibold text-ink">Progress to agent tier</h2>
-            <Pill tone="info">{pct.toFixed(0)}%</Pill>
-          </div>
-          <p className="mt-2 text-sm leading-relaxed text-ink/65">
-            Wholesale rates and API keys unlock automatically once your lifetime spend reaches{" "}
-            <span className="num font-semibold text-ink">
-              {formatNaira(threshold, { compact: true })}
-            </span>
-            .
-          </p>
-          <div
-            className="mt-4 h-2 overflow-hidden rounded-full bg-well"
-            role="progressbar"
-            aria-label="Progress to agent tier"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(pct)}
-          >
-            <div className="grow-x h-full rounded-full bg-success" style={{ width: `${pct}%` }} />
-          </div>
-          <div className="num mt-2 flex justify-between text-xs text-ink/65">
-            <span>{formatNaira(volume, { compact: true })}</span>
-            <span>Goal {formatNaira(threshold, { compact: true })}</span>
-          </div>
-          <ButtonLink href="/referrals" variant="ghost" className="mt-4">
-            See referrals
-          </ButtonLink>
-        </section>
-        <Benefits />
-      </div>
+        <div className="bento lg:grid-cols-12">
+          <section className="forest-card grid-mark rise flex flex-col items-start p-5 lg:col-span-8 lg:min-h-[380px] lg:p-8">
+            <h2 className="text-[15px] font-semibold text-ink/72">Progress to agent tier</h2>
+            <p className="display num mt-3 text-[64px] text-ink">{pct.toFixed(0)}%</p>
+            <p className="mt-3 max-w-md text-[15px] leading-snug text-ink/72">
+              Wholesale rates and API keys unlock automatically once your lifetime spend reaches{" "}
+              <span className="num font-bold text-ink">{formatNaira(threshold, { compact: true })}</span>.
+            </p>
+            <div className="mt-8 w-full lg:mt-auto">
+              <div
+                className="h-4 overflow-hidden rounded-[5px] bg-well"
+                role="progressbar"
+                aria-label="Progress to agent tier"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(pct)}
+              >
+                <div className="grow-x h-full rounded-[5px] bg-success-bright" style={{ width: `${pct}%` }} />
+              </div>
+              <div className="num mt-2 flex justify-between text-[13px] text-ink/72">
+                <span>{formatNaira(volume, { compact: true })}</span>
+                <span>Goal {formatNaira(threshold, { compact: true })}</span>
+              </div>
+              <ButtonLink href="/referrals" variant="inverse" className="mt-4">
+                See referrals
+              </ButtonLink>
+            </div>
+          </section>
+          <Benefits className="lg:col-span-4" />
+        </div>
+      </PageShell>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-4 sm:px-5 lg:px-7 lg:py-6 xl:px-9">
+    <PageShell>
       <h1 className="sr-only">Agent and API</h1>
-      <div className="grid items-start gap-4 lg:gap-5 xl:grid-cols-12">
-        <div className="min-w-0 space-y-4 lg:space-y-5 xl:col-span-8">
-          <p className="rise flex items-start gap-2 rounded-control bg-success-soft px-4 py-3 text-sm font-medium text-success">
+      <div className="bento xl:grid-cols-12 xl:items-start">
+        <div className="min-w-0 space-y-gutter xl:col-span-7">
+          <p className="rise flex items-start gap-2 rounded-card bg-success-soft px-5 py-4 text-sm font-semibold text-success">
             <Icon name="check-circle" size={18} className="mt-px shrink-0" />
             You have agent access. Purchases use wholesale rates automatically.
           </p>
 
-          <section className="surface rise p-5 [--i:1] lg:p-6" data-reveal>
+          <section className="surface rise p-5 [--i:1] lg:p-6">
             <form
               onSubmit={(event) => {
                 event.preventDefault();
@@ -175,7 +195,7 @@ export function AgentConsoleView() {
               }}
               className="space-y-4"
             >
-              <h2 className="text-base font-semibold text-ink">Create an API key</h2>
+              <h2 className="display text-[26px] text-ink">Create an API key</h2>
               <Input label="Label" value={name} onChange={(e) => setName(e.target.value)} />
               <PinField
                 label="Transaction PIN"
@@ -209,13 +229,19 @@ export function AgentConsoleView() {
             )}
           </section>
 
-          <section className="surface rise overflow-hidden [--i:2]" data-reveal>
-            <h2 className="px-5 pb-3 pt-5 text-base font-semibold text-ink">Active keys</h2>
+          <section className="surface rise overflow-hidden [--i:2]">
+            <h2 className="px-5 pb-3 pt-5 text-[17px] font-bold tracking-[-0.02em] text-ink">Active keys</h2>
+            {revokeError && (
+              <p className="mx-5 mb-4 flex items-start gap-2 rounded-control bg-danger-soft px-3.5 py-3 text-[13px] font-semibold text-danger" role="alert">
+                <Icon name="alert" size={16} className="mt-0.5 shrink-0" />
+                We could not confirm that the key was revoked. If it is still in this list, it still works.
+              </p>
+            )}
             {keys.length === 0 ? (
               <p className="px-5 pb-5 text-sm text-ink/65">No keys yet. Create one above.</p>
             ) : (
               <>
-              <table className="data-table max-xl:hidden">
+              <table className="data-table max-2xl:hidden">
                 <thead>
                   <tr>
                     <th scope="col">Label</th>
@@ -229,7 +255,7 @@ export function AgentConsoleView() {
                   {keys.map((k) => (
                     <tr key={k.id}>
                       <td className="max-w-40 break-words font-semibold">{k.name}</td>
-                      <td className="font-code">{k.keyPrefix}…</td>
+                      <td><span className="font-code">{k.keyPrefix}…</span></td>
                       <td className="num">{formatNigeriaDateTime(k.createdAt, { dateOnly: true })}</td>
                       <td className="num">
                         {k.lastUsedAt
@@ -240,7 +266,7 @@ export function AgentConsoleView() {
                         <Button
                           variant="danger"
                           size="sm"
-                          onClick={() => revoke(k.id)}
+                          onClick={() => setRevoking(k)}
                           aria-label={`Revoke ${k.name}`}
                         >
                           Revoke
@@ -250,7 +276,7 @@ export function AgentConsoleView() {
                   ))}
                 </tbody>
               </table>
-              <ul className="xl:hidden">
+              <ul className="2xl:hidden">
                 {keys.map((k) => (
                   <li key={k.id}>
                     <div className="list-row px-5">
@@ -267,7 +293,7 @@ export function AgentConsoleView() {
                       </div>
                       <Button
                         variant="danger"
-                        onClick={() => revoke(k.id)}
+                        onClick={() => setRevoking(k)}
                         aria-label={`Revoke ${k.name}`}
                         className="shrink-0"
                       >
@@ -282,12 +308,31 @@ export function AgentConsoleView() {
           </section>
         </div>
 
-        <div className="min-w-0 space-y-4 lg:space-y-5 xl:col-span-4">
+        <div className="min-w-0 space-y-gutter xl:col-span-5">
           <CodeSample />
           <Benefits />
         </div>
       </div>
-    </div>
+
+      <Sheet open={Boolean(revoking)} onClose={() => setRevoking(null)} title="Revoke this key?">
+        {revoking && (
+          <>
+            <p className="text-sm leading-relaxed text-ink/72">
+              Apps that use <span className="font-semibold text-ink">{revoking.name}</span> stop working at
+              once. This cannot be undone.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <Button type="button" variant="ghost" onClick={() => setRevoking(null)}>
+                Keep it
+              </Button>
+              <Button type="button" variant="danger" disabled={pending} onClick={() => revoke(revoking.id)}>
+                Revoke
+              </Button>
+            </div>
+          </>
+        )}
+      </Sheet>
+    </PageShell>
   );
 }
 
@@ -303,32 +348,27 @@ function CodeSample() {
 GET  ${API_ORIGIN}/v1/status?orderRef=DG-…`;
 
   return (
-    <section className="forest-card rise p-5 [--i:2]" data-reveal>
+    <section className="forest-card rise p-5 [--i:2] lg:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-white">Public API v1</h2>
+        <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">Public API v1</h2>
         <CopyButton value={command} label="Copy curl command" />
       </div>
-      <pre className="font-code mt-3 whitespace-pre-wrap break-words text-xs leading-relaxed text-moss-light">
+      <pre className="font-code mt-3 whitespace-pre-wrap break-words rounded-control bg-well p-4 text-xs leading-relaxed text-ink">
         {`${command}\n\n${reference}`}
       </pre>
     </section>
   );
 }
 
-export function Benefits() {
+export function Benefits({ className }: { className?: string }) {
   return (
-    <section className="surface rise p-5 [--i:3]" data-reveal>
-      <h2 className="text-base font-semibold text-ink">What agents get</h2>
-      <ul className="mt-4 space-y-4">
+    <section className={cn("moss-panel rise p-5 [--i:3] lg:p-6", className)}>
+      <h2 className="text-[17px] font-bold tracking-[-0.02em] text-ink">What agents get</h2>
+      <ul className="mt-2 divide-y divide-line">
         {BENEFITS.map((b) => (
-          <li key={b.title} className="flex items-center gap-3">
-            <span className="icon-tile shrink-0">
-              <Icon name={b.icon} />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-ink">{b.title}</p>
-              <p className="text-[13px] text-ink/65">{b.text}</p>
-            </div>
+          <li key={b.title} className="py-4 last:pb-0">
+            <p className="display text-[22px] text-ink">{b.title}</p>
+            <p className="mt-1 text-[13px] leading-snug text-ink/72">{b.text}</p>
           </li>
         ))}
       </ul>

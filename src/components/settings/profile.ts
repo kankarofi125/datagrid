@@ -23,18 +23,6 @@ export type ProfileSummary = {
   };
 };
 
-export function initialsOf(name: string | null) {
-  return (
-    (name?.trim() || "")
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0] || "")
-      .join("")
-      .toUpperCase() || "IP"
-  );
-}
-
 export function tierLabel(tier: string) {
   if (!tier || tier === "T0") return "Standard";
   return tier.replace(/^T(\d)$/, "Tier $1");

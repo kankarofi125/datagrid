@@ -60,9 +60,9 @@ export function DashboardSkeleton() {
           <div className="amber-card h-24" />
           <Tile className="h-24" />
         </div>
-        <div className="bento grid-cols-3">
+        <div className="bento grid-cols-3 md:grid-cols-6">
           {Array.from({ length: 6 }, (_, i) => (
-            <Tile key={i} className="aspect-[1.12]" />
+            <Tile key={i} className="aspect-[1.12] md:aspect-square" />
           ))}
         </div>
         <Tile>

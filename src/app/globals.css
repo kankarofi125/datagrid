@@ -562,31 +562,6 @@
     background: var(--forest);
   }
 
-  /* The lit corner square of a chosen card. Put on an <Icon name="check"> inside .option-card. */
-  .option-card-check {
-    position: absolute;
-    top: 0.5rem;
-    right: 0.5rem;
-    width: 1.25rem;
-    height: 1.25rem;
-    padding: 0.1875rem;
-    border-radius: 6px;
-    background: var(--brand);
-    color: var(--on-brand);
-    opacity: 0;
-    scale: 0.4;
-    pointer-events: none;
-    transition:
-      opacity 0.15s ease,
-      scale 0.32s var(--ease-land);
-  }
-
-  .option-card:is([data-selected="true"], [aria-pressed="true"], [aria-checked="true"], [aria-selected="true"])
-    .option-card-check {
-    opacity: 1;
-    scale: 1;
-  }
-
   .list-row {
     display: flex;
     align-items: center;

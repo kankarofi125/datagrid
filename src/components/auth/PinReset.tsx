@@ -197,7 +197,7 @@ export function PinReset({
         <div className="mx-auto flex max-w-xs flex-col items-center gap-3 text-center">
           {sendError ? (
             <>
-              <span className="grid size-12 place-items-center rounded-full bg-danger-soft text-danger">
+              <span className="grid size-12 place-items-center rounded-[16px] bg-danger-soft text-danger">
                 <Icon name="alert" size={22} />
               </span>
               <p className="text-sm font-medium text-ink" role="alert">
@@ -209,7 +209,7 @@ export function PinReset({
             </>
           ) : (
             <div className="flex flex-col items-center gap-3 py-3" role="status">
-              <span className="grid size-12 place-items-center rounded-full bg-well text-ink">
+              <span className="grid size-12 place-items-center rounded-[16px] bg-well text-ink">
                 <Spinner className="size-5" />
               </span>
               <p className="text-sm font-semibold text-ink">Sending code</p>

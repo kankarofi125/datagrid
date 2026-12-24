@@ -3,7 +3,6 @@
 export const MAX_WALLET_FUND_NGN = 5_000_000;
 export const MAX_TRANSFER_NGN = 1_000_000;
 export const MAX_AIRTIME_NGN = 100_000;
-export const MAX_ELECTRICITY_NGN = 500_000;
 
 const nairaFmt = new Intl.NumberFormat("en-NG", {
   style: "currency",
@@ -28,10 +27,6 @@ export function formatNaira(amount: number | string, opts?: { compact?: boolean 
 /** A price, with kobo only when it has any: "₦280", "₦279.50". */
 export function formatPrice(amount: number): string {
   return formatNaira(amount, { compact: Number.isInteger(amount) });
-}
-
-export function formatNairaMono(amount: number | string) {
-  return formatNaira(amount);
 }
 
 /** Convert Naira to integer kobo safely (returns NaN if non-finite). */
@@ -70,12 +65,4 @@ export function parseStrictAmount(
   if (opts?.min !== undefined && rounded < opts.min) return null;
   if (opts?.max !== undefined && rounded > opts.max) return null;
   return rounded;
-}
-
-export function parseAmount(input: string): number | null {
-  const cleaned = input.replace(/[₦,\s]/g, "");
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned)) return null;
-  const n = Number(cleaned);
-  if (!Number.isFinite(n) || n < 0) return null;
-  return toKoboSafe(n);
 }

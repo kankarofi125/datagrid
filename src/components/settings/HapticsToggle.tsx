@@ -26,9 +26,8 @@ export function HapticsToggle() {
 
   return (
     <SettingLine
-      icon="phone"
       title="Haptic feedback"
-      description="Gentle taps on keys and confirmed payments, on supported phones."
+      description="Vibrates on keys and payments, on supported phones."
       trailing={
         <Switch checked={enabled} label="Haptic feedback" haptic="none" onClick={toggle} />
       }
