@@ -216,7 +216,7 @@ export async function invalidate(keysOrTag: string | string[], asTag = false) {
 }
 
 export const CacheKeys = {
-  analytics: (days: number) => `analytics:v1:${days}`,
+  analytics: (days: number) => `analytics:v2:${days}`,
   catalogPlans: (network?: string | null) =>
     `catalog:plans:v1:${network || "all"}`,
   catalogNetworks: () => "catalog:networks:v1",
@@ -224,15 +224,15 @@ export const CacheKeys = {
   adminGateways: () => "admin:gateways:v1",
   adminIntegrations: () => "admin:integrations:v1",
   adminProviders: () => "admin:providers:v1",
-  adminSettings: () => "admin:settings:v1",
+  adminSettings: () => "admin:settings:v2",
   adminAudit: () => "admin:audit:v1",
-  adminDisputes: () => "admin:disputes:v1",
+  adminDisputes: () => "admin:disputes:v2",
   adminWalletRequests: () => "admin:wallet-requests:v1",
   adminUsers: (query?: string | null) =>
-    `admin:users:v1:${encodeURIComponent(query?.trim().toLowerCase() || "recent")}`,
+    `admin:users:v2:${encodeURIComponent(query?.trim().toLowerCase() || "recent")}`,
   adminTransactions: (query: string) =>
     `admin:transactions:v1:${encodeURIComponent(query)}`,
-  wallet: (userId: string) => `wallet:v1:${userId}`,
+  wallet: (userId: string) => `wallet:v2:${userId}`,
   appShell: (userId: string) => `app-shell:v2:${userId}`,
   dashboard: (userId: string) => `dashboard:v3:${userId}`,
   userAnalytics: (userId: string) => `user-analytics:v1:${userId}`,
@@ -246,7 +246,7 @@ export const CacheKeys = {
   history: (userId: string) => `history:v1:${userId}`,
   settingNumber: (key: string) => `setting:number:v1:${key}`,
   settingJson: (key: string) => `setting:json:v1:${key}`,
-  landing: () => "landing:v1",
+  landing: () => "landing:v2",
   health: () => "health:v1",
 };
 
