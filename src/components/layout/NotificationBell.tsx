@@ -83,7 +83,8 @@ export function NotificationBell({
         {unread > 0 && (
           <span className={cn(
             "pop num absolute flex h-[18px] min-w-[18px] items-center justify-center rounded-md bg-brand px-1 text-[11px] font-bold leading-none text-on-brand ring-2 ring-card",
-            tone === "floating" ? "right-1 top-1" : "-right-0.5 -top-0.5"
+            // "9+" is wider: it moves outwards, so the bell stays in sight.
+            tone !== "floating" ? "-right-0.5 -top-0.5" : unread > 9 ? "-right-[3px] -top-px" : "right-1 top-1"
           )}>
             {unread > 9 ? "9+" : unread}
           </span>
